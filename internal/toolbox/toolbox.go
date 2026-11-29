@@ -43,6 +43,7 @@ const (
 	Timestamp
 	UUID
 	Regex
+	QRCode
 	Count
 )
 
@@ -82,13 +83,16 @@ type Job struct {
 	Reverse   bool
 	Alternate bool
 	Algorithm Algorithm
+	QRLevel   QRLevel
 }
 
 type Result struct {
-	Text   string
-	Image  []byte
-	Color  [4]byte
-	Swatch bool
+	Text      string
+	Image     []byte
+	Color     [4]byte
+	Swatch    bool
+	QRVersion int
+	QRModules int
 }
 
 func Run(job Job) (Result, error) {
@@ -132,6 +136,8 @@ func Run(job Job) (Result, error) {
 		value = uuid()
 	case Regex:
 		value, err = regexFind(job.Aux, job.Input)
+	case QRCode:
+		return generateQR(job.Input, job.QRLevel)
 	default:
 		err = ErrInput
 	}

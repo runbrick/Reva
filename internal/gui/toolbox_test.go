@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"image"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/runbrick/reva/internal/model"
@@ -139,6 +141,118 @@ func TestToolboxPreviewsLocalImages(t *testing.T) {
 	inline, err := runToolbox(context.Background(), &toolboxWork{job: job})
 	if err != nil || inline.image.Width != 12 || inline.image.Height != 6 {
 		t.Fatalf("inline image: %dx%d, %v", inline.image.Width, inline.image.Height, err)
+	}
+}
+
+func TestToolboxQRCodeGenerationSaveAndCopy(t *testing.T) {
+	h := newHarness(t)
+	labels := h.App.S.Toolbox
+	h.click(labels.Title)
+	h.click(labels.QRCode)
+	if h.App.toolbox.selected != toolbox.QRCode {
+		t.Fatalf("selected = %v, want QRCode", h.App.toolbox.selected)
+	}
+
+	// Empty input produces an invalid input message.
+	h.click(labels.Generate)
+	h.waitFor("QR empty input error", func() bool { return h.shows(labels.Invalid) })
+
+	// Generate QR code with High error correction level and Unicode input.
+	h.click(toolbox.QRHigh.String())
+	h.typeInto(labels.Input, "https://example.test/hello?name=中文")
+	h.click(labels.Generate)
+	h.waitFor("QR code bitmap", func() bool {
+		draft := &h.App.toolbox.drafts[toolbox.QRCode]
+		return draft.ready && draft.result.image.Width > 0 && len(draft.result.png) > 0
+	})
+	draft := &h.App.toolbox.drafts[toolbox.QRCode]
+	if draft.qrLevel != toolbox.QRHigh {
+		t.Fatalf("qrLevel = %v, want QRHigh", draft.qrLevel)
+	}
+	if !h.shows("QR v") {
+		t.Fatal("QR code metadata line not displayed")
+	}
+
+	// Copy Data URL to clipboard.
+	h.click(labels.CopyDataURL)
+	clip := h.D.Clipboard()
+	if !strings.HasPrefix(clip, "data:image/png;base64,") {
+		t.Fatalf("clipboard = %q, want PNG data URL", clip)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(clip, "data:image/png;base64,"))
+	if err != nil || !bytes.Equal(decoded, draft.result.png) {
+		t.Fatalf("copied data URL did not match PNG bytes: err=%v", err)
+	}
+
+	// Save PNG file via file dialog + async effect.
+	outPath := filepath.Join(t.TempDir(), "reva-qr.png")
+	if err := h.D.QueueSaveFile(outPath, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.click(labels.SavePNG)
+	h.waitFor("QR PNG saved", func() bool {
+		_, err := os.Stat(outPath)
+		return err == nil && h.App.toolbox.saveJob == nil
+	})
+	saved, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(saved, draft.result.png) {
+		t.Fatal("saved PNG does not match generated QR PNG")
+	}
+	if _, err := png.Decode(bytes.NewReader(saved)); err != nil {
+		t.Fatalf("saved file is not a valid PNG: %v", err)
+	}
+
+	// Canceling save dialog leaves state intact without starting a write.
+	if err := h.D.QueueSaveFile("", app.ErrCanceled); err != nil {
+		t.Fatal(err)
+	}
+	h.click(labels.SavePNG)
+	if h.App.toolbox.saveJob != nil {
+		t.Fatal("canceled save started a save job")
+	}
+
+	// Clear removes input and generated image.
+	h.click(labels.Clear)
+	if draft.input != "" || draft.ready || draft.result.image.Width != 0 {
+		t.Fatal("clear did not reset QR draft")
+	}
+}
+
+func TestToolboxQRCodeLayoutAtMinimumWindow(t *testing.T) {
+	for _, language := range []string{"zh", "en"} {
+		for _, mode := range []string{"light", "dark"} {
+			t.Run(language+"/"+mode, func(t *testing.T) {
+				h := newHarness(t)
+				settings := model.DefaultSettings()
+				settings.Language, settings.Theme = language, mode
+				h.App.ApplySettings(settings)
+				if err := h.D.Resize(960, 600); err != nil {
+					t.Fatal(err)
+				}
+				labels := h.App.S.Toolbox
+				h.click(labels.Title)
+				h.click(labels.Encoding)
+				h.click(labels.QRCode)
+				h.typeInto(labels.Input, "https://example.test")
+				h.click(labels.Generate)
+				h.waitFor("QR generated", func() bool {
+					return h.App.toolbox.drafts[toolbox.QRCode].ready
+				})
+				for _, problem := range headless.CheckLayout(h.D.Snapshot()) {
+					if problem.Bounds.Y >= TitlebarHeight && problem.Bounds.X >= RailWidth {
+						t.Errorf("QR toolbox layout: %+v", problem)
+					}
+				}
+				for _, name := range []string{labels.Input, labels.Generate, labels.SavePNG, labels.CopyDataURL} {
+					if !slices.Contains(h.hitLabels(), name) {
+						t.Fatalf("missing control %q", name)
+					}
+				}
+			})
+		}
 	}
 }
 

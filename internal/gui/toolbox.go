@@ -2,10 +2,13 @@ package gui
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 
 	"github.com/runbrick/reva/internal/gui/icons"
+	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/toolbox"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -13,17 +16,20 @@ import (
 )
 
 type toolboxState struct {
-	selected toolbox.Tool
-	closed   [4]bool
-	drafts   [toolbox.Count]toolboxDraft
-	job      *toolboxWork
-	effect   *ui.EffectState[toolboxResult, *toolboxWork]
+	selected   toolbox.Tool
+	closed     [4]bool
+	drafts     [toolbox.Count]toolboxDraft
+	job        *toolboxWork
+	effect     *ui.EffectState[toolboxResult, *toolboxWork]
+	saveJob    *toolboxSaveWork
+	saveEffect *ui.EffectState[struct{}, *toolboxSaveWork]
 }
 
 type toolboxDraft struct {
 	input, aux string
 	alternate  bool
 	algorithm  toolbox.Algorithm
+	qrLevel    toolbox.QRLevel
 	result     toolboxResult
 	ready      bool
 	err        error
@@ -35,18 +41,26 @@ type toolboxWork struct {
 	path string
 }
 
+type toolboxSaveWork struct {
+	path string
+	data []byte
+}
+
 type toolboxResult struct {
-	text   string
-	image  gfx.Bitmap
-	color  [4]byte
-	swatch bool
+	text      string
+	image     gfx.Bitmap
+	png       []byte
+	qrVersion int
+	qrModules int
+	color     [4]byte
+	swatch    bool
 }
 
 var toolboxGroups = [...][]toolbox.Tool{
 	{toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode},
 	{toolbox.Hash, toolbox.HMAC, toolbox.AES},
 	{toolbox.JSON, toolbox.XML, toolbox.Hex, toolbox.Image, toolbox.Color},
-	{toolbox.Timestamp, toolbox.UUID, toolbox.Regex},
+	{toolbox.Timestamp, toolbox.UUID, toolbox.Regex, toolbox.QRCode},
 }
 
 var toolboxIcons = [toolbox.Count]gfx.Icon{
@@ -55,15 +69,17 @@ var toolboxIcons = [toolbox.Count]gfx.Icon{
 	toolbox.HMAC: icons.Hash, toolbox.AES: icons.LockKeyhole, toolbox.JSON: icons.Braces,
 	toolbox.XML: icons.SquareTerminal, toolbox.Hex: icons.Binary, toolbox.Image: icons.Image,
 	toolbox.Color: icons.Palette, toolbox.Timestamp: icons.Clock, toolbox.UUID: icons.Fingerprint, toolbox.Regex: icons.Regex,
+	toolbox.QRCode: icons.QrCode,
 }
 
 var toolboxToggle = []bool{false, true}
 var toolboxHashes = []toolbox.Algorithm{toolbox.SHA256, toolbox.SHA512, toolbox.SHA1, toolbox.MD5}
+var toolboxQRLevels = []toolbox.QRLevel{toolbox.QRLow, toolbox.QRMedium, toolbox.QRQuartile, toolbox.QRHigh}
 
 func (a *App) toolboxName(tool toolbox.Tool) string {
 	labels := a.S.Toolbox
 	return [...]string{"Base64", "URL", "JWT", labels.JSONEscape, labels.Unicode, labels.Hash, "HMAC", labels.AES,
-		"JSON", "XML", "Hex", labels.Image, labels.Color, labels.Timestamp, "UUID", labels.Regex}[tool]
+		"JSON", "XML", "Hex", labels.Image, labels.Color, labels.Timestamp, "UUID", labels.Regex, labels.QRCode}[tool]
 }
 
 func (a *App) toolboxPage(c ui.C) {
@@ -195,8 +211,13 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		}
 	case toolbox.Timestamp:
 		toggle(labels.Seconds, labels.Millis, &draft.alternate)
+	case toolbox.QRCode:
+		ui.Text(c, labels.QRLevel).Bold()
+		if ui.Choice(c, &draft.qrLevel, toolboxQRLevels, toolbox.QRLevel.String).Changed() {
+			a.toolbox.invalidate(tool)
+		}
 	}
-	if tool == toolbox.Hash || tool == toolbox.AES || tool == toolbox.JWT || tool == toolbox.Regex {
+	if tool == toolbox.Hash || tool == toolbox.AES || tool == toolbox.JWT || tool == toolbox.Regex || tool == toolbox.QRCode {
 		hint := labels.HashHint
 		color := theme.MutedForeground
 		switch tool {
@@ -207,6 +228,8 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 			color = a.palette.Warning
 		case toolbox.Regex:
 			hint = labels.RegexHint
+		case toolbox.QRCode:
+			hint = labels.QRHint
 		}
 		ui.Wrap(c, hint).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(color)
 	}
@@ -248,6 +271,8 @@ func (a *App) toolboxPlaceholder(tool toolbox.Tool) string {
 		return labels.ColorHint
 	case toolbox.Timestamp:
 		return labels.TimeHint
+	case toolbox.QRCode:
+		return labels.QRPlaceholder
 	default:
 		return ""
 	}
@@ -265,7 +290,7 @@ func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		primary, secondary = labels.Format, labels.Compact
 	case toolbox.Image, toolbox.XML, toolbox.JWT, toolbox.Color:
 		primary = labels.Inspect
-	case toolbox.UUID:
+	case toolbox.UUID, toolbox.QRCode:
 		primary = labels.Generate
 	}
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
@@ -318,7 +343,23 @@ func (a *App) toolboxOutput(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	}
 	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 		ui.Text(c, labels.Output).Bold().Grow(1)
-		if tool != toolbox.Image && ui.Button(c, labels.Copy).Icon(icons.Copy).Outline().Disabled(!draft.ready).Clicked() {
+		if tool == toolbox.QRCode {
+			if ui.Button(c, labels.SavePNG).Icon(icons.Download).Outline().Disabled(!draft.ready || len(draft.result.png) == 0 || a.toolbox.saveJob != nil).Clicked() {
+				pngBytes := draft.result.png
+				c.After(func() {
+					a.saveToolboxPNG(pngBytes)
+				})
+			}
+			if ui.Button(c, labels.CopyDataURL).Icon(icons.Copy).Outline().Disabled(!draft.ready || draft.result.text == "").Clicked() {
+				c.After(func() {
+					if err := app.SetClipboardText(draft.result.text); err != nil {
+						a.Toast(a.S.Common.Error, labels.CopyError, ui.ToastError)
+					} else {
+						a.Toast(labels.Copied, "", ui.ToastSuccess)
+					}
+				})
+			}
+		} else if tool != toolbox.Image && ui.Button(c, labels.Copy).Icon(icons.Copy).Outline().Disabled(!draft.ready).Clicked() {
 			c.After(func() {
 				if err := app.SetClipboardText(draft.result.text); err != nil {
 					a.Toast(a.S.Common.Error, labels.CopyError, ui.ToastError)
@@ -330,8 +371,24 @@ func (a *App) toolboxOutput(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	})
 	if bitmap := draft.result.image; bitmap.Width > 0 {
 		maxSide := Space6 * 14
+		if tool == toolbox.QRCode {
+			maxSide = Space6 * 11
+		}
 		scale := min(1, maxSide/float32(max(bitmap.Width, bitmap.Height)))
-		ui.Image(c, bitmap).Size(float32(bitmap.Width)*scale, float32(bitmap.Height)*scale)
+		w, h := float32(bitmap.Width)*scale, float32(bitmap.Height)*scale
+		if tool == toolbox.QRCode {
+			ui.Column(c).Gap(Space2).Children(func() {
+				ui.Column(c).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
+					ui.Image(c, bitmap).Size(w, h)
+				})
+				if draft.result.qrVersion > 0 {
+					ui.Text(c, fmt.Sprintf("QR v%d · %d×%d · %d×%d px", draft.result.qrVersion, draft.result.qrModules, draft.result.qrModules, bitmap.Width, bitmap.Height)).
+						FontSize(theme.Metrics.FontSizeS).Muted()
+				}
+			})
+			return
+		}
+		ui.Image(c, bitmap).Size(w, h)
 		return
 	}
 	if draft.result.swatch {
@@ -361,30 +418,76 @@ func (state *toolboxState) invalidate(tool toolbox.Tool) {
 
 func (state *toolboxState) start(tool toolbox.Tool, draft *toolboxDraft, secondary bool, path string) {
 	state.invalidate(tool)
-	job := toolbox.Job{Tool: tool, Input: draft.input, Aux: draft.aux, Reverse: secondary, Alternate: draft.alternate, Algorithm: draft.algorithm}
+	job := toolbox.Job{
+		Tool:      tool,
+		Input:     draft.input,
+		Aux:       draft.aux,
+		Reverse:   secondary,
+		Alternate: draft.alternate,
+		Algorithm: draft.algorithm,
+		QRLevel:   draft.qrLevel,
+	}
 	if tool == toolbox.JSON {
 		job.Alternate = secondary
 	}
 	state.job = &toolboxWork{job: job, path: path}
 }
 
-func (a *App) declareToolbox(c ui.C) {
-	state := &a.toolbox
-	if state.job == nil {
+func (a *App) saveToolboxPNG(data []byte) {
+	labels := a.S.Toolbox
+	path, err := app.SaveFile(app.SaveFileOptions{
+		Title:            labels.SavePNG,
+		SuggestedName:    "qrcode.png",
+		DefaultExtension: "png",
+		Filters:          []app.FileFilter{{Name: "PNG", Pattern: "*.png"}},
+	})
+	if errors.Is(err, app.ErrCanceled) || (err == nil && path == "") {
 		return
 	}
-	if state.effect == nil {
-		state.effect = ui.NewEffectKeyed(runToolbox).Sequential()
+	if err != nil {
+		a.Toast(a.S.Common.Error, labels.SaveError, ui.ToastError)
+		return
 	}
-	ui.Effect(c, state.effect, state.job)
-	if result, err, ok := state.effect.Take(); ok {
-		draft := &state.drafts[state.job.job.Tool]
-		state.job = nil
-		draft.result, draft.ready, draft.err = result, err == nil, err
-		if draft.ready && result.image.Width == 0 {
-			draft.view.set(result.text, nil)
+	a.toolbox.saveJob = &toolboxSaveWork{path: path, data: data}
+}
+
+func (a *App) declareToolbox(c ui.C) {
+	state := &a.toolbox
+	if state.job != nil {
+		if state.effect == nil {
+			state.effect = ui.NewEffectKeyed(runToolbox).Sequential()
+		}
+		ui.Effect(c, state.effect, state.job)
+		if result, err, ok := state.effect.Take(); ok {
+			draft := &state.drafts[state.job.job.Tool]
+			state.job = nil
+			draft.result, draft.ready, draft.err = result, err == nil, err
+			if draft.ready && result.image.Width == 0 {
+				draft.view.set(result.text, nil)
+			}
 		}
 	}
+	if state.saveJob != nil {
+		if state.saveEffect == nil {
+			state.saveEffect = ui.NewEffectKeyed(saveToolboxFile).Sequential()
+		}
+		ui.Effect(c, state.saveEffect, state.saveJob)
+		if _, err, ok := state.saveEffect.Take(); ok {
+			state.saveJob = nil
+			if err != nil {
+				a.Toast(a.S.Common.Error, a.S.Toolbox.SaveError, ui.ToastError)
+			} else {
+				a.Toast(a.S.Toolbox.Saved, "", ui.ToastSuccess)
+			}
+		}
+	}
+}
+
+func saveToolboxFile(ctx context.Context, work *toolboxSaveWork) (struct{}, error) {
+	if err := ctx.Err(); err != nil {
+		return struct{}{}, err
+	}
+	return struct{}{}, storage.WriteFileAtomic(work.path, work.data)
 }
 
 func runToolbox(ctx context.Context, work *toolboxWork) (toolboxResult, error) {
@@ -404,12 +507,18 @@ func runToolbox(ctx context.Context, work *toolboxWork) (toolboxResult, error) {
 	if err := ctx.Err(); err != nil {
 		return toolboxResult{}, err
 	}
-	if work.job.Tool == toolbox.Image {
+	if work.job.Tool == toolbox.Image || work.job.Tool == toolbox.QRCode {
 		bitmap := responseImage(result.Image)
 		if bitmap.Width == 0 {
 			return toolboxResult{}, toolbox.ErrImage
 		}
-		return toolboxResult{image: bitmap}, nil
+		return toolboxResult{
+			text:      result.Text,
+			image:     bitmap,
+			png:       result.Image,
+			qrVersion: result.QRVersion,
+			qrModules: result.QRModules,
+		}, nil
 	}
 	return toolboxResult{text: result.Text, color: result.Color, swatch: result.Swatch}, nil
 }

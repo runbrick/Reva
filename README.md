@@ -258,7 +258,8 @@ and keep their light, dark, or system preference.
 
 Open **Toolbox** from the left rail. The collapsible groups contain Base64,
 URL, JWT, JSON string escaping, Unicode escapes, hashes, HMAC, AES-GCM, JSON,
-XML, Hex, image preview, colors, timestamps, UUIDs, and regular expressions.
+XML, Hex, image preview, colors, timestamps, UUIDs, regular expressions, and
+QR code generation.
 Each tool retains its own draft while Reva is open. Input, keys, and results
 are processed locally and are not saved. Click **Copy result** to put text on
 the clipboard, or **Clear** to remove the current draft and result.

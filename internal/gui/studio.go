@@ -17,6 +17,9 @@ func (a *App) studioRail(c ui.C) {
 		a.studioRailButton(c.Key("environments"), a.S.Shell.Environments, icons.Layers, a.Main == PageWorkbench && a.Section == SectionEnvironments, a.openEnvironments)
 		a.studioRailButton(c.Key("history"), a.S.Shell.History, icons.History, a.Main == PageHistory, func() { a.Main = PageHistory })
 		a.studioRailButton(c.Key("toolbox"), a.S.Toolbox.Title, icons.Package, a.Main == PageToolbox, func() { a.Main = PageToolbox })
+		a.studioRailButton(c.Key("loadtest"), a.S.P3.LoadTestTitle, icons.Activity, a.Main == PageLoadTest, func() { a.Main = PageLoadTest })
+		a.studioRailButton(c.Key("capture"), a.S.P3.CaptureTitle, icons.Radio, a.Main == PageCapture, func() { a.Main = PageCapture })
+		a.studioRailButton(c.Key("plugins"), a.S.P3.PluginsTitle, icons.Rocket, a.Main == PagePlugins, func() { a.Main = PagePlugins })
 		a.studioRailButton(c.Key("settings"), a.S.Settings.Title, icons.Settings, a.Main == PageSettings, a.openSettings)
 		if ui.Shortcut(c, ui.Primary, ",") {
 			c.After(a.openSettings)

@@ -31,12 +31,12 @@ type Request struct {
 	GraphQLSchemaFilter, GraphQLSchemaNoMatches, GraphQLSchemaEmpty                       string
 	GraphQLSchemaFailed, GraphQLSchemaEndpoint, GraphQLSchemaTooLarge, GraphQLSchemaHTTP  string
 	GraphQLSchemaInvalid, GraphQLSchemaRejected                                           string
-	Details, QueryParameters                                                              string
+	Details, HideDetails, QueryParameters                                                 string
 }
 
 var requestZh = Request{
 	CookieSessionEnabled: "使用临时 Cookie 会话", CookieSessionClear: "清空手动 Cookie 会话", CookieSessionHistoryError: "请求失败（未保存错误详情）",
-	Details: "接口信息", QueryParameters: "查询参数",
+	Details: "接口信息", HideDetails: "隐藏接口信息面板", QueryParameters: "查询参数",
 	Preview: "请求预览", PreviewTitle: "发送前只读预览", PreviewClose: "关闭预览",
 	PreviewPhase:    "在前置脚本之前计算；按当前请求草稿、已保存的集合和活动环境实时刷新。",
 	PreviewLimits:   "这不是完整的线上报文：不运行脚本、不发送、不保存、不读取上传文件；不计算网络库自动生成的请求头、请求体编码或重定向。WebSocket 不使用此 HTTP 预览。",
@@ -74,7 +74,7 @@ var requestZh = Request{
 
 var requestEn = Request{
 	CookieSessionEnabled: "Use temporary cookie sessions", CookieSessionClear: "Clear manual cookie sessions", CookieSessionHistoryError: "Request failed (details not saved)",
-	Details: "Request details", QueryParameters: "Query parameters",
+	Details: "Request details", HideDetails: "Hide request details panel", QueryParameters: "Query parameters",
 	Preview: "Request preview", PreviewTitle: "Read-only pre-send preview", PreviewClose: "Close preview",
 	PreviewPhase:    "Computed BEFORE pre-request scripts; refreshed from the current draft, stored collection and active environment.",
 	PreviewLimits:   "This is not a complete wire request: no scripts, sending, saving or upload file reads. Generated transport headers, body encoding and redirects are not evaluated. WebSocket does not use this HTTP preview.",

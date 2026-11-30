@@ -378,6 +378,8 @@ type Settings struct {
 	PersistScriptVars bool `json:"persistScriptVars,omitempty"`
 	// PersistentCookies enables the persistent domain cookie jar across sends.
 	PersistentCookies bool `json:"persistentCookies,omitempty"`
+	// HideRequestInspector hides the right-hand request details panel in the workbench.
+	HideRequestInspector bool `json:"hideRequestInspector,omitempty"`
 
 	CollectionWorkspaceInitialized bool   `json:"collectionWorkspaceInitialized,omitempty"`
 	WorkspaceCollectionID          string `json:"workspaceCollectionId,omitempty"`

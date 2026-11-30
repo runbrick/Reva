@@ -127,13 +127,14 @@ var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, Pa
 type App struct {
 	Svc service.Services
 	// S is the active string table; replace it to switch language.
-	S           *i18n.Strings
-	theme       ui.Theme
-	palette     Palette
-	themeMode   string
-	fontSize    string
-	themeSynced bool
-	syncedDark  bool
+	S                    *i18n.Strings
+	theme                ui.Theme
+	palette              Palette
+	themeMode            string
+	fontSize             string
+	hideRequestInspector bool
+	themeSynced          bool
+	syncedDark           bool
 	// Platform is the OS the window runs on ("darwin", "windows", "linux");
 	// tests set it to check each platform's titlebar.
 	Platform string
@@ -194,6 +195,7 @@ func (a *App) ApplySettings(s model.Settings) {
 	a.S = i18n.For(i18n.Lang(s.Language))
 	a.themeMode = themes.Mode(s.Theme)
 	a.fontSize = themes.FontSize(s.FontSize)
+	a.hideRequestInspector = s.HideRequestInspector
 	a.syncTheme()
 }
 
@@ -546,7 +548,7 @@ func (a *App) workbench(c ui.C) {
 		}
 		ui.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(c, t, previewing) })
-			if !previewing && a.studioInspectorFits(c) {
+			if !previewing && !a.hideRequestInspector && a.studioInspectorFits(c) {
 				a.studioRequestInspector(c, t)
 			}
 		})

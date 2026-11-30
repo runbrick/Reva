@@ -134,6 +134,74 @@ func TestLegacyAppearanceLoadsInStudio(t *testing.T) {
 	}
 }
 
+func TestStudioRequestInspectorHidePersistsAndReopensInSettings(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv(storage.EnvHome, dir)
+			local, err := store.Open(dir)
+			authMust(t, err)
+			svc := fake.New()
+			svc.Settings = local.Settings()
+			s := svc.Settings.Get()
+			s.Language = lang
+			authMust(t, svc.Settings.Save(s))
+
+			h := newHarness(t, svc)
+			studioResize(t, h, 1586, 992)
+			if !h.shows(h.App.S.Request.Details) {
+				t.Fatal("wide workbench did not show request details panel by default")
+			}
+
+			// Hide directly from the panel header and verify immediate hide + persistence.
+			h.click(h.App.S.Request.HideDetails)
+			if h.shows(h.App.S.Request.Details) {
+				t.Fatal("clicking hide button did not hide request details panel")
+			}
+			if !svc.Settings.Get().HideRequestInspector {
+				t.Fatal("hiding request details panel did not persist HideRequestInspector=true")
+			}
+
+			// Restart app from disk and confirm the hidden choice is remembered.
+			reloaded, err := store.Open(dir)
+			authMust(t, err)
+			svc2 := fake.New()
+			svc2.Settings = reloaded.Settings()
+			h2 := newHarness(t, svc2)
+			studioResize(t, h2, 1586, 992)
+			if h2.shows(h2.App.S.Request.Details) {
+				t.Fatal("restarted app did not remember hidden request details panel")
+			}
+
+			// Open Settings -> Appearance, verify switch is unchecked, toggle it back on.
+			h2.click(h2.App.S.Settings.Title)
+			settingsAssertChecked(t, h2, h2.App.S.Settings.ShowRequestInspector, false)
+			h2.click(h2.App.S.Settings.ShowRequestInspector)
+			settingsAssertChecked(t, h2, h2.App.S.Settings.ShowRequestInspector, true)
+			if svc2.Settings.Get().HideRequestInspector {
+				t.Fatal("enabling request details panel in settings did not persist HideRequestInspector=false")
+			}
+
+			// Return to workbench and verify panel is visible again.
+			h2.click(h2.App.S.Shell.APIs)
+			if !h2.shows(h2.App.S.Request.Details) {
+				t.Fatal("workbench did not show request details panel after re-enabling in settings")
+			}
+
+			// Restart again and confirm visible state persists.
+			reloaded2, err := store.Open(dir)
+			authMust(t, err)
+			svc3 := fake.New()
+			svc3.Settings = reloaded2.Settings()
+			h3 := newHarness(t, svc3)
+			studioResize(t, h3, 1586, 992)
+			if !h3.shows(h3.App.S.Request.Details) {
+				t.Fatal("restarted app did not remember re-enabled request details panel")
+			}
+		})
+	}
+}
+
 func studioFixture(t *testing.T, lang, mode string) *harness {
 	t.Helper()
 	svc := fake.New()

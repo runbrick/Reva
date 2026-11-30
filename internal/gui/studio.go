@@ -59,12 +59,19 @@ func (a *App) studioRailButton(c ui.C, label string, icon gfx.Icon, selected boo
 }
 
 func studioCard(c ui.C, title string, icon gfx.Icon, body func()) {
+	studioCardWithAction(c, title, icon, nil, body)
+}
+
+func studioCardWithAction(c ui.C, title string, icon gfx.Icon, action, body func()) {
 	theme := c.Theme()
 	ui.Column(c).FillWidth().Shrink(0).Pad(Space3).Gap(Space2).Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 			ui.Icon(c, icon).Size(Space4, Space4).Color(theme.Foreground)
 			ui.Text(c, title).Bold().Grow(1).Ellipsis()
+			if action != nil {
+				action()
+			}
 		})
 		ui.Divider(c)
 		body()
@@ -82,7 +89,13 @@ func (a *App) studioRequestInspector(c ui.C, tab *Tab) {
 	theme, labels := c.Theme(), a.S.Request
 	ui.Scroll(c).Width(studioInspectorWidth).FillHeight().Shrink(0).Scrollbars().Children(func() {
 		ui.Column(c).FillWidth().Pad(Space1).PadRight(Space2).Gap(Space3).Children(func() {
-			studioCard(c, labels.Details, icons.Info, func() {
+			studioCardWithAction(c, labels.Details, icons.Info, func() {
+				if ui.Button(c, labels.HideDetails).Small().Ghost().Icon(icons.X).IconOnly().Tooltip(labels.HideDetails).Shrink(0).Clicked() {
+					current := a.Svc.Settings.Get()
+					current.HideRequestInspector = true
+					a.saveSettingsAfter(c, current)
+				}
+			}, func() {
 				ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
 					a.MethodBadge(c, tab.Request.Method)
 					ui.Text(c, a.requestTabTitle(tab)).Bold().Grow(1).Ellipsis()

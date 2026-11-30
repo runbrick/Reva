@@ -44,6 +44,7 @@ type Strings struct {
 	MCP         MCP
 	Workspace   Workspace
 	Functional  Functional
+	P3          P3Features
 }
 
 // For returns the string table for lang, falling back to Chinese.
@@ -78,6 +79,7 @@ var zh = Strings{
 	MCP:         mcpZh,
 	Workspace:   workspaceZh,
 	Functional:  functionalZh,
+	P3:          p3Zh,
 }
 
 var en = Strings{
@@ -104,4 +106,5 @@ var en = Strings{
 	MCP:         mcpEn,
 	Workspace:   workspaceEn,
 	Functional:  functionalEn,
+	P3:          p3En,
 }

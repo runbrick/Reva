@@ -115,10 +115,13 @@ const (
 	PageMockServer                 // built-in self-hosted mock server
 	PageFunctional                 // cross-collection functional tests
 	PageWorkspace                  // multi-workspace and native git
+	PageLoadTest                   // JMeter-style load test workbench
+	PageCapture                    // local HTTP proxy capture
+	PagePlugins                    // plugin extension manager
 )
 
 // Pages lists the titlebar navigation items in display order.
-var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageFunctional, PageWorkspace}
+var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageFunctional, PageWorkspace, PageLoadTest, PageCapture, PagePlugins}
 
 // App is the whole application's UI state.
 type App struct {
@@ -149,24 +152,28 @@ type App struct {
 	toaster   ui.Toaster
 
 	// Feature state, one struct per feature file.
-	request     requestState
-	response    responseState
-	history     historyState
-	collections collectionsState
-	env         envState
-	importer    importerState
-	settings    settingsState
-	tabBarState tabsState
-	scripts     scriptsState
-	titlebar    titlebarState
-	search      searchState
-	websocket   websocketState
-	grpc        grpcState
-	toolbox     toolboxState
-	p1          p1State
-	mockserver  mockserverState
-	workspace   workspaceState
-	functional  functionalState
+	request      requestState
+	response     responseState
+	history      historyState
+	collections  collectionsState
+	env          envState
+	importer     importerState
+	settings     settingsState
+	tabBarState  tabsState
+	scripts      scriptsState
+	titlebar     titlebarState
+	search       searchState
+	websocket    websocketState
+	grpc         grpcState
+	toolbox      toolboxState
+	p1           p1State
+	mockserver   mockserverState
+	workspace    workspaceState
+	functional   functionalState
+	toolboxExtra toolboxExtraState
+	loadtest     loadtestState
+	capture      captureState
+	plugins      pluginsState
 
 	collectionWorkspace collectionWorkspaceState
 }
@@ -427,6 +434,9 @@ func (a *App) Page(c ui.C) {
 	a.declareMockServer(c)
 	a.declareWorkspace(c)
 	a.declareFunctional(c)
+	a.declareToolboxExtra(c)
+	a.declareLoadTest(c)
+	a.declarePlugins(c)
 	if a.collections.runner.open {
 		a.collectionRunnerPage(c)
 		return
@@ -452,6 +462,12 @@ func (a *App) Page(c ui.C) {
 				a.functionalPage(c)
 			case PageWorkspace:
 				a.workspacePage(c)
+			case PageLoadTest:
+				a.loadtestPage(c)
+			case PageCapture:
+				a.capturePage(c)
+			case PagePlugins:
+				a.pluginsPage(c)
 			default:
 				ui.Column(c).Width(a.sideSplit.Pos).FillHeight().Background(a.palette.Sidebar).Children(func() {
 					if !previewing {

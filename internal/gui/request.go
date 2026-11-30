@@ -61,6 +61,7 @@ type requestTabState struct {
 	graphQLVariables               string
 	graphQLRaw, graphQLError       bool
 	graphQLSchema                  graphQLSchemaState
+	editorEnhance                  EditorEnhanceState
 	captions                       [requestSettings + 1]requestSectionCaption
 }
 
@@ -240,6 +241,7 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 				b.Text, t.Dirty = text, true
 			}
 		}
+		a.editorEnhanceToolbar(c.Key("json-enhance"), &s.editorEnhance, &b.Text, func() { t.Dirty = true })
 		if s.jsonBody.declare(c, &b.Text, a.S.Request.BodyText, a.palette) {
 			t.Dirty = true
 		}
@@ -248,6 +250,7 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 		if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").FillWidth().Changed() {
 			t.Dirty = true
 		}
+		a.editorEnhanceToolbar(c.Key("raw-enhance"), &s.editorEnhance, &b.Text, func() { t.Dirty = true })
 		if ui.TextArea(c, &b.Text, a.S.Request.BodyText, "").Mono().FillWidth().Height(Space6 * 6).Changed() {
 			t.Dirty = true
 		}
@@ -256,8 +259,10 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 			t.Dirty = true
 		}
 	case model.BodyFormData:
+		a.requestFileDropBar(c.Key("form-drop"), t)
 		a.requestFormSection(c, t, &s.form)
 	case model.BodyBinary:
+		a.requestFileDropBar(c.Key("bin-drop"), t)
 		a.requestFileField(c, t, &b.FilePath)
 	}
 }

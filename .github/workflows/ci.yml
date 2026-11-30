@@ -17,6 +17,7 @@ jobs:
         include:
           - { os: windows-latest, platform: windows-amd64 }
           - { os: macos-15, platform: darwin-amd64 }
+          - { os: ubuntu-latest, platform: linux-amd64 }
     steps:
       - name: Preserve LF line endings
         shell: pwsh
@@ -47,6 +48,12 @@ jobs:
       - name: Package macOS
         if: runner.os == 'macOS'
         run: sh ./scripts/build.sh amd64
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: sh ./scripts/build-linux.sh amd64
       - uses: actions/upload-artifact@v4
         with:
           name: reva-${{ matrix.platform }}
@@ -54,4 +61,7 @@ jobs:
             dist/${{ matrix.platform }}/reva-*.zip
             dist/${{ matrix.platform }}/reva-*-setup.exe
             dist/${{ matrix.platform }}/reva-*.dmg
+            dist/${{ matrix.platform }}/reva-*.deb
+            dist/${{ matrix.platform }}/reva-*.rpm
+            dist/${{ matrix.platform }}/reva-*.tar.gz
           if-no-files-found: error

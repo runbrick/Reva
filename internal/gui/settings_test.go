@@ -176,6 +176,71 @@ func TestSettingsThemeAppliesAndSavesImmediately(t *testing.T) {
 	settingsAssertSelected(t, h, h.App.S.Settings.Light)
 }
 
+func TestSettingsFontSizeAppliesSavesAndSurvivesThemeSync(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	h := newHarness(t)
+	mediumSize := h.App.theme.Metrics.FontSizeM
+	h.click(h.App.S.Settings.Title)
+	settingsAssertSelected(t, h, h.App.S.Settings.FontSizeMedium)
+
+	h.click(h.App.S.Settings.FontSizeSmall)
+	smallSize := h.App.theme.Metrics.FontSizeM
+	if smallSize >= mediumSize || h.Svc.Settings.Get().FontSize != "small" {
+		t.Fatalf("small font size did not apply and save: size=%v (medium=%v), saved=%q", smallSize, mediumSize, h.Svc.Settings.Get().FontSize)
+	}
+	h.App.ApplySettings(h.Svc.Settings.Get())
+	settingsRepaint(t, h)
+	settingsAssertSelected(t, h, h.App.S.Settings.FontSizeSmall)
+
+	h.click(h.App.S.Settings.FontSizeLarge)
+	largeSize := h.App.theme.Metrics.FontSizeM
+	if largeSize <= mediumSize || h.Svc.Settings.Get().FontSize != "large" {
+		t.Fatalf("large font size did not apply and save: size=%v (medium=%v), saved=%q", largeSize, mediumSize, h.Svc.Settings.Get().FontSize)
+	}
+	h.App.ApplySettings(h.Svc.Settings.Get())
+	settingsRepaint(t, h)
+	settingsAssertSelected(t, h, h.App.S.Settings.FontSizeLarge)
+
+	// Switching theme or system appearance must keep the chosen font size.
+	h.click(h.App.S.Settings.System)
+	h.D.SetSystemAppearance(app.AppearanceDark)
+	settingsRepaint(t, h)
+	if h.App.theme.Metrics.FontSizeM != largeSize {
+		t.Fatalf("system appearance sync reset font size: got %v, want %v", h.App.theme.Metrics.FontSizeM, largeSize)
+	}
+
+	h.click(h.App.S.Settings.FontSizeMedium)
+	if h.App.theme.Metrics.FontSizeM != mediumSize || h.Svc.Settings.Get().FontSize != "medium" {
+		t.Fatalf("medium font size did not restore default: size=%v, saved=%q", h.App.theme.Metrics.FontSizeM, h.Svc.Settings.Get().FontSize)
+	}
+}
+
+func TestSettingsFontSizesLayoutBothLanguages(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	for _, lang := range []string{"zh", "en"} {
+		for _, size := range []string{"small", "medium", "large"} {
+			t.Run(lang+"/"+size, func(t *testing.T) {
+				svc := fake.New()
+				s := model.DefaultSettings()
+				s.Language, s.FontSize = lang, size
+				if err := svc.Settings.Save(s); err != nil {
+					t.Fatal(err)
+				}
+				h := newHarness(t, svc)
+				h.click(h.App.S.Settings.Title)
+				if !h.shows(h.App.S.Settings.FontSize) {
+					t.Fatalf("settings page does not show %q", h.App.S.Settings.FontSize)
+				}
+				settingsAssertLayout(t, h)
+				if err := h.D.Resize(960, 600); err != nil {
+					t.Fatal(err)
+				}
+				settingsAssertLayout(t, h)
+			})
+		}
+	}
+}
+
 func TestSettingsSystemThemeFollowsAppearance(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	h := newHarness(t)

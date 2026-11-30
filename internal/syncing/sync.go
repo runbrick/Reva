@@ -122,7 +122,7 @@ func Capture(svc service.Services) Snapshot {
 // A manually exported file still uses Capture and retains them.
 func Shared(svc service.Services) Snapshot {
 	s := Capture(svc)
-	s.Settings.Theme, s.Settings.Language, s.Settings.ActiveEnvID = "", "", ""
+	s.Settings.Theme, s.Settings.FontSize, s.Settings.Language, s.Settings.ActiveEnvID = "", "", "", ""
 	return s
 }
 

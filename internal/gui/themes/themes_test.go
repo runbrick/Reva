@@ -22,6 +22,41 @@ func TestAppearanceModeReadsLegacySettings(t *testing.T) {
 	}
 }
 
+func TestFontSizeNormalizationAndMetrics(t *testing.T) {
+	for stored, want := range map[string]string{
+		"":       FontSizeMedium,
+		"small":  FontSizeSmall,
+		"medium": FontSizeMedium,
+		"large":  FontSizeLarge,
+		"xlarge": FontSizeMedium,
+	} {
+		if got := FontSize(stored); got != want {
+			t.Errorf("FontSize(%q) = %q, want %q", stored, got, want)
+		}
+	}
+	for _, dark := range []bool{false, true} {
+		base, _ := Resolve(dark)
+		small := ApplyFontSize(base, FontSizeSmall)
+		medium := ApplyFontSize(base, FontSizeMedium)
+		large := ApplyFontSize(base, FontSizeLarge)
+		if medium != base {
+			t.Fatalf("dark=%v: medium font size changed default theme metrics: got %+v, want %+v", dark, medium.Metrics, base.Metrics)
+		}
+		if !(small.Metrics.FontSizeS < medium.Metrics.FontSizeS && medium.Metrics.FontSizeS < large.Metrics.FontSizeS) {
+			t.Fatalf("dark=%v: FontSizeS not strictly increasing: small=%v medium=%v large=%v", dark, small.Metrics.FontSizeS, medium.Metrics.FontSizeS, large.Metrics.FontSizeS)
+		}
+		if !(small.Metrics.FontSizeM < medium.Metrics.FontSizeM && medium.Metrics.FontSizeM < large.Metrics.FontSizeM) {
+			t.Fatalf("dark=%v: FontSizeM not strictly increasing: small=%v medium=%v large=%v", dark, small.Metrics.FontSizeM, medium.Metrics.FontSizeM, large.Metrics.FontSizeM)
+		}
+		if !(small.Metrics.FontSizeL < medium.Metrics.FontSizeL && medium.Metrics.FontSizeL < large.Metrics.FontSizeL) {
+			t.Fatalf("dark=%v: FontSizeL not strictly increasing: small=%v medium=%v large=%v", dark, small.Metrics.FontSizeL, medium.Metrics.FontSizeL, large.Metrics.FontSizeL)
+		}
+		if small.Primary != base.Primary || large.Primary != base.Primary {
+			t.Fatalf("dark=%v: ApplyFontSize modified theme colors", dark)
+		}
+	}
+}
+
 func TestAppearanceChangesColorsWithoutChangingMetrics(t *testing.T) {
 	light, lightPalette := Resolve(false)
 	dark, darkPalette := Resolve(true)

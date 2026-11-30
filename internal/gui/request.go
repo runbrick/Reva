@@ -15,6 +15,7 @@ import (
 
 	"github.com/runbrick/reva/internal/auth"
 	"github.com/runbrick/reva/internal/gui/icons"
+	"github.com/runbrick/reva/internal/importer"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/app"
@@ -117,9 +118,14 @@ func (a *App) requestPane(c ui.C, t *Tab) {
 		a.requestPreview(c, t, s)
 		return
 	}
+	pastedCurl := false
 	if s.url != t.Request.URL {
-		requestParamsFromURL(&t.Request)
-		s.url = t.Request.URL
+		if a.tryImportPastedCurl(t, s) {
+			pastedCurl = true
+		} else {
+			requestParamsFromURL(&t.Request)
+			s.url = t.Request.URL
+		}
 	}
 	bulkChanged := s.params.syncBulk(&t.Request.Params)
 	if s.params.sync(t.Request.Params) || bulkChanged {
@@ -128,7 +134,7 @@ func (a *App) requestPane(c ui.C, t *Tab) {
 		s.url = t.Request.URL
 	}
 	ui.Column(c).Fill().Pad(Space4).Gap(Space2).Children(func() {
-		a.requestURLBar(c, t, s)
+		a.requestURLBar(c, t, s, pastedCurl)
 		a.requestSectionTabs(c, t, s)
 		ui.Scroll(c).FillWidth().Grow(1).Children(func() {
 			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
@@ -450,7 +456,20 @@ func requestURLFromParams(req *model.Request) {
 	req.URL = base + fragment
 }
 
-func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState) {
+func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
+	pasted := t.Request.URL
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(s.url)), "curl") || importer.Detect(pasted) != importer.KindCurl {
+		return false
+	}
+	if _, err := importer.Curl(pasted); err != nil {
+		return false
+	}
+	t.Request.URL = s.url
+	a.openImportCurl(pasted)
+	return true
+}
+
+func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := c.Theme(), &a.S.Request
 	height := theme.Metrics.ControlHeight + Space1
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
@@ -463,10 +482,12 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState) {
 		}
 		field := ui.TextField(c, &t.Request.URL, labels.URL, "https://").Grow(1).MinWidth(Space6*4).Height(height).
 			Border(1, theme.Input).Background(theme.Muted).PadX(Space3)
-		if field.Changed() {
-			t.Dirty = true
-			requestParamsFromURL(&t.Request)
-			s.url = t.Request.URL
+		if field.Changed() && !pastedCurl {
+			if !a.tryImportPastedCurl(t, s) {
+				t.Dirty = true
+				requestParamsFromURL(&t.Request)
+				s.url = t.Request.URL
+			}
 		}
 		if field.Submitted() && !t.Sending && !s.graphQLError {
 			a.Send(t)
@@ -518,6 +539,9 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState) {
 							a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 						}
 					})
+				}
+				if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
+					c.After(a.importCurlFromClipboard)
 				}
 				menu.Separator()
 				if menu.Item(labels.Save).Icon(icons.Save).Clicked() {

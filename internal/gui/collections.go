@@ -333,6 +333,9 @@ func (a *App) collectionsPane(c ui.C) {
 				if menu.Item(a.S.Import.Title).Icon(icons.Download).Clicked() {
 					c.After(a.openImportDialog)
 				}
+				if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
+					c.After(a.importCurlFromClipboard)
+				}
 			})
 		})
 		if s.workspaceID == "" {

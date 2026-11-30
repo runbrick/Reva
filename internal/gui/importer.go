@@ -68,6 +68,8 @@ const (
 
 const maxImportFileSize = importer.MaxInputBytes
 
+var readClipboardText = app.ClipboardText
+
 func readImportFile(ctx context.Context, file *importFile) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -162,6 +164,61 @@ func (a *App) openImportDialog() {
 		s.collectionLabel = func(id string) string { return s.collectionNames[id] }
 	}
 	s.open = true
+}
+
+func (a *App) openImportCurl(text string) {
+	a.openImportDialog()
+	s := &a.importer
+	s.source = importCurl
+	s.paste = true
+	s.input = text
+	s.fileName = ""
+	a.reviewImport()
+}
+
+func (a *App) importCurlFromClipboard() {
+	text, err := readClipboardText()
+	if err != nil {
+		a.Toast(a.S.Import.ClipboardCurl, a.S.Import.ClipboardError, ui.ToastError)
+		return
+	}
+	if strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), "\ufeff")) == "" {
+		a.Toast(a.S.Import.ClipboardCurl, a.S.Import.ClipboardEmpty, ui.ToastError)
+		return
+	}
+	if len(text) > importer.MaxInputBytes {
+		a.Toast(a.S.Import.ClipboardCurl, a.S.Import.InputTooLarge, ui.ToastError)
+		return
+	}
+	if importer.Detect(text) != importer.KindCurl {
+		a.Toast(a.S.Import.ClipboardCurl, a.S.Import.ClipboardNotCurl, ui.ToastError)
+		return
+	}
+	a.openImportCurl(text)
+}
+
+func (a *App) readImportClipboard() {
+	s := &a.importer
+	if !s.open || s.loading || s.parsing || s.committing {
+		return
+	}
+	text, err := readClipboardText()
+	if err != nil {
+		s.err = a.S.Import.ClipboardError
+		return
+	}
+	if strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), "\ufeff")) == "" {
+		s.err = a.S.Import.ClipboardEmpty
+		return
+	}
+	if len(text) > importer.MaxInputBytes {
+		s.err = a.S.Import.InputTooLarge
+		return
+	}
+	s.invalidateReview()
+	s.paste = true
+	s.input = text
+	s.fileName = ""
 }
 
 func (a *App) importDialog(c ui.C) {
@@ -386,6 +443,9 @@ func (a *App) importSetup(c ui.C, busy bool) {
 			s.paste = true
 		}
 		ui.Spacer(c).Grow(1)
+		if ui.Button(c, text.ReadClipboard).Small().Outline().Icon(icons.Copy).Disabled(busy).Clicked() {
+			c.After(a.readImportClipboard)
+		}
 		if s.paste {
 			if ui.Button(c, text.LoadFile).Small().Outline().Icon(icons.Upload).Disabled(busy).Clicked() {
 				c.After(func() { a.chooseImportFile() })

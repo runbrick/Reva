@@ -28,9 +28,33 @@ func (a *App) studioRail(c ui.C) {
 			c.After(a.openSettings)
 		}
 		ui.Spacer(c)
+		if a.showRailUpdateButton() {
+			a.studioRailUpdateButton(c.Key("update"))
+		}
 		ui.Row(c).Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Children(func() { a.titlebarThemeButton(c) })
 	})
 	ui.Divider(c).Vertical()
+}
+
+func (a *App) studioRailUpdateButton(c ui.C) {
+	theme := c.Theme()
+	label := a.S.Settings.DownloadUpdate
+	tooltip := label
+	if version := a.settings.latest.release.Version; version != "" {
+		tooltip = a.S.Settings.UpdateAvailable + " v" + version
+	}
+	button := ui.Row(c).Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusControl).
+		Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.24)).
+		HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(tooltip).
+		Hover(ui.Look{}.Background(theme.Accent).Border(theme.Primary.WithAlpha(0.45))).
+		Pressed(ui.Look{}.Background(theme.Muted)).
+		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+	button.Children(func() {
+		ui.Icon(c, icons.Download).Size(Space6, Space6).Color(theme.Primary)
+	})
+	if button.Clicked() {
+		c.After(a.openUpdateDialog)
+	}
 }
 
 func (a *App) studioRailButton(c ui.C, label string, icon gfx.Icon, selected bool, action func()) {

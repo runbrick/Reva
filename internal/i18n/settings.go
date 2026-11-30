@@ -15,6 +15,7 @@ type Settings struct {
 	HistoryLimit, HistoryDescription                                    string
 	DataDirectory, OpenFolder, About, Close                             string
 	CheckUpdates, CheckingUpdates, UpdateAvailable, OpenRelease         string
+	AutoUpdate, AutoUpdateDescription, AutoUpdateYes, AutoUpdateNo      string
 	UpToDate, NoRelease, UpdateFailed                                   string
 	DownloadUpdate, InstallUpdate, UpdateConfirm, RestartWarning        string
 	InstallingUpdate, InstallFailed, UpdateRestored, UpdateManualOnly   string
@@ -49,6 +50,7 @@ var settingsZh = Settings{
 	HistoryLimit: "历史记录上限", HistoryDescription: "保留的最近请求数量。",
 	DataDirectory: "数据目录", OpenFolder: "打开文件夹", About: "关于", Close: "关闭",
 	CheckUpdates: "检查更新", CheckingUpdates: "正在检查更新…", UpdateAvailable: "发现新版本", OpenRelease: "打开下载页",
+	AutoUpdate: "自动更新", AutoUpdateDescription: "启动时发现新版本自动弹出更新提示；选择“否”时在左侧栏底部显示下载按钮。", AutoUpdateYes: "是", AutoUpdateNo: "否",
 	UpToDate: "已是最新版本", NoRelease: "尚无已发布版本", UpdateFailed: "检查更新失败",
 	DownloadUpdate: "下载更新", InstallUpdate: "安装并重启", UpdateConfirm: "安装 Reva 更新",
 	RestartWarning:   "下载并校验后，Reva 会关闭、安装更新并重新打开。继续前请保存未保存的修改。",
@@ -91,6 +93,7 @@ var settingsEn = Settings{
 	HistoryLimit: "History limit", HistoryDescription: "Number of recent requests to keep.",
 	DataDirectory: "Data directory", OpenFolder: "Open folder", About: "About", Close: "Close",
 	CheckUpdates: "Check for updates", CheckingUpdates: "Checking for updates…", UpdateAvailable: "New version available", OpenRelease: "Open download page",
+	AutoUpdate: "Auto update", AutoUpdateDescription: "Automatically prompt when a new version is found on startup; choose No to show a download button in the rail instead.", AutoUpdateYes: "Yes", AutoUpdateNo: "No",
 	UpToDate: "You're up to date", NoRelease: "No published release yet", UpdateFailed: "Update check failed",
 	DownloadUpdate: "Download update", InstallUpdate: "Install and restart", UpdateConfirm: "Install Reva update",
 	RestartWarning:   "Reva will download and verify the update, then close, install it, and reopen. Save any unsaved work before continuing.",

@@ -43,6 +43,9 @@ type settingsState struct {
 	guideOpen                  bool
 	guideOpenedThisSession     bool
 	guideError                 string
+	previewFormat              string
+	previewLight, previewDark  string
+	previewLabels              [2]string
 }
 
 type settingsUpdate struct {

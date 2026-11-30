@@ -1,0 +1,95 @@
+name: Bug Report / 问题反馈
+description: Report a bug, crash, UI glitch, or unexpected behavior in Reva / 反馈 Reva 中的缺陷、崩溃或界面异常
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索是否已有相同 Issue，并确保不要在截图或日志中暴露真实的 Token、密钥或私密请求数据。
+        Thanks for reporting! Please check existing issues first and redact any real tokens, secrets, or private payloads.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem description / 问题描述
+      description: Briefly describe what went wrong. / 简述遇到的问题。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Clear steps to reproduce the issue. / 尽量给出可稳定复现的步骤。
+      placeholder: |
+        1. Open Reva and go to ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behavior / 预期结果与实际结果
+      description: What did you expect to happen, and what happened instead? / 预期是什么，实际发生了什么？
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 涉及模块
+      options:
+        - HTTP / REST Request & Response
+        - GraphQL
+        - WebSocket / SSE
+        - gRPC
+        - Collections & Runner
+        - Environments & Variables
+        - Pre-request / Test Scripts
+        - Import / Export / Sync
+        - UI / Layout / Theme / IME (Viva)
+        - Toolbox / Settings / Auto-update
+        - CLI (reva-run)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Reva version / Reva 版本
+      description: Version shown in Settings > About, or commit SHA if built from source. / 设置 -> 关于中的版本号，或源码构建的 commit。
+      placeholder: e.g. v0.4.0 or commit abc1234
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system / 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux (Wayland)
+        - Linux (X11)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Display, theme & language (optional) / 显示缩放、主题与语言（选填）
+      description: Helpful for UI, HiDPI, font, or IME bugs. / 排查界面、高分屏缩放、字体或输入法问题时很有帮助。
+      placeholder: e.g. 150% DPI, Dark theme, zh
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots, logs, or minimal repro (optional) / 截图、日志或最小复现数据（选填）
+      description: Paste redacted logs, exported collection/cURL snippet, or attach screenshots. / 可粘贴脱敏后的日志、cURL / 集合片段或拖入截图。

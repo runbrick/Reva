@@ -28,6 +28,7 @@ type collectionsState struct {
 	collectionIDs                   []string
 	collectionNames                 map[string]string
 	actionsFormat                   string
+	countFormat                     string
 	filter, appliedFilter           string
 	workspaceID                     string
 	addOpen, rowMenuOpen            bool
@@ -58,6 +59,7 @@ type collectionNode struct {
 	collectionID, id, parentID, name string
 	actions                          string
 	settings                         string
+	countLabel                       string
 	method                           model.Method
 	depth, key                       int
 	requests                         int
@@ -131,6 +133,9 @@ func (s *collectionsState) appendNode(n collectionNode) {
 	}
 	n.key = s.keys[k]
 	n.actions = fmt.Sprintf(s.actionsFormat, n.name)
+	if n.branch {
+		n.countLabel = fmt.Sprintf(s.countFormat, n.requests)
+	}
 	s.all = append(s.all, n)
 }
 
@@ -195,11 +200,12 @@ func (a *App) refreshCollections() {
 		}
 	}
 	cols := a.Svc.Collections.List()
-	if s.ready && s.actionsFormat == a.S.Collections.Actions && s.matches(cols) {
+	if s.ready && s.actionsFormat == a.S.Collections.Actions && s.countFormat == a.S.Collections.SidebarCount && s.matches(cols) {
 		return
 	}
 	s.ready = true
 	s.actionsFormat = a.S.Collections.Actions
+	s.countFormat = a.S.Collections.SidebarCount
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
 	s.collectionNames = make(map[string]string, len(cols))
 	for _, col := range cols {
@@ -373,7 +379,7 @@ func (a *App) collectionsPane(c ui.C) {
 					label.Bold()
 				}
 				if n.branch {
-					ui.Text(rc, fmt.Sprintf(text.SidebarCount, n.requests)).Muted().FontSize(theme.Metrics.FontSizeS).
+					ui.Text(rc, n.countLabel).Muted().FontSize(theme.Metrics.FontSizeS).
 						Background(theme.Muted).Radius(theme.Metrics.RadiusControl).PadX(Space1).Shrink(0)
 				}
 				if !n.branch {
@@ -739,7 +745,7 @@ func (a *App) collectionsDialogs(c ui.C) {
 	}
 	a.refreshCollections()
 	ui.Modal(c, &s.saveOpen, a.S.Collections.SaveRequest, func() {
-		ui.Column(c).FillWidth().Gap(12).Children(func() {
+		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
 			ui.TextField(c, &s.saveName, a.S.Collections.Name, "").FillWidth()
 			ui.Checkbox(c, &s.inlineCollection, a.S.Collections.InlineCollection)
 			if s.inlineCollection {

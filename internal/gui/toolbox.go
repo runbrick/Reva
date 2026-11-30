@@ -109,7 +109,8 @@ func (a *App) toolboxNavigation(c ui.C) {
 						}
 						header := ui.Row(group).FillWidth().Height(theme.Metrics.ControlHeight).Items(ui.Center).PadX(Space2).
 							Radius(theme.Metrics.RadiusControl).HitWith(ui.ID(group), groupNames[index], gfx.HitOptions{Role: gfx.RoleButton, Expandable: true, Expanded: open}).
-							Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
+							Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+							Focus(ui.Look{}.Ring(3, theme.Ring)).Transition().Children(func() {
 							ui.Text(group, groupNames[index]).Bold().Grow(1)
 							ui.Icon(group, chevron).Size(Space4, Space4).Color(theme.MutedForeground)
 						})
@@ -139,7 +140,8 @@ func (a *App) toolboxTile(c ui.C, tool toolbox.Tool) {
 	iconColor := theme.MutedForeground
 	tile := ui.Column(c).Size(Space4*5+Space2, Space6*3).Shrink(0).Gap(Space2).Center().
 		Radius(theme.Metrics.RadiusControl).HitWith(ui.ID(c), name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(name).
-		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+		Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+		Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
 	textColor := theme.Foreground
 	if selected {
 		tile.Background(a.palette.RailActive)

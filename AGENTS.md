@@ -3,11 +3,11 @@
 ## Project context (read first)
 
 Repo: Reva, a local Postman-like API client in Go 1.26 using the Viva GUI framework
-(github.com/vivaui/viva v0.6.0, pure Go, self-drawn UI, no WebView). Module path
+(github.com/vivaui/viva v0.6.7, pure Go, self-drawn UI, no WebView). Module path
 `github.com/runbrick/reva`. Read `README.md`, `TASK.md`, and
-`.claude/skills/building-with-viva/SKILL.md` (the Viva rules; follow them strictly) before coding.
+`.agents/skills/building-with-viva/SKILL.md` (the Viva rules; follow them strictly) before coding.
 Viva source with examples is in the Go module cache:
-`$(go env GOMODCACHE)/github.com/vivaui/viva@v0.6.0` (see `examples/guides/*`, `examples/recipes/*`,
+`$(go env GOMODCACHE)/github.com/vivaui/viva@v0.6.7` (see `examples/guides/*`, `examples/recipes/*`,
 and `ui/*.go` doc comments). Read the real API there instead of guessing.
 
 Foundation already on main (do not redesign it):

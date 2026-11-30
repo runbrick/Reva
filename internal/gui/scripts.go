@@ -90,8 +90,8 @@ func (a *App) scriptFailurePane(c ui.C, t *Tab) {
 // scripts; the request editor shows it as one of its sections.
 func (a *App) scriptsSection(c ui.C, t *Tab) {
 	s := a.scriptTab(t)
-	ui.Column(c).Fill().Gap(8).Children(func() {
-		ui.Row(c).FillWidth().Gap(8).Children(func() {
+	ui.Column(c).Fill().Gap(Space2).Children(func() {
+		ui.Row(c).FillWidth().Gap(Space2).Children(func() {
 			ui.Choice(c, &s.testsEditor, scriptEditorChoices, func(tests bool) string {
 				if tests {
 					return a.S.Scripts.Tests
@@ -153,15 +153,15 @@ func (a *App) testsSection(c ui.C, t *Tab) {
 		s.summary = fmt.Sprintf(s.summaryFormat, passed, len(t.Tests))
 	}
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(8).Children(func() {
+		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 			ui.Text(c, s.summary).Bold()
 			if len(t.Tests) == 0 {
 				ui.Wrap(c, a.S.Scripts.Empty).Muted()
 			}
 			for i, result := range t.Tests {
 				row := c.KeyInt(i)
-				ui.Column(row).FillWidth().Gap(4).Children(func() {
-					ui.Row(row).FillWidth().Gap(8).Children(func() {
+				ui.Column(row).FillWidth().Gap(Space1).Children(func() {
+					ui.Row(row).FillWidth().Gap(Space2).Children(func() {
 						marker, color := a.S.Scripts.FailMarker, c.Theme().Danger
 						if result.Passed {
 							marker, color = a.S.Scripts.PassMarker, c.Theme().Success

@@ -106,7 +106,8 @@ func (a *App) tabBar(c ui.C) {
 						}
 						row := ui.Row(tc).Width(requestTabWidth).FillHeight().PadX(Space2).Gap(Space2).Items(ui.Center)
 						row.Background(background).
-							Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+							Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+							Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
 						if i == a.active {
 							row.Radius(theme.Metrics.RadiusControl).Clip()
 						}
@@ -141,7 +142,8 @@ func (a *App) tabBar(c ui.C) {
 							}
 							ui.Stack(tc).Size(Space6, Space6).Children(func() {
 								close := ui.ButtonBase(tc, a.S.Tabs.Close).Tooltip(a.S.Tabs.Close).Size(Space6, Space6).
-									Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+									Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover)).
+									Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
 								close.Children(func() {
 									ui.Stack(tc).Fill().Center().Children(func() {
 										if t.Dirty {

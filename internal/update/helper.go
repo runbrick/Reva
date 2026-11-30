@@ -166,6 +166,10 @@ func replace(target, previous string, apply, start func() error) error {
 }
 
 func FinishRestart(args []string) bool {
+	return finishRestart(args, refreshShellIcons)
+}
+
+func finishRestart(args []string, refreshIcons func()) bool {
 	if len(args) != 3 || !validStage(args[1]) || (args[2] != "ok" && args[2] != "failed") {
 		return false
 	}
@@ -206,8 +210,11 @@ func FinishRestart(args []string) bool {
 			_ = os.RemoveAll(filepath.Join(stage, name))
 		}
 		_ = os.Remove(stage)
-	} else if err := os.RemoveAll(stage); err != nil {
-		fmt.Fprintln(os.Stderr, "reva update cleanup:", err)
+	} else {
+		refreshIcons()
+		if err := os.RemoveAll(stage); err != nil {
+			fmt.Fprintln(os.Stderr, "reva update cleanup:", err)
+		}
 	}
 	return failed
 }

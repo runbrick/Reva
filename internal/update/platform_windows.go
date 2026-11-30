@@ -91,6 +91,27 @@ func installSetup(path, dir string) error {
 	return cmd.Run()
 }
 
+func refreshShellIcons() {
+	const (
+		loadLibrarySearchSystem32 = 0x00000800
+		shcneAssocChanged         = 0x08000000
+		shcnfIDList               = 0x0000
+		shcnfFlushNoWait          = 0x2000
+	)
+	loadLibrary := syscall.NewLazyDLL("kernel32.dll").NewProc("LoadLibraryExW")
+	name, _ := syscall.UTF16PtrFromString("shell32.dll")
+	module, _, _ := loadLibrary.Call(uintptr(unsafe.Pointer(name)), 0, loadLibrarySearchSystem32)
+	if module == 0 {
+		return
+	}
+	handle := syscall.Handle(module)
+	defer syscall.FreeLibrary(handle)
+	notify, err := syscall.GetProcAddress(handle, "SHChangeNotify")
+	if err == nil {
+		syscall.SyscallN(notify, shcneAssocChanged, shcnfIDList|shcnfFlushNoWait, 0, 0)
+	}
+}
+
 func launch(target, _ string, args ...string) error {
 	cmd := exec.Command(target, args...)
 	cmd.Dir = filepath.Dir(target)

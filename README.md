@@ -476,8 +476,10 @@ In **Settings > About**, click **Check for updates**, then **Download update**
 and confirm **Install and restart**. Reva checks the official GitHub release
 asset's byte length and SHA-256 digest before handing it to a helper. The helper
 waits for Reva to exit, runs the per-user installer or replaces the portable
-Windows executable or writable macOS app bundle, and reopens Reva. A failed
-replacement or launch attempts to restore the previous program. Saved data is
+Windows executable or writable macOS app bundle, and reopens Reva. After a
+successful Windows update, Reva asks Explorer to refresh cached shortcut icons
+without changing the shortcuts. If replacement or launch fails, Reva attempts
+to restore the previous program. Saved data is
 separate; save unsaved edits before confirming. The download page remains
 available for manual updates, including missing packages or digests, read-only
 locations, and macOS apps running directly from a disk image.

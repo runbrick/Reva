@@ -15,6 +15,7 @@ var errUnsupported = errors.New("in-app installation is unavailable on this plat
 func installation(string) (string, string)   { return "", "" }
 func detach(*exec.Cmd)                       {}
 func installSetup(string, string) error      { return errUnsupported }
+func refreshShellIcons()                     {}
 func launch(string, string, ...string) error { return errUnsupported }
 
 func processWaiter(int, time.Duration) (func() error, func(), error) {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/runbrick/reva/internal/auth"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/vars"
 )
@@ -138,13 +139,24 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 		limit = DefaultMaxBodyBytes
 	}
 	// Copy only the client value to attach this send's tracing wrapper. The
-	// cached underlying transport and its connection pool are always reused.
+	// cached underlying transport and its connection pool are always reused
+	// unless proxy or mTLS overrides require a per-send transport clone.
 	client := *s.client(req.Options)
+	certs, _ := ctx.Value(clientCertsKey{}).([]mtls.CertEntry)
+	transport, err := transportForSend(client.Transport, req.Options, httpReq.URL, certs)
+	if err != nil {
+		return model.Response{}, err
+	}
+	client.Transport = transport
 	_, explicitCookie := httpReq.Header["Cookie"]
 	_, explicitHost := httpReq.Header["Host"]
 	session, cookieSessionEnabled := ctx.Value(cookieSessionKey{}).(*CookieSession)
 	if cookieSessionEnabled && !explicitCookie && !explicitHost {
 		client.Jar = session.jarFor(httpReq.URL)
+	} else if !cookieSessionEnabled && !explicitCookie && !explicitHost {
+		if persistentJar, ok := ctx.Value(persistentCookieJarKey{}).(http.CookieJar); ok && persistentJar != nil {
+			client.Jar = persistentJar
+		}
 	}
 	trace := &sendTrace{base: client.Transport}
 	protectRedirects(&client, req.Auth, cookieSessionEnabled, req.Options.FollowRedirects == model.ToggleOff, &trace.redirects)

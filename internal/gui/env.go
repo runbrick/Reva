@@ -43,7 +43,8 @@ func (a *App) Vars() []model.KV {
 // Pre-request script variables are appended by prepareSend at send start.
 func (a *App) VarsFor(t *Tab) []model.KV {
 	col, _ := a.Svc.Collections.Get(t.CollectionID)
-	out := slices.Clone(col.Variables)
+	out := a.globalVariables()
+	out = append(out, col.Variables...)
 	if env, ok := a.activeEnvironment(col); ok {
 		for _, kv := range env.Variables {
 			if !kv.Disabled {
@@ -262,7 +263,7 @@ func (a *App) syncEnvironments() {
 			s.drafts = append(s.drafts, newEnvDraft(env))
 		}
 	}
-	if s.current() == nil {
+	if s.selected != globalsSidebarID && s.current() == nil {
 		s.selected = a.Svc.Settings.Get().ActiveEnvID
 		if s.current() == nil && len(envs) > 0 {
 			s.selected = envs[0].ID
@@ -302,6 +303,7 @@ func (a *App) envSidebar(c ui.C) {
 			}
 		})
 		ui.TextField(c, &s.filter, a.S.Env.Filter, a.S.Env.Filter).Icon(icons.Search).FillWidth().Background(theme.Muted)
+		a.envGlobalsSidebarRow(c)
 		activeID := a.Svc.Settings.Get().ActiveEnvID
 		query := strings.ToLower(strings.TrimSpace(s.filter))
 		ui.Scroll(c).FillWidth().Grow(1).Gap(Space1).Children(func() {
@@ -439,6 +441,10 @@ func (a *App) envReady() bool { return true }
 
 func (a *App) envMain(c ui.C) {
 	a.syncEnvironments()
+	if a.env.selected == globalsSidebarID {
+		a.envGlobalsMain(c)
+		return
+	}
 	s, theme := &a.env, c.Theme()
 	ui.Row(c).Fill().Pad(Space4).Gap(Space4).Children(func() {
 		d := s.current()

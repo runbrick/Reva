@@ -179,6 +179,17 @@ func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, 
 // historyPane remains an alias for callers of the original pane.
 func (a *App) historyPane(c ui.C) { a.historyPage(c) }
 
+func (a *App) historyViewTabLabel(tab historyViewTab) string {
+	switch tab {
+	case historyTabNetLog:
+		return a.S.P1.HistoryTabNetLog
+	case historyTabStats:
+		return a.S.P1.HistoryTabStats
+	default:
+		return a.S.P1.HistoryTabHistory
+	}
+}
+
 func (a *App) historyPage(c ui.C) {
 	s, text, theme := &a.history, a.S.History, c.Theme()
 	entries := a.Svc.History.List()
@@ -186,11 +197,22 @@ func (a *App) historyPage(c ui.C) {
 		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space4).Children(func() {
 			ui.Icon(c, icons.History).Size(Space6, Space6).Color(theme.Primary)
 			ui.Text(c, text.Title).Bold().FontSize(theme.Metrics.FontSizeL)
+			ui.Choice(c, &a.p1.historyTab, historyViewTabs, a.historyViewTabLabel)
 			ui.Spacer(c)
-			if ui.Button(c, text.Clear).Icon(icons.Trash2).Destructive().Disabled(len(entries) == 0).Clicked() {
-				s.confirmClear = true
+			if a.p1.historyTab == historyTabList {
+				if ui.Button(c, text.Clear).Icon(icons.Trash2).Destructive().Disabled(len(entries) == 0).Clicked() {
+					s.confirmClear = true
+				}
 			}
 		})
+		if a.p1.historyTab == historyTabNetLog {
+			a.netlogView(c)
+			return
+		}
+		if a.p1.historyTab == historyTabStats {
+			a.statsView(c)
+			return
+		}
 		field := ui.TextField(c, &s.search, text.Search, text.SearchPlaceholder).Icon(icons.Search).Action(icons.X, text.ClearSearch).FillWidth()
 		if field.ActionClicked() {
 			s.search = ""

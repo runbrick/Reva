@@ -87,7 +87,11 @@ func (a *App) toolboxPage(c ui.C) {
 	ui.Row(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
 		a.toolboxNavigation(c)
 		ui.Divider(c).Vertical()
-		a.toolboxEditor(c.KeyInt(int(a.toolbox.selected)))
+		if a.toolboxExtra.selected != extraToolNone {
+			a.toolboxExtraEditor(c.KeyInt(1000 + int(a.toolboxExtra.selected)))
+		} else {
+			a.toolboxEditor(c.KeyInt(int(a.toolbox.selected)))
+		}
 	})
 }
 
@@ -129,6 +133,7 @@ func (a *App) toolboxNavigation(c ui.C) {
 						}
 					})
 				}
+				a.toolboxExtraNavGroups(c)
 			})
 		})
 	})
@@ -136,7 +141,7 @@ func (a *App) toolboxNavigation(c ui.C) {
 
 func (a *App) toolboxTile(c ui.C, tool toolbox.Tool) {
 	state, theme, name := &a.toolbox, c.Theme(), a.toolboxName(tool)
-	selected := state.selected == tool
+	selected := a.toolboxExtra.selected == extraToolNone && state.selected == tool
 	iconColor := theme.MutedForeground
 	tile := ui.Column(c).Size(Space4*5+Space2, Space6*3).Shrink(0).Gap(Space2).Center().
 		Radius(theme.Metrics.RadiusControl).HitWith(ui.ID(c), name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(name).
@@ -153,7 +158,10 @@ func (a *App) toolboxTile(c ui.C, tool toolbox.Tool) {
 		ui.Text(c, name).FontSize(theme.Metrics.FontSizeS).Color(textColor)
 	})
 	if tile.Clicked() {
-		c.After(func() { state.selected = tool })
+		c.After(func() {
+			a.toolboxExtra.selected = extraToolNone
+			state.selected = tool
+		})
 	}
 }
 

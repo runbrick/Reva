@@ -1,4 +1,5 @@
-// Package vars substitutes {{name}} placeholders.
+// Package vars substitutes {{name}} placeholders, supporting nested variable
+// references (with cycle detection and depth cap) and built-in dynamic variables.
 package vars
 
 import (
@@ -7,8 +8,11 @@ import (
 	"github.com/runbrick/reva/internal/model"
 )
 
+// MaxExpandDepth caps recursive variable expansion to prevent runaway nesting.
+const MaxExpandDepth = 10
+
 // Lookup returns the value of the last enabled variable named name, so that
-// later scopes (e.g. environment after collection) override earlier ones.
+// later scopes (e.g. environment after collection after global) override earlier ones.
 func Lookup(vars []model.KV, name string) (string, bool) {
 	for i := len(vars) - 1; i >= 0; i-- {
 		if !vars[i].Disabled && vars[i].Key == name {
@@ -19,9 +23,19 @@ func Lookup(vars []model.KV, name string) (string, bool) {
 }
 
 // Expand replaces every {{name}} in s (whitespace inside the braces is
-// ignored) with its value. Unknown names are left as written.
+// ignored) with its value, recursively expanding nested references up to
+// MaxExpandDepth while detecting cycles. Built-in dynamic variables ($timestamp,
+// $randomInt, $uuid, etc.) are evaluated when not shadowed by an explicit variable.
+// Unknown names and cyclic references are left as written.
 func Expand(s string, vars []model.KV) string {
 	if !strings.Contains(s, "{{") {
+		return s
+	}
+	return expandRecursive(s, vars, 0, nil)
+}
+
+func expandRecursive(s string, vars []model.KV, depth int, visiting map[string]bool) string {
+	if depth >= MaxExpandDepth || !strings.Contains(s, "{{") {
 		return s
 	}
 	var b strings.Builder
@@ -37,7 +51,22 @@ func Expand(s string, vars []model.KV) string {
 		end += start + 2
 		name := strings.TrimSpace(s[start+2 : end])
 		b.WriteString(s[:start])
-		if v, ok := Lookup(vars, name); ok && name != "" {
+		if name == "" {
+			b.WriteString(s[start : end+2])
+		} else if visiting[name] {
+			// Cycle detected: keep placeholder literal.
+			b.WriteString(s[start : end+2])
+		} else if v, ok := Lookup(vars, name); ok {
+			if strings.Contains(v, "{{") {
+				if visiting == nil {
+					visiting = make(map[string]bool, 4)
+				}
+				visiting[name] = true
+				v = expandRecursive(v, vars, depth+1, visiting)
+				delete(visiting, name)
+			}
+			b.WriteString(v)
+		} else if v, ok := LookupDynamic(name); ok {
 			b.WriteString(v)
 		} else {
 			b.WriteString(s[start : end+2])
@@ -48,21 +77,42 @@ func Expand(s string, vars []model.KV) string {
 	return b.String()
 }
 
-// Unresolved returns the distinct names in s that vars does not define.
+// Unresolved returns the distinct names in s (and in referenced variable values,
+// up to MaxExpandDepth) that vars does not define and that are not built-in
+// dynamic variables.
 func Unresolved(s string, vars []model.KV) []string {
 	var out []string
+	collectUnresolved(s, vars, 0, nil, &out)
+	return out
+}
+
+func collectUnresolved(s string, vars []model.KV, depth int, visiting map[string]bool, out *[]string) {
+	if depth >= MaxExpandDepth || !strings.Contains(s, "{{") {
+		return
+	}
 	for {
 		start := strings.Index(s, "{{")
 		if start < 0 {
-			return out
+			return
 		}
 		end := strings.Index(s[start+2:], "}}")
 		if end < 0 {
-			return out
+			return
 		}
 		name := strings.TrimSpace(s[start+2 : start+2+end])
-		if _, ok := Lookup(vars, name); !ok && name != "" && !contains(out, name) {
-			out = append(out, name)
+		if name != "" && !visiting[name] {
+			if v, ok := Lookup(vars, name); ok {
+				if strings.Contains(v, "{{") {
+					if visiting == nil {
+						visiting = make(map[string]bool, 4)
+					}
+					visiting[name] = true
+					collectUnresolved(v, vars, depth+1, visiting, out)
+					delete(visiting, name)
+				}
+			} else if !IsDynamic(name) && !contains(*out, name) {
+				*out = append(*out, name)
+			}
 		}
 		s = s[start+2+end+2:]
 	}

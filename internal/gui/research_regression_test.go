@@ -194,7 +194,7 @@ func TestResearchGUIAndRunnerAgreeOnStoredSendSemantics(t *testing.T) {
 				if tc.name == "expanded-key-delimiters" {
 					wantQuery = url.Values{"x&y": {"a"}}
 				}
-				if !reflect.DeepEqual(fromRunner, fromGUI) || fromGUI.Method != "POST" || fromGUI.Path != wantPath || fromGUI.Authorization != tc.want || fromGUI.Body != "{{inner}}" || fromGUI.Value != "env-value" || fromGUI.Fallback != "collection-fallback" || !reflect.DeepEqual(fromGUI.Query, wantQuery) {
+				if !reflect.DeepEqual(fromRunner, fromGUI) || fromGUI.Method != "POST" || fromGUI.Path != wantPath || fromGUI.Authorization != tc.want || fromGUI.Body != "must-not-expand-twice" || fromGUI.Value != "env-value" || fromGUI.Fallback != "collection-fallback" || !reflect.DeepEqual(fromGUI.Query, wantQuery) {
 					t.Fatalf("wire semantics differ: runner=%+v GUI=%+v", fromRunner, fromGUI)
 				}
 				if tc.auth.Type == model.AuthAPIKey && !reflect.DeepEqual(fromGUI.Query["api-key"], []string{"env-token"}) {

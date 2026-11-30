@@ -23,6 +23,7 @@ jobs:
           - { os: windows-latest, platform: windows-amd64, arch: amd64 }
           - { os: macos-15, platform: darwin-amd64, arch: amd64 }
           - { os: macos-15, platform: darwin-arm64, arch: arm64 }
+          - { os: ubuntu-latest, platform: linux-amd64, arch: amd64 }
     steps:
       - name: Preserve LF line endings
         shell: pwsh
@@ -63,6 +64,14 @@ jobs:
         env:
           RELEASE_ARCH: ${{ matrix.arch }}
         run: sh ./scripts/build.sh "$RELEASE_ARCH"
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        env:
+          RELEASE_ARCH: ${{ matrix.arch }}
+        run: sh ./scripts/build-linux.sh "$RELEASE_ARCH"
       - uses: actions/upload-artifact@v4
         with:
           name: reva-${{ matrix.platform }}
@@ -70,6 +79,9 @@ jobs:
             dist/${{ matrix.platform }}/reva-*.zip
             dist/${{ matrix.platform }}/reva-*-setup.exe
             dist/${{ matrix.platform }}/reva-*.dmg
+            dist/${{ matrix.platform }}/reva-*.deb
+            dist/${{ matrix.platform }}/reva-*.rpm
+            dist/${{ matrix.platform }}/reva-*.tar.gz
           if-no-files-found: error
 
   publish:
@@ -96,6 +108,9 @@ jobs:
             "reva-${version}-darwin-amd64.zip"
             "reva-${version}-darwin-arm64.dmg"
             "reva-${version}-darwin-arm64.zip"
+            "reva-${version}-linux-amd64.deb"
+            "reva-${version}-linux-amd64.rpm"
+            "reva-${version}-linux-amd64.tar.gz"
           )
           for package in "${packages[@]}"; do test -s "$package"; done
           sha256sum "${packages[@]}" > SHA256SUMS

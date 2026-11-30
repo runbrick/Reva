@@ -19,6 +19,7 @@ package gui
 
 import (
 	"context"
+	"net/http"
 	"runtime"
 	"time"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/request"
 	"github.com/runbrick/reva/internal/storage"
@@ -76,6 +78,8 @@ type sendJob struct {
 	vars          []model.KV
 	plan          *execution.Plan
 	cookieSession *request.CookieSession
+	persistentJar http.CookieJar
+	certs         []mtls.CertEntry
 }
 
 type sendKey struct {
@@ -104,14 +108,20 @@ var Sections = []Section{SectionAPIs, SectionEnvironments, SectionSettings}
 type MainPage int
 
 const (
-	PageWorkbench MainPage = iota // sidebar + request tabs + editor + response
-	PageHistory                   // full-width history
-	PageSettings                  // full-width settings
-	PageToolbox                   // local developer tools
+	PageWorkbench  MainPage = iota // sidebar + request tabs + editor + response
+	PageHistory                    // full-width history
+	PageSettings                   // full-width settings
+	PageToolbox                    // local developer tools
+	PageMockServer                 // built-in self-hosted mock server
+	PageFunctional                 // cross-collection functional tests
+	PageWorkspace                  // multi-workspace and native git
+	PageLoadTest                   // JMeter-style load test workbench
+	PageCapture                    // local HTTP proxy capture
+	PagePlugins                    // plugin extension manager
 )
 
 // Pages lists the titlebar navigation items in display order.
-var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox}
+var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageFunctional, PageWorkspace, PageLoadTest, PageCapture, PagePlugins}
 
 // App is the whole application's UI state.
 type App struct {
@@ -142,20 +152,28 @@ type App struct {
 	toaster   ui.Toaster
 
 	// Feature state, one struct per feature file.
-	request     requestState
-	response    responseState
-	history     historyState
-	collections collectionsState
-	env         envState
-	importer    importerState
-	settings    settingsState
-	tabBarState tabsState
-	scripts     scriptsState
-	titlebar    titlebarState
-	search      searchState
-	websocket   websocketState
-	grpc        grpcState
-	toolbox     toolboxState
+	request      requestState
+	response     responseState
+	history      historyState
+	collections  collectionsState
+	env          envState
+	importer     importerState
+	settings     settingsState
+	tabBarState  tabsState
+	scripts      scriptsState
+	titlebar     titlebarState
+	search       searchState
+	websocket    websocketState
+	grpc         grpcState
+	toolbox      toolboxState
+	p1           p1State
+	mockserver   mockserverState
+	workspace    workspaceState
+	functional   functionalState
+	toolboxExtra toolboxExtraState
+	loadtest     loadtestState
+	capture      captureState
+	plugins      pluginsState
 
 	collectionWorkspace collectionWorkspaceState
 }
@@ -255,8 +273,16 @@ func (a *App) Send(t *Tab) {
 		return
 	}
 	col, _ := a.Svc.Collections.Get(t.CollectionID)
+	settings := a.Svc.Settings.Get()
+	p1 := a.ensureP1()
 	plan, err := execution.New(execution.Input{
-		Request: t.Request, Collection: col, Variables: a.VarsFor(t), Settings: a.Svc.Settings.Get(),
+		Request:    t.Request,
+		Collection: col,
+		Variables:  a.VarsFor(t),
+		Globals:    p1.globals.Enabled(),
+		CookieJar:  p1.cookies,
+		ModuleDir:  a.p1ModuleDir(),
+		Settings:   settings,
 	})
 	if err != nil {
 		a.authFailure(t, true)
@@ -275,7 +301,18 @@ func (a *App) Send(t *Tab) {
 		}
 		t.sse = nil
 	}
-	t.job = &sendJob{req: plan.Request(), vars: plan.Variables(), plan: plan, cookieSession: a.manualCookieSessionFor(t)}
+	var persistentJar http.CookieJar
+	if settings.PersistentCookies {
+		persistentJar = p1.cookies
+	}
+	t.job = &sendJob{
+		req:           plan.Request(),
+		vars:          plan.Variables(),
+		plan:          plan,
+		cookieSession: a.manualCookieSessionFor(t),
+		persistentJar: persistentJar,
+		certs:         p1.certs.List(),
+	}
 	t.Sending, t.Err, t.Response, t.Tests = true, "", nil, nil
 	t.failedRedirects = nil
 	a.resetScripts(t)
@@ -307,6 +344,8 @@ func (a *App) Toast(title, description string, kind ui.ToastKind) {
 
 func (a *App) run(ctx context.Context, key sendKey) (sendResult, error) {
 	ctx = request.WithCookieSession(ctx, key.job.cookieSession)
+	ctx = request.WithPersistentCookieJar(ctx, key.job.persistentJar)
+	ctx = request.WithClientCerts(ctx, key.job.certs)
 	if key.stream != nil {
 		if sender, ok := a.Svc.Requests.(sseSender); ok {
 			adapter := &ssePlanSender{sender: sender, stream: key.stream}
@@ -368,6 +407,7 @@ func (a *App) declareSends(c ui.C) {
 		if !r.TransportStarted {
 			continue
 		}
+		a.recordNetworkEvent(res.job, r)
 		if err := a.Svc.History.Add(entry); err != nil {
 			a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 		}
@@ -391,6 +431,12 @@ func (a *App) Page(c ui.C) {
 	a.declareGRPC(c.Key("grpc"))
 	a.declareCollectionRunner(c)
 	a.declareToolbox(c)
+	a.declareMockServer(c)
+	a.declareWorkspace(c)
+	a.declareFunctional(c)
+	a.declareToolboxExtra(c)
+	a.declareLoadTest(c)
+	a.declarePlugins(c)
 	if a.collections.runner.open {
 		a.collectionRunnerPage(c)
 		return
@@ -410,6 +456,18 @@ func (a *App) Page(c ui.C) {
 				ui.Column(c).Grow(1).FillHeight().Children(func() { a.settingsPage(c) })
 			case PageToolbox:
 				a.toolboxPage(c)
+			case PageMockServer:
+				a.mockServerPage(c)
+			case PageFunctional:
+				a.functionalPage(c)
+			case PageWorkspace:
+				a.workspacePage(c)
+			case PageLoadTest:
+				a.loadtestPage(c)
+			case PageCapture:
+				a.capturePage(c)
+			case PagePlugins:
+				a.pluginsPage(c)
 			default:
 				ui.Column(c).Width(a.sideSplit.Pos).FillHeight().Background(a.palette.Sidebar).Children(func() {
 					if !previewing {
@@ -528,4 +586,5 @@ func (a *App) dialogs(c ui.C) {
 	a.envDialog(c)
 	a.importDialog(c)
 	a.settingsDialog(c)
+	a.p1Dialogs(c)
 }

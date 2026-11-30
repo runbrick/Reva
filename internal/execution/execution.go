@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/auth"
+	"github.com/runbrick/reva/internal/cookies"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/script"
 	"github.com/runbrick/reva/internal/service"
@@ -13,22 +14,34 @@ import (
 )
 
 // Input is a single send's scope. Variables are already ordered by precedence
-// (collection followed by environment, for example). Collection is needed only
+// (global followed by collection followed by environment, for example). Collection is needed only
 // for inherited auth; Request.ID must identify an actual item in that tree.
 type Input struct {
-	Request    model.Request
-	Collection model.Collection
-	Variables  []model.KV
-	Settings   model.Settings
+	Request        model.Request
+	Collection     model.Collection
+	Variables      []model.KV
+	Globals        []model.KV
+	IterationData  []model.KV
+	Iteration      int
+	IterationCount int
+	CookieJar      *cookies.Store
+	ModuleDir      string
+	Settings       model.Settings
 }
 
 // Plan owns an immutable snapshot with resolved, unexpanded authentication and
 // transport options. New must be called before the caller changes its input.
 // A plan may be run more than once, including concurrently.
 type Plan struct {
-	request model.Request
-	values  []model.KV
-	history model.Request
+	request        model.Request
+	values         []model.KV
+	globals        []model.KV
+	iterationData  []model.KV
+	iteration      int
+	iterationCount int
+	cookieJar      *cookies.Store
+	moduleDir      string
+	history        model.Request
 }
 
 // New clones the input, resolves inherited authentication by Request.ID, and
@@ -44,7 +57,17 @@ func New(in Input) (*Plan, error) {
 	history.Auth = cfg
 	req.Auth = cfg
 	req.Options = req.Options.Resolve(in.Settings)
-	return &Plan{request: req, values: append([]model.KV(nil), in.Variables...), history: history}, nil
+	return &Plan{
+		request:        req,
+		values:         append([]model.KV(nil), in.Variables...),
+		globals:        append([]model.KV(nil), in.Globals...),
+		iterationData:  append([]model.KV(nil), in.IterationData...),
+		iteration:      in.Iteration,
+		iterationCount: in.IterationCount,
+		cookieJar:      in.CookieJar,
+		moduleDir:      in.ModuleDir,
+		history:        history,
+	}, nil
 }
 
 // Request returns a copy before scripting and expansion, with resolved options.
@@ -89,8 +112,10 @@ type Result struct {
 	TransportStarted bool
 	Prepared         model.Request
 	Variables        []model.KV
-	Captures         []model.KV          `json:"-"`
-	FailedRedirects  []model.RedirectHop `json:"-"`
+	Captures         []model.KV           `json:"-"`
+	EnvMutations     []script.VarMutation `json:"-"`
+	GlobalMutations  []script.VarMutation `json:"-"`
+	FailedRedirects  []model.RedirectHop  `json:"-"`
 	HistoryRequest   model.Request
 }
 
@@ -120,7 +145,19 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		return r
 	}
 	if strings.TrimSpace(r.Prepared.PreScript) != "" {
-		r.Variables, r.Pre.Logs, r.Pre.Err = script.RunPre(r.Prepared.PreScript, &r.Prepared, r.Variables, 0)
+		preOut := script.RunPreWithOptions(r.Prepared.PreScript, &r.Prepared, r.Variables, 0, script.RunOptions{
+			Context:        ctx,
+			EventName:      "prerequest",
+			Globals:        p.globals,
+			IterationData:  p.iterationData,
+			Iteration:      p.iteration,
+			IterationCount: p.iterationCount,
+			CookieJar:      p.cookieJar,
+			ModuleDir:      p.moduleDir,
+		})
+		r.Variables, r.Pre.Logs, r.Pre.Err = preOut.Vars, preOut.Logs, preOut.Err
+		r.EnvMutations = append(r.EnvMutations, preOut.EnvMutations...)
+		r.GlobalMutations = append(r.GlobalMutations, preOut.GlobalMutations...)
 	}
 	if r.Err = ctx.Err(); r.Err != nil || r.Pre.Err != nil {
 		return r
@@ -146,7 +183,19 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	r.Response = &resp
 	r.Stage = StageTests
 	if strings.TrimSpace(r.Prepared.TestScript) != "" {
-		r.Tests.Assertions, r.Tests.Logs, r.Captures, r.Tests.Err = script.RunTestsWithCaptures(r.Prepared.TestScript, expanded, resp, r.Variables, 0)
+		testOut := script.RunTestsWithOptions(r.Prepared.TestScript, expanded, resp, r.Variables, 0, script.RunOptions{
+			Context:        ctx,
+			EventName:      "test",
+			Globals:        p.globals,
+			IterationData:  p.iterationData,
+			Iteration:      p.iteration,
+			IterationCount: p.iterationCount,
+			CookieJar:      p.cookieJar,
+			ModuleDir:      p.moduleDir,
+		})
+		r.Tests.Assertions, r.Tests.Logs, r.Captures, r.Tests.Err = testOut.Results, testOut.Logs, testOut.Captures, testOut.Err
+		r.EnvMutations = append(r.EnvMutations, testOut.EnvMutations...)
+		r.GlobalMutations = append(r.GlobalMutations, testOut.GlobalMutations...)
 	}
 	if r.Err = ctx.Err(); r.Err != nil || r.Tests.Err != nil {
 		return r

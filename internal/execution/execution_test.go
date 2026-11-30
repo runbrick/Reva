@@ -68,7 +68,7 @@ pm.expect(pm.response.code).to.equal(302);
 		{ID: "decoy", Type: model.ItemRequest, Name: req.Name, Request: &model.Request{ID: "decoy"}},
 		{ID: "folder", Type: model.ItemFolder, Auth: model.Auth{Type: model.AuthBearer, Token: "{{token}}"}, Items: []model.Item{{ID: req.ID, Type: model.ItemRequest, Name: req.Name, Request: &req}}},
 	}}
-	values := []model.KV{{Key: "host", Value: srv.URL}, {Key: "token", Value: "original-secret"}, {Key: "path", Value: "original"}, {Key: "payload", Value: "body"}, {Key: "outer", Value: "{{inner}}"}, {Key: "inner", Value: "must-stay-literal"}}
+	values := []model.KV{{Key: "host", Value: srv.URL}, {Key: "token", Value: "original-secret"}, {Key: "path", Value: "original"}, {Key: "payload", Value: "body"}, {Key: "outer", Value: "{{inner}}"}, {Key: "inner", Value: "nested-value"}}
 	original, originalValues := req.Clone(), append([]model.KV(nil), values...)
 	settings := model.Settings{InsecureTLS: true, NoFollowRedirects: true, RequestTimeoutSec: 1}
 	p := newPlan(t, execution.Input{Request: req, Collection: col, Variables: values, Settings: settings})
@@ -77,7 +77,7 @@ pm.expect(pm.response.code).to.equal(302);
 		t.Fatalf("execution = %+v, tests = %+v", r, r.Tests)
 	}
 	got := <-requests
-	if got != (received{"POST", "/scripted?x=runtime", "body", "Bearer runtime-secret", "runtime", "{{inner}}"}) || redirected.Load() != 0 {
+	if got != (received{"POST", "/scripted?x=runtime", "body", "Bearer runtime-secret", "runtime", "nested-value"}) || redirected.Load() != 0 {
 		t.Fatalf("server received %+v; redirects = %d", got, redirected.Load())
 	}
 	wantHistory := original.Clone()
@@ -145,10 +145,10 @@ func TestSingleExpansionAlsoMatchesResponseScriptContext(t *testing.T) {
 	defer srv.Close()
 	req := model.NewRequest("r")
 	req.URL = srv.URL + "/{{outer}}"
-	req.TestScript = `pm.test("single expansion", function(){ pm.expect(pm.request.url).to.equal(pm.variables.get("host") + "/{{inner}}"); });`
-	values := []model.KV{{Key: "host", Value: srv.URL}, {Key: "outer", Value: "{{inner}}"}, {Key: "inner", Value: "wrong"}}
+	req.TestScript = `pm.test("nested expansion matches", function(){ pm.expect(pm.request.url).to.equal(pm.variables.get("host") + "/resolved"); });`
+	values := []model.KV{{Key: "host", Value: srv.URL}, {Key: "outer", Value: "{{inner}}"}, {Key: "inner", Value: "resolved"}}
 	r := newPlan(t, execution.Input{Request: req, Variables: values}).Run(context.Background(), requestservice.New())
-	if r.Failed() || len(r.Tests.Assertions) != 1 || !r.Tests.Assertions[0].Passed || (<-paths) != "/{{inner}}" {
+	if r.Failed() || len(r.Tests.Assertions) != 1 || !r.Tests.Assertions[0].Passed || (<-paths) != "/resolved" {
 		t.Fatalf("transport and script expanded differently: %+v", r)
 	}
 }

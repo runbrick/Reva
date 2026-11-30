@@ -121,6 +121,7 @@ type App struct {
 	theme     ui.Theme
 	palette   Palette
 	themeMode string
+	fontSize  string
 	// Platform is the OS the window runs on ("darwin", "windows", "linux");
 	// tests set it to check each platform's titlebar.
 	Platform string
@@ -167,11 +168,12 @@ func New(svc service.Services) *App {
 	return a
 }
 
-// ApplySettings switches language and theme to those in s. Theme "system"
-// follows the OS appearance (re-read every paint by syncTheme).
+// ApplySettings switches language, theme, and font size to those in s.
+// Theme "system" follows the OS appearance (re-read every paint by syncTheme).
 func (a *App) ApplySettings(s model.Settings) {
 	a.S = i18n.For(i18n.Lang(s.Language))
 	a.themeMode = themes.Mode(s.Theme)
+	a.fontSize = themes.FontSize(s.FontSize)
 	a.syncTheme()
 }
 
@@ -188,7 +190,9 @@ func (a *App) Dark() bool {
 
 func (a *App) syncTheme() {
 	dark := a.Dark()
-	a.theme, a.palette = themes.Resolve(dark)
+	theme, palette := themes.Resolve(dark)
+	a.theme = themes.ApplyFontSize(theme, a.fontSize)
+	a.palette = palette
 	if dark {
 		app.SetNativeAppearance(app.AppearanceDark)
 	} else {

@@ -5,6 +5,8 @@ type Settings struct {
 	Title, Appearance, Requests, History, Data                          string
 	ThemePreview, PreviewTheme                                          string
 	Theme, ThemeDescription, Light, Dark, System                        string
+	FontSize, FontSizeDescription                                       string
+	FontSizeSmall, FontSizeMedium, FontSizeLarge                        string
 	Language, LanguageDescription, Chinese, English                     string
 	Timeout, TimeoutDescription, NoTimeout                              string
 	FollowRedirects, FollowRedirectsDescription                         string
@@ -37,6 +39,7 @@ var settingsZh = Settings{
 	ThemePreview: "主题预览", PreviewTheme: "预览主题：%s",
 	Title: "设置", Appearance: "外观", Requests: "请求", History: "历史记录", Data: "数据",
 	Theme: "主题", ThemeDescription: "选择应用外观，或跟随系统设置。", Light: "浅色", Dark: "深色", System: "跟随系统",
+	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
 	Timeout: "默认超时（秒）", TimeoutDescription: "未单独设置时，请求等待响应的最长时间。", NoTimeout: "不超时",
 	FollowRedirects: "跟随重定向", FollowRedirectsDescription: "自动跟随服务器返回的重定向。",
@@ -77,6 +80,7 @@ var settingsEn = Settings{
 	ThemePreview: "Theme preview", PreviewTheme: "Preview theme: %s",
 	Title: "Settings", Appearance: "Appearance", Requests: "Requests", History: "History", Data: "Data",
 	Theme: "Theme", ThemeDescription: "Choose an appearance or follow your system.", Light: "Light", Dark: "Dark", System: "Follow system",
+	FontSize: "Font size", FontSizeDescription: "Choose the interface text size.", FontSizeSmall: "Small", FontSizeMedium: "Medium", FontSizeLarge: "Large",
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
 	Timeout: "Default timeout (seconds)", TimeoutDescription: "Maximum wait for requests without their own timeout.", NoTimeout: "No timeout",
 	FollowRedirects: "Follow redirects", FollowRedirectsDescription: "Automatically follow server redirects.",

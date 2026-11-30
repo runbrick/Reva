@@ -8,6 +8,12 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+const (
+	FontSizeSmall  = "small"
+	FontSizeMedium = "medium"
+	FontSizeLarge  = "large"
+)
+
 // Mode preserves the appearance in settings saved with a layout prefix.
 func Mode(value string) string {
 	if _, mode, qualified := strings.Cut(value, ":"); qualified {
@@ -19,6 +25,35 @@ func Mode(value string) string {
 	default:
 		return "light"
 	}
+}
+
+// FontSize normalizes a stored font-size preference to small, medium, or large.
+func FontSize(value string) string {
+	switch value {
+	case FontSizeSmall, FontSizeLarge:
+		return value
+	default:
+		return FontSizeMedium
+	}
+}
+
+// ApplyFontSize returns theme with its typography metrics set for size.
+func ApplyFontSize(theme ui.Theme, size string) ui.Theme {
+	switch FontSize(size) {
+	case FontSizeSmall:
+		theme.Metrics.FontSizeS = 11
+		theme.Metrics.FontSizeM = 12
+		theme.Metrics.FontSizeL = 20
+	case FontSizeLarge:
+		theme.Metrics.FontSizeS = 14
+		theme.Metrics.FontSizeM = 16
+		theme.Metrics.FontSizeL = 28
+	default:
+		theme.Metrics.FontSizeS = 12
+		theme.Metrics.FontSizeM = 14
+		theme.Metrics.FontSizeL = 24
+	}
+	return theme
 }
 
 type Palette struct {

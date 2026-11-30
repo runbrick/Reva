@@ -343,8 +343,9 @@ type Environment struct {
 // Settings are the user's preferences.
 type Settings struct {
 	Version      int    `json:"version"`
-	Theme        string `json:"theme"`    // "light", "dark" or "system"
-	Language     string `json:"language"` // "zh" or "en"
+	Theme        string `json:"theme"`              // "light", "dark" or "system"
+	FontSize     string `json:"fontSize,omitempty"` // "small", "medium" or "large"
+	Language     string `json:"language"`           // "zh" or "en"
 	ActiveEnvID  string `json:"activeEnvId,omitempty"`
 	HistoryLimit int    `json:"historyLimit"`
 	// OnboardingCompleted stays false for new and pre-onboarding settings.

@@ -55,6 +55,7 @@ func (a *App) ConfigureUpdates(quit func(), restartFailed bool) {
 }
 
 var settingsThemes = []string{"light", "dark", "system"}
+var settingsFontSizes = []string{themes.FontSizeSmall, themes.FontSizeMedium, themes.FontSizeLarge}
 var settingsHistoryLimits = []int{50, 100, 200, 500, 1000}
 var settingsTimeouts = []int{10, 30, 60, 120, 300, model.NoTimeout}
 
@@ -149,6 +150,7 @@ func (a *App) settingsPage(c ui.C) {
 	}
 	state.current = a.Svc.Settings.Get()
 	mode := themes.Mode(state.current.Theme)
+	fontSize := themes.FontSize(state.current.FontSize)
 	state.language = i18n.Lang(state.current.Language)
 	state.followRedirects, state.verifyTLS = !state.current.NoFollowRedirects, !state.current.InsecureTLS
 	state.timeout = state.current.RequestTimeoutSec
@@ -162,6 +164,13 @@ func (a *App) settingsPage(c ui.C) {
 			settingsRow(c, s.Theme, s.ThemeDescription, func() {
 				if ui.Choice(c, &mode, settingsThemes, a.settingsThemeLabel).Width(Space6 * 15).Changed() {
 					state.current.Theme = mode
+					a.saveSettingsAfter(c, state.current)
+				}
+			})
+			ui.Divider(c)
+			settingsRow(c, s.FontSize, s.FontSizeDescription, func() {
+				if ui.Choice(c, &fontSize, settingsFontSizes, a.settingsFontSizeLabel).Changed() {
+					state.current.FontSize = fontSize
 					a.saveSettingsAfter(c, state.current)
 				}
 			})
@@ -318,6 +327,17 @@ func (a *App) settingsThemeLabel(theme string) string {
 		return a.S.Settings.System
 	default:
 		return a.S.Settings.Light
+	}
+}
+
+func (a *App) settingsFontSizeLabel(size string) string {
+	switch themes.FontSize(size) {
+	case themes.FontSizeSmall:
+		return a.S.Settings.FontSizeSmall
+	case themes.FontSizeLarge:
+		return a.S.Settings.FontSizeLarge
+	default:
+		return a.S.Settings.FontSizeMedium
 	}
 }
 

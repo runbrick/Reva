@@ -355,6 +355,25 @@ type Environment struct {
 	Variables []KV   `json:"variables"`
 }
 
+// RailHidden controls which optional navigation rail icons are hidden.
+// The zero value shows every rail icon.
+type RailHidden struct {
+	Environments bool `json:"environments,omitempty"`
+	History      bool `json:"history,omitempty"`
+	MockServer   bool `json:"mockServer,omitempty"`
+	Functional   bool `json:"functional,omitempty"`
+	Workspace    bool `json:"workspace,omitempty"`
+	Toolbox      bool `json:"toolbox,omitempty"`
+	LoadTest     bool `json:"loadTest,omitempty"`
+	Capture      bool `json:"capture,omitempty"`
+	Plugins      bool `json:"plugins,omitempty"`
+}
+
+// AnyHidden reports whether at least one optional rail icon is hidden.
+func (r RailHidden) AnyHidden() bool {
+	return r != (RailHidden{})
+}
+
 // Settings are the user's preferences.
 type Settings struct {
 	Version      int    `json:"version"`
@@ -380,6 +399,8 @@ type Settings struct {
 	PersistentCookies bool `json:"persistentCookies,omitempty"`
 	// HideRequestInspector hides the right-hand request details panel in the workbench.
 	HideRequestInspector bool `json:"hideRequestInspector,omitempty"`
+	// HiddenRail hides optional icons from the left navigation rail.
+	HiddenRail RailHidden `json:"hiddenRail,omitzero"`
 	// DisableAutoUpdate stops Reva from automatically opening the update
 	// dialog when a newer release is found on startup; instead, a download
 	// button appears in the rail when an update is available.

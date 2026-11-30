@@ -3,6 +3,7 @@ package gui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 
 	"github.com/runbrick/reva/internal/gui/icons"
@@ -50,6 +51,10 @@ type settingsState struct {
 	previewFormat              string
 	previewLight, previewDark  string
 	previewLabels              [2]string
+	railSwitchFormat           string
+	railSwitchLang             i18n.Lang
+	railSwitchLabels           [railItemCount]string
+	railVisible                [railItemCount]bool
 }
 
 type settingsUpdate struct {
@@ -231,6 +236,16 @@ func (a *App) settingsPage(c ui.C) {
 	fontSize := themes.FontSize(state.current.FontSize)
 	state.language = i18n.Lang(state.current.Language)
 	state.showRequestInspector = !state.current.HideRequestInspector
+	for id := range railItemCount {
+		state.railVisible[id] = !id.hidden(state.current.HiddenRail)
+	}
+	if state.railSwitchFormat != a.S.Settings.ShowRailItem || state.railSwitchLang != a.S.Lang {
+		state.railSwitchFormat = a.S.Settings.ShowRailItem
+		state.railSwitchLang = a.S.Lang
+		for id := range railItemCount {
+			state.railSwitchLabels[id] = fmt.Sprintf(a.S.Settings.ShowRailItem, id.label(a.S))
+		}
+	}
 	state.followRedirects, state.verifyTLS = !state.current.NoFollowRedirects, !state.current.InsecureTLS
 	state.timeout = state.current.RequestTimeoutSec
 	if state.timeout == 0 {
@@ -370,6 +385,44 @@ func (a *App) settingsPage(c ui.C) {
 		})
 	}
 	a.studioSettingsPage(c, mode, appearance, requests, data, about)
+}
+
+func (a *App) railVisibilitySettingsCard(c ui.C) {
+	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).Gap(Space1).
+		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Text(c, s.NavigationRail).Bold().Color(theme.Primary).Grow(1).Ellipsis()
+			if ui.Button(c, s.ResetRail).Small().Outline().Disabled(!state.current.HiddenRail.AnyHidden()).Clicked() {
+				state.current.HiddenRail = model.RailHidden{}
+				a.saveSettingsAfter(c, state.current)
+			}
+		})
+		ui.Wrap(c, s.NavigationRailDescription).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+		for rowStart := railItemID(0); rowStart < railItemCount; rowStart += 2 {
+			ui.Divider(c)
+			ui.Row(c.KeyInt(int(rowStart))).FillWidth().Gap(Space4).PadY(Space1).Items(ui.Center).Children(func() {
+				a.railVisibilityToggleCell(c, rowStart)
+				if next := rowStart + 1; next < railItemCount {
+					a.railVisibilityToggleCell(c, next)
+				} else {
+					ui.Row(c).Basis(0).Grow(1).MinWidth(0)
+				}
+			})
+		}
+	})
+}
+
+func (a *App) railVisibilityToggleCell(c ui.C, id railItemID) {
+	state, theme := &a.settings, c.Theme()
+	ui.Row(c.Key(id.key())).Basis(0).Grow(1).MinWidth(0).Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Icon(c, id.icon()).Size(Space4, Space4).Color(theme.MutedForeground)
+		ui.Text(c, id.label(a.S)).Grow(1).MinWidth(0).Ellipsis()
+		if ui.Switch(c, &state.railVisible[id], "").Label(state.railSwitchLabels[id]).Changed() {
+			id.setHidden(&state.current.HiddenRail, !state.railVisible[id])
+			a.saveSettingsAfter(c, state.current)
+		}
+	})
 }
 
 // settingsCard and settingsRow adapt Viva's settings-row recipe to grouped controls.

@@ -71,6 +71,7 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 					ui.Row(c).FillWidth().Items(ui.Start).Gap(Space3).Children(func() {
 						ui.Column(c.Key("preferences")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
 							appearance()
+							a.railVisibilitySettingsCard(c)
 							requests()
 						})
 						ui.Column(c.Key("preview")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
@@ -83,6 +84,7 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 				}
 				appearance()
 				a.studioThemePreview(c, mode)
+				a.railVisibilitySettingsCard(c)
 			})
 		})
 	})

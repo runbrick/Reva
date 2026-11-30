@@ -108,14 +108,17 @@ var Sections = []Section{SectionAPIs, SectionEnvironments, SectionSettings}
 type MainPage int
 
 const (
-	PageWorkbench MainPage = iota // sidebar + request tabs + editor + response
-	PageHistory                   // full-width history
-	PageSettings                  // full-width settings
-	PageToolbox                   // local developer tools
+	PageWorkbench  MainPage = iota // sidebar + request tabs + editor + response
+	PageHistory                    // full-width history
+	PageSettings                   // full-width settings
+	PageToolbox                    // local developer tools
+	PageMockServer                 // built-in self-hosted mock server
+	PageFunctional                 // cross-collection functional tests
+	PageWorkspace                  // multi-workspace and native git
 )
 
 // Pages lists the titlebar navigation items in display order.
-var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox}
+var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageFunctional, PageWorkspace}
 
 // App is the whole application's UI state.
 type App struct {
@@ -161,6 +164,9 @@ type App struct {
 	grpc        grpcState
 	toolbox     toolboxState
 	p1          p1State
+	mockserver  mockserverState
+	workspace   workspaceState
+	functional  functionalState
 
 	collectionWorkspace collectionWorkspaceState
 }
@@ -418,6 +424,9 @@ func (a *App) Page(c ui.C) {
 	a.declareGRPC(c.Key("grpc"))
 	a.declareCollectionRunner(c)
 	a.declareToolbox(c)
+	a.declareMockServer(c)
+	a.declareWorkspace(c)
+	a.declareFunctional(c)
 	if a.collections.runner.open {
 		a.collectionRunnerPage(c)
 		return
@@ -437,6 +446,12 @@ func (a *App) Page(c ui.C) {
 				ui.Column(c).Grow(1).FillHeight().Children(func() { a.settingsPage(c) })
 			case PageToolbox:
 				a.toolboxPage(c)
+			case PageMockServer:
+				a.mockServerPage(c)
+			case PageFunctional:
+				a.functionalPage(c)
+			case PageWorkspace:
+				a.workspacePage(c)
 			default:
 				ui.Column(c).Width(a.sideSplit.Pos).FillHeight().Background(a.palette.Sidebar).Children(func() {
 					if !previewing {

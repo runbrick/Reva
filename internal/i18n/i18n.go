@@ -40,6 +40,10 @@ type Strings struct {
 	Toolbox     Toolbox
 	SOAP        SOAP
 	P1          P1Features
+	MockServer  MockServer
+	MCP         MCP
+	Workspace   Workspace
+	Functional  Functional
 }
 
 // For returns the string table for lang, falling back to Chinese.
@@ -70,6 +74,10 @@ var zh = Strings{
 	Toolbox:     toolboxZh,
 	SOAP:        soapZh,
 	P1:          p1Zh,
+	MockServer:  mockServerZh,
+	MCP:         mcpZh,
+	Workspace:   workspaceZh,
+	Functional:  functionalZh,
 }
 
 var en = Strings{
@@ -92,4 +100,8 @@ var en = Strings{
 	Toolbox:     toolboxEn,
 	SOAP:        soapEn,
 	P1:          p1En,
+	MockServer:  mockServerEn,
+	MCP:         mcpEn,
+	Workspace:   workspaceEn,
+	Functional:  functionalEn,
 }

@@ -1,12 +1,40 @@
 package gui
 
 import (
+	"bytes"
+	"image"
+	"image/draw"
+	"image/png"
 	"runtime"
+	"sync"
 
+	"github.com/runbrick/reva/assets"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
+
+var (
+	windowIconOnce sync.Once
+	windowIconVal  app.WindowIcon
+)
+
+func appWindowIcon() app.WindowIcon {
+	windowIconOnce.Do(func() {
+		img, err := png.Decode(bytes.NewReader(assets.IconPNG))
+		if err != nil {
+			return
+		}
+		b := img.Bounds()
+		if b.Dx() == 0 || b.Dx() != b.Dy() {
+			return
+		}
+		nrgba := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+		draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
+		windowIconVal = app.WindowIcon{Size: b.Dx(), RGBA: nrgba.Pix}
+	})
+	return windowIconVal
+}
 
 // titlebarState is retained for the shell's feature state slot.
 type titlebarState struct{ collectionsOpen bool }
@@ -14,6 +42,7 @@ type titlebarState struct{ collectionsOpen bool }
 // windowConfig sets the window chrome on base: a custom titlebar Reva paints
 // itself. Owned by the titlebar PR.
 func (a *App) windowConfig(base app.Config) app.Config {
+	base.Icon = appWindowIcon()
 	base.WindowMode = app.WindowCustomTitlebar
 	base.TitlebarHeight = TitlebarHeight
 	base.WindowControls = func() app.WindowControlsStyle {
@@ -108,9 +137,10 @@ func (a *App) studioCollectionPicker(c ui.C) {
 func (a *App) titlebarBrand(c ui.C) {
 	theme := c.Theme()
 	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
-		ui.Row(c).Size(Space6+Space1, Space6+Space1).Radius(theme.Metrics.RadiusControl).Background(theme.Primary).
+		ui.Row(c).Size(Space6+Space1, Space6+Space1).Radius(theme.Metrics.RadiusControl).
+			Background(a.palette.Surface).Border(1, theme.Border).
 			Center().Children(func() {
-			ui.Icon(c, icons.Send).Size(Space4, Space4).Color(theme.PrimaryForeground)
+			ui.Icon(c, icons.Reva).Size(Space4+Space1, Space4+Space1).Color(theme.Primary)
 		})
 		ui.Text(c, a.S.Common.AppName).Bold().FontSize(theme.Metrics.FontSizeL - Space1)
 	})

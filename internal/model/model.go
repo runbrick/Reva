@@ -380,6 +380,10 @@ type Settings struct {
 	PersistentCookies bool `json:"persistentCookies,omitempty"`
 	// HideRequestInspector hides the right-hand request details panel in the workbench.
 	HideRequestInspector bool `json:"hideRequestInspector,omitempty"`
+	// DisableAutoUpdate stops Reva from automatically opening the update
+	// dialog when a newer release is found on startup; instead, a download
+	// button appears in the rail when an update is available.
+	DisableAutoUpdate bool `json:"disableAutoUpdate,omitempty"`
 
 	CollectionWorkspaceInitialized bool   `json:"collectionWorkspaceInitialized,omitempty"`
 	WorkspaceCollectionID          string `json:"workspaceCollectionId,omitempty"`

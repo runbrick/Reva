@@ -31,6 +31,9 @@ type settingsState struct {
 	reveal                     *ui.EffectState[struct{}, string]
 	check                      func(context.Context) (update.Release, error)
 	checking                   *ui.EffectState[settingsUpdate, string]
+	checkingAuto               bool
+	startupCheckEnabled        bool
+	startupCheckStarted        bool
 	latest                     settingsUpdate
 	checkError                 error
 	checked                    bool
@@ -58,13 +61,60 @@ func (a *App) ConfigureUpdates(quit func(), restartFailed bool) {
 	a.settings.quit, a.settings.restartFailed = quit, restartFailed
 }
 
+// EnableStartupUpdateCheck starts a single background release check on the
+// first paint. Tests leave it off so headless runs never hit the network.
+func (a *App) EnableStartupUpdateCheck() {
+	a.settings.startupCheckEnabled = true
+}
+
+func (a *App) startUpdateCheck(auto bool) {
+	state := &a.settings
+	if state.checking != nil {
+		return
+	}
+	check := state.check
+	if check == nil {
+		check = func(ctx context.Context) (update.Release, error) { return update.Latest(ctx, nil, update.Feed) }
+	}
+	state.checked, state.checkError, state.latest = false, nil, settingsUpdate{}
+	state.checkingAuto = auto
+	state.checking = ui.NewEffect[settingsUpdate, string](func(ctx context.Context) (settingsUpdate, error) {
+		release, err := check(ctx)
+		return settingsUpdate{release: release, offer: release.Offer()}, err
+	})
+}
+
+func (a *App) hasAvailableUpdate() bool {
+	state := &a.settings
+	return state.checked && state.checkError == nil && update.Newer(settingsVersion, state.latest.release.Version)
+}
+
+func (a *App) canInstallUpdate() bool {
+	state := &a.settings
+	return state.quit != nil && (state.latest.offer.Available() || state.install != nil)
+}
+
+func (a *App) showRailUpdateButton() bool {
+	return a.Svc.Settings.Get().DisableAutoUpdate && a.hasAvailableUpdate()
+}
+
+func (a *App) openUpdateDialog() {
+	a.settings.updateConfirm = true
+	a.settings.installError = nil
+}
+
 var settingsThemes = []string{"light", "dark", "system"}
 var settingsFontSizes = []string{themes.FontSizeSmall, themes.FontSizeMedium, themes.FontSizeLarge}
+var settingsAutoUpdateOptions = []bool{true, false}
 var settingsHistoryLimits = []int{50, 100, 200, 500, 1000}
 var settingsTimeouts = []int{10, 30, 60, 120, 300, model.NoTimeout}
 
 func (a *App) declareSettingsEffects(c ui.C) {
 	state := &a.settings
+	if state.startupCheckEnabled && !state.startupCheckStarted {
+		state.startupCheckStarted = true
+		a.startUpdateCheck(true)
+	}
 	if state.reveal != nil {
 		ui.Effect(c, state.reveal, state.dir)
 		if _, err, ok := state.reveal.Take(); ok {
@@ -77,8 +127,13 @@ func (a *App) declareSettingsEffects(c ui.C) {
 	if state.checking != nil {
 		ui.Effect(c, state.checking, update.Feed)
 		if release, err, ok := state.checking.Take(); ok {
+			auto := state.checkingAuto
 			state.checking = nil
+			state.checkingAuto = false
 			state.latest, state.checkError, state.checked = release, err, true
+			if auto && a.hasAvailableUpdate() && !a.Svc.Settings.Get().DisableAutoUpdate {
+				a.openUpdateDialog()
+			}
 		}
 	}
 	if state.installing != nil {
@@ -106,6 +161,7 @@ func (a *App) settingsDialog(c ui.C) {
 func (a *App) updateDialog(c ui.C) {
 	state, s := &a.settings, &a.S.Settings
 	busy := state.installing != nil
+	canInstall := a.canInstallUpdate()
 	ui.ModalWith(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{NoClose: busy}, func() {
 		switch {
 		case busy:
@@ -113,7 +169,14 @@ func (a *App) updateDialog(c ui.C) {
 		case state.installError != nil:
 			ui.Wrap(c, s.InstallFailed+": "+state.installError.Error()).Color(c.Theme().Danger)
 		default:
-			ui.Wrap(c, s.RestartWarning)
+			if version := state.latest.release.Version; version != "" {
+				ui.Text(c, s.UpdateAvailable+" v"+version).Color(c.Theme().Success)
+			}
+			if canInstall {
+				ui.Wrap(c, s.RestartWarning)
+			} else {
+				ui.Wrap(c, s.UpdateManualOnly)
+			}
 		}
 	}, func() {
 		if busy {
@@ -122,22 +185,33 @@ func (a *App) updateDialog(c ui.C) {
 		if ui.Button(c, s.Cancel).Outline().Clicked() {
 			state.updateConfirm = false
 		}
-		if ui.Button(c, s.InstallUpdate).Icon(icons.Download).Clicked() {
-			c.After(func() {
-				install := state.install
-				if install == nil {
-					install = state.latest.offer.Install
-				}
-				quit := state.quit
-				state.installError = nil
-				state.installing = ui.NewEffect[struct{}, string](func(ctx context.Context) (struct{}, error) {
-					err := install(ctx)
-					if err == nil {
-						quit()
+		if canInstall {
+			if ui.Button(c, s.InstallUpdate).Icon(icons.Download).Clicked() {
+				c.After(func() {
+					install := state.install
+					if install == nil {
+						install = state.latest.offer.Install
 					}
-					return struct{}{}, err
+					quit := state.quit
+					state.installError = nil
+					state.installing = ui.NewEffect[struct{}, string](func(ctx context.Context) (struct{}, error) {
+						err := install(ctx)
+						if err == nil {
+							quit()
+						}
+						return struct{}{}, err
+					})
 				})
-			})
+			}
+		} else if state.latest.release.URL != "" {
+			if ui.Button(c, s.OpenRelease).Icon(icons.ExternalLink).Clicked() {
+				c.After(func() {
+					state.updateConfirm = false
+					if err := app.OpenURL(state.latest.release.URL); err != nil {
+						a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+					}
+				})
+			}
 		}
 	})
 	if busy {
@@ -248,21 +322,12 @@ func (a *App) settingsPage(c ui.C) {
 		a.syncSettings(c)
 	}
 	about := func() {
+		autoUpdate := !state.current.DisableAutoUpdate
 		settingsCard(c, s.About, func() {
 			settingsRow(c, s.About, a.S.Common.AppName, func() {
 				ui.Text(c, "v"+settingsVersion).Muted()
 				if ui.Button(c, s.CheckUpdates).Icon(icons.RefreshCw).Outline().Disabled(state.checking != nil).Clicked() {
-					c.After(func() {
-						check := state.check
-						if check == nil {
-							check = func(ctx context.Context) (update.Release, error) { return update.Latest(ctx, nil, update.Feed) }
-						}
-						state.checked, state.checkError, state.latest = false, nil, settingsUpdate{}
-						state.checking = ui.NewEffect[settingsUpdate, string](func(ctx context.Context) (settingsUpdate, error) {
-							release, err := check(ctx)
-							return settingsUpdate{release: release, offer: release.Offer()}, err
-						})
-					})
+					c.After(func() { a.startUpdateCheck(false) })
 				}
 			})
 			if state.checking != nil {
@@ -274,11 +339,11 @@ func (a *App) settingsPage(c ui.C) {
 				case state.checkError != nil:
 					ui.Wrap(c, s.UpdateFailed+": "+state.checkError.Error()).FillWidth().Color(theme.Danger)
 				case update.Newer(settingsVersion, state.latest.release.Version):
-					canInstall := state.quit != nil && (state.latest.offer.Available() || state.install != nil)
+					canInstall := a.canInstallUpdate()
 					ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 						ui.Text(c, s.UpdateAvailable+" v"+state.latest.release.Version).Color(theme.Success).Grow(1)
 						if canInstall && ui.Button(c, s.DownloadUpdate).Icon(icons.Download).Clicked() {
-							state.updateConfirm, state.installError = true, nil
+							a.openUpdateDialog()
 						}
 						if ui.Button(c, s.OpenRelease).Icon(icons.ExternalLink).Outline().Clicked() {
 							c.After(func() {
@@ -295,6 +360,13 @@ func (a *App) settingsPage(c ui.C) {
 					ui.Text(c, s.UpToDate).Muted()
 				}
 			}
+			ui.Divider(c)
+			settingsRow(c, s.AutoUpdate, s.AutoUpdateDescription, func() {
+				if ui.Choice(c, &autoUpdate, settingsAutoUpdateOptions, a.settingsAutoUpdateLabel).Changed() {
+					state.current.DisableAutoUpdate = !autoUpdate
+					a.saveSettingsAfter(c, state.current)
+				}
+			})
 		})
 	}
 	a.studioSettingsPage(c, mode, appearance, requests, data, about)
@@ -360,6 +432,13 @@ func (a *App) settingsLanguageLabel(lang i18n.Lang) string {
 		return a.S.Settings.English
 	}
 	return a.S.Settings.Chinese
+}
+
+func (a *App) settingsAutoUpdateLabel(enabled bool) string {
+	if enabled {
+		return a.S.Settings.AutoUpdateYes
+	}
+	return a.S.Settings.AutoUpdateNo
 }
 
 func (a *App) settingsHistoryLabel(limit int) string {

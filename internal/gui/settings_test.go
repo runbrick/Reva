@@ -127,6 +127,121 @@ func TestSettingsInstallUpdateConfirmsRetriesAndQuitsOnlyOnSuccess(t *testing.T)
 	h.waitFor("quit after helper launch", quit.Load)
 }
 
+func TestSettingsAutoUpdatePreferenceDefaultAndSaves(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	h := newHarness(t)
+	if h.Svc.Settings.Get().DisableAutoUpdate {
+		t.Fatal("default settings disabled auto update")
+	}
+	h.click(h.App.S.Settings.Title)
+	h.click(h.App.S.Settings.About)
+	settingsAssertSelected(t, h, h.App.S.Settings.AutoUpdateYes)
+
+	h.click(h.App.S.Settings.AutoUpdateNo)
+	if !h.Svc.Settings.Get().DisableAutoUpdate {
+		t.Fatal("selecting No did not save DisableAutoUpdate")
+	}
+	settingsAssertSelected(t, h, h.App.S.Settings.AutoUpdateNo)
+
+	h.click(h.App.S.Settings.AutoUpdateYes)
+	if h.Svc.Settings.Get().DisableAutoUpdate {
+		t.Fatal("selecting Yes did not re-enable auto update")
+	}
+	settingsAssertSelected(t, h, h.App.S.Settings.AutoUpdateYes)
+}
+
+func TestSettingsStartupUpdateAutoPromptsWhenEnabled(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	svc := fake.New()
+	settings := svc.Settings.Get()
+	settings.Language = "en"
+	if err := svc.Settings.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+	version, _, _ := strings.Cut(settingsVersion, ".")
+	major, err := strconv.Atoi(version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextVersion := strconv.Itoa(major+1) + ".0.0"
+
+	h := newHarness(t, svc)
+	h.App.ConfigureUpdates(func() {}, false)
+	h.App.settings.install = func(context.Context) error { return nil }
+	h.App.settings.check = func(context.Context) (update.Release, error) {
+		return update.Release{Version: nextVersion, URL: "https://github.com/runbrick/Reva/releases/tag/v" + nextVersion}, nil
+	}
+	h.App.EnableStartupUpdateCheck()
+	settingsRepaint(t, h)
+
+	h.waitFor("auto update modal", func() bool {
+		return h.App.settings.updateConfirm && settingsShowsWrapped(h, h.App.S.Settings.RestartWarning)
+	})
+	for _, hit := range h.D.Snapshot().Hits {
+		if hit.Label == h.App.S.Settings.DownloadUpdate && hit.Bounds.X < RailWidth {
+			t.Fatal("rail download button should not appear when auto update is enabled")
+		}
+	}
+}
+
+func TestSettingsStartupUpdateShowsRailDownloadButtonWhenDisabled(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	svc := fake.New()
+	settings := svc.Settings.Get()
+	settings.Language = "en"
+	settings.DisableAutoUpdate = true
+	if err := svc.Settings.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+	version, _, _ := strings.Cut(settingsVersion, ".")
+	major, err := strconv.Atoi(version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextVersion := strconv.Itoa(major+1) + ".0.0"
+	releaseURL := "https://github.com/runbrick/Reva/releases/tag/v" + nextVersion
+
+	h := newHarness(t, svc)
+	h.App.ConfigureUpdates(func() {}, false)
+	h.App.settings.check = func(context.Context) (update.Release, error) {
+		return update.Release{Version: nextVersion, URL: releaseURL}, nil
+	}
+	h.App.EnableStartupUpdateCheck()
+	settingsRepaint(t, h)
+
+	var railDownload, railTheme gfx.Rect
+	h.waitFor("rail download button", func() bool {
+		railDownload, railTheme = gfx.Rect{}, gfx.Rect{}
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Bounds.X < RailWidth && hit.Bounds.Y >= TitlebarHeight {
+				switch hit.Label {
+				case h.App.S.Settings.DownloadUpdate:
+					railDownload = hit.Bounds
+				case h.App.S.Titlebar.DarkTheme, h.App.S.Titlebar.LightTheme:
+					railTheme = hit.Bounds
+				}
+			}
+		}
+		return railDownload.Width > 0 && railTheme.Width > 0
+	})
+	if h.App.settings.updateConfirm {
+		t.Fatal("update modal opened automatically when auto update is disabled")
+	}
+	if railDownload.Y+railDownload.Height > railTheme.Y {
+		t.Fatalf("rail download button %+v is not positioned above theme button %+v", railDownload, railTheme)
+	}
+	if err := h.D.Click(railDownload.X+railDownload.Width/2, railDownload.Y+railDownload.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if !h.App.settings.updateConfirm || !settingsShowsWrapped(h, h.App.S.Settings.UpdateManualOnly) {
+		t.Fatal("clicking rail download button did not open the update modal")
+	}
+	h.click(h.App.S.Settings.OpenRelease)
+	if opened, ok := h.D.LastOpenedURL(); !ok || opened != releaseURL {
+		t.Fatalf("opened URL %q (ok=%t), want %q", opened, ok, releaseURL)
+	}
+}
+
 func TestSettingsLanguageAppliesAndSavesImmediately(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	h := newHarness(t)

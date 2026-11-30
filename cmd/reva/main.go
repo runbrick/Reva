@@ -32,6 +32,7 @@ func main() {
 	}
 	newApp := func() *gui.App {
 		a := gui.New(svc)
+		a.EnableStartupUpdateCheck()
 		if err := a.InitializeCollectionWorkspace(a.S.Collections.WorkspaceDefaultName); err != nil {
 			a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 		}

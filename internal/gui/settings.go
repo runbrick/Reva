@@ -23,6 +23,7 @@ type settingsState struct {
 	section                    studioSettingsSection
 	current                    model.Settings
 	language                   i18n.Lang
+	showRequestInspector       bool
 	followRedirects, verifyTLS bool
 	timeout                    int
 	dir                        string
@@ -155,6 +156,7 @@ func (a *App) settingsPage(c ui.C) {
 	mode := themes.Mode(state.current.Theme)
 	fontSize := themes.FontSize(state.current.FontSize)
 	state.language = i18n.Lang(state.current.Language)
+	state.showRequestInspector = !state.current.HideRequestInspector
 	state.followRedirects, state.verifyTLS = !state.current.NoFollowRedirects, !state.current.InsecureTLS
 	state.timeout = state.current.RequestTimeoutSec
 	if state.timeout == 0 {
@@ -181,6 +183,13 @@ func (a *App) settingsPage(c ui.C) {
 			settingsRow(c, s.Language, s.LanguageDescription, func() {
 				if ui.Choice(c, &state.language, i18n.Langs, a.settingsLanguageLabel).Changed() {
 					state.current.Language = string(state.language)
+					a.saveSettingsAfter(c, state.current)
+				}
+			})
+			ui.Divider(c)
+			settingsRow(c, s.ShowRequestInspector, s.ShowRequestInspectorDescription, func() {
+				if ui.Switch(c, &state.showRequestInspector, "").Label(s.ShowRequestInspector).Changed() {
+					state.current.HideRequestInspector = !state.showRequestInspector
 					a.saveSettingsAfter(c, state.current)
 				}
 			})

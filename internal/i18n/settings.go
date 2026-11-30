@@ -8,6 +8,7 @@ type Settings struct {
 	FontSize, FontSizeDescription                                       string
 	FontSizeSmall, FontSizeMedium, FontSizeLarge                        string
 	Language, LanguageDescription, Chinese, English                     string
+	ShowRequestInspector, ShowRequestInspectorDescription               string
 	Timeout, TimeoutDescription, NoTimeout                              string
 	FollowRedirects, FollowRedirectsDescription                         string
 	VerifyTLS, VerifyTLSDescription, TLSWarning                         string
@@ -41,6 +42,7 @@ var settingsZh = Settings{
 	Theme: "主题", ThemeDescription: "选择应用外观，或跟随系统设置。", Light: "浅色", Dark: "深色", System: "跟随系统",
 	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
+	ShowRequestInspector: "显示接口信息面板", ShowRequestInspectorDescription: "在宽屏工作台右侧显示接口信息与响应摘要面板。",
 	Timeout: "默认超时（秒）", TimeoutDescription: "未单独设置时，请求等待响应的最长时间。", NoTimeout: "不超时",
 	FollowRedirects: "跟随重定向", FollowRedirectsDescription: "自动跟随服务器返回的重定向。",
 	VerifyTLS: "验证 TLS 证书", VerifyTLSDescription: "验证 HTTPS 服务器的证书。", TLSWarning: "证书验证已关闭，HTTPS 连接可能不安全。",
@@ -82,6 +84,7 @@ var settingsEn = Settings{
 	Theme: "Theme", ThemeDescription: "Choose an appearance or follow your system.", Light: "Light", Dark: "Dark", System: "Follow system",
 	FontSize: "Font size", FontSizeDescription: "Choose the interface text size.", FontSizeSmall: "Small", FontSizeMedium: "Medium", FontSizeLarge: "Large",
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
+	ShowRequestInspector: "Show request details panel", ShowRequestInspectorDescription: "Show the request details and response summary panel on the right side of a wide workbench.",
 	Timeout: "Default timeout (seconds)", TimeoutDescription: "Maximum wait for requests without their own timeout.", NoTimeout: "No timeout",
 	FollowRedirects: "Follow redirects", FollowRedirectsDescription: "Automatically follow server redirects.",
 	VerifyTLS: "Verify TLS certificates", VerifyTLSDescription: "Validate the HTTPS server certificate.", TLSWarning: "Certificate verification is off. HTTPS connections may be unsafe.",

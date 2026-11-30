@@ -73,6 +73,7 @@ func (a *App) applyScripts(t *Tab, result execution.Result) {
 	if result.Tests.Err != nil {
 		t.Tests = append(t.Tests, TestResult{Name: a.S.Scripts.TestScriptError, Error: result.Tests.Err.Error()})
 	}
+	a.applyScriptVarWriteBack(t, result)
 }
 
 // scriptFailurePane makes pre-script diagnostics available without inventing a

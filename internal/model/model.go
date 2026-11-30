@@ -153,6 +153,10 @@ type RequestOptions struct {
 	TimeoutMs       int    `json:"timeoutMs,omitempty"`
 	FollowRedirects Toggle `json:"followRedirects,omitempty"`
 	VerifyTLS       Toggle `json:"verifyTls,omitempty"`
+	// ProxyURL overrides Settings.ProxyURL; empty inherits, "direct"/"none" bypasses proxy.
+	ProxyURL string `json:"proxyUrl,omitempty"`
+	// NoProxy overrides Settings.NoProxy when ProxyURL is set or non-empty.
+	NoProxy string `json:"noProxy,omitempty"`
 }
 
 // Resolve returns o with every inherited value replaced by the one s gives.
@@ -180,6 +184,17 @@ func (o RequestOptions) Resolve(s Settings) RequestOptions {
 		if s.InsecureTLS {
 			o.VerifyTLS = ToggleOff
 		}
+	}
+	proxy := strings.TrimSpace(o.ProxyURL)
+	if proxy == "" {
+		o.ProxyURL = strings.TrimSpace(s.ProxyURL)
+		if strings.TrimSpace(o.NoProxy) == "" {
+			o.NoProxy = strings.TrimSpace(s.NoProxy)
+		}
+	} else if strings.EqualFold(proxy, "direct") || strings.EqualFold(proxy, "none") {
+		o.ProxyURL = "direct"
+	} else {
+		o.ProxyURL = proxy
 	}
 	return o
 }
@@ -356,6 +371,13 @@ type Settings struct {
 	// their zero values are the safe ones (follow redirects, verify TLS).
 	NoFollowRedirects bool `json:"noFollowRedirects,omitempty"`
 	InsecureTLS       bool `json:"insecureTls,omitempty"`
+	// ProxyURL is the global HTTP/HTTPS/SOCKS5 proxy URL; NoProxy is a comma-separated bypass list.
+	ProxyURL string `json:"proxyUrl,omitempty"`
+	NoProxy  string `json:"noProxy,omitempty"`
+	// PersistScriptVars enables persisting pm.environment.set / pm.globals.set back to their scopes.
+	PersistScriptVars bool `json:"persistScriptVars,omitempty"`
+	// PersistentCookies enables the persistent domain cookie jar across sends.
+	PersistentCookies bool `json:"persistentCookies,omitempty"`
 
 	CollectionWorkspaceInitialized bool   `json:"collectionWorkspaceInitialized,omitempty"`
 	WorkspaceCollectionID          string `json:"workspaceCollectionId,omitempty"`

@@ -660,6 +660,7 @@ func (a *App) requestSettingsSection(c ui.C, t *Tab, s *requestTabState) {
 			t.Dirty = true
 		}
 	})
+	a.requestProxyControls(c, t)
 }
 
 // This is declared with the editor, and uses completed sends from the shell.

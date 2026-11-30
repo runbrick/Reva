@@ -39,6 +39,7 @@ type Strings struct {
 	GRPC        GRPC
 	Toolbox     Toolbox
 	SOAP        SOAP
+	P1          P1Features
 }
 
 // For returns the string table for lang, falling back to Chinese.
@@ -68,6 +69,7 @@ var zh = Strings{
 	GRPC:        grpcZh,
 	Toolbox:     toolboxZh,
 	SOAP:        soapZh,
+	P1:          p1Zh,
 }
 
 var en = Strings{
@@ -89,4 +91,5 @@ var en = Strings{
 	GRPC:        grpcEn,
 	Toolbox:     toolboxEn,
 	SOAP:        soapEn,
+	P1:          p1En,
 }

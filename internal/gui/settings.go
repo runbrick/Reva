@@ -221,6 +221,7 @@ func (a *App) settingsPage(c ui.C) {
 				}
 			})
 		})
+		a.p1RequestSettings(c)
 	}
 	data := func() {
 		settingsCard(c, s.Data, func() {

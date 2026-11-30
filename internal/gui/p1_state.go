@@ -1,0 +1,158 @@
+package gui
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/runbrick/reva/internal/cookies"
+	"github.com/runbrick/reva/internal/execution"
+	"github.com/runbrick/reva/internal/globals"
+	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/mtls"
+	"github.com/runbrick/reva/internal/netlog"
+	"github.com/runbrick/reva/internal/storage"
+	"github.com/vivaui/viva/ui"
+)
+
+type historyViewTab uint8
+
+const (
+	historyTabList historyViewTab = iota
+	historyTabNetLog
+	historyTabStats
+)
+
+var historyViewTabs = []historyViewTab{historyTabList, historyTabNetLog, historyTabStats}
+
+// p1State holds all UI state and stores for P1 features so App only needs one field.
+type p1State struct {
+	initialized bool
+	globals     *globals.Store
+	certs       *mtls.Store
+	cookies     *cookies.Store
+	netlog      *netlog.Log
+
+	globalsUI  globalsUIState
+	proxyUI    proxySettingsUIState
+	mtlsUI     mtlsUIState
+	cookiesUI  cookieManagerState
+	netlogUI   netlogUIState
+	historyTab historyViewTab
+}
+
+func (a *App) ensureP1() *p1State {
+	p := &a.p1
+	if p.initialized {
+		return p
+	}
+	p.initialized = true
+	p.netlog = netlog.New(netlog.DefaultCapacity)
+
+	// Prefer explicit REVA_HOME when set; otherwise use storage.Dir() for real runs.
+	dir := os.Getenv("REVA_HOME")
+	if dir == "" {
+		if d, err := storage.Dir(); err == nil {
+			dir = d
+		}
+	}
+	if dir != "" {
+		if p.globals == nil {
+			if st, err := globals.Open(dir); err == nil {
+				p.globals = st
+			}
+		}
+		if p.certs == nil {
+			if st, err := mtls.Open(dir); err == nil {
+				p.certs = st
+			}
+		}
+		if p.cookies == nil {
+			if st, err := cookies.Open(dir); err == nil {
+				p.cookies = st
+			}
+		}
+	}
+	if p.globals == nil {
+		p.globals = globals.NewMemory()
+	}
+	if p.certs == nil {
+		p.certs = mtls.NewMemory()
+	}
+	if p.cookies == nil {
+		p.cookies = cookies.NewMemory()
+	}
+	return p
+}
+
+// p1ModuleDir returns the sandboxed scripts directory for local require().
+func (a *App) p1ModuleDir() string {
+	dir := os.Getenv("REVA_HOME")
+	if dir == "" {
+		if d, err := storage.Dir(); err == nil {
+			dir = d
+		}
+	}
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "scripts")
+}
+
+// applyScriptVarWriteBack persists pm.environment.set/unset and pm.globals.set/unset
+// when Settings.PersistScriptVars is enabled.
+func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
+	if !a.Svc.Settings.Get().PersistScriptVars {
+		return
+	}
+	p := a.ensureP1()
+	if len(r.GlobalMutations) > 0 {
+		for _, m := range r.GlobalMutations {
+			if m.Unset {
+				_ = p.globals.Unset(m.Key)
+			} else {
+				_ = p.globals.Set(m.Key, m.Value)
+			}
+		}
+		p.globalsUI.loaded = false
+	}
+	if len(r.EnvMutations) > 0 {
+		col, _ := a.Svc.Collections.Get(t.CollectionID)
+		env, ok := a.activeEnvironment(col)
+		if !ok || env.ID == "" {
+			return
+		}
+		varsList := slices.Clone(env.Variables)
+		for _, m := range r.EnvMutations {
+			if m.Unset {
+				varsList = slices.DeleteFunc(varsList, func(kv model.KV) bool { return kv.Key == m.Key })
+				continue
+			}
+			updated := false
+			for i := len(varsList) - 1; i >= 0; i-- {
+				if varsList[i].Key == m.Key {
+					varsList[i].Value = m.Value
+					varsList[i].Disabled = false
+					updated = true
+					break
+				}
+			}
+			if !updated {
+				varsList = append(varsList, model.KV{Key: m.Key, Value: m.Value})
+			}
+		}
+		env.Variables = varsList
+		if err := a.Svc.Environments.Save(env); err == nil {
+			for _, d := range a.env.drafts {
+				if d.id == env.ID && !d.dirty() {
+					*d = *newEnvDraft(env)
+				}
+			}
+		}
+	}
+}
+
+func (a *App) p1Dialogs(c ui.C) {
+	a.cookieManagerDialog(c)
+	a.mtlsAddDialog(c)
+}

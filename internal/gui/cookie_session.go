@@ -40,5 +40,6 @@ func (a *App) requestCookieControls(c ui.C) {
 		if ui.Button(c, a.S.Request.CookieSessionClear).Small().Outline().Disabled(!state.enabled).Clicked() {
 			state.sessions = nil
 		}
+		a.cookieManagerButton(c)
 	})
 }

@@ -35,3 +35,25 @@ func (scope *CollectionEnvironmentScope) FindLocal(id string) (Environment, bool
 	}
 	return Environment{}, false
 }
+
+func (scope *CollectionEnvironmentScope) Equal(other *CollectionEnvironmentScope) bool {
+	if scope == other {
+		return true
+	}
+	if scope == nil || other == nil {
+		return false
+	}
+	if scope.ActiveID != other.ActiveID || (scope.VisibleIDs == nil) != (other.VisibleIDs == nil) || !slices.Equal(scope.VisibleIDs, other.VisibleIDs) {
+		return false
+	}
+	if len(scope.Local) != len(other.Local) {
+		return false
+	}
+	for i := range scope.Local {
+		a, b := scope.Local[i], other.Local[i]
+		if a.Version != b.Version || a.ID != b.ID || a.Name != b.Name || !slices.Equal(a.Variables, b.Variables) {
+			return false
+		}
+	}
+	return true
+}

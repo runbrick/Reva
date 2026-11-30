@@ -46,20 +46,21 @@ func (a *App) titlebarStrip(c ui.C) {
 	leading, trailing := a.titlebarInsets()
 	ui.Row(c).FillWidth().Height(TitlebarHeight).Shrink(0).Background(theme.Card).
 		PadLeft(leading + Space4).PadRight(trailing + Space4).Gap(Space3).Items(ui.Center).
-		Draw(drawTitlebarBorder).Children(func() {
-		a.titlebarBrand(c)
-		if !a.requestPreviewOpen() {
-			a.studioCollectionPicker(c)
-		}
-		a.envSelector(c)
-		ui.Row(c).Grow(1).MinWidth(Space4).FillHeight().MovesWindow()
-		ui.Row(c).Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox(c) })
-		if c.Bounds().Width >= Space6*52 {
+		Children(func() {
+			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+			a.titlebarBrand(c)
+			if !a.requestPreviewOpen() {
+				a.studioCollectionPicker(c)
+			}
+			a.envSelector(c)
 			ui.Row(c).Grow(1).MinWidth(Space4).FillHeight().MovesWindow()
-		}
-		ui.Row(c).Width(Space4).FillHeight().MovesWindow()
-		a.declareSettingsEffects(c)
-	})
+			ui.Row(c).Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox(c) })
+			if c.Bounds().Width >= Space6*52 {
+				ui.Row(c).Grow(1).MinWidth(Space4).FillHeight().MovesWindow()
+			}
+			ui.Row(c).Width(Space4).FillHeight().MovesWindow()
+			a.declareSettingsEffects(c)
+		})
 }
 
 func (a *App) studioCollectionPicker(c ui.C) {
@@ -71,7 +72,8 @@ func (a *App) studioCollectionPicker(c ui.C) {
 	}
 	trigger := ui.ButtonBase(c, labels.Collection).Width(Space6*7).Height(theme.Metrics.ControlHeight).Shrink(0).
 		Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).
-		PadX(Space2).Gap(Space2).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
+		PadX(Space2).Gap(Space2).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover)).
+		Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(3, theme.Ring)).Transition().Children(func() {
 		ui.Icon(c, icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
 		ui.Text(c, name).Grow(1).Ellipsis()
 		ui.Icon(c, icons.ChevronDown).Size(Space4, Space4).Color(theme.MutedForeground)
@@ -122,10 +124,4 @@ func (a *App) titlebarThemeButton(c ui.C) {
 	if ui.Button(c, label).Icon(icon).IconOnly().Ghost().Tooltip(label).Clicked() {
 		c.After(a.toggleTheme)
 	}
-}
-
-func drawTitlebarBorder(d *ui.DrawContext) {
-	r := d.Rect
-	r.Y, r.Height = r.Y+r.Height-1, 1
-	d.Canvas.Fill(r, d.Theme.Border)
 }

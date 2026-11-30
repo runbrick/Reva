@@ -117,11 +117,13 @@ var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox}
 type App struct {
 	Svc service.Services
 	// S is the active string table; replace it to switch language.
-	S         *i18n.Strings
-	theme     ui.Theme
-	palette   Palette
-	themeMode string
-	fontSize  string
+	S           *i18n.Strings
+	theme       ui.Theme
+	palette     Palette
+	themeMode   string
+	fontSize    string
+	themeSynced bool
+	syncedDark  bool
 	// Platform is the OS the window runs on ("darwin", "windows", "linux");
 	// tests set it to check each platform's titlebar.
 	Platform string
@@ -190,6 +192,8 @@ func (a *App) Dark() bool {
 
 func (a *App) syncTheme() {
 	dark := a.Dark()
+	a.syncedDark = dark
+	a.themeSynced = true
 	theme, palette := themes.Resolve(dark)
 	a.theme = themes.ApplyFontSize(theme, a.fontSize)
 	a.palette = palette
@@ -379,7 +383,7 @@ func (a *App) declareSends(c ui.C) {
 //	|      |                 |   or the History / Settings page      |
 //	+------+-----------------+---------------------------------------+
 func (a *App) Page(c ui.C) {
-	if a.themeMode == "system" {
+	if a.themeMode == "system" && (!a.themeSynced || a.Dark() != a.syncedDark) {
 		a.syncTheme()
 	}
 	a.declareSends(c)

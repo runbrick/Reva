@@ -40,7 +40,8 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 				color := theme.Foreground
 				button := ui.ButtonBase(c.KeyInt(index), section.label).FillWidth().Height(theme.Metrics.ControlHeight).
 					Justify(ui.Start).Gap(Space2).PadX(Space3).Radius(theme.Metrics.RadiusControl).
-					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+					Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+					Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
 				if selected {
 					button.Background(theme.Accent)
 					color = theme.AccentForeground
@@ -89,6 +90,14 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 
 func (a *App) studioThemePreview(c ui.C, mode string) {
 	theme, labels := c.Theme(), a.S.Settings
+	lightLabel, darkLabel := a.settingsThemeLabel(settingsThemes[0]), a.settingsThemeLabel(settingsThemes[1])
+	if a.settings.previewFormat != labels.PreviewTheme || a.settings.previewLight != lightLabel || a.settings.previewDark != darkLabel {
+		a.settings.previewFormat, a.settings.previewLight, a.settings.previewDark = labels.PreviewTheme, lightLabel, darkLabel
+		a.settings.previewLabels = [2]string{
+			fmt.Sprintf(labels.PreviewTheme, lightLabel),
+			fmt.Sprintf(labels.PreviewTheme, darkLabel),
+		}
+	}
 	studioCard(c, labels.ThemePreview, icons.Eye, func() {
 		ui.Row(c).FillWidth().Gap(Space3).FocusGroup(ui.FocusHorizontal).Children(func() {
 			for index, option := range settingsThemes[:2] {
@@ -97,8 +106,9 @@ func (a *App) studioThemePreview(c ui.C, mode string) {
 				selected := mode == option || mode == "system" && a.Dark() == (option == "dark")
 				kc := c.KeyInt(index)
 				tile := ui.Column(kc).Basis(0).Grow(1).MinWidth(0).Pad(Space1).Gap(Space1).Items(ui.Center).
-					Radius(theme.Metrics.RadiusSurface).HitWith(ui.ID(kc), fmt.Sprintf(labels.PreviewTheme, label), gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
-					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+					Radius(theme.Metrics.RadiusSurface).HitWith(ui.ID(kc), a.settings.previewLabels[index], gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
+					Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+					Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
 				if selected {
 					tile.Border(1, theme.Primary).Background(theme.Accent)
 				}

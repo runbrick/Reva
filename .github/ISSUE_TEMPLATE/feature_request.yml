@@ -1,0 +1,52 @@
+name: Feature Request / 功能建议
+description: Suggest a new feature or improvement for Reva / 为 Reva 提出新功能或体验改进建议
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出功能建议！Reva 定位于轻量、本地、免账号的原生桌面 API 客户端，清晰的场景描述有助于评估设计方案。
+        Feature requests are welcome! Reva is a lightweight, local, account-free native API client—describing your workflow helps us design the right solution.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case & problem / 使用场景与痛点
+      description: What workflow are you trying to accomplish, and what is missing or frustrating today? / 你希望完成什么工作流？目前缺少什么或哪里不好用？
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / 期望的解决方案
+      description: Describe the behavior, UI, or CLI interface you have in mind. / 描述你期望的交互、界面或命令行行为。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 涉及模块
+      options:
+        - HTTP / REST Request & Response
+        - GraphQL
+        - WebSocket / SSE
+        - gRPC
+        - Collections & Runner
+        - Environments & Variables
+        - Pre-request / Test Scripts
+        - Import / Export / Sync
+        - UI / Layout / Theme
+        - Toolbox / Settings
+        - CLI (reva-run)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or references (optional) / 替代方案或参考（选填）
+      description: Any workarounds you currently use, or references from other tools. / 你目前的替代做法，或其他工具中值得参考的设计。

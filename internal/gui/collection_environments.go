@@ -1,7 +1,6 @@
 package gui
 
 import (
-	"reflect"
 	"slices"
 	"strings"
 
@@ -27,7 +26,7 @@ func newCollectionEnvironmentDraft(scope *model.CollectionEnvironmentScope) coll
 	return collectionEnvironmentDraft{scope: clone, saved: clone.Clone(), checks: make(map[string]*bool)}
 }
 
-func (d *collectionEnvironmentDraft) dirty() bool { return !reflect.DeepEqual(d.scope, d.saved) }
+func (d *collectionEnvironmentDraft) dirty() bool { return !d.scope.Equal(d.saved) }
 
 func (d *collectionEnvironmentDraft) valid() bool {
 	for _, env := range d.scope.Local {

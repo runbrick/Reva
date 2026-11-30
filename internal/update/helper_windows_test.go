@@ -26,8 +26,10 @@ func TestMain(tests *testing.M) {
 	case ApplyCommand:
 		err = RunHelper(os.Args[2:])
 	case RestartCommand:
-		failed := FinishRestart(os.Args[2:])
-		err = os.WriteFile(os.Getenv(fixtureResult), []byte(fmt.Sprint(failed)), 0o600)
+		refreshCount := 0
+		failed := finishRestart(os.Args[2:], func() { refreshCount++ })
+		result := fmt.Sprintf("failed=%t refreshes=%d", failed, refreshCount)
+		err = os.WriteFile(os.Getenv(fixtureResult), []byte(result), 0o600)
 	default:
 		os.Exit(tests.Run())
 	}
@@ -69,11 +71,15 @@ func TestWindowsPortableHelperReplacesAndRelaunches(t *testing.T) {
 			if output, err := exec.CommandContext(ctx, target, fixtureCommand, stage).CombinedOutput(); err != nil {
 				t.Fatalf("could not stage fixture: %v: %s", err, output)
 			}
+			wantResult := "failed=false refreshes=1"
+			if broken {
+				wantResult = "failed=true refreshes=0"
+			}
 			for {
 				data, err := os.ReadFile(result)
 				if err == nil && len(data) > 0 {
-					if string(data) != fmt.Sprint(broken) {
-						t.Fatalf("unexpected restart result: %s", data)
+					if string(data) != wantResult {
+						t.Fatalf("restart result = %q, want %q", data, wantResult)
 					}
 					break
 				}

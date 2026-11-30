@@ -49,6 +49,8 @@ func processWaiter(pid int, timeout time.Duration) (func() error, func(), error)
 
 func installSetup(string, string) error { return errors.New("Windows installer on macOS") }
 
+func refreshShellIcons() {}
+
 func launch(target, _ string, args ...string) error {
 	return exec.Command("/usr/bin/open", append([]string{"-n", target, "--args"}, args...)...).Run()
 }

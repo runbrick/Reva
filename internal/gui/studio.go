@@ -5,24 +5,256 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/gui/icons"
+	"github.com/runbrick/reva/internal/i18n"
+	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
+type railItemID int
+
+const (
+	railItemEnvironments railItemID = iota
+	railItemHistory
+	railItemMockServer
+	railItemFunctional
+	railItemWorkspace
+	railItemToolbox
+	railItemLoadTest
+	railItemCapture
+	railItemPlugins
+	railItemCount
+)
+
+func (id railItemID) key() string {
+	switch id {
+	case railItemEnvironments:
+		return "environments"
+	case railItemHistory:
+		return "history"
+	case railItemMockServer:
+		return "mockserver"
+	case railItemFunctional:
+		return "functional"
+	case railItemWorkspace:
+		return "workspace"
+	case railItemToolbox:
+		return "toolbox"
+	case railItemLoadTest:
+		return "loadtest"
+	case railItemCapture:
+		return "capture"
+	case railItemPlugins:
+		return "plugins"
+	default:
+		return ""
+	}
+}
+
+func (id railItemID) label(s *i18n.Strings) string {
+	switch id {
+	case railItemEnvironments:
+		return s.Shell.Environments
+	case railItemHistory:
+		return s.Shell.History
+	case railItemMockServer:
+		return s.MockServer.Title
+	case railItemFunctional:
+		return s.Functional.Title
+	case railItemWorkspace:
+		return s.Workspace.Title
+	case railItemToolbox:
+		return s.Toolbox.Title
+	case railItemLoadTest:
+		return s.P3.LoadTestTitle
+	case railItemCapture:
+		return s.P3.CaptureTitle
+	case railItemPlugins:
+		return s.P3.PluginsTitle
+	default:
+		return ""
+	}
+}
+
+func (id railItemID) icon() gfx.Icon {
+	switch id {
+	case railItemEnvironments:
+		return icons.Layers
+	case railItemHistory:
+		return icons.History
+	case railItemMockServer:
+		return icons.Radio
+	case railItemFunctional:
+		return icons.Activity
+	case railItemWorkspace:
+		return icons.HardDrive
+	case railItemToolbox:
+		return icons.Package
+	case railItemLoadTest:
+		return icons.Activity
+	case railItemCapture:
+		return icons.Radio
+	case railItemPlugins:
+		return icons.Rocket
+	default:
+		return icons.Settings
+	}
+}
+
+func (id railItemID) hidden(h model.RailHidden) bool {
+	switch id {
+	case railItemEnvironments:
+		return h.Environments
+	case railItemHistory:
+		return h.History
+	case railItemMockServer:
+		return h.MockServer
+	case railItemFunctional:
+		return h.Functional
+	case railItemWorkspace:
+		return h.Workspace
+	case railItemToolbox:
+		return h.Toolbox
+	case railItemLoadTest:
+		return h.LoadTest
+	case railItemCapture:
+		return h.Capture
+	case railItemPlugins:
+		return h.Plugins
+	default:
+		return false
+	}
+}
+
+func (id railItemID) setHidden(h *model.RailHidden, hidden bool) {
+	switch id {
+	case railItemEnvironments:
+		h.Environments = hidden
+	case railItemHistory:
+		h.History = hidden
+	case railItemMockServer:
+		h.MockServer = hidden
+	case railItemFunctional:
+		h.Functional = hidden
+	case railItemWorkspace:
+		h.Workspace = hidden
+	case railItemToolbox:
+		h.Toolbox = hidden
+	case railItemLoadTest:
+		h.LoadTest = hidden
+	case railItemCapture:
+		h.Capture = hidden
+	case railItemPlugins:
+		h.Plugins = hidden
+	}
+}
+
+func (id railItemID) selected(a *App) bool {
+	switch id {
+	case railItemEnvironments:
+		return a.Main == PageWorkbench && a.Section == SectionEnvironments
+	case railItemHistory:
+		return a.Main == PageHistory
+	case railItemMockServer:
+		return a.Main == PageMockServer
+	case railItemFunctional:
+		return a.Main == PageFunctional
+	case railItemWorkspace:
+		return a.Main == PageWorkspace
+	case railItemToolbox:
+		return a.Main == PageToolbox
+	case railItemLoadTest:
+		return a.Main == PageLoadTest
+	case railItemCapture:
+		return a.Main == PageCapture
+	case railItemPlugins:
+		return a.Main == PagePlugins
+	default:
+		return false
+	}
+}
+
+func (id railItemID) open(a *App) {
+	switch id {
+	case railItemEnvironments:
+		a.openEnvironments()
+	case railItemHistory:
+		a.Main = PageHistory
+	case railItemMockServer:
+		a.Main = PageMockServer
+	case railItemFunctional:
+		a.Main = PageFunctional
+	case railItemWorkspace:
+		a.Main = PageWorkspace
+	case railItemToolbox:
+		a.Main = PageToolbox
+	case railItemLoadTest:
+		a.Main = PageLoadTest
+	case railItemCapture:
+		a.Main = PageCapture
+	case railItemPlugins:
+		a.Main = PagePlugins
+	}
+}
+
+func (a *App) ensureVisibleMain() {
+	for id := range railItemCount {
+		if id.hidden(a.hiddenRail) && id.selected(a) {
+			a.SelectSection(SectionAPIs)
+			return
+		}
+	}
+}
+
+func (a *App) setRailItemHidden(c ui.C, id railItemID, hidden bool) {
+	current := a.Svc.Settings.Get()
+	id.setHidden(&current.HiddenRail, hidden)
+	a.saveSettingsAfter(c, current)
+}
+
+func (a *App) resetRailVisibility(c ui.C) {
+	current := a.Svc.Settings.Get()
+	current.HiddenRail = model.RailHidden{}
+	a.saveSettingsAfter(c, current)
+}
+
+func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
+	for id := range railItemCount {
+		visible := !id.hidden(a.hiddenRail)
+		item := menu.Item(id.label(a.S))
+		if visible {
+			item.Icon(icons.Check)
+		}
+		if item.Clicked() {
+			a.setRailItemHidden(c, id, visible)
+		}
+	}
+	menu.Separator()
+	if menu.Item(a.S.Settings.ResetRail).Disabled(!a.hiddenRail.AnyHidden()).Clicked() {
+		a.resetRailVisibility(c)
+	}
+	if menu.Item(a.S.Settings.CustomizeRail).Icon(icons.Settings).Clicked() {
+		c.After(func() {
+			a.settings.section = studioAppearance
+			a.openSettings()
+		})
+	}
+}
+
 func (a *App) studioRail(c ui.C) {
 	theme := c.Theme()
-	ui.Column(c).Width(RailWidth).FillHeight().Shrink(0).Background(a.palette.Rail).PadY(Space3).
-		Gap(Space2).Items(ui.Center).FocusGroup(ui.FocusVertical).Label(a.S.Shell.RailLabel).Children(func() {
+	rail := ui.Column(c).Width(RailWidth).FillHeight().Shrink(0).Background(a.palette.Rail).PadY(Space3).
+		Gap(Space2).Items(ui.Center).FocusGroup(ui.FocusVertical).
+		Hit(ui.ID(c.Key("rail")), a.S.Shell.RailLabel)
+	rail.Children(func() {
 		a.studioRailButton(c.Key("requests"), a.S.Shell.APIs, icons.Send, a.Main == PageWorkbench && a.Section == SectionAPIs, func() { a.SelectSection(SectionAPIs) })
-		a.studioRailButton(c.Key("environments"), a.S.Shell.Environments, icons.Layers, a.Main == PageWorkbench && a.Section == SectionEnvironments, a.openEnvironments)
-		a.studioRailButton(c.Key("history"), a.S.Shell.History, icons.History, a.Main == PageHistory, func() { a.Main = PageHistory })
-		a.studioRailButton(c.Key("mockserver"), a.S.MockServer.Title, icons.Radio, a.Main == PageMockServer, func() { a.Main = PageMockServer })
-		a.studioRailButton(c.Key("functional"), a.S.Functional.Title, icons.Activity, a.Main == PageFunctional, func() { a.Main = PageFunctional })
-		a.studioRailButton(c.Key("workspace"), a.S.Workspace.Title, icons.HardDrive, a.Main == PageWorkspace, func() { a.Main = PageWorkspace })
-		a.studioRailButton(c.Key("toolbox"), a.S.Toolbox.Title, icons.Package, a.Main == PageToolbox, func() { a.Main = PageToolbox })
-		a.studioRailButton(c.Key("loadtest"), a.S.P3.LoadTestTitle, icons.Activity, a.Main == PageLoadTest, func() { a.Main = PageLoadTest })
-		a.studioRailButton(c.Key("capture"), a.S.P3.CaptureTitle, icons.Radio, a.Main == PageCapture, func() { a.Main = PageCapture })
-		a.studioRailButton(c.Key("plugins"), a.S.P3.PluginsTitle, icons.Rocket, a.Main == PagePlugins, func() { a.Main = PagePlugins })
+		for id := range railItemCount {
+			if id.hidden(a.hiddenRail) {
+				continue
+			}
+			itemID := id
+			a.studioRailButton(c.Key(itemID.key()), itemID.label(a.S), itemID.icon(), itemID.selected(a), func() { itemID.open(a) })
+		}
 		a.studioRailButton(c.Key("settings"), a.S.Settings.Title, icons.Settings, a.Main == PageSettings, a.openSettings)
 		if ui.Shortcut(c, ui.Primary, ",") {
 			c.After(a.openSettings)
@@ -33,6 +265,7 @@ func (a *App) studioRail(c ui.C) {
 		}
 		ui.Row(c).Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Children(func() { a.titlebarThemeButton(c) })
 	})
+	ui.ContextMenu(c, rail, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
 	ui.Divider(c).Vertical()
 }
 
@@ -80,6 +313,7 @@ func (a *App) studioRailButton(c ui.C, label string, icon gfx.Icon, selected boo
 	if button.Clicked() {
 		c.After(action)
 	}
+	ui.ContextMenu(c, button, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
 }
 
 func studioCard(c ui.C, title string, icon gfx.Icon, body func()) {

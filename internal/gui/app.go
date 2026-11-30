@@ -133,6 +133,7 @@ type App struct {
 	themeMode            string
 	fontSize             string
 	hideRequestInspector bool
+	hiddenRail           model.RailHidden
 	themeSynced          bool
 	syncedDark           bool
 	// Platform is the OS the window runs on ("darwin", "windows", "linux");
@@ -196,6 +197,8 @@ func (a *App) ApplySettings(s model.Settings) {
 	a.themeMode = themes.Mode(s.Theme)
 	a.fontSize = themes.FontSize(s.FontSize)
 	a.hideRequestInspector = s.HideRequestInspector
+	a.hiddenRail = s.HiddenRail
+	a.ensureVisibleMain()
 	a.syncTheme()
 }
 

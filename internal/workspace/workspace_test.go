@@ -56,6 +56,10 @@ func TestGitWorkspaceInitClonePushPullAndConflict(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git binary not installed")
 	}
+	t.Setenv("GIT_AUTHOR_NAME", "Reva Test")
+	t.Setenv("GIT_AUTHOR_EMAIL", "test@reva.local")
+	t.Setenv("GIT_COMMITTER_NAME", "Reva Test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "test@reva.local")
 	ctx := context.Background()
 
 	// Create a local bare remote repository (no network).

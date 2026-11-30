@@ -39,6 +39,10 @@ type Strings struct {
 	GRPC        GRPC
 	Toolbox     Toolbox
 	SOAP        SOAP
+	MockServer  MockServer
+	MCP         MCP
+	Workspace   Workspace
+	Functional  Functional
 }
 
 // For returns the string table for lang, falling back to Chinese.
@@ -68,6 +72,10 @@ var zh = Strings{
 	GRPC:        grpcZh,
 	Toolbox:     toolboxZh,
 	SOAP:        soapZh,
+	MockServer:  mockServerZh,
+	MCP:         mcpZh,
+	Workspace:   workspaceZh,
+	Functional:  functionalZh,
 }
 
 var en = Strings{
@@ -89,4 +97,8 @@ var en = Strings{
 	GRPC:        grpcEn,
 	Toolbox:     toolboxEn,
 	SOAP:        soapEn,
+	MockServer:  mockServerEn,
+	MCP:         mcpEn,
+	Workspace:   workspaceEn,
+	Functional:  functionalEn,
 }

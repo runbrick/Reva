@@ -234,6 +234,7 @@ func (a *App) settingsPage(c ui.C) {
 				}
 			})
 		})
+		a.mcpSettingsCard(c)
 		a.syncSettings(c)
 	}
 	about := func() {

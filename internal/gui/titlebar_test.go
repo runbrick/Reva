@@ -85,6 +85,9 @@ func TestTitlebarWindowControlsFollowThemeAndLanguage(t *testing.T) {
 	if config.WindowMode != app.WindowCustomTitlebar || config.TitlebarHeight != TitlebarHeight || config.WindowControls == nil {
 		t.Fatal("custom titlebar configuration is incomplete")
 	}
+	if config.Icon.Size != 1024 || len(config.Icon.RGBA) != 1024*1024*4 {
+		t.Fatalf("window icon = %dx%d (%d bytes), want 1024x1024 RGBA", config.Icon.Size, config.Icon.Size, len(config.Icon.RGBA))
+	}
 	settings := h.Svc.Settings.Get()
 	settings.Theme, settings.Language = "light", "zh"
 	h.App.ApplySettings(settings)

@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <title>Reva</title>
-  <desc>Original Reva icon: a request arrow inside a rounded Q.</desc>
-  <rect x="64" y="64" width="896" height="896" rx="208" fill="#102b3f"/>
-  <circle cx="488" cy="476" r="244" fill="none" stroke="#5ee4c2" stroke-width="88"/>
-  <path d="M650 664 L784 798" fill="none" stroke="#5ee4c2" stroke-width="88" stroke-linecap="round"/>
-  <path d="M356 476 H610 M526 392 L610 476 L526 560" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+  <desc>Reva icon: a stylized blue R inside a rounded white tile.</desc>
+  <rect x="55" y="55" width="914" height="914" rx="224" fill="#f7fafe" stroke="#d4dae8" stroke-width="4"/>
+  <path fill="#1659e4" d="M238 275 H606 C665 275 708 304 747 330 L850 394 Q862 401 850 408 L692 495 L570 547 L753 724 H574 L421 578 Q411 569 403 582 L363 724 H220 L282 535 Q296 502 339 495 L732 378 H326 Q314 378 307 368 Z"/>
 </svg>

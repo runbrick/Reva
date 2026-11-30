@@ -400,10 +400,10 @@ gofmt -l . && go vet ./... && go tool viva vet ./... && go test ./... -count=1
 
 Use Go 1.26 and the project-pinned `go tool viva` (Viva 0.6.7). Application
 identity, version, icon, output directory, and minimum macOS version are in
-[`viva.toml`](viva.toml); update `[app] version` for a release. The original
-[`assets/icon.svg`](assets/icon.svg) depicts a request arrow inside a Q; its
-1024 x 1024 PNG rendition supplies both platforms' icons. No additional Go
-dependencies or icon/resource compiler are needed.
+[`viva.toml`](viva.toml); update `[app] version` for a release.
+[`assets/icon.svg`](assets/icon.svg) depicts a stylized blue R inside a rounded
+tile; its 1024 x 1024 PNG rendition (`assets/icon.png`) supplies all platforms'
+icons. No additional Go dependencies or icon/resource compiler are needed.
 
 Run the following from the repository root on the corresponding host:
 

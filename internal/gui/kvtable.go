@@ -12,18 +12,20 @@ import (
 // kvTableState preserves identities through structural edits and keeps the bulk
 // editor in sync before callers derive the URL from its rows.
 type kvTableState struct {
-	rows       []*kvRowState
-	next       int
-	bulk       bool
-	bulkText   ui.Field
-	syncedBulk string
-	headers    bool
+	rows          []*kvRowState
+	next          int
+	bulk          bool
+	bulkText      ui.Field
+	syncedBulk    string
+	headers       bool
+	highlightVars bool
 }
 
 type kvRowState struct {
 	id                                        int
 	enabled                                   bool
 	key, value, description                   ui.Field
+	varKey, varValue                          varFieldState
 	syncedKey, syncedValue, syncedDescription string
 }
 
@@ -32,6 +34,29 @@ func (s *kvTableState) sync(rows []model.KV) bool {
 	changed := false
 	for i := range rows {
 		r, state := &rows[i], s.rows[i]
+		if s.highlightVars {
+			for _, cell := range []struct {
+				field          *varFieldState
+				stored, synced *string
+			}{
+				{&state.varKey, &r.Key, &state.syncedKey},
+				{&state.varValue, &r.Value, &state.syncedValue},
+			} {
+				if text := cell.field.Text(); text != *cell.synced {
+					*cell.stored, *cell.synced, changed = text, text, true
+				} else if *cell.stored != *cell.synced {
+					cell.field.SetText(*cell.stored)
+					*cell.synced = *cell.stored
+				}
+			}
+			if text := state.description.Text(); text != state.syncedDescription {
+				r.Description, state.syncedDescription, changed = text, text, true
+			} else if r.Description != state.syncedDescription {
+				state.description.SetText(r.Description)
+				state.syncedDescription = r.Description
+			}
+			continue
+		}
 		for _, cell := range []struct {
 			field          *ui.Field
 			stored, synced *string
@@ -188,14 +213,34 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 						}
 					})
 					ui.Divider(c).Vertical()
-					if ui.TextField(c, &state.key, a.S.Common.Key, key).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {
-						r.Key, state.syncedKey = state.key.Text(), state.key.Text()
-						changed = true
-					}
-					ui.Divider(c).Vertical()
-					if ui.TextField(c, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {
-						r.Value, state.syncedValue = state.value.Text(), state.value.Text()
-						changed = true
+					if s.highlightVars {
+						cellStyle := varFieldStyle{
+							height:   theme.Metrics.ControlHeight,
+							padX:     Space3,
+							bgColor:  theme.Background,
+							grow:     1,
+							hasBasis: true,
+							basis:    0,
+						}
+						if a.varTextField(c.Part("kv-key"), a.Active(), &state.varKey, &r.Key, a.S.Common.Key, key, cellStyle).Changed() {
+							state.syncedKey = r.Key
+							changed = true
+						}
+						ui.Divider(c).Vertical()
+						if a.varTextField(c.Part("kv-val"), a.Active(), &state.varValue, &r.Value, a.S.Common.Value, value, cellStyle).Changed() {
+							state.syncedValue = r.Value
+							changed = true
+						}
+					} else {
+						if ui.TextField(c, &state.key, a.S.Common.Key, key).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {
+							r.Key, state.syncedKey = state.key.Text(), state.key.Text()
+							changed = true
+						}
+						ui.Divider(c).Vertical()
+						if ui.TextField(c, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {
+							r.Value, state.syncedValue = state.value.Text(), state.value.Text()
+							changed = true
+						}
 					}
 					ui.Divider(c).Vertical()
 					if ui.TextField(c, &state.description, labels.Description, labels.Description).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {

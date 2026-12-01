@@ -32,6 +32,9 @@ type Request struct {
 	GraphQLSchemaFailed, GraphQLSchemaEndpoint, GraphQLSchemaTooLarge, GraphQLSchemaHTTP  string
 	GraphQLSchemaInvalid, GraphQLSchemaRejected                                           string
 	Details, HideDetails, QueryParameters                                                 string
+	VarValue, VarRawValue, VarEmptyValue                                                  string
+	VarScopeEnv, VarScopeCollection, VarScopeGlobal, VarScopeDynamic, VarScopeUnresolved  string
+	VarUnresolvedHint, VarUnresolvedNoEnv                                                 string
 }
 
 var requestZh = Request{
@@ -70,6 +73,11 @@ var requestZh = Request{
 	ParamName: "参数名", ParamValue: "参数值", HeaderName: "请求头名称", HeaderValue: "请求头值",
 	Description: "描述", AddParam: "添加参数", AddHeader: "添加请求头", BulkEdit: "批量编辑", TableEdit: "表格编辑",
 	BulkContent: "批量参数", BulkHelp: "每行 key: value，禁用的行以 // 开头。描述保留在表格中。",
+	VarValue: "当前值", VarRawValue: "原始模板", VarEmptyValue: "（空值）",
+	VarScopeEnv: "环境 · %s", VarScopeCollection: "集合 · %s", VarScopeGlobal: "全局变量",
+	VarScopeDynamic: "动态变量", VarScopeUnresolved: "未定义",
+	VarUnresolvedHint:  "当前环境、集合和全局变量中均未定义此变量。",
+	VarUnresolvedNoEnv: "当前未选择环境，请切换环境或在集合/全局变量中定义。",
 }
 
 var requestEn = Request{
@@ -108,4 +116,9 @@ var requestEn = Request{
 	ParamName: "Parameter name", ParamValue: "Parameter value", HeaderName: "Header name", HeaderValue: "Header value",
 	Description: "Description", AddParam: "Add parameter", AddHeader: "Add header", BulkEdit: "Bulk edit", TableEdit: "Table edit",
 	BulkContent: "Bulk parameters", BulkHelp: "One key: value per line; prefix disabled rows with //. Descriptions stay in the table.",
+	VarValue: "Value", VarRawValue: "Raw template", VarEmptyValue: "(empty)",
+	VarScopeEnv: "Env · %s", VarScopeCollection: "Collection · %s", VarScopeGlobal: "Global",
+	VarScopeDynamic: "Dynamic", VarScopeUnresolved: "Unresolved",
+	VarUnresolvedHint:  "Not defined in the active environment, collection, or global variables.",
+	VarUnresolvedNoEnv: "No active environment selected. Switch environments or define it in collection or global variables.",
 }

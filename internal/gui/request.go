@@ -50,6 +50,7 @@ type requestTabState struct {
 	params, headers, encoded, form kvTableState
 	jsonBody                       requestJSONEditor
 	url                            string
+	urlField                       varFieldState
 	requestID                      string
 	menu                           bool
 	downloadJob                    *sendJob
@@ -95,6 +96,9 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 			s.timeout = strconv.Itoa(s.timeoutValue)
 		}
 		s.headers.headers = true
+		s.params.highlightVars = true
+		s.headers.highlightVars = true
+		s.encoded.highlightVars = true
 		s.write = ui.NewEffectKeyed(func(_ context.Context, job *requestDownload) (struct{}, error) {
 			return struct{}{}, os.WriteFile(job.path, job.body, 0600)
 		})
@@ -248,7 +252,7 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 			}
 		}
 		a.editorEnhanceToolbar(c.Key("json-enhance"), &s.editorEnhance, &b.Text, func() { t.Dirty = true })
-		if s.jsonBody.declare(c, &b.Text, a.S.Request.BodyText, a.palette) {
+		if s.jsonBody.declare(c, a, t, &b.Text, a.S.Request.BodyText, a.palette) {
 			t.Dirty = true
 		}
 	case model.BodyRaw:
@@ -290,7 +294,10 @@ func (a *App) requestFormSection(c ui.C, t *Tab, s *kvTableState) {
 			if ui.Checkbox(c, &state.enabled, "").Label(a.S.Request.Enabled).Changed() {
 				r.Disabled, t.Dirty = !state.enabled, true
 			}
-			if ui.TextField(c, &r.Key, a.S.Common.Key, a.S.Common.Key).Grow(1).Changed() {
+			if a.varTextField(c.Part("form-key"), t, &state.varKey, &r.Key, a.S.Common.Key, a.S.Common.Key, varFieldStyle{
+				height: c.Theme().Metrics.ControlHeight, padX: Space3, radius: c.Theme().Metrics.RadiusControl,
+				borderWidth: 1, borderColor: c.Theme().Input, bgColor: c.Theme().Background, grow: 1,
+			}).Changed() {
 				t.Dirty = true
 			}
 			if ui.Choice(c, &r.File, requestFileModes, a.requestFileModeLabel).Changed() {
@@ -298,7 +305,10 @@ func (a *App) requestFormSection(c ui.C, t *Tab, s *kvTableState) {
 			}
 			if r.File {
 				a.requestFileField(c, t, &r.Value)
-			} else if ui.TextField(c, &r.Value, a.S.Common.Value, a.S.Common.Value).Grow(1).Changed() {
+			} else if a.varTextField(c.Part("form-val"), t, &state.varValue, &r.Value, a.S.Common.Value, a.S.Common.Value, varFieldStyle{
+				height: c.Theme().Metrics.ControlHeight, padX: Space3, radius: c.Theme().Metrics.RadiusControl,
+				borderWidth: 1, borderColor: c.Theme().Input, bgColor: c.Theme().Background, grow: 1,
+			}).Changed() {
 				t.Dirty = true
 			}
 			if ui.Button(c, a.S.Common.Delete).Clicked() {
@@ -480,8 +490,16 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 		if method.Changed() {
 			t.Dirty = true
 		}
-		field := ui.TextField(c, &t.Request.URL, labels.URL, "https://").Grow(1).MinWidth(Space6*4).Height(height).
-			Border(1, theme.Input).Background(theme.Muted).PadX(Space3)
+		field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
+			height:      height,
+			padX:        Space3,
+			radius:      theme.Metrics.RadiusControl,
+			borderWidth: 1,
+			borderColor: theme.Input,
+			bgColor:     theme.Muted,
+			minWidth:    Space6 * 4,
+			grow:        1,
+		})
 		if field.Changed() && !pastedCurl {
 			if !a.tryImportPastedCurl(t, s) {
 				t.Dirty = true

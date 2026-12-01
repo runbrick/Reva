@@ -378,3 +378,32 @@ func TestClipboardMonitorIgnoresOwnCopyCurlInvalidTextAndUnregistersOnClose(t *t
 		t.Fatal("closing window did not unregister clipboard watcher")
 	}
 }
+
+func TestConfigDoesNotReadClipboardBeforeWindowStarts(t *testing.T) {
+	origRead := readClipboardText
+	origWatch := watchClipboardChanges
+	reads := 0
+	readClipboardText = func() (string, error) {
+		reads++
+		return "", nil
+	}
+	watchClipboardChanges = func(func()) error { return nil }
+	t.Cleanup(func() {
+		readClipboardText = origRead
+		watchClipboardChanges = origWatch
+	})
+
+	a := New(fake.New())
+	cfg := a.Config()
+	if reads != 0 {
+		t.Fatalf("Config() read clipboard %d times before window started", reads)
+	}
+	d, err := app.NewDriver(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(d.Close)
+	if reads != 1 {
+		t.Fatalf("initial window frame read clipboard %d times, want 1", reads)
+	}
+}

@@ -41,9 +41,28 @@ func TestP2PagesLayoutClean(t *testing.T) {
 	}
 }
 
+func enableAllExperimentalRail(t *testing.T, h *harness) {
+	t.Helper()
+	s := h.Svc.Settings.Get()
+	s.HiddenRail.ShowMockServer = true
+	s.HiddenRail.ShowFunctional = true
+	s.HiddenRail.ShowWorkspace = true
+	s.HiddenRail.ShowLoadTest = true
+	s.HiddenRail.ShowCapture = true
+	s.HiddenRail.ShowPlugins = true
+	if err := h.Svc.Settings.Save(s); err != nil {
+		t.Fatal(err)
+	}
+	h.App.ApplySettings(s)
+	if err := h.D.Resize(1280, 800); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMockServerGUICreateStartStopAndCopyCLI(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	h := newHarness(t)
+	enableAllExperimentalRail(t, h)
 	h.click(h.App.S.MockServer.Title)
 	if h.App.Main != PageMockServer {
 		t.Fatal("did not navigate to Mock Server page")
@@ -81,6 +100,7 @@ func TestMockServerGUICreateStartStopAndCopyCLI(t *testing.T) {
 func TestWorkspaceAndMCPQuickCopyGUI(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	h := newHarness(t)
+	enableAllExperimentalRail(t, h)
 	h.click(h.App.S.Workspace.Title)
 	if h.App.Main != PageWorkspace {
 		t.Fatal("did not navigate to Workspace page")
@@ -123,6 +143,7 @@ func TestFunctionalSuiteGUIRun(t *testing.T) {
 	}
 
 	h := newHarness(t, svc)
+	enableAllExperimentalRail(t, h)
 	h.click(h.App.S.Functional.Title)
 	if h.App.Main != PageFunctional {
 		t.Fatal("did not navigate to Functional Tests page")

@@ -355,21 +355,23 @@ type Environment struct {
 	Variables []KV   `json:"variables"`
 }
 
-// RailHidden controls which optional navigation rail icons are hidden.
-// The zero value shows every rail icon.
+// RailHidden controls optional navigation rail icon visibility relative to defaults.
+// Core optional items (Environments, History, Toolbox) are visible by default and hidden when true.
+// Experimental items (MockServer, Functional, Workspace, LoadTest, Capture, Plugins) are hidden by
+// default and shown when their Show* field is true. The zero value is the default rail layout.
 type RailHidden struct {
-	Environments bool `json:"environments,omitempty"`
-	History      bool `json:"history,omitempty"`
-	MockServer   bool `json:"mockServer,omitempty"`
-	Functional   bool `json:"functional,omitempty"`
-	Workspace    bool `json:"workspace,omitempty"`
-	Toolbox      bool `json:"toolbox,omitempty"`
-	LoadTest     bool `json:"loadTest,omitempty"`
-	Capture      bool `json:"capture,omitempty"`
-	Plugins      bool `json:"plugins,omitempty"`
+	Environments   bool `json:"environments,omitempty"`
+	History        bool `json:"history,omitempty"`
+	Toolbox        bool `json:"toolbox,omitempty"`
+	ShowMockServer bool `json:"showMockServer,omitempty"`
+	ShowFunctional bool `json:"showFunctional,omitempty"`
+	ShowWorkspace  bool `json:"showWorkspace,omitempty"`
+	ShowLoadTest   bool `json:"showLoadTest,omitempty"`
+	ShowCapture    bool `json:"showCapture,omitempty"`
+	ShowPlugins    bool `json:"showPlugins,omitempty"`
 }
 
-// AnyHidden reports whether at least one optional rail icon is hidden.
+// AnyHidden reports whether any optional rail item differs from its default visibility.
 func (r RailHidden) AnyHidden() bool {
 	return r != (RailHidden{})
 }

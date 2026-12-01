@@ -218,51 +218,106 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 
 			h := newHarness(t, svc)
 			studioResize(t, h, 1440, 900)
-			if !railShowsItem(h, h.App.S.MockServer.Title) || !railShowsItem(h, h.App.S.P3.PluginsTitle) {
-				t.Fatal("optional rail items should be visible by default")
+			// Core optional items are shown by default; experimental items are hidden by default.
+			for _, label := range []string{h.App.S.Shell.Environments, h.App.S.Shell.History, h.App.S.Toolbox.Title} {
+				if !railShowsItem(h, label) {
+					t.Fatalf("core rail item %q should be visible by default", label)
+				}
+			}
+			for _, label := range []string{
+				h.App.S.MockServer.Title, h.App.S.Functional.Title, h.App.S.Workspace.Title,
+				h.App.S.P3.LoadTestTitle, h.App.S.P3.CaptureTitle, h.App.S.P3.PluginsTitle,
+			} {
+				if railShowsItem(h, label) {
+					t.Fatalf("experimental rail item %q should be hidden by default", label)
+				}
 			}
 
-			// Open Settings -> Appearance and hide MockServer and Plugins.
+			// Open Settings -> Appearance: verify defaults, experimental tooltips, and toggle persistence.
 			h.click(h.App.S.Settings.Title)
+			historySwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.Shell.History)
 			mockSwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.MockServer.Title)
 			pluginsSwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.P3.PluginsTitle)
-			settingsAssertChecked(t, h, mockSwitch, true)
-			settingsAssertChecked(t, h, pluginsSwitch, true)
-
-			h.click(mockSwitch)
-			h.click(pluginsSwitch)
+			settingsAssertChecked(t, h, historySwitch, true)
 			settingsAssertChecked(t, h, mockSwitch, false)
 			settingsAssertChecked(t, h, pluginsSwitch, false)
-			if railShowsItem(h, h.App.S.MockServer.Title) || railShowsItem(h, h.App.S.P3.PluginsTitle) {
-				t.Fatal("hidden rail items are still shown in the rail")
+
+			// Experimental items show a visible badge and expose the "Experimental" / "实验性" tooltip on hover;
+			// non-experimental items do not.
+			countLabel := func(text string) int {
+				n := 0
+				for _, l := range h.D.Snapshot().Labels {
+					if l.Value == text {
+						n++
+					}
+				}
+				return n
+			}
+			if got := countLabel(h.App.S.Settings.Experimental); got != 6 {
+				t.Fatalf("visible experimental badges = %d, want 6", got)
+			}
+			for _, hit := range h.D.Snapshot().Hits {
+				if hit.Label == mockSwitch {
+					if hit.Hint != h.App.S.Settings.Experimental {
+						t.Fatalf("experimental switch hint = %q, want %q", hit.Hint, h.App.S.Settings.Experimental)
+					}
+					authMust(t, h.D.Move(hit.Bounds.X+hit.Bounds.Width/2, hit.Bounds.Y+hit.Bounds.Height/2))
+					authMust(t, h.D.Advance(time.Second))
+					if got := countLabel(h.App.S.Settings.Experimental); got != 7 {
+						t.Fatalf("hovering %q: experimental label count = %d, want 7 (6 badges + 1 tooltip)", mockSwitch, got)
+					}
+				}
+				if hit.Label == historySwitch && hit.Hint != "" {
+					t.Fatalf("non-experimental switch %q should not have tooltip, got %q", historySwitch, hit.Hint)
+				}
+			}
+
+			// Enable MockServer and Plugins, hide History.
+			h.click(mockSwitch)
+			h.click(pluginsSwitch)
+			h.click(historySwitch)
+			settingsAssertChecked(t, h, mockSwitch, true)
+			settingsAssertChecked(t, h, pluginsSwitch, true)
+			settingsAssertChecked(t, h, historySwitch, false)
+			if !railShowsItem(h, h.App.S.MockServer.Title) || !railShowsItem(h, h.App.S.P3.PluginsTitle) {
+				t.Fatal("enabled experimental rail items are not shown in the rail")
+			}
+			if railShowsItem(h, h.App.S.Shell.History) {
+				t.Fatal("hidden History rail item is still shown in the rail")
 			}
 			if !railShowsItem(h, h.App.S.Shell.APIs) || !railShowsItem(h, h.App.S.Settings.Title) {
 				t.Fatal("APIs and Settings rail items must remain visible")
 			}
 			saved := svc.Settings.Get().HiddenRail
-			if !saved.MockServer || !saved.Plugins || saved.History {
+			if !saved.ShowMockServer || !saved.ShowPlugins || !saved.History {
 				t.Fatalf("unexpected persisted HiddenRail: %+v", saved)
 			}
 
-			// Restart from disk and confirm hidden rail items remain hidden.
+			// Restart from disk and confirm customized rail visibility is preserved.
 			reloaded, err := store.Open(dir)
 			authMust(t, err)
 			svc2 := fake.New()
 			svc2.Settings = reloaded.Settings()
 			h2 := newHarness(t, svc2)
 			studioResize(t, h2, 1440, 900)
-			if railShowsItem(h2, h2.App.S.MockServer.Title) || railShowsItem(h2, h2.App.S.P3.PluginsTitle) {
-				t.Fatal("restarted app did not remember hidden rail items")
+			if !railShowsItem(h2, h2.App.S.MockServer.Title) || !railShowsItem(h2, h2.App.S.P3.PluginsTitle) {
+				t.Fatal("restarted app did not remember enabled experimental rail items")
 			}
-			if !railShowsItem(h2, h2.App.S.Shell.History) {
+			if railShowsItem(h2, h2.App.S.Shell.History) {
+				t.Fatal("restarted app did not remember hidden History rail item")
+			}
+			if !railShowsItem(h2, h2.App.S.Toolbox.Title) {
 				t.Fatal("non-hidden rail item disappeared after restart")
 			}
 
-			// Reset to defaults in Settings -> Appearance and verify all items return.
+			// Reset to defaults in Settings -> Appearance and verify defaults return (core ON, experimental OFF).
 			h2.click(h2.App.S.Settings.Title)
 			h2.click(h2.App.S.Settings.ResetRail)
-			if !railShowsItem(h2, h2.App.S.MockServer.Title) || !railShowsItem(h2, h2.App.S.P3.PluginsTitle) {
-				t.Fatal("resetting rail visibility did not restore hidden items")
+			if railShowsItem(h2, h2.App.S.MockServer.Title) || railShowsItem(h2, h2.App.S.P3.PluginsTitle) {
+				t.Fatal("resetting rail visibility did not hide experimental items")
+			}
+			if !railShowsItem(h2, h2.App.S.Shell.History) {
+				t.Fatal("resetting rail visibility did not restore History")
 			}
 			if svc2.Settings.Get().HiddenRail.AnyHidden() {
 				t.Fatalf("reset did not clear HiddenRail: %+v", svc2.Settings.Get().HiddenRail)
@@ -276,41 +331,48 @@ func TestStudioRailContextMenuTogglesAndLeavesHiddenActivePage(t *testing.T) {
 	h := studioFixture(t, "zh", "light")
 	studioResize(t, h, 1440, 900)
 
-	// Navigate to MockServer page, then right-click the empty area of the rail to hide it.
+	// Enable MockServer via right-click context menu first, then navigate to it and hide it again.
+	clickContextMenuItem := func(label string) {
+		authMust(t, h.D.ClickButton(RailWidth/2, 700, gfx.PointerButtonSecondary))
+		h.pump()
+		if !h.shows(h.App.S.Settings.CustomizeRail) {
+			t.Fatalf("rail context menu did not open; hits=%v", h.hitLabels())
+		}
+		inMenu, clicked := false, false
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Label == "Dismiss menu" {
+				inMenu = true
+				continue
+			}
+			if inMenu && hit.Label == label {
+				authMust(t, h.D.Click(hit.Bounds.X+hit.Bounds.Width/2, hit.Bounds.Y+hit.Bounds.Height/2))
+				clicked = true
+				break
+			}
+		}
+		if !clicked {
+			t.Fatalf("%q item not found in rail context menu; hits=%v", label, h.hitLabels())
+		}
+	}
+
+	clickContextMenuItem(h.App.S.MockServer.Title)
+	if !railShowsItem(h, h.App.S.MockServer.Title) {
+		t.Fatal("MockServer rail button was not enabled via context menu")
+	}
 	h.click(h.App.S.MockServer.Title)
 	if h.App.Main != PageMockServer {
 		t.Fatalf("Main = %v, want PageMockServer", h.App.Main)
 	}
-	authMust(t, h.D.ClickButton(RailWidth/2, 700, gfx.PointerButtonSecondary))
-	h.pump()
-	if !h.shows(h.App.S.Settings.CustomizeRail) {
-		t.Fatalf("rail context menu did not open; hits=%v", h.hitLabels())
-	}
 
-	// Click MockServer in the context menu (hits after "Dismiss menu") to hide it.
-	inMenu, clicked := false, false
-	for _, hit := range h.D.Snapshot().Hits {
-		if hit.Label == "Dismiss menu" {
-			inMenu = true
-			continue
-		}
-		if inMenu && hit.Label == h.App.S.MockServer.Title {
-			authMust(t, h.D.Click(hit.Bounds.X+hit.Bounds.Width/2, hit.Bounds.Y+hit.Bounds.Height/2))
-			clicked = true
-			break
-		}
-	}
-	if !clicked {
-		t.Fatalf("MockServer item not found in rail context menu; hits=%v", h.hitLabels())
-	}
+	clickContextMenuItem(h.App.S.MockServer.Title)
 	if railShowsItem(h, h.App.S.MockServer.Title) {
 		t.Fatal("MockServer rail button was not hidden via context menu")
 	}
 	if h.App.Main != PageWorkbench || h.App.Section != SectionAPIs {
 		t.Fatalf("hiding active page did not return to APIs workbench: main=%v section=%v", h.App.Main, h.App.Section)
 	}
-	if !h.Svc.Settings.Get().HiddenRail.MockServer {
-		t.Fatal("hiding via context menu did not persist HiddenRail.MockServer")
+	if h.Svc.Settings.Get().HiddenRail.ShowMockServer {
+		t.Fatal("hiding via context menu did not persist HiddenRail.ShowMockServer=false")
 	}
 
 	// Right-click again and choose Customize in Settings to open Settings -> Appearance.

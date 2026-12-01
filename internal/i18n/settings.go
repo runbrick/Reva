@@ -10,7 +10,7 @@ type Settings struct {
 	Language, LanguageDescription, Chinese, English                     string
 	ShowRequestInspector, ShowRequestInspectorDescription               string
 	NavigationRail, NavigationRailDescription                           string
-	ShowRailItem, ResetRail, CustomizeRail                              string
+	ShowRailItem, ResetRail, CustomizeRail, Experimental                string
 	Timeout, TimeoutDescription, NoTimeout                              string
 	FollowRedirects, FollowRedirectsDescription                         string
 	VerifyTLS, VerifyTLSDescription, TLSWarning                         string
@@ -47,7 +47,7 @@ var settingsZh = Settings{
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
 	ShowRequestInspector: "显示接口信息面板", ShowRequestInspectorDescription: "在宽屏工作台右侧显示接口信息与响应摘要面板。",
 	NavigationRail: "左侧导航栏", NavigationRailDescription: "自定义左侧导航栏显示的功能图标。接口与设置始终显示，也可在导航栏右键快捷配置。",
-	ShowRailItem: "显示%s", ResetRail: "恢复默认", CustomizeRail: "在设置中管理…",
+	ShowRailItem: "显示%s", ResetRail: "恢复默认", CustomizeRail: "在设置中管理…", Experimental: "实验性",
 	Timeout: "默认超时（秒）", TimeoutDescription: "未单独设置时，请求等待响应的最长时间。", NoTimeout: "不超时",
 	FollowRedirects: "跟随重定向", FollowRedirectsDescription: "自动跟随服务器返回的重定向。",
 	VerifyTLS: "验证 TLS 证书", VerifyTLSDescription: "验证 HTTPS 服务器的证书。", TLSWarning: "证书验证已关闭，HTTPS 连接可能不安全。",
@@ -92,7 +92,7 @@ var settingsEn = Settings{
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
 	ShowRequestInspector: "Show request details panel", ShowRequestInspectorDescription: "Show the request details and response summary panel on the right side of a wide workbench.",
 	NavigationRail: "Navigation rail", NavigationRailDescription: "Choose which feature icons appear in the left navigation rail. APIs and Settings are always shown; you can also right-click the rail.",
-	ShowRailItem: "Show %s", ResetRail: "Reset to defaults", CustomizeRail: "Customize in Settings…",
+	ShowRailItem: "Show %s", ResetRail: "Reset to defaults", CustomizeRail: "Customize in Settings…", Experimental: "Experimental",
 	Timeout: "Default timeout (seconds)", TimeoutDescription: "Maximum wait for requests without their own timeout.", NoTimeout: "No timeout",
 	FollowRedirects: "Follow redirects", FollowRedirectsDescription: "Automatically follow server redirects.",
 	VerifyTLS: "Verify TLS certificates", VerifyTLSDescription: "Validate the HTTPS server certificate.", TLSWarning: "Certificate verification is off. HTTPS connections may be unsafe.",

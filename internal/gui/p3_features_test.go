@@ -15,6 +15,7 @@ import (
 func TestP3LoadTestGUI(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
+	enableAllExperimentalRail(t, h)
 
 	h.click(h.App.S.P3.LoadTestTitle)
 	h.pump()
@@ -120,6 +121,7 @@ func TestP3CaptureProxyGUI(t *testing.T) {
 	defer upstream.Close()
 
 	h := newHarness(t)
+	enableAllExperimentalRail(t, h)
 	h.click(h.App.S.P3.CaptureTitle)
 	h.pump()
 	if h.App.Main != PageCapture {
@@ -204,6 +206,7 @@ func TestP3EditorEnhanceAndFileDrop(t *testing.T) {
 func TestP3PluginsGUI(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
+	enableAllExperimentalRail(t, h)
 
 	h.click(h.App.S.P3.PluginsTitle)
 	h.pump()

@@ -101,6 +101,16 @@ func (id railItemID) icon() gfx.Icon {
 	}
 }
 
+func (id railItemID) experimental() bool {
+	switch id {
+	case railItemMockServer, railItemFunctional, railItemWorkspace,
+		railItemLoadTest, railItemCapture, railItemPlugins:
+		return true
+	default:
+		return false
+	}
+}
+
 func (id railItemID) hidden(h model.RailHidden) bool {
 	switch id {
 	case railItemEnvironments:
@@ -108,19 +118,19 @@ func (id railItemID) hidden(h model.RailHidden) bool {
 	case railItemHistory:
 		return h.History
 	case railItemMockServer:
-		return h.MockServer
+		return !h.ShowMockServer
 	case railItemFunctional:
-		return h.Functional
+		return !h.ShowFunctional
 	case railItemWorkspace:
-		return h.Workspace
+		return !h.ShowWorkspace
 	case railItemToolbox:
 		return h.Toolbox
 	case railItemLoadTest:
-		return h.LoadTest
+		return !h.ShowLoadTest
 	case railItemCapture:
-		return h.Capture
+		return !h.ShowCapture
 	case railItemPlugins:
-		return h.Plugins
+		return !h.ShowPlugins
 	default:
 		return false
 	}
@@ -133,19 +143,19 @@ func (id railItemID) setHidden(h *model.RailHidden, hidden bool) {
 	case railItemHistory:
 		h.History = hidden
 	case railItemMockServer:
-		h.MockServer = hidden
+		h.ShowMockServer = !hidden
 	case railItemFunctional:
-		h.Functional = hidden
+		h.ShowFunctional = !hidden
 	case railItemWorkspace:
-		h.Workspace = hidden
+		h.ShowWorkspace = !hidden
 	case railItemToolbox:
 		h.Toolbox = hidden
 	case railItemLoadTest:
-		h.LoadTest = hidden
+		h.ShowLoadTest = !hidden
 	case railItemCapture:
-		h.Capture = hidden
+		h.ShowCapture = !hidden
 	case railItemPlugins:
-		h.Plugins = hidden
+		h.ShowPlugins = !hidden
 	}
 }
 
@@ -247,15 +257,21 @@ func (a *App) studioRail(c ui.C) {
 		Gap(Space2).Items(ui.Center).FocusGroup(ui.FocusVertical).
 		Hit(ui.ID(c.Key("rail")), a.S.Shell.RailLabel)
 	rail.Children(func() {
-		a.studioRailButton(c.Key("requests"), a.S.Shell.APIs, icons.Send, a.Main == PageWorkbench && a.Section == SectionAPIs, func() { a.SelectSection(SectionAPIs) })
+		a.studioRailButton(c.Key("requests"), a.S.Shell.APIs, a.S.Shell.APIs, icons.Send, a.Main == PageWorkbench && a.Section == SectionAPIs, false, func() { a.SelectSection(SectionAPIs) })
 		for id := range railItemCount {
 			if id.hidden(a.hiddenRail) {
 				continue
 			}
 			itemID := id
-			a.studioRailButton(c.Key(itemID.key()), itemID.label(a.S), itemID.icon(), itemID.selected(a), func() { itemID.open(a) })
+			label := itemID.label(a.S)
+			experimental := itemID.experimental()
+			tooltip := label
+			if experimental {
+				tooltip = label + " (" + a.S.Settings.Experimental + ")"
+			}
+			a.studioRailButton(c.Key(itemID.key()), label, tooltip, itemID.icon(), itemID.selected(a), experimental, func() { itemID.open(a) })
 		}
-		a.studioRailButton(c.Key("settings"), a.S.Settings.Title, icons.Settings, a.Main == PageSettings, a.openSettings)
+		a.studioRailButton(c.Key("settings"), a.S.Settings.Title, a.S.Settings.Title, icons.Settings, a.Main == PageSettings, false, a.openSettings)
 		if ui.Shortcut(c, ui.Primary, ",") {
 			c.After(a.openSettings)
 		}
@@ -290,7 +306,7 @@ func (a *App) studioRailUpdateButton(c ui.C) {
 	}
 }
 
-func (a *App) studioRailButton(c ui.C, label string, icon gfx.Icon, selected bool, action func()) {
+func (a *App) studioRailButton(c ui.C, label, tooltip string, icon gfx.Icon, selected, experimental bool, action func()) {
 	theme := c.Theme()
 	color := theme.MutedForeground
 	hover := ui.Look{}.Background(theme.Hover)
@@ -299,7 +315,7 @@ func (a *App) studioRailButton(c ui.C, label string, icon gfx.Icon, selected boo
 		hover = ui.Look{}.Background(theme.Accent).Border(theme.Primary.WithAlpha(0.45))
 	}
 	button := ui.Row(c).Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusControl).
-		HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(label).
+		HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(tooltip).
 		Hover(hover).Focus(ui.Look{}.Ring(2, theme.Ring))
 	if selected {
 		button.Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.24))
@@ -308,6 +324,10 @@ func (a *App) studioRailButton(c ui.C, label string, icon gfx.Icon, selected boo
 		glyph := ui.Icon(c, icon).Size(Space6, Space6).Color(color)
 		if !selected {
 			glyph.StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
+		}
+		if experimental {
+			ui.Slot(c).Size(Space2, Space2).Radius(gfx.RadiusFull).Background(a.palette.Warning).
+				Absolute().Top(Space1).Right(Space1)
 		}
 	})
 	if button.Clicked() {

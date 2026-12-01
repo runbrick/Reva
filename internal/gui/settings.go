@@ -13,6 +13,7 @@ import (
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/update"
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -415,13 +416,38 @@ func (a *App) railVisibilitySettingsCard(c ui.C) {
 
 func (a *App) railVisibilityToggleCell(c ui.C, id railItemID) {
 	state, theme := &a.settings, c.Theme()
+	label := id.label(a.S)
+	experimental := id.experimental()
 	ui.Row(c.Key(id.key())).Basis(0).Grow(1).MinWidth(0).Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Icon(c, id.icon()).Size(Space4, Space4).Color(theme.MutedForeground)
-		ui.Text(c, id.label(a.S)).Grow(1).MinWidth(0).Ellipsis()
-		if ui.Switch(c, &state.railVisible[id], "").Label(state.railSwitchLabels[id]).Changed() {
+		info := ui.Row(c.Key("label")).Grow(1).MinWidth(0).Gap(Space2).Items(ui.Center)
+		if experimental {
+			info.Hit(ui.ID(c.Key("info")), label).Tooltip(a.S.Settings.Experimental)
+		}
+		info.Children(func() {
+			ui.Icon(c, id.icon()).Size(Space4, Space4).Color(theme.MutedForeground)
+			ui.Text(c, label).MinWidth(0).Ellipsis()
+			if experimental {
+				a.experimentalBadge(c.Key("badge"))
+			}
+			ui.Spacer(c)
+		})
+		sw := ui.Switch(c, &state.railVisible[id], "").Label(state.railSwitchLabels[id])
+		if experimental {
+			sw.Tooltip(a.S.Settings.Experimental)
+		}
+		if sw.Changed() {
 			id.setHidden(&state.current.HiddenRail, !state.railVisible[id])
 			a.saveSettingsAfter(c, state.current)
 		}
+	})
+}
+
+func (a *App) experimentalBadge(c ui.C) {
+	theme := c.Theme()
+	color := a.palette.Warning
+	ui.Row(c).Shrink(0).Items(ui.Center).PadX(Space2).Radius(gfx.RadiusFull).
+		Background(color.WithAlpha(0.16)).Border(1, color.WithAlpha(0.45)).Children(func() {
+		ui.Text(c, a.S.Settings.Experimental).FontSize(theme.Metrics.FontSizeS).Bold().Color(color)
 	})
 }
 

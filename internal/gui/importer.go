@@ -40,6 +40,8 @@ type importerState struct {
 	url                                string
 	file                               *importFile
 	read                               *ui.EffectState[string, *importFile]
+	fileDropTarget                     gfx.ID
+	fileDropOver                       bool
 	job                                *importParseJob
 	parse                              *ui.EffectState[importer.Result, *importParseJob]
 	preview                            *importer.Result
@@ -146,6 +148,7 @@ func (s *importerState) dismiss() {
 	}
 	s.open, s.loading, s.parsing, s.committing = false, false, false, false
 	s.file, s.job = nil, nil
+	s.fileDropTarget, s.fileDropOver = gfx.ID{}, false
 	s.invalidateReview()
 }
 
@@ -220,6 +223,7 @@ func (a *App) configureClipboardWatch(cfg app.Config) app.Config {
 			inv.Invalidate()
 		}
 	}
+	cfg.OnFileDrop = a.handleImportFileDrop
 	return cfg
 }
 
@@ -371,6 +375,7 @@ func (a *App) readImportClipboard() {
 
 func (a *App) importDialog(c ui.C) {
 	s := &a.importer
+	s.fileDropTarget = gfx.ID{}
 	if !s.open {
 		s.dismiss()
 		a.clipboardCurlPromptDialog(c)
@@ -470,6 +475,9 @@ func (a *App) importDialog(c ui.C) {
 			}
 		}
 	})
+	if s.fileDropTarget.IsZero() {
+		s.fileDropOver = false
+	}
 	// Modal dismissal (Escape, outside click, close) also invalidates late work
 	// and a queued commit. The next paint stops declaring its effects.
 	if !s.open {
@@ -617,8 +625,15 @@ func (a *App) importSetup(c ui.C, busy bool) {
 	} else {
 		panel := ui.ButtonBase(c, text.LoadFile).FillWidth().Grow(1).MinHeight(theme.Metrics.ControlHeight*2).
 			Background(a.palette.TableHeader).Border(Space1/4, theme.Border).Radius(theme.Metrics.RadiusControl).
-			Hover(ui.Look{}.Border(theme.Primary).Background(theme.Hover)).Focus(ui.Look{}.Ring(Space1/2, theme.Ring)).Disabled(busy).
-			HitWith(ui.ID(c), text.LoadFile, gfx.HitOptions{Role: gfx.RoleButton, Disabled: busy})
+			Hover(ui.Look{}.Border(theme.Primary).Background(theme.Hover)).Focus(ui.Look{}.Ring(Space1/2, theme.Ring)).Disabled(busy)
+		panelID := ui.ID(c)
+		panel.HitWith(panelID, text.LoadFile, gfx.HitOptions{Role: gfx.RoleButton, Disabled: busy})
+		if !busy {
+			s.fileDropTarget = panelID
+			if s.fileDropOver {
+				panel.Background(theme.Hover).Border(Space1/4, theme.Primary)
+			}
+		}
 		panel.Children(func() {
 			ui.Column(c).FillWidth().Center().Pad(Space3).Gap(Space2).Children(func() {
 				large := !compact && !s.details && s.err == "" && !busy
@@ -772,6 +787,23 @@ func (a *App) importError(err error, fallback string) string {
 	return fallback
 }
 
+func (a *App) handleImportFileDrop(event gfx.FileDropEvent) gfx.EventResult {
+	s := &a.importer
+	targeted := s.open && !s.fileDropTarget.IsZero() && event.Target == s.fileDropTarget
+	over := targeted && event.Phase == gfx.FileDropOver
+	result := gfx.EventResult{Handled: over, Repaint: s.fileDropOver != over}
+	s.fileDropOver = over
+	if !targeted || event.Phase != gfx.FileDropDrop || len(event.Paths) == 0 {
+		return result
+	}
+	if len(event.Paths) == 1 {
+		s.loadImportFile(event.Paths[0])
+	} else {
+		s.err = a.S.Import.SingleFileOnly
+	}
+	return gfx.EventResult{Handled: true, Repaint: true}
+}
+
 func (a *App) chooseImportFile() {
 	s := &a.importer
 	if !s.open || s.loading || s.parsing || s.committing {
@@ -795,11 +827,15 @@ func (a *App) chooseImportFile() {
 		s.err = a.S.Import.FileError
 		return
 	}
+	s.loadImportFile(paths[0])
+}
+
+func (s *importerState) loadImportFile(path string) {
 	if s.read == nil {
 		s.read = ui.NewEffectKeyed(readImportFile)
 	}
 	s.invalidateReview()
-	s.file = &importFile{path: paths[0]}
+	s.file = &importFile{path: path}
 	s.loading = true
 }
 

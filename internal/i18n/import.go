@@ -22,7 +22,7 @@ type Import struct {
 	Title, Description, Input, Placeholder                                                        string
 	LoadFile, JSONFiles, HARFiles, AllFiles, Submit, Cancel                                       string
 	Unknown, InvalidCurl, InvalidPostman                                                          string
-	FileError, SaveError, Success, EnvironmentSuccess, RequestSuccess, Loading                    string
+	FileError, SingleFileOnly, SaveError, Success, EnvironmentSuccess, RequestSuccess, Loading    string
 	Review, Back, Parsing, Acknowledge, Warnings, NoWarnings                                      string
 	Help, Destination, Counts, Format, NewRequest, NewEntity                                      string
 	NativeCollection, NativeEnvironment, PostmanCollection, PostmanEnvironment, HAR, Curl         string
@@ -48,7 +48,7 @@ var importZh = Import{
 	Location: "导入位置", CurrentCollection: "导入已有集合", NewCollection: "作为新项目", SelectCollection: "目标集合", NoCollection: "请先创建一个集合。",
 	CurrentHelp:  "以独立文件夹追加，变量共享到目标集合；同名变量冲突时请作为新项目导入。",
 	PathHandling: "路径处理方式", AddBasePath: "接口路径加上 basePath", AddHost: "接口路径加上 host", KeepPaths: "仅影响 Swagger / OpenAPI：basePath 使用基础路径，host 使用协议和主机；关闭时仅保留接口路径。其他格式保留原始 URL。",
-	SelectFile: "选择文件", PasteContent: "粘贴内容", Details: "查看详细说明", UploadHint: "点击上传文件，或切换到「粘贴内容」；最大 32 MiB。",
+	SelectFile: "选择文件", PasteContent: "粘贴内容", Details: "查看详细说明", UploadHint: "拖入文件或点击打开；单个文件最大 32 MiB。",
 	ClipboardCurl: "从剪贴板导入 cURL", ReadClipboard: "读取剪贴板", ClipboardEmpty: "剪贴板为空，没有可读取的文本内容。",
 	ClipboardNotCurl: "剪贴板内容不是 cURL 命令。", ClipboardError: "无法读取剪贴板内容，请重试或手动粘贴。",
 	ClipboardDetectedTitle: "检测到剪贴板中的 cURL", ClipboardDetectedDescription: "检测到剪贴板中包含 cURL 命令，是否导入为请求？",
@@ -84,7 +84,8 @@ var importZh = Import{
 	PostmanEnvironment: "Postman 环境", HAR: "HAR 1.2 请求集合", Curl: "curl 请求",
 	Unknown: "无法识别内容，请选择支持的格式。", InvalidCurl: "curl 命令无效或含不支持的选项，请检查引号、URL 和参数。",
 	InvalidPostman: "Postman 集合无效，请检查 JSON 和请求结构。", FileError: "无法读取文件，请选择可读取的文件。",
-	SaveError: "无法保存导入内容；检查存储位置后可重试。", Success: "集合导入成功", EnvironmentSuccess: "环境导入成功", RequestSuccess: "请求已打开", Loading: "正在读取文件…",
+	SingleFileOnly: "一次只能导入一个文件，请拖入单个文件。",
+	SaveError:      "无法保存导入内容；检查存储位置后可重试。", Success: "集合导入成功", EnvironmentSuccess: "环境导入成功", RequestSuccess: "请求已打开", Loading: "正在读取文件…",
 	InvalidJSON: "JSON 无效；请检查编码、重复字段及文档是否完整。", UnsupportedFormat: "不支持此格式。Apifox / ApiPost 请先导出为 Postman；不支持 Insomnia、批量备份或 YAML。",
 	UnsupportedVersion: "不支持此版本，请使用 Swagger 2.0、OpenAPI 3.0/3.1、Reva v1、Postman v2.0/v2.1 或 HAR 1.2。", AmbiguousFormat: "内容混合了多种格式标记，请一次导入一个集合或环境。",
 	InputTooLarge: "内容超过 32 MiB，请缩小后重试。", LimitExceeded: "内容超过结构限制（256 层、10,000 个节点或 100,000 行）；请拆分导出。",
@@ -111,7 +112,7 @@ var importEn = Import{
 	Location: "Import location", CurrentCollection: "Existing collection", NewCollection: "As a new project", SelectCollection: "Destination collection", NoCollection: "Create a collection first.",
 	CurrentHelp:  "Append in a separate folder and share variables with the destination. Use a new project if variable values conflict.",
 	PathHandling: "Path handling", AddBasePath: "Add basePath to paths", AddHost: "Add host to paths", KeepPaths: "Swagger / OpenAPI only: basePath adds the base path, host adds the scheme and host. When off, keep operation paths only. Other formats retain their original URLs.",
-	SelectFile: "Select file", PasteContent: "Paste content", Details: "View instructions", UploadHint: "Click to upload a file, or switch to Paste content. Up to 32 MiB.",
+	SelectFile: "Select file", PasteContent: "Paste content", Details: "View instructions", UploadHint: "Drop a file or click to open it. One file, up to 32 MiB.",
 	ClipboardCurl: "Import cURL from clipboard", ReadClipboard: "Read clipboard", ClipboardEmpty: "Clipboard is empty. No text content to read.",
 	ClipboardNotCurl: "Clipboard content is not a cURL command.", ClipboardError: "Cannot read clipboard content. Try again or paste manually.",
 	ClipboardDetectedTitle: "cURL detected in clipboard", ClipboardDetectedDescription: "A cURL command was detected in the clipboard. Import it as a request?",
@@ -147,7 +148,8 @@ var importEn = Import{
 	PostmanEnvironment: "Postman environment", HAR: "HAR 1.2 request collection", Curl: "curl request",
 	Unknown: "Unrecognized content. Choose a supported format.", InvalidCurl: "Invalid curl command or unsupported option. Check quoting, URL, and arguments.",
 	InvalidPostman: "Invalid Postman collection. Check the JSON and request structure.", FileError: "Cannot read this file. Choose a readable file.",
-	SaveError: "Cannot save the import. Check the storage location, then retry.", Success: "Collection imported", EnvironmentSuccess: "Environment imported", RequestSuccess: "Request opened", Loading: "Reading file…",
+	SingleFileOnly: "Import accepts one file at a time. Drop a single file.",
+	SaveError:      "Cannot save the import. Check the storage location, then retry.", Success: "Collection imported", EnvironmentSuccess: "Environment imported", RequestSuccess: "Request opened", Loading: "Reading file…",
 	InvalidJSON: "Invalid JSON. Check encoding, duplicate fields, and document completeness.", UnsupportedFormat: "Unsupported format. Export Apifox / ApiPost as Postman first; Insomnia, bulk backups, and YAML are unsupported.",
 	UnsupportedVersion: "Unsupported version. Use Swagger 2.0, OpenAPI 3.0/3.1, Reva v1, Postman v2.0/v2.1, or HAR 1.2.", AmbiguousFormat: "Content contains conflicting format markers. Import one collection or environment at a time.",
 	InputTooLarge: "Content exceeds 32 MiB. Reduce it and retry.", LimitExceeded: "Content exceeds structural limits (256 levels, 10,000 nodes, or 100,000 rows). Split the export.",

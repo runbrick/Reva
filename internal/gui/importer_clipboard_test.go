@@ -212,16 +212,8 @@ func TestImportDialogLayoutCleanWithReadClipboard(t *testing.T) {
 	}
 }
 
-func newClipboardMonitorHarness(t *testing.T, lang i18n.Lang) (*harness, *func()) {
+func newClipboardMonitorHarness(t *testing.T, lang i18n.Lang) *harness {
 	t.Helper()
-	var notify func()
-	origWatch := watchClipboardChanges
-	watchClipboardChanges = func(fn func()) error {
-		notify = fn
-		return nil
-	}
-	t.Cleanup(func() { watchClipboardChanges = origWatch })
-
 	svc := fake.New()
 	settings := svc.Settings.Get()
 	settings.Language = string(lang)
@@ -235,23 +227,28 @@ func newClipboardMonitorHarness(t *testing.T, lang i18n.Lang) (*harness, *func()
 	}
 	t.Cleanup(d.Close)
 	a.importer.clipLastSeen = ""
-	return &harness{t: t, App: a, Svc: svc, D: d}, &notify
+	return &harness{t: t, App: a, Svc: svc, D: d}
 }
 
-func TestClipboardMonitorDetectsCurlAndImports(t *testing.T) {
+func TestClipboardMonitorDetectsCurlOnFocusAndImports(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.Zh, i18n.En} {
 		t.Run(string(lang), func(t *testing.T) {
-			h, notify := newClipboardMonitorHarness(t, lang)
-			if *notify == nil {
-				t.Fatal("Config did not register clipboard change watcher")
-			}
+			h := newClipboardMonitorHarness(t, lang)
 			cmd := `curl -X 'GET' 'http://127.0.0.1:8787/health'`
 			h.D.SetClipboard(cmd)
-			(*notify)()
+			h.pump()
+
+			if h.App.importer.clipPromptOpen {
+				t.Fatal("clipboard curl prompted before window gained focus")
+			}
+
+			if err := h.D.ActivateWindow(); err != nil {
+				t.Fatal(err)
+			}
 			h.pump()
 
 			if !h.App.importer.clipPromptOpen || !h.shows(h.App.S.Import.ClipboardDetectedTitle) || !h.shows("http://127.0.0.1:8787/health") {
-				t.Fatalf("clipboard prompt did not appear: open=%t title=%q", h.App.importer.clipPromptOpen, h.App.S.Import.ClipboardDetectedTitle)
+				t.Fatalf("clipboard prompt did not appear on focus: open=%t title=%q", h.App.importer.clipPromptOpen, h.App.S.Import.ClipboardDetectedTitle)
 			}
 			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
 				t.Fatalf("layout problems in clipboard curl prompt (%s): %+v", lang, problems)
@@ -268,7 +265,7 @@ func TestClipboardMonitorDetectsCurlAndImports(t *testing.T) {
 }
 
 func TestClipboardMonitorActivateFallbackAndDeduplication(t *testing.T) {
-	h, _ := newClipboardMonitorHarness(t, i18n.Zh)
+	h := newClipboardMonitorHarness(t, i18n.Zh)
 	cmd := `curl -X 'GET' 'http://127.0.0.1:8787/health'`
 	h.D.SetClipboard(cmd)
 	if err := h.D.ActivateWindow(); err != nil {
@@ -315,9 +312,15 @@ func TestClipboardMonitorActivateFallbackAndDeduplication(t *testing.T) {
 }
 
 func TestClipboardMonitorWarningsOpenReviewDialog(t *testing.T) {
-	h, notify := newClipboardMonitorHarness(t, i18n.En)
+	h := newClipboardMonitorHarness(t, i18n.En)
 	h.D.SetClipboard("curl -k https://example.test/insecure")
-	(*notify)()
+	h.pump()
+	if h.App.importer.clipPromptOpen {
+		t.Fatal("clipboard prompt opened before window gained focus")
+	}
+	if err := h.D.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
 	h.pump()
 	if !h.App.importer.clipPromptOpen {
 		t.Fatal("clipboard prompt did not open for warned curl")
@@ -331,31 +334,14 @@ func TestClipboardMonitorWarningsOpenReviewDialog(t *testing.T) {
 	}
 }
 
-func TestClipboardMonitorIgnoresOwnCopyCurlInvalidTextAndUnregistersOnClose(t *testing.T) {
-	var notify func()
-	unregistered := false
-	origWatch := watchClipboardChanges
-	watchClipboardChanges = func(fn func()) error {
-		notify = fn
-		if fn == nil {
-			unregistered = true
-		}
-		return nil
-	}
-	t.Cleanup(func() { watchClipboardChanges = origWatch })
-
-	svc := fake.New()
-	a := New(svc)
-	d, err := app.NewDriver(a.Config(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.importer.clipLastSeen = ""
-	h := &harness{t: t, App: a, Svc: svc, D: d}
+func TestClipboardMonitorIgnoresOwnCopyCurlAndInvalidText(t *testing.T) {
+	h := newClipboardMonitorHarness(t, i18n.Zh)
 
 	// Non-executable prose starting with "curl" must not trigger a prompt.
 	h.D.SetClipboard("curl is a command line tool")
-	notify()
+	if err := h.D.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
 	h.pump()
 	if h.App.importer.clipPromptOpen {
 		t.Fatal("invalid curl text triggered clipboard prompt")
@@ -367,31 +353,25 @@ func TestClipboardMonitorIgnoresOwnCopyCurlInvalidTextAndUnregistersOnClose(t *t
 	h.pump()
 	h.click(h.App.S.Request.SendMenu)
 	h.click(h.App.S.Request.CopyCURL)
-	notify()
+	if err := h.D.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
 	h.pump()
 	if h.App.importer.clipPromptOpen {
 		t.Fatal("Reva's own Copy as cURL triggered clipboard import prompt")
 	}
-
-	d.Close()
-	if !unregistered {
-		t.Fatal("closing window did not unregister clipboard watcher")
-	}
 }
 
-func TestConfigDoesNotReadClipboardBeforeWindowStarts(t *testing.T) {
+func TestConfigDoesNotReadClipboardBeforeWindowActivates(t *testing.T) {
 	origRead := readClipboardText
-	origWatch := watchClipboardChanges
 	origSeed := seedClipboardOnConfig
 	reads := 0
 	readClipboardText = func() (string, error) {
 		reads++
 		return "curl https://example.test/seeded", nil
 	}
-	watchClipboardChanges = func(func()) error { return nil }
 	t.Cleanup(func() {
 		readClipboardText = origRead
-		watchClipboardChanges = origWatch
 		seedClipboardOnConfig = origSeed
 	})
 
@@ -408,11 +388,24 @@ func TestConfigDoesNotReadClipboardBeforeWindowStarts(t *testing.T) {
 	if reads != 0 {
 		t.Fatalf("headless NewDriver initial paint read clipboard %d times, want 0", reads)
 	}
+	d.SetClipboard("curl https://example.test/background")
+	if err := d.Pump(); err != nil {
+		t.Fatal(err)
+	}
+	if reads != 0 || a.importer.clipPromptOpen {
+		t.Fatalf("clipboard change without focus read clipboard %d times (promptOpen=%t), want 0", reads, a.importer.clipPromptOpen)
+	}
+	if err := d.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	if reads != 1 || !a.importer.clipPromptOpen {
+		t.Fatalf("ActivateWindow() read clipboard %d times (promptOpen=%t), want 1 and open", reads, a.importer.clipPromptOpen)
+	}
 
 	seedClipboardOnConfig = true
 	b := New(fake.New())
 	_ = b.Config()
-	if reads != 1 || b.importer.clipLastSeen != "curl https://example.test/seeded" {
+	if reads != 2 || b.importer.clipLastSeen != "curl https://example.test/seeded" {
 		t.Fatalf("production Config() seeding = reads:%d lastSeen:%q", reads, b.importer.clipLastSeen)
 	}
 }

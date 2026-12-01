@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/importer"
@@ -50,7 +49,6 @@ type importerState struct {
 	environmentHandoff                 *importEnvironmentHandoff
 	warnings                           *ui.ListState
 	filters                            [3]app.FileFilter
-	clipDirty                          atomic.Bool
 	clipLastSeen                       string
 	clipPromptOpen                     bool
 	clipPromptRaw                      string
@@ -77,7 +75,6 @@ const maxImportFileSize = importer.MaxInputBytes
 
 var (
 	readClipboardText     = app.ClipboardText
-	watchClipboardChanges = app.OnClipboardChange
 	seedClipboardOnConfig = true
 )
 
@@ -214,34 +211,13 @@ func (a *App) configureClipboardWatch(cfg app.Config) app.Config {
 		a.seedClipboardWatcher()
 	}
 	inv := cfg.Invalidator
-	_ = watchClipboardChanges(func() {
-		a.importer.clipDirty.Store(true)
-		inv.Invalidate()
-	})
-	prevWake := cfg.OnWake
-	cfg.OnWake = func() {
-		if prevWake != nil {
-			prevWake()
-		}
-		if a.importer.clipDirty.Swap(false) {
-			a.checkClipboardForCurl()
-		}
-	}
 	prevActivate := cfg.OnActivate
 	cfg.OnActivate = func() {
 		if prevActivate != nil {
 			prevActivate()
 		}
-		a.importer.clipDirty.Store(false)
 		if a.checkClipboardForCurl() {
 			inv.Invalidate()
-		}
-	}
-	prevClosed := cfg.OnClosed
-	cfg.OnClosed = func() {
-		_ = watchClipboardChanges(nil)
-		if prevClosed != nil {
-			prevClosed()
 		}
 	}
 	return cfg

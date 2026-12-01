@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const Current = "0.10.1"
+const Current = "0.11.0"
 const Feed = "https://api.github.com/repos/runbrick/Reva/releases/latest"
 const releaseRoot = "https://github.com/runbrick/Reva/releases/"
 

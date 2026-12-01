@@ -12,11 +12,15 @@ import (
 // its fake.New() field with the disk- or network-backed implementation,
 // and touches only its own line.
 func services() (service.Services, error) {
-	svc := fake.New()
 	dir, err := storage.Dir()
 	if err != nil {
 		return service.Services{}, err
 	}
+	return servicesForDir(dir)
+}
+
+func servicesForDir(dir string) (service.Services, error) {
+	svc := fake.New()
 	disk, err := store.Open(dir)
 	if err != nil {
 		return service.Services{}, err

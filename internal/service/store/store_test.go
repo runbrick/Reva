@@ -77,6 +77,7 @@ func TestSettingsRoundTripAndDefaults(t *testing.T) {
 		t.Fatalf("partial settings = %+v, want %+v", got, want)
 	}
 	want.FontSize, want.Language, want.ActiveEnvID, want.HistoryLimit = "large", "en", "environment", 7
+	want.AllowMultipleInstances = true
 	must(t, s.Settings().Save(want))
 	if got := openStore(t, dir).Settings().Get(); got != want {
 		t.Fatalf("reopened settings = %+v, want %+v", got, want)

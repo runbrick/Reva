@@ -10,19 +10,23 @@ import (
 )
 
 type requestJSONEditor struct {
-	view      components.CodeEditor
-	native    app.TextInput
-	input     ui.Handlers
-	snapshot  components.CodeEditorSnapshot
-	tokens    [][]format.Token
-	palette   Palette
-	paint     func(*ui.DrawContext)
-	synced    string
-	committed string
-	dragging  bool
+	view       components.CodeEditor
+	native     app.TextInput
+	input      ui.Handlers
+	snapshot   components.CodeEditorSnapshot
+	tokens     [][]format.Token
+	palette    Palette
+	theme      ui.Theme
+	app        *App
+	tab        *Tab
+	paint      func(*ui.DrawContext)
+	synced     string
+	committed  string
+	dragging   bool
+	varScratch []varToken
 }
 
-func (editor *requestJSONEditor) declare(c ui.C, source *string, label string, palette Palette) bool {
+func (editor *requestJSONEditor) declare(c ui.C, a *App, t *Tab, source *string, label string, palette Palette) bool {
 	if editor.native.Editor == nil {
 		editor.native = app.TextInput{Editor: text.NewEditor(*source), HideNativeOverlays: true, NavigationKeys: true}
 		editor.native.Editor.MoveTo(0, false)
@@ -47,6 +51,9 @@ func (editor *requestJSONEditor) declare(c ui.C, source *string, label string, p
 		editor.snapshot.Value = display
 	}
 	editor.palette = palette
+	editor.theme = *c.Theme()
+	editor.app = a
+	editor.tab = t
 	id := ui.ID(c.Part("json-body"))
 	box := ui.Control(c.Part("json-body"), label, &editor.input).
 		HitWith(id, label, gfx.HitOptions{
@@ -83,19 +90,49 @@ func (editor *requestJSONEditor) textInput(context app.TextInputContext) *app.Te
 	return &editor.native
 }
 
-func (editor *requestJSONEditor) highlight(_ string, line int, _ string, dst []components.CodeEditorRun) []components.CodeEditorRun {
-	if line >= len(editor.tokens) {
-		return dst
-	}
+func (editor *requestJSONEditor) highlight(_ string, line int, lineText string, dst []components.CodeEditorRun) []components.CodeEditorRun {
+	varToks := parseVarTokens(lineText, editor.varScratch)
+	editor.varScratch = varToks
 	colors := [...]ui.Color{
 		format.Key: editor.palette.CodeKey, format.String: editor.palette.CodeString,
 		format.Number: editor.palette.CodeNumber, format.Literal: editor.palette.CodeLiteral,
 		format.Punctuation: editor.palette.CodePunct,
 	}
-	for _, token := range editor.tokens[line] {
-		if token.Kind != format.Plain {
-			dst = append(dst, components.CodeEditorRun{Start: token.Start, End: token.End, Color: colors[token.Kind]})
+	if line < len(editor.tokens) {
+		for _, token := range editor.tokens[line] {
+			if token.Kind == format.Plain {
+				continue
+			}
+			if len(varToks) == 0 {
+				dst = append(dst, components.CodeEditorRun{Start: token.Start, End: token.End, Color: colors[token.Kind]})
+				continue
+			}
+			// Split JSON token around any overlapping {{var}} placeholders so variable
+			// colors take precedence cleanly without overlapping runs.
+			pos := token.Start
+			for _, vt := range varToks {
+				if vt.End <= pos || vt.Start >= token.End {
+					continue
+				}
+				if vt.Start > pos {
+					dst = append(dst, components.CodeEditorRun{Start: pos, End: vt.Start, Color: colors[token.Kind]})
+				}
+				if vt.End > pos {
+					pos = min(vt.End, token.End)
+				}
+			}
+			if pos < token.End {
+				dst = append(dst, components.CodeEditorRun{Start: pos, End: token.End, Color: colors[token.Kind]})
+			}
 		}
+	}
+	for _, vt := range varToks {
+		status := varStatusUnresolved
+		if editor.app != nil {
+			status = editor.app.varTokenStatus(editor.tab, vt.Name)
+		}
+		fg, _, _ := varStatusColors(&editor.theme, status)
+		dst = append(dst, components.CodeEditorRun{Start: vt.Start, End: vt.End, Color: fg})
 	}
 	return dst
 }

@@ -469,8 +469,12 @@ func TestAuthFailureLeavesClipboardNetworkAndPriorDownloadUntouched(t *testing.T
 			}
 			requestRepaint(h)
 			h.D.SetClipboard("existing clipboard")
-			h.click(h.App.S.Request.SendMenu)
-			h.click(h.App.S.Request.CopyCURL)
+			if failure == "missing-item" || failure == "missing-collection" {
+				h.App.copyCollectionRequestCURL(collectionNode{collectionID: col.ID, id: tab.Request.ID})
+				requestRepaint(h)
+			} else {
+				collectionsContext(h, tab.Request.Name, h.App.S.Request.CopyCURL)
+			}
 			if h.D.Clipboard() != "existing clipboard" || tab.Sending || tab.Dirty || calls.Load() != 0 || h.shows("private-marker") {
 				t.Fatal("failed cURL changed clipboard/draft or sent/leaked auth")
 			}

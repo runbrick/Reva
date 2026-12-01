@@ -291,9 +291,8 @@ func TestManualCookieSessionNeverPersists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.click(h.App.S.Request.SendMenu)
-	h.click(h.App.S.Request.CopyCURL)
-	if strings.Contains(h.D.Clipboard(), "manual-secret") {
+	h.App.copyRequestCURL(tab)
+	if strings.Contains(command, "manual-secret") || strings.Contains(h.D.Clipboard(), "manual-secret") {
 		t.Fatal("copied cURL leaked the session")
 	}
 	h.click(h.App.S.Request.Preview)

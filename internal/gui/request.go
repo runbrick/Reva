@@ -547,18 +547,6 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 						}
 					})
 				}
-				if menu.Item(labels.CopyCURL).Icon(icons.Copy).Clicked() {
-					c.After(func() {
-						command, err := a.requestCURLFor(t)
-						if err != nil {
-							return
-						}
-						a.ignoreClipboardCurl(command)
-						if err := app.SetClipboardText(command); err != nil {
-							a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
-						}
-					})
-				}
 				if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
 					c.After(a.importCurlFromClipboard)
 				}
@@ -746,6 +734,17 @@ func (a *App) requestDownloads(c ui.C) {
 func requestCURL(req model.Request) string {
 	command, _ := requestCURLChecked(req)
 	return command
+}
+
+func (a *App) copyRequestCURL(t *Tab) {
+	command, err := a.requestCURLFor(t)
+	if err != nil {
+		return
+	}
+	a.ignoreClipboardCurl(command)
+	if err := app.SetClipboardText(command); err != nil {
+		a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+	}
 }
 
 func (a *App) requestCURLFor(t *Tab) (string, error) {

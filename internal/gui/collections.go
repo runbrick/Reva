@@ -597,6 +597,11 @@ func (a *App) collectionMenu(c ui.C, menu *ui.MenuItems, n collectionNode) {
 		if menu.Item(s.Duplicate).Clicked() {
 			c.After(func() { a.duplicateCollectionRequest(n) })
 		}
+		if n.method != webSocketMethod && n.method != model.MethodGRPC {
+			if menu.Item(a.S.Request.CopyCURL).Clicked() {
+				c.After(func() { a.copyCollectionRequestCURL(n) })
+			}
+		}
 	}
 	if menu.Item(s.Rename).Clicked() {
 		c.After(func() { a.collectionNameDialog(collectionRename, n) })
@@ -668,6 +673,38 @@ func (a *App) saveNewCollectionRequest(n collectionNode, request model.Request) 
 	a.OpenRequest(stored, n.collectionID)
 	a.Main, a.Section = PageWorkbench, SectionAPIs
 	return true
+}
+
+func (a *App) copyCollectionRequestCURL(n collectionNode) {
+	if tab := a.findCollectionRequestTab(n.collectionID, n.id); tab != nil {
+		a.copyRequestCURL(tab)
+		return
+	}
+	col, ok := a.Svc.Collections.Get(n.collectionID)
+	if !ok {
+		return
+	}
+	item := model.FindItem(col.Items, n.id)
+	if item == nil || item.Request == nil {
+		return
+	}
+	a.copyRequestCURL(&Tab{
+		Kind:         requestTabKind,
+		CollectionID: n.collectionID,
+		Request:      item.Request.Clone(),
+	})
+}
+
+func (a *App) findCollectionRequestTab(colID, reqID string) *Tab {
+	if active := a.Active(); active != nil && active.Kind == requestTabKind && active.CollectionID == colID && active.Request.ID == reqID {
+		return active
+	}
+	for _, tab := range a.tabs {
+		if tab.Kind == requestTabKind && tab.CollectionID == colID && tab.Request.ID == reqID {
+			return tab
+		}
+	}
+	return nil
 }
 
 func (a *App) duplicateCollectionRequest(n collectionNode) {

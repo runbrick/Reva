@@ -348,11 +348,21 @@ func TestClipboardMonitorIgnoresOwnCopyCurlAndInvalidText(t *testing.T) {
 	}
 
 	// Copying a request as cURL from Reva itself must not prompt to re-import it.
-	h.App.Active().Request.Method = model.MethodGet
-	h.App.Active().Request.URL = "http://127.0.0.1:8787/health"
-	h.pump()
-	h.click(h.App.S.Request.SendMenu)
-	h.click(h.App.S.Request.CopyCURL)
+	col, err := h.Svc.Collections.Create("Clipboard test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := model.NewRequest("req-health")
+	req.Name = "Health check"
+	req.Method = model.MethodGet
+	req.URL = "http://127.0.0.1:8787/health"
+	saved, err := h.Svc.Collections.SaveRequest(col.ID, "", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.App.OpenRequest(saved, col.ID)
+	collectionsPaint(h)
+	collectionsContext(h, "Health check", h.App.S.Request.CopyCURL)
 	if err := h.D.ActivateWindow(); err != nil {
 		t.Fatal(err)
 	}

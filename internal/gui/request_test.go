@@ -634,7 +634,7 @@ func TestRequestBulkEditRoundTrip(t *testing.T) {
 	}
 }
 
-func TestRequestSendMenuCopyResolvedCURL(t *testing.T) {
+func TestRequestContextMenuCopyResolvedCURL(t *testing.T) {
 	h := newHarness(t)
 	col, err := h.Svc.Collections.Create("cURL variables")
 	if err != nil {
@@ -644,16 +644,28 @@ func TestRequestSendMenuCopyResolvedCURL(t *testing.T) {
 	if err := h.Svc.Collections.Save(col); err != nil {
 		t.Fatal(err)
 	}
+	req := model.NewRequest("req-curl")
+	req.Name = "Create item"
+	req.Method = model.MethodPost
+	req.URL = "https://{{host}}/items"
+	req.Headers = []model.KV{{Key: "X-Test", Value: "{{trace}}"}, {Key: "X-Disabled", Value: "hidden", Disabled: true}}
+	req.Body = model.Body{Mode: model.BodyJSON, Text: `{"message":"it's ready"}`}
+	req.Auth = model.Auth{Type: model.AuthBearer, Token: "secret"}
+	saved, err := h.Svc.Collections.SaveRequest(col.ID, "", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.App.OpenRequest(saved, col.ID)
 	tab := h.App.Active()
-	tab.CollectionID = col.ID
-	tab.Request.Method = model.MethodPost
-	tab.Request.URL = "https://{{host}}/items"
-	tab.Request.Headers = []model.KV{{Key: "X-Test", Value: "{{trace}}"}, {Key: "X-Disabled", Value: "hidden", Disabled: true}}
-	tab.Request.Body = model.Body{Mode: model.BodyJSON, Text: `{"message":"it's ready"}`}
-	tab.Request.Auth = model.Auth{Type: model.AuthBearer, Token: "secret"}
 	requestEnglish(h)
 	h.click("Send options")
-	h.click("Copy as cURL")
+	if h.shows("Copy as cURL") {
+		t.Fatal("Copy as cURL should not appear in Send options menu")
+	}
+	if err := h.D.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	collectionsContext(h, "Create item", "Copy as cURL")
 	command := h.D.Clipboard()
 	for _, part := range []string{"curl -X 'POST'", "'https://example.test/items'", "'X-Test: header-value'", "'Content-Type: application/json'", "'Authorization: Bearer secret'", "--data-raw", `it'"'"'s ready`} {
 		if !strings.Contains(command, part) {
@@ -820,8 +832,8 @@ func TestRequestEditorBothLanguagesAndThemes(t *testing.T) {
 					}
 				}
 				h.click(s.SendMenu)
-				if !h.shows(s.SendDownload) || !h.shows(s.CopyCURL) || !h.shows(s.Save) {
-					t.Fatal("localized menu missing")
+				if !h.shows(s.SendDownload) || h.shows(s.CopyCURL) || !h.shows(s.Save) {
+					t.Fatal("localized menu missing or unexpected CopyCURL")
 				}
 				if err := h.D.Key(gfx.KeyEscape, 0); err != nil {
 					t.Fatal(err)

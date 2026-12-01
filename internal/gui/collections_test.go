@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/runbrick/reva/internal/i18n"
@@ -304,6 +305,74 @@ func TestCollectionsNewRequestDuplicateRenameAndDelete(t *testing.T) {
 	h.pump()
 	if collectionsTreeHasItem(h, copy.ID) || !collectionsTreeHasItem(h, r.ID) {
 		t.Fatal("request deletion affected wrong row")
+	}
+}
+
+func TestCollectionsContextCopyAsCURL(t *testing.T) {
+	h := newHarness(t)
+	col := collectionsCreate(h, "API")
+	col.Variables = []model.KV{{Key: "baseUrl", Value: "https://api.example.test"}}
+	if err := h.Svc.Collections.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	httpReq := model.NewRequest("req-http")
+	httpReq.Name = "Health"
+	httpReq.Method = model.MethodGet
+	httpReq.URL = "{{baseUrl}}/health"
+	if _, err := h.Svc.Collections.SaveRequest(col.ID, "", httpReq); err != nil {
+		t.Fatal(err)
+	}
+	wsReq := model.NewRequest("req-ws")
+	wsReq.Name = "Socket"
+	wsReq.Method = webSocketMethod
+	wsReq.URL = "wss://api.example.test/ws"
+	if _, err := h.Svc.Collections.SaveRequest(col.ID, "", wsReq); err != nil {
+		t.Fatal(err)
+	}
+	grpcReq := model.NewRequest("req-grpc")
+	grpcReq.Name = "Unary"
+	grpcReq.Method = model.MethodGRPC
+	grpcReq.URL = "grpc://api.example.test/pkg.Svc/Call"
+	if _, err := h.Svc.Collections.SaveRequest(col.ID, "", grpcReq); err != nil {
+		t.Fatal(err)
+	}
+	collectionsPaint(h)
+
+	// Unopened HTTP request copies resolved cURL from saved collection data.
+	collectionsContext(h, "Health", h.App.S.Request.CopyCURL)
+	if got := h.D.Clipboard(); !strings.Contains(got, "curl -X 'GET'") || !strings.Contains(got, "'https://api.example.test/health'") {
+		t.Fatalf("unopened request cURL = %q", got)
+	}
+
+	// Open HTTP request with unsaved edits copies the live tab draft.
+	collectionsContext(h, "Health", h.App.S.Collections.Open)
+	h.App.Active().Request.URL = "{{baseUrl}}/ready"
+	collectionsPaint(h)
+	collectionsContext(h, "Health", h.App.S.Request.CopyCURL)
+	if got := h.D.Clipboard(); !strings.Contains(got, "'https://api.example.test/ready'") {
+		t.Fatalf("open request cURL = %q", got)
+	}
+
+	// WebSocket and gRPC requests do not show Copy as cURL in context menu.
+	for _, name := range []string{"Socket", "Unary"} {
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Label != name || hit.Expandable {
+				continue
+			}
+			b := hit.Bounds
+			if err := h.D.ClickButton(b.X+b.Width/2, b.Y+b.Height/2, gfx.PointerButtonSecondary); err != nil {
+				t.Fatal(err)
+			}
+			h.pump()
+			if h.shows(h.App.S.Request.CopyCURL) {
+				t.Fatalf("%s request should not show Copy as cURL", name)
+			}
+			if err := h.D.Key(gfx.KeyEscape, 0); err != nil {
+				t.Fatal(err)
+			}
+			h.pump()
+			break
+		}
 	}
 }
 

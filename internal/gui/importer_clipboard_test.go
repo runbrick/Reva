@@ -382,28 +382,37 @@ func TestClipboardMonitorIgnoresOwnCopyCurlInvalidTextAndUnregistersOnClose(t *t
 func TestConfigDoesNotReadClipboardBeforeWindowStarts(t *testing.T) {
 	origRead := readClipboardText
 	origWatch := watchClipboardChanges
+	origSeed := seedClipboardOnConfig
 	reads := 0
 	readClipboardText = func() (string, error) {
 		reads++
-		return "", nil
+		return "curl https://example.test/seeded", nil
 	}
 	watchClipboardChanges = func(func()) error { return nil }
 	t.Cleanup(func() {
 		readClipboardText = origRead
 		watchClipboardChanges = origWatch
+		seedClipboardOnConfig = origSeed
 	})
 
 	a := New(fake.New())
 	cfg := a.Config()
 	if reads != 0 {
-		t.Fatalf("Config() read clipboard %d times before window started", reads)
+		t.Fatalf("headless Config() read clipboard %d times before driver registered", reads)
 	}
 	d, err := app.NewDriver(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	if reads != 1 {
-		t.Fatalf("initial window frame read clipboard %d times, want 1", reads)
+	if reads != 0 {
+		t.Fatalf("headless NewDriver initial paint read clipboard %d times, want 0", reads)
+	}
+
+	seedClipboardOnConfig = true
+	b := New(fake.New())
+	_ = b.Config()
+	if reads != 1 || b.importer.clipLastSeen != "curl https://example.test/seeded" {
+		t.Fatalf("production Config() seeding = reads:%d lastSeen:%q", reads, b.importer.clipLastSeen)
 	}
 }

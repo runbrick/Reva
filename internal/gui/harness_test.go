@@ -18,6 +18,9 @@ func TestMain(m *testing.M) {
 	// App construction reads and pins appearance before a Driver exists.
 	// Keep those calls headless too: macOS otherwise waits for a native event loop.
 	app.UseRunner(headless.Run)
+	// Config() seeds the clipboard watcher before app.NewDriver registers its
+	// headless clipboard; on macOS that blocks on dispatch_sync to the main queue.
+	seedClipboardOnConfig = false
 	os.Exit(m.Run())
 }
 

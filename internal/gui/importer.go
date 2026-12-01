@@ -50,8 +50,6 @@ type importerState struct {
 	environmentHandoff                 *importEnvironmentHandoff
 	warnings                           *ui.ListState
 	filters                            [3]app.FileFilter
-	clipWatching                       bool
-	clipSeeded                         bool
 	clipDirty                          atomic.Bool
 	clipLastSeen                       string
 	clipPromptOpen                     bool
@@ -80,6 +78,7 @@ const maxImportFileSize = importer.MaxInputBytes
 var (
 	readClipboardText     = app.ClipboardText
 	watchClipboardChanges = app.OnClipboardChange
+	seedClipboardOnConfig = true
 )
 
 func readImportFile(ctx context.Context, file *importFile) (string, error) {
@@ -199,10 +198,6 @@ func (a *App) ignoreClipboardCurl(text string) {
 }
 
 func (a *App) seedClipboardWatcher() {
-	if a.importer.clipSeeded {
-		return
-	}
-	a.importer.clipSeeded = true
 	if text, err := readClipboardText(); err == nil && len(text) <= importer.MaxInputBytes {
 		normalized := normalizeClipboardCurl(text)
 		if normalized != "" && importer.Detect(normalized) == importer.KindCurl {
@@ -215,8 +210,9 @@ func (a *App) configureClipboardWatch(cfg app.Config) app.Config {
 	if cfg.Invalidator == nil {
 		cfg.Invalidator = new(app.Invalidator)
 	}
-	a.importer.clipWatching = true
-	a.importer.clipSeeded = false
+	if seedClipboardOnConfig {
+		a.seedClipboardWatcher()
+	}
 	inv := cfg.Invalidator
 	_ = watchClipboardChanges(func() {
 		a.importer.clipDirty.Store(true)
@@ -228,7 +224,6 @@ func (a *App) configureClipboardWatch(cfg app.Config) app.Config {
 			prevWake()
 		}
 		if a.importer.clipDirty.Swap(false) {
-			a.seedClipboardWatcher()
 			a.checkClipboardForCurl()
 		}
 	}
@@ -238,14 +233,12 @@ func (a *App) configureClipboardWatch(cfg app.Config) app.Config {
 			prevActivate()
 		}
 		a.importer.clipDirty.Store(false)
-		a.seedClipboardWatcher()
 		if a.checkClipboardForCurl() {
 			inv.Invalidate()
 		}
 	}
 	prevClosed := cfg.OnClosed
 	cfg.OnClosed = func() {
-		a.importer.clipWatching = false
 		_ = watchClipboardChanges(nil)
 		if prevClosed != nil {
 			prevClosed()
@@ -402,9 +395,6 @@ func (a *App) readImportClipboard() {
 
 func (a *App) importDialog(c ui.C) {
 	s := &a.importer
-	if s.clipWatching && !s.clipSeeded {
-		a.seedClipboardWatcher()
-	}
 	if !s.open {
 		s.dismiss()
 		a.clipboardCurlPromptDialog(c)

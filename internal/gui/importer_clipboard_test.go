@@ -7,6 +7,7 @@ import (
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 )
@@ -208,5 +209,172 @@ func TestImportDialogLayoutCleanWithReadClipboard(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func newClipboardMonitorHarness(t *testing.T, lang i18n.Lang) (*harness, *func()) {
+	t.Helper()
+	var notify func()
+	origWatch := watchClipboardChanges
+	watchClipboardChanges = func(fn func()) error {
+		notify = fn
+		return nil
+	}
+	t.Cleanup(func() { watchClipboardChanges = origWatch })
+
+	svc := fake.New()
+	settings := svc.Settings.Get()
+	settings.Language = string(lang)
+	if err := svc.Settings.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+	a := New(svc)
+	d, err := app.NewDriver(a.Config(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(d.Close)
+	a.importer.clipLastSeen = ""
+	return &harness{t: t, App: a, Svc: svc, D: d}, &notify
+}
+
+func TestClipboardMonitorDetectsCurlAndImports(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.Zh, i18n.En} {
+		t.Run(string(lang), func(t *testing.T) {
+			h, notify := newClipboardMonitorHarness(t, lang)
+			if *notify == nil {
+				t.Fatal("Config did not register clipboard change watcher")
+			}
+			cmd := `curl -X 'GET' 'http://127.0.0.1:8787/health'`
+			h.D.SetClipboard(cmd)
+			(*notify)()
+			h.pump()
+
+			if !h.App.importer.clipPromptOpen || !h.shows(h.App.S.Import.ClipboardDetectedTitle) || !h.shows("http://127.0.0.1:8787/health") {
+				t.Fatalf("clipboard prompt did not appear: open=%t title=%q", h.App.importer.clipPromptOpen, h.App.S.Import.ClipboardDetectedTitle)
+			}
+			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+				t.Fatalf("layout problems in clipboard curl prompt (%s): %+v", lang, problems)
+			}
+
+			h.click(h.App.S.Import.ClipboardDetectedImport)
+			h.pump()
+			r := h.App.Active().Request
+			if h.App.importer.clipPromptOpen || r.Method != model.MethodGet || r.URL != "http://127.0.0.1:8787/health" {
+				t.Fatalf("confirmed clipboard curl did not open request: promptOpen=%t req=%#v", h.App.importer.clipPromptOpen, r)
+			}
+		})
+	}
+}
+
+func TestClipboardMonitorActivateFallbackAndDeduplication(t *testing.T) {
+	h, _ := newClipboardMonitorHarness(t, i18n.Zh)
+	cmd := `curl -X 'GET' 'http://127.0.0.1:8787/health'`
+	h.D.SetClipboard(cmd)
+	if err := h.D.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	if !h.App.importer.clipPromptOpen {
+		t.Fatal("window activation did not detect new clipboard curl")
+	}
+
+	h.click(h.App.S.Import.ClipboardDetectedIgnore)
+	h.pump()
+	if h.App.importer.clipPromptOpen {
+		t.Fatal("ignore did not close clipboard prompt")
+	}
+
+	// Switching back with the same clipboard content must not re-prompt.
+	if err := h.D.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	if h.App.importer.clipPromptOpen {
+		t.Fatal("same clipboard curl re-prompted after ignore")
+	}
+
+	// Copying unrelated text clears last-seen curl so copying the same curl again prompts.
+	h.D.SetClipboard("plain text")
+	if err := h.D.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	if h.App.importer.clipPromptOpen {
+		t.Fatal("plain text triggered clipboard curl prompt")
+	}
+
+	h.D.SetClipboard(cmd)
+	if err := h.D.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	if !h.App.importer.clipPromptOpen {
+		t.Fatal("re-copied curl did not prompt after clipboard changed")
+	}
+}
+
+func TestClipboardMonitorWarningsOpenReviewDialog(t *testing.T) {
+	h, notify := newClipboardMonitorHarness(t, i18n.En)
+	h.D.SetClipboard("curl -k https://example.test/insecure")
+	(*notify)()
+	h.pump()
+	if !h.App.importer.clipPromptOpen {
+		t.Fatal("clipboard prompt did not open for warned curl")
+	}
+
+	h.click(h.App.S.Import.ClipboardDetectedImport)
+	h.waitFor("warned clipboard curl review", func() bool { return !h.App.importer.parsing && h.App.importer.preview != nil })
+	h.pump()
+	if !h.App.importer.open || len(h.App.importer.preview.Warnings) == 0 {
+		t.Fatalf("warned curl should open review dialog: open=%t warnings=%d", h.App.importer.open, len(h.App.importer.preview.Warnings))
+	}
+}
+
+func TestClipboardMonitorIgnoresOwnCopyCurlInvalidTextAndUnregistersOnClose(t *testing.T) {
+	var notify func()
+	unregistered := false
+	origWatch := watchClipboardChanges
+	watchClipboardChanges = func(fn func()) error {
+		notify = fn
+		if fn == nil {
+			unregistered = true
+		}
+		return nil
+	}
+	t.Cleanup(func() { watchClipboardChanges = origWatch })
+
+	svc := fake.New()
+	a := New(svc)
+	d, err := app.NewDriver(a.Config(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.importer.clipLastSeen = ""
+	h := &harness{t: t, App: a, Svc: svc, D: d}
+
+	// Non-executable prose starting with "curl" must not trigger a prompt.
+	h.D.SetClipboard("curl is a command line tool")
+	notify()
+	h.pump()
+	if h.App.importer.clipPromptOpen {
+		t.Fatal("invalid curl text triggered clipboard prompt")
+	}
+
+	// Copying a request as cURL from Reva itself must not prompt to re-import it.
+	h.App.Active().Request.Method = model.MethodGet
+	h.App.Active().Request.URL = "http://127.0.0.1:8787/health"
+	h.pump()
+	h.click(h.App.S.Request.SendMenu)
+	h.click(h.App.S.Request.CopyCURL)
+	notify()
+	h.pump()
+	if h.App.importer.clipPromptOpen {
+		t.Fatal("Reva's own Copy as cURL triggered clipboard import prompt")
+	}
+
+	d.Close()
+	if !unregistered {
+		t.Fatal("closing window did not unregister clipboard watcher")
 	}
 }

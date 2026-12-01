@@ -8,6 +8,7 @@ type Import struct {
 	Location, CurrentCollection, NewCollection, SelectCollection, NoCollection, CurrentHelp                    string
 	PathHandling, AddBasePath, AddHost, KeepPaths, SelectFile, PasteContent, Details, UploadHint               string
 	ClipboardCurl, ReadClipboard, ClipboardEmpty, ClipboardNotCurl, ClipboardError                             string
+	ClipboardDetectedTitle, ClipboardDetectedDescription, ClipboardDetectedImport, ClipboardDetectedIgnore     string
 	AutoHelp, NativeHelp, PostmanHelp, ApifoxHelp, ApiPostHelp, CurlHelp, HARHelp, FileLoaded                  string
 	SourceMismatch, EnvironmentDestination, MissingDestination, VariableConflict, AppendDestination            string
 	CollectionEnvironmentDestination                                                                           string
@@ -50,6 +51,8 @@ var importZh = Import{
 	SelectFile: "选择文件", PasteContent: "粘贴内容", Details: "查看详细说明", UploadHint: "点击上传文件，或切换到「粘贴内容」；最大 32 MiB。",
 	ClipboardCurl: "从剪贴板导入 cURL", ReadClipboard: "读取剪贴板", ClipboardEmpty: "剪贴板为空，没有可读取的文本内容。",
 	ClipboardNotCurl: "剪贴板内容不是 cURL 命令。", ClipboardError: "无法读取剪贴板内容，请重试或手动粘贴。",
+	ClipboardDetectedTitle: "检测到剪贴板中的 cURL", ClipboardDetectedDescription: "检测到剪贴板中包含 cURL 命令，是否导入为请求？",
+	ClipboardDetectedImport: "导入请求", ClipboardDetectedIgnore: "忽略",
 	AutoHelp: "自动识别 Swagger / OpenAPI JSON、Reva、Postman、HAR 或 cURL；一次导入一个集合、环境或请求。", NativeHelp: "支持 Reva v1 集合和环境 JSON 文件。",
 	SwaggerHelp:    "支持 Swagger 2.0、OpenAPI 3.0 / 3.1 JSON；选择文件或粘贴内容，仅解析文档内的引用。暂不支持 YAML。",
 	SwaggerURLHelp: "输入 Swagger / OpenAPI JSON 文档的 HTTP(S) 地址（不是 Swagger UI 页面）。点击「检查导入」后获取，最长 30 秒、最多 32 MiB；不会获取外部引用。",
@@ -111,6 +114,8 @@ var importEn = Import{
 	SelectFile: "Select file", PasteContent: "Paste content", Details: "View instructions", UploadHint: "Click to upload a file, or switch to Paste content. Up to 32 MiB.",
 	ClipboardCurl: "Import cURL from clipboard", ReadClipboard: "Read clipboard", ClipboardEmpty: "Clipboard is empty. No text content to read.",
 	ClipboardNotCurl: "Clipboard content is not a cURL command.", ClipboardError: "Cannot read clipboard content. Try again or paste manually.",
+	ClipboardDetectedTitle: "cURL detected in clipboard", ClipboardDetectedDescription: "A cURL command was detected in the clipboard. Import it as a request?",
+	ClipboardDetectedImport: "Import request", ClipboardDetectedIgnore: "Ignore",
 	AutoHelp: "Detect Swagger / OpenAPI JSON, Reva, Postman, HAR or cURL. Import one collection, environment or request at a time.", NativeHelp: "Supports Reva v1 collection and environment JSON files.",
 	SwaggerHelp:    "Supports Swagger 2.0 and OpenAPI 3.0 / 3.1 JSON. Open a file or paste content. Only in-document references are resolved. YAML is not supported yet.",
 	SwaggerURLHelp: "Enter the HTTP(S) URL of a Swagger / OpenAPI JSON document, rather than its Swagger UI page. Review import fetches it with a 30-second timeout and 32 MiB limit. External references are never fetched.",

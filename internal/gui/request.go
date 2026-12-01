@@ -535,6 +535,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 						if err != nil {
 							return
 						}
+						a.ignoreClipboardCurl(command)
 						if err := app.SetClipboardText(command); err != nil {
 							a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 						}

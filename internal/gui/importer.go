@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/importer"
@@ -49,6 +50,12 @@ type importerState struct {
 	environmentHandoff                 *importEnvironmentHandoff
 	warnings                           *ui.ListState
 	filters                            [3]app.FileFilter
+	clipDirty                          atomic.Bool
+	clipLastSeen                       string
+	clipPromptOpen                     bool
+	clipPromptRaw                      string
+	clipPromptMethod                   model.Method
+	clipPromptURL                      string
 }
 
 type importSource uint8
@@ -68,7 +75,10 @@ const (
 
 const maxImportFileSize = importer.MaxInputBytes
 
-var readClipboardText = app.ClipboardText
+var (
+	readClipboardText     = app.ClipboardText
+	watchClipboardChanges = app.OnClipboardChange
+)
 
 func readImportFile(ctx context.Context, file *importFile) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -169,11 +179,170 @@ func (a *App) openImportDialog() {
 func (a *App) openImportCurl(text string) {
 	a.openImportDialog()
 	s := &a.importer
+	s.dismissClipboardPrompt()
+	s.clipLastSeen = normalizeClipboardCurl(text)
 	s.source = importCurl
 	s.paste = true
 	s.input = text
 	s.fileName = ""
 	a.reviewImport()
+}
+
+func normalizeClipboardCurl(text string) string {
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), "\ufeff"))
+}
+
+func (a *App) ignoreClipboardCurl(text string) {
+	a.importer.clipLastSeen = normalizeClipboardCurl(text)
+}
+
+func (a *App) seedClipboardWatcher() {
+	if text, err := readClipboardText(); err == nil && len(text) <= importer.MaxInputBytes {
+		normalized := normalizeClipboardCurl(text)
+		if normalized != "" && importer.Detect(normalized) == importer.KindCurl {
+			a.importer.clipLastSeen = normalized
+		}
+	}
+}
+
+func (a *App) configureClipboardWatch(cfg app.Config) app.Config {
+	if cfg.Invalidator == nil {
+		cfg.Invalidator = new(app.Invalidator)
+	}
+	a.seedClipboardWatcher()
+	inv := cfg.Invalidator
+	_ = watchClipboardChanges(func() {
+		a.importer.clipDirty.Store(true)
+		inv.Invalidate()
+	})
+	prevWake := cfg.OnWake
+	cfg.OnWake = func() {
+		if prevWake != nil {
+			prevWake()
+		}
+		if a.importer.clipDirty.Swap(false) {
+			a.checkClipboardForCurl()
+		}
+	}
+	prevActivate := cfg.OnActivate
+	cfg.OnActivate = func() {
+		if prevActivate != nil {
+			prevActivate()
+		}
+		a.importer.clipDirty.Store(false)
+		if a.checkClipboardForCurl() {
+			inv.Invalidate()
+		}
+	}
+	prevClosed := cfg.OnClosed
+	cfg.OnClosed = func() {
+		_ = watchClipboardChanges(nil)
+		if prevClosed != nil {
+			prevClosed()
+		}
+	}
+	return cfg
+}
+
+func (a *App) checkClipboardForCurl() bool {
+	s := &a.importer
+	text, err := readClipboardText()
+	if err != nil {
+		return false
+	}
+	if len(text) > importer.MaxInputBytes {
+		s.clipLastSeen = ""
+		return false
+	}
+	normalized := normalizeClipboardCurl(text)
+	if normalized == "" || importer.Detect(normalized) != importer.KindCurl {
+		s.clipLastSeen = ""
+		return false
+	}
+	if normalized == s.clipLastSeen {
+		return false
+	}
+	s.clipLastSeen = normalized
+	if s.open || a.requestPreviewOpen() {
+		return false
+	}
+	req, err := importer.Curl(normalized)
+	if err != nil {
+		return false
+	}
+	s.clipPromptOpen = true
+	s.clipPromptRaw = normalized
+	s.clipPromptMethod = req.Method
+	s.clipPromptURL = req.URL
+	return true
+}
+
+func (s *importerState) dismissClipboardPrompt() {
+	s.clipPromptOpen = false
+	s.clipPromptRaw = ""
+	s.clipPromptMethod = ""
+	s.clipPromptURL = ""
+}
+
+func (a *App) confirmClipboardCurlPrompt() {
+	s := &a.importer
+	raw := s.clipPromptRaw
+	s.dismissClipboardPrompt()
+	if raw == "" {
+		return
+	}
+	result, err := importer.ParseWithOptions(raw, importer.Options{})
+	if err != nil || result.Request == nil || len(result.Warnings) > 0 {
+		a.openImportCurl(raw)
+		return
+	}
+	a.SelectSection(SectionAPIs)
+	a.OpenRequest(result.Request.Clone(), "")
+	a.Toast(a.S.Import.RequestSuccess, "", ui.ToastSuccess)
+}
+
+func clipboardCurlPreviewSnippet(raw string) string {
+	const maxRunes = 240
+	runes := []rune(raw)
+	if len(runes) <= maxRunes {
+		return raw
+	}
+	return string(runes[:maxRunes]) + "…"
+}
+
+func (a *App) clipboardCurlPromptDialog(c ui.C) {
+	s := &a.importer
+	if !s.clipPromptOpen {
+		return
+	}
+	theme, text := c.Theme(), a.S.Import
+	ui.ModalWith(c, &s.clipPromptOpen, text.ClipboardDetectedTitle, ui.ModalSpec{
+		Description: text.ClipboardDetectedDescription,
+		Width:       Space6 * 22,
+	}, func() {
+		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Pad(Space3).
+				Radius(theme.Metrics.RadiusControl).Background(a.palette.Surface).Border(1, theme.Border).Children(func() {
+				a.MethodBadge(c, s.clipPromptMethod)
+				ui.Text(c, s.clipPromptURL).Grow(1).MinWidth(0).Ellipsis()
+			})
+			ui.Column(c).FillWidth().Pad(Space3).Radius(theme.Metrics.RadiusControl).
+				Background(theme.Muted).Border(1, theme.Border).Children(func() {
+				ui.Wrap(c, clipboardCurlPreviewSnippet(s.clipPromptRaw)).FillWidth().
+					FontSize(theme.Metrics.FontSizeS).Color(theme.MutedForeground)
+			})
+		})
+	}, func() {
+		if ui.Button(c, text.ClipboardDetectedIgnore).Outline().Clicked() {
+			s.dismissClipboardPrompt()
+		}
+		if ui.Button(c, text.ClipboardDetectedImport).Clicked() {
+			c.After(a.confirmClipboardCurlPrompt)
+		}
+	})
+	if !s.clipPromptOpen {
+		s.dismissClipboardPrompt()
+	}
 }
 
 func (a *App) importCurlFromClipboard() {
@@ -225,6 +394,7 @@ func (a *App) importDialog(c ui.C) {
 	s := &a.importer
 	if !s.open {
 		s.dismiss()
+		a.clipboardCurlPromptDialog(c)
 		return
 	}
 	if s.preview != nil && s.reviewedInput != s.content() {

@@ -136,6 +136,108 @@ func TestImportJSONFile(t *testing.T) {
 	}
 }
 
+func TestImportDroppedJSONRequiresReviewAndConfirmation(t *testing.T) {
+	h := newImportDropHarness(t)
+	text := h.App.S.Import
+	path := filepath.Join(t.TempDir(), "dropped.json")
+	data := `{"info":{"name":"Dropped API"},"item":[]}`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !h.shows(text.UploadHint) {
+		t.Fatal("file panel does not advertise drag and drop")
+	}
+	panel := importSmokeHit(t, h, text.LoadFile).Bounds
+	event := gfx.FileDropEvent{Phase: gfx.FileDropOver, X: panel.X + Space2, Y: panel.Y + Space2}
+	if !sendImportDrop(t, h, event) || !h.App.importer.fileDropOver {
+		t.Fatal("drag over the file panel was not accepted and highlighted")
+	}
+	if sendImportDrop(t, h, gfx.FileDropEvent{Phase: gfx.FileDropLeave}) || h.App.importer.fileDropOver {
+		t.Fatal("leaving the panel did not clear the drag highlight")
+	}
+	event.Phase, event.Paths = gfx.FileDropDrop, []string{path}
+	if !sendImportDrop(t, h, event) {
+		t.Fatal("file panel did not accept the drop")
+	}
+	h.waitFor("dropped file name", func() bool { return h.shows(filepath.Base(path)) })
+	if h.App.importer.input != data || h.App.importer.preview != nil || len(h.Svc.Collections.List()) != 0 {
+		t.Fatal("drop did not load the file for review without importing it")
+	}
+	if _, opened := h.D.LastOpenFilesRequest(); opened {
+		t.Fatal("drop opened the native file picker")
+	}
+	reviewImportForTest(h)
+	if h.App.importer.preview == nil || sendImportDrop(t, h, event) || len(h.Svc.Collections.List()) != 0 {
+		t.Fatal("review must preserve the loaded file and reject further drops")
+	}
+	h.click(text.Submit)
+	if cols := h.Svc.Collections.List(); len(cols) != 1 || cols[0].Name != "Dropped API" {
+		t.Fatalf("dropped file was not imported: %#v", cols)
+	}
+	if sendImportDrop(t, h, event) {
+		t.Fatal("drop was accepted after the dialog closed")
+	}
+}
+
+func TestImportDropRejectsOtherTargetsAndKeepsInputOnError(t *testing.T) {
+	h := newImportDropHarness(t)
+	text := h.App.S.Import
+	importTypeInto(h, "keep me")
+	path := filepath.Join(t.TempDir(), "missing.json")
+	event := gfx.FileDropEvent{Phase: gfx.FileDropDrop, Paths: []string{path}}
+	for _, label := range []string{text.Input, text.SchemaURL} {
+		if label == text.SchemaURL {
+			h.click(text.SwaggerURLSource)
+		}
+		bounds := importSmokeHit(t, h, label).Bounds
+		event.X, event.Y = bounds.X+bounds.Width/2, bounds.Y+bounds.Height/2
+		if sendImportDrop(t, h, event) {
+			t.Fatalf("drop was accepted over %q", label)
+		}
+	}
+	h.click(text.AutoSource)
+	h.click(text.SelectFile)
+	panel := importSmokeHit(t, h, text.LoadFile).Bounds
+	event.X, event.Y = panel.X+panel.Width/2, panel.Y+panel.Height/2
+	event.Paths = []string{path, filepath.Join(filepath.Dir(path), "another.json")}
+	if !sendImportDrop(t, h, event) || !h.shows(text.SingleFileOnly) || h.App.importer.loading {
+		t.Fatal("dropping multiple files did not show the one-file limit")
+	}
+	panel = importSmokeHit(t, h, text.LoadFile).Bounds
+	event.X, event.Y = panel.X+panel.Width/2, panel.Y+panel.Height/2
+	event.Paths = []string{path}
+	if !sendImportDrop(t, h, event) {
+		t.Fatal("retrying with one file was not accepted")
+	}
+	h.waitFor("file read error", func() bool { return h.shows(text.FileError) })
+	if h.App.importer.input != "keep me" || len(h.Svc.Collections.List()) != 0 {
+		t.Fatal("drop error discarded existing content or saved data")
+	}
+}
+
+func newImportDropHarness(t *testing.T) *harness {
+	t.Helper()
+	svc := fake.New()
+	a := New(svc)
+	driver, err := app.NewDriver(a.Config(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(driver.Close)
+	h := &harness{t: t, App: a, Svc: svc, D: driver}
+	openImportForTest(h)
+	return h
+}
+
+func sendImportDrop(t *testing.T, h *harness, event gfx.FileDropEvent) bool {
+	t.Helper()
+	accepted, err := h.D.Drop(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return accepted
+}
+
 func TestImportFileErrorsAndCancellation(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

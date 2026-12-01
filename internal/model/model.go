@@ -407,6 +407,10 @@ type Settings struct {
 	// dialog when a newer release is found on startup; instead, a download
 	// button appears in the rail when an update is available.
 	DisableAutoUpdate bool `json:"disableAutoUpdate,omitempty"`
+	// AllowMultipleInstances allows launching more than one Reva desktop
+	// instance at a time; when false (the default), a second launch activates
+	// the existing window and exits.
+	AllowMultipleInstances bool `json:"allowMultipleInstances,omitempty"`
 
 	CollectionWorkspaceInitialized bool   `json:"collectionWorkspaceInitialized,omitempty"`
 	WorkspaceCollectionID          string `json:"workspaceCollectionId,omitempty"`

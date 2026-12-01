@@ -26,6 +26,7 @@ type settingsState struct {
 	current                    model.Settings
 	language                   i18n.Lang
 	showRequestInspector       bool
+	allowMultipleInstances     bool
 	followRedirects, verifyTLS bool
 	timeout                    int
 	dir                        string
@@ -237,6 +238,7 @@ func (a *App) settingsPage(c ui.C) {
 	fontSize := themes.FontSize(state.current.FontSize)
 	state.language = i18n.Lang(state.current.Language)
 	state.showRequestInspector = !state.current.HideRequestInspector
+	state.allowMultipleInstances = state.current.AllowMultipleInstances
 	for id := range railItemCount {
 		state.railVisible[id] = !id.hidden(state.current.HiddenRail)
 	}
@@ -280,6 +282,13 @@ func (a *App) settingsPage(c ui.C) {
 			settingsRow(c, s.ShowRequestInspector, s.ShowRequestInspectorDescription, func() {
 				if ui.Switch(c, &state.showRequestInspector, "").Label(s.ShowRequestInspector).Changed() {
 					state.current.HideRequestInspector = !state.showRequestInspector
+					a.saveSettingsAfter(c, state.current)
+				}
+			})
+			ui.Divider(c)
+			settingsRow(c, s.AllowMultipleInstances, s.AllowMultipleInstancesDescription, func() {
+				if ui.Switch(c, &state.allowMultipleInstances, "").Label(s.AllowMultipleInstances).Changed() {
+					state.current.AllowMultipleInstances = state.allowMultipleInstances
 					a.saveSettingsAfter(c, state.current)
 				}
 			})

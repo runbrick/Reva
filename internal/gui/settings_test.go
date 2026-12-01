@@ -150,6 +150,28 @@ func TestSettingsAutoUpdatePreferenceDefaultAndSaves(t *testing.T) {
 	settingsAssertSelected(t, h, h.App.S.Settings.AutoUpdateYes)
 }
 
+func TestSettingsAllowMultipleInstancesDefaultAndSaves(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	h := newHarness(t)
+	if h.Svc.Settings.Get().AllowMultipleInstances {
+		t.Fatal("default settings allowed multiple instances")
+	}
+	h.click(h.App.S.Settings.Title)
+	settingsAssertChecked(t, h, h.App.S.Settings.AllowMultipleInstances, false)
+
+	h.click(h.App.S.Settings.AllowMultipleInstances)
+	if !h.Svc.Settings.Get().AllowMultipleInstances {
+		t.Fatal("enabling AllowMultipleInstances did not save")
+	}
+	settingsAssertChecked(t, h, h.App.S.Settings.AllowMultipleInstances, true)
+
+	h.click(h.App.S.Settings.AllowMultipleInstances)
+	if h.Svc.Settings.Get().AllowMultipleInstances {
+		t.Fatal("disabling AllowMultipleInstances did not save")
+	}
+	settingsAssertChecked(t, h, h.App.S.Settings.AllowMultipleInstances, false)
+}
+
 func TestSettingsStartupUpdateAutoPromptsWhenEnabled(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	svc := fake.New()

@@ -724,12 +724,20 @@ func TestRequestDownloadCancelAndFailures(t *testing.T) {
 			}
 			h.click("Send options")
 			h.click("Send and download")
-			if scenario != "write error" {
-				if h.App.Active().Sending || len(h.Svc.History.List()) > 0 {
-					t.Fatal("dismissed picker sent a request")
+			if scenario == "cancel" {
+				h.waitFor("canceled picker settled", func() bool {
+					_, ok := h.D.LastSaveFileRequest()
+					return ok && h.App.requestTab(h.App.Active()).pickJob == nil
+				})
+				if h.App.requestTab(h.App.Active()).writeJob != nil || h.shows(h.App.S.Common.Error) {
+					t.Fatal("canceled picker started write or showed error")
 				}
-				if scenario == "picker error" && !h.shows("picker failed") {
-					t.Fatal("picker failure not shown")
+				return
+			}
+			if scenario == "picker error" {
+				h.waitFor("picker failure shown", func() bool { return h.shows("picker failed") })
+				if h.App.requestTab(h.App.Active()).writeJob != nil {
+					t.Fatal("failed picker started write")
 				}
 				return
 			}

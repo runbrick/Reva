@@ -55,6 +55,8 @@ type requestTabState struct {
 	menu                           bool
 	downloadJob                    *sendJob
 	downloadPath                   string
+	pickJob                        *requestDownloadPick
+	pick                           *ui.EffectState[string, *requestDownloadPick]
 	writeJob                       *requestDownload
 	write                          *ui.EffectState[struct{}, *requestDownload]
 	timeout                        string
@@ -75,6 +77,11 @@ type requestSectionCaption struct {
 type requestDownload struct {
 	path string
 	body []byte
+}
+
+type requestDownloadPick struct {
+	options app.SaveFileOptions
+	body    []byte
 }
 
 func (a *App) requestTab(t *Tab) *requestTabState {
@@ -99,6 +106,9 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 		s.params.highlightVars = true
 		s.headers.highlightVars = true
 		s.encoded.highlightVars = true
+		s.pick = ui.NewEffectKeyed(func(_ context.Context, job *requestDownloadPick) (string, error) {
+			return app.SaveFile(job.options)
+		})
 		s.write = ui.NewEffectKeyed(func(_ context.Context, job *requestDownload) (struct{}, error) {
 			return struct{}{}, os.WriteFile(job.path, job.body, 0600)
 		})
@@ -530,20 +540,9 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 			ui.Menu(c, more, &s.menu, func(menu *ui.MenuItems) {
 				if menu.Item(labels.SendDownload).Icon(icons.Download).Disabled(t.Sending || s.graphQLError).Clicked() {
 					c.After(func() {
-						path, err := app.SaveFile(app.SaveFileOptions{Title: labels.SendDownload, SuggestedName: labels.DownloadName})
-						if errors.Is(err, app.ErrCanceled) {
-							return
-						}
-						if err != nil {
-							a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
-							return
-						}
-						if path == "" {
-							return
-						}
 						a.Send(t)
 						if t.Sending {
-							s.downloadJob, s.downloadPath = t.job, path
+							s.downloadJob, s.downloadPath = t.job, ""
 						}
 					})
 				}
@@ -713,7 +712,30 @@ func (a *App) requestDownloads(c ui.C) {
 			} else if !tab.Sending {
 				state.downloadJob = nil
 				if tab.Response != nil {
-					state.writeJob = &requestDownload{path: state.downloadPath, body: tab.Response.Body}
+					if state.downloadPath != "" {
+						state.writeJob = &requestDownload{path: state.downloadPath, body: tab.Response.Body}
+					} else {
+						opts := requestDownloadSaveOptions(a.S.Request.SendDownload, a.S.Request.DownloadName, a.S.Request.DownloadAllFiles, tab.Response, tab.Request.URL)
+						state.pickJob = &requestDownloadPick{options: opts, body: tab.Response.Body}
+					}
+				}
+			}
+		}
+		if state.pickJob != nil {
+			ui.Effect(c.Part("download-pick"), state.pick, state.pickJob)
+			if path, err, ok := state.pick.Take(); ok {
+				body := state.pickJob.body
+				state.pickJob = nil
+				if errors.Is(err, app.ErrCanceled) {
+					continue
+				}
+				if err != nil {
+					a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+					continue
+				}
+				if path != "" {
+					state.downloadPath = path
+					state.writeJob = &requestDownload{path: path, body: body}
 				}
 			}
 		}

@@ -60,7 +60,7 @@ func TestDownloadVerifiesSizeAndChecksumAndRemovesFailures(t *testing.T) {
 			defer server.Close()
 			path := filepath.Join(t.TempDir(), "update.zip")
 			asset := releaseAsset{URL: server.URL, Size: int64(len("package")), Digest: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("package")))}
-			err := download(t.Context(), server.Client(), asset, path)
+			err := download(t.Context(), server.Client(), asset, path, nil)
 			if body == "package" {
 				data, readErr := os.ReadFile(path)
 				if err != nil || readErr != nil || string(data) != body {
@@ -168,5 +168,94 @@ func TestReplaceRestoresPreviousProgramAfterFailure(t *testing.T) {
 				t.Fatalf("program = %q, want %q; error %v", data, want, err)
 			}
 		})
+	}
+}
+
+func TestDownloadReportsProgressAndClampsExcess(t *testing.T) {
+	firstChunk := strings.Repeat("a", 4096)
+	secondChunk := strings.Repeat("b", 4096)
+	full := firstChunk + secondChunk
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		flusher := w.(http.Flusher)
+		_, _ = io.WriteString(w, firstChunk)
+		flusher.Flush()
+		_, _ = io.WriteString(w, secondChunk)
+		flusher.Flush()
+	}))
+	defer server.Close()
+
+	asset := releaseAsset{
+		URL:    server.URL,
+		Size:   int64(len(full)),
+		Digest: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(full))),
+	}
+	var events []InstallProgress
+	path := filepath.Join(t.TempDir(), "update.zip")
+	if err := download(t.Context(), server.Client(), asset, path, func(p InstallProgress) {
+		events = append(events, p)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) < 3 {
+		t.Fatalf("got %d progress events (%+v), want connecting + downloading updates", len(events), events)
+	}
+	if events[0].Stage != StageConnecting || events[0].Total != asset.Size {
+		t.Fatalf("first event = %+v, want connecting with total %d", events[0], asset.Size)
+	}
+	if events[1].Stage != StageDownloading || events[1].Downloaded != 0 || events[1].Total != asset.Size {
+		t.Fatalf("second event = %+v, want downloading 0/%d", events[1], asset.Size)
+	}
+	var prev int64
+	for _, ev := range events[1:] {
+		if ev.Stage != StageDownloading {
+			t.Fatalf("unexpected stage during download: %+v", ev)
+		}
+		if ev.Downloaded < prev || ev.Downloaded > asset.Size {
+			t.Fatalf("non-monotonic or out-of-range progress: %+v (prev %d)", ev, prev)
+		}
+		prev = ev.Downloaded
+	}
+	last := events[len(events)-1]
+	if last.Downloaded != asset.Size || last.Fraction() != 1 {
+		t.Fatalf("final download progress = %+v (fraction %v), want complete", last, last.Fraction())
+	}
+
+	// Excess bytes must clamp reported progress to asset.Size before rejecting the download.
+	excessServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.(http.Flusher).Flush()
+		_, _ = io.WriteString(w, full+"extra")
+	}))
+	defer excessServer.Close()
+	excessAsset := asset
+	excessAsset.URL = excessServer.URL
+	var maxReported int64
+	err := download(t.Context(), excessServer.Client(), excessAsset, filepath.Join(t.TempDir(), "excess.zip"), func(p InstallProgress) {
+		if p.Downloaded > maxReported {
+			maxReported = p.Downloaded
+		}
+	})
+	if err == nil {
+		t.Fatal("excess download unexpectedly succeeded")
+	}
+	if maxReported > asset.Size {
+		t.Fatalf("reported downloaded %d exceeds asset size %d", maxReported, asset.Size)
+	}
+}
+
+func TestInstallProgressFraction(t *testing.T) {
+	for _, tc := range []struct {
+		p    InstallProgress
+		want float32
+	}{
+		{InstallProgress{}, 0},
+		{InstallProgress{Downloaded: 10, Total: 0}, 0},
+		{InstallProgress{Downloaded: -5, Total: 100}, 0},
+		{InstallProgress{Downloaded: 25, Total: 100}, 0.25},
+		{InstallProgress{Downloaded: 100, Total: 100}, 1},
+		{InstallProgress{Downloaded: 150, Total: 100}, 1},
+	} {
+		if got := tc.p.Fraction(); got != tc.want {
+			t.Errorf("%+v.Fraction() = %v, want %v", tc.p, got, tc.want)
+		}
 	}
 }

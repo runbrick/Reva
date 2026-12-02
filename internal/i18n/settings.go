@@ -22,6 +22,8 @@ type Settings struct {
 	UpToDate, NoRelease, UpdateFailed                                   string
 	DownloadUpdate, InstallUpdate, UpdateConfirm, RestartWarning        string
 	InstallingUpdate, InstallFailed, UpdateRestored, UpdateManualOnly   string
+	UpdateProgress, UpdateConnecting                                    string
+	UpdateDownloading, UpdatePreparing                                  string
 	BackupSync, BackupFile, BackupDescription, Export, Restore          string
 	Sync, Server, ServerDescription, WebDAV, AutoSync                   string
 	AutoSyncDescription, SyncNow, RestoreRemote, Configure              string
@@ -63,7 +65,8 @@ var settingsZh = Settings{
 	InstallingUpdate: "正在下载并校验更新，完成后将重启 Reva…", InstallFailed: "安装更新失败",
 	UpdateRestored:   "已重新打开更新前的版本。可重试，或从下载页手动安装。",
 	UpdateManualOnly: "当前安装没有可用的应用内更新包，请从下载页手动安装。",
-	BackupSync:       "备份与同步", BackupFile: "备份文件", BackupDescription: "用密码加密导出收藏夹、环境、设置和历史记录。",
+	UpdateProgress:   "更新进度", UpdateConnecting: "正在连接下载服务器…", UpdateDownloading: "正在下载更新…", UpdatePreparing: "正在校验并准备重启…",
+	BackupSync: "备份与同步", BackupFile: "备份文件", BackupDescription: "用密码加密导出收藏夹、环境、设置和历史记录。",
 	Export: "导出", Restore: "恢复", Sync: "同步", Server: "服务器", ServerDescription: "将加密备份存放在远端服务器。",
 	WebDAV: "WebDAV", AutoSync: "自动同步", AutoSyncDescription: "本次会话输入密码后，自动同步本机已保存的变更。",
 	SyncNow: "立即同步", RestoreRemote: "从远端恢复", Configure: "配置服务器", Address: "服务器地址", Username: "用户名",
@@ -109,7 +112,8 @@ var settingsEn = Settings{
 	InstallingUpdate: "Downloading and verifying the update. Reva will restart when ready…", InstallFailed: "Update installation failed",
 	UpdateRestored:   "Reva reopened the previous version. Try again or use the download page to install manually.",
 	UpdateManualOnly: "No in-app update is available for this installation. Use the download page to update manually.",
-	BackupSync:       "Backup & sync", BackupFile: "Backup file", BackupDescription: "Export collections, environments, settings and history in an encrypted file.",
+	UpdateProgress:   "Update progress", UpdateConnecting: "Connecting to download server…", UpdateDownloading: "Downloading update…", UpdatePreparing: "Verifying and preparing to restart…",
+	BackupSync: "Backup & sync", BackupFile: "Backup file", BackupDescription: "Export collections, environments, settings and history in an encrypted file.",
 	Export: "Export", Restore: "Restore", Sync: "Sync", Server: "Server", ServerDescription: "Store the encrypted backup on a remote server.",
 	WebDAV: "WebDAV", AutoSync: "Automatic sync", AutoSyncDescription: "Sync saved changes automatically after entering passwords for this session.",
 	SyncNow: "Sync now", RestoreRemote: "Restore from remote", Configure: "Configure server", Address: "Server address", Username: "Username",

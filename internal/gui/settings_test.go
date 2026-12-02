@@ -85,7 +85,7 @@ func TestSettingsInstallUpdateConfirmsRetriesAndQuitsOnlyOnSuccess(t *testing.T)
 	h.App.ConfigureUpdates(func() { quit.Store(true) }, false)
 	started := make(chan struct{}, 1)
 	result := make(chan error, 1)
-	state.install = func(ctx context.Context) error {
+	state.install = func(ctx context.Context, _ func(update.InstallProgress)) error {
 		started <- struct{}{}
 		select {
 		case err := <-result:
@@ -125,6 +125,119 @@ func TestSettingsInstallUpdateConfirmsRetriesAndQuitsOnlyOnSuccess(t *testing.T)
 	}
 	result <- nil
 	h.waitFor("quit after helper launch", quit.Load)
+}
+
+func TestSettingsInstallUpdateShowsProgressBarAndTransitionsStages(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv(storage.EnvHome, t.TempDir())
+			svc := fake.New()
+			settings := svc.Settings.Get()
+			settings.Language = lang
+			if err := svc.Settings.Save(settings); err != nil {
+				t.Fatal(err)
+			}
+			h := newHarness(t, svc)
+			state := &h.App.settings
+			version, _, _ := strings.Cut(settingsVersion, ".")
+			major, err := strconv.Atoi(version)
+			if err != nil {
+				t.Fatal(err)
+			}
+			state.check = func(context.Context) (update.Release, error) {
+				return update.Release{Version: strconv.Itoa(major+1) + ".0.0"}, nil
+			}
+			var quit atomic.Bool
+			h.App.ConfigureUpdates(func() { quit.Store(true) }, false)
+
+			progressCh := make(chan update.InstallProgress, 4)
+			resultCh := make(chan error, 2)
+			started := make(chan struct{}, 2)
+			state.install = func(ctx context.Context, onProgress func(update.InstallProgress)) error {
+				started <- struct{}{}
+				for {
+					select {
+					case p := <-progressCh:
+						onProgress(p)
+					case err := <-resultCh:
+						return err
+					case <-ctx.Done():
+						return ctx.Err()
+					}
+				}
+			}
+
+			findProgressBar := func() (gfx.Hit, bool) {
+				for _, hit := range h.D.Snapshot().Hits {
+					if hit.Role == gfx.RoleProgressBar && hit.Label == h.App.S.Settings.UpdateProgress {
+						return hit, true
+					}
+				}
+				return gfx.Hit{}, false
+			}
+
+			s := h.App.S.Settings
+			h.click(s.Title)
+			h.click(s.About)
+			h.click(s.CheckUpdates)
+			h.waitFor(s.UpdateAvailable, func() bool { return state.checked && h.shows(s.UpdateAvailable+" v") })
+			h.click(s.DownloadUpdate)
+			h.click(s.InstallUpdate)
+			<-started
+
+			// Initial state before bytes arrive: indeterminate progress bar + connecting text.
+			h.waitFor("indeterminate update progress bar", func() bool {
+				bar, ok := findProgressBar()
+				return ok && !bar.Range.Set && h.shows(s.UpdateConnecting)
+			})
+			settingsAssertModalLayout(t, h)
+
+			// Mid-download: determinate bar at 25% with formatted byte counter.
+			const totalBytes = 2 * 1024 * 1024
+			progressCh <- update.InstallProgress{Stage: update.StageDownloading, Downloaded: 512 * 1024, Total: totalBytes}
+			h.waitFor("25% download progress", func() bool {
+				bar, ok := findProgressBar()
+				return ok && bar.Range.Set && bar.Range.Now >= 24.9 && bar.Range.Now <= 25.1 &&
+					h.shows(s.UpdateDownloading) && h.shows("512.00 KB / 2.00 MB · 25%")
+			})
+			settingsAssertModalLayout(t, h)
+
+			// Preparing / verifying stage: bar reaches 100% with preparing text.
+			progressCh <- update.InstallProgress{Stage: update.StagePreparing, Downloaded: totalBytes, Total: totalBytes}
+			h.waitFor("preparing update stage", func() bool {
+				bar, ok := findProgressBar()
+				return ok && bar.Range.Set && bar.Range.Now >= 99.9 && h.shows(s.UpdatePreparing) && h.shows("100%")
+			})
+			settingsAssertModalLayout(t, h)
+
+			// Failure clears the progress bar and shows the error; retrying resets progress to indeterminate.
+			resultCh <- errors.New("network interrupted")
+			h.waitFor(s.InstallFailed, func() bool {
+				_, ok := findProgressBar()
+				return !ok && settingsShowsWrapped(h, s.InstallFailed)
+			})
+
+			h.click(s.InstallUpdate)
+			<-started
+			h.waitFor("reset progress bar on retry", func() bool {
+				bar, ok := findProgressBar()
+				return ok && !bar.Range.Set && h.shows(s.UpdateConnecting)
+			})
+
+			resultCh <- nil
+			h.waitFor("quit after retry succeeds", quit.Load)
+		})
+	}
+}
+
+func settingsAssertModalLayout(t *testing.T, h *harness) {
+	t.Helper()
+	snapshot := h.D.Snapshot()
+	for _, problem := range headless.CheckLayout(snapshot) {
+		if problem.Bounds.X >= RailWidth && problem.Bounds.Y >= TitlebarHeight {
+			t.Errorf("update modal layout: %+v", problem)
+		}
+	}
 }
 
 func TestSettingsAutoUpdatePreferenceDefaultAndSaves(t *testing.T) {
@@ -189,7 +302,7 @@ func TestSettingsStartupUpdateAutoPromptsWhenEnabled(t *testing.T) {
 
 	h := newHarness(t, svc)
 	h.App.ConfigureUpdates(func() {}, false)
-	h.App.settings.install = func(context.Context) error { return nil }
+	h.App.settings.install = func(context.Context, func(update.InstallProgress)) error { return nil }
 	h.App.settings.check = func(context.Context) (update.Release, error) {
 		return update.Release{Version: nextVersion, URL: "https://github.com/runbrick/Reva/releases/tag/v" + nextVersion}, nil
 	}

@@ -774,6 +774,129 @@ func TestSettingsPageBothLanguagesAndThemes(t *testing.T) {
 	}
 }
 
+func TestSettingsBuildInfoDisplaysAndCopiesDiagnostics(t *testing.T) {
+	diag := update.Diagnostics{
+		Version:  settingsVersion,
+		Platform: "windows/amd64",
+		Go:       "go1.26.0",
+		Viva:     "v0.6.7",
+	}
+	wantReport := strings.Join([]string{
+		"Reva: " + settingsVersion,
+		"Platform: windows/amd64",
+		"Go: go1.26.0",
+		"Viva: v0.6.7",
+	}, "\n")
+
+	for _, lang := range []string{"zh", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv(storage.EnvHome, t.TempDir())
+			svc := fake.New()
+			s := model.DefaultSettings()
+			s.Language = lang
+			if err := svc.Settings.Save(s); err != nil {
+				t.Fatal(err)
+			}
+			h := newHarness(t, svc)
+			h.App.settings.diagnostics = diag
+
+			labels := h.App.S.Settings
+			h.click(labels.Title)
+			h.click(labels.About)
+
+			for _, want := range []string{
+				labels.BuildInfo,
+				labels.Version,
+				diag.VersionSummary(),
+				labels.Runtime,
+				diag.RuntimeSummary(),
+			} {
+				if !h.shows(want) {
+					t.Errorf("About page does not show %q", want)
+				}
+			}
+			if h.shows("Commit:") {
+				t.Error("About page should not show Commit")
+			}
+			settingsAssertLayout(t, h)
+
+			h.click(labels.CopyDiagnostics)
+			if got := h.D.Clipboard(); got != wantReport {
+				t.Fatalf("clipboard =\n%s\nwant:\n%s", got, wantReport)
+			}
+			if !h.shows(labels.DiagnosticsCopied) {
+				t.Fatalf("copying diagnostics did not show toast %q", labels.DiagnosticsCopied)
+			}
+		})
+	}
+}
+
+func TestSettingsDefaultDiagnosticsCopiesRuntimeReport(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	h := newHarness(t)
+	labels := h.App.S.Settings
+	h.click(labels.Title)
+	h.click(labels.About)
+	h.click(labels.CopyDiagnostics)
+
+	clip := h.D.Clipboard()
+	want := update.ReadDiagnostics().Report()
+	if clip != want {
+		t.Fatalf("diagnostics clipboard =\n%s\nwant:\n%s", clip, want)
+	}
+	if !strings.Contains(clip, "Reva: "+settingsVersion+"\n") ||
+		!strings.Contains(clip, "\nPlatform: ") ||
+		!strings.Contains(clip, "\nGo: go") ||
+		!strings.Contains(clip, "\nViva: ") {
+		t.Fatalf("diagnostics clipboard missing expected fields:\n%s", clip)
+	}
+	if strings.Contains(clip, "Commit:") {
+		t.Fatalf("diagnostics clipboard should not contain Commit:\n%s", clip)
+	}
+}
+
+func TestSettingsBuildInfoLayoutLongValuesAcrossSizesAndFonts(t *testing.T) {
+	diag := update.Diagnostics{
+		Version:  settingsVersion,
+		Platform: "windows/amd64",
+		Go:       "go1.26.0",
+		Viva:     "v0.6.1-0.20261130071236-2656d8cad269",
+	}
+	for _, lang := range []string{"zh", "en"} {
+		for _, size := range []string{"small", "medium", "large"} {
+			t.Run(lang+"/"+size, func(t *testing.T) {
+				t.Setenv(storage.EnvHome, t.TempDir())
+				svc := fake.New()
+				s := model.DefaultSettings()
+				s.Language, s.FontSize = lang, size
+				if err := svc.Settings.Save(s); err != nil {
+					t.Fatal(err)
+				}
+				h := newHarness(t, svc)
+				h.App.settings.diagnostics = diag
+				h.click(h.App.S.Settings.Title)
+
+				// Wide two-column Appearance view also renders about().
+				if err := h.D.Resize(1400, 800); err != nil {
+					t.Fatal(err)
+				}
+				if !h.shows(h.App.S.Settings.BuildInfo) {
+					t.Fatalf("wide settings page does not show %q", h.App.S.Settings.BuildInfo)
+				}
+				settingsAssertLayout(t, h)
+
+				// Dedicated About section at default and minimum window sizes.
+				h.click(h.App.S.Settings.About)
+				settingsAssertLayout(t, h)
+				if err := h.D.Resize(960, 600); err != nil {
+					t.Fatal(err)
+				}
+				settingsAssertLayout(t, h)
+			})
+		}
+	}
+}
+
 func TestSettingsRailOpensSettings(t *testing.T) {
 	for _, lang := range []string{"zh", "en"} {
 		t.Run(lang, func(t *testing.T) {

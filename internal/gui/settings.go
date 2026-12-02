@@ -64,6 +64,10 @@ type settingsState struct {
 	railSwitchLang             i18n.Lang
 	railSwitchLabels           [railItemCount]string
 	railVisible                [railItemCount]bool
+	diagnostics                update.Diagnostics
+	diagnosticsCached          update.Diagnostics
+	diagVersion, diagRuntime   string
+	diagReport                 string
 }
 
 type settingsUpdate struct {
@@ -471,6 +475,7 @@ func (a *App) settingsPage(c ui.C) {
 	}
 	about := func() {
 		autoUpdate := !state.current.DisableAutoUpdate
+		a.buildInfoCard(c)
 		settingsCard(c, s.About, func() {
 			settingsRow(c, s.About, a.S.Common.AppName, func() {
 				ui.Text(c, "v"+settingsVersion).Muted()
@@ -584,6 +589,53 @@ func (a *App) experimentalBadge(c ui.C) {
 }
 
 // settingsCard and settingsRow adapt Viva's settings-row recipe to grouped controls.
+func (a *App) ensureDiagnostics() {
+	state := &a.settings
+	if state.diagnostics == (update.Diagnostics{}) {
+		state.diagnostics = update.ReadDiagnostics()
+	}
+	if state.diagnostics != state.diagnosticsCached {
+		state.diagnosticsCached = state.diagnostics
+		state.diagVersion = state.diagnostics.VersionSummary()
+		state.diagRuntime = state.diagnostics.RuntimeSummary()
+		state.diagReport = state.diagnostics.Report()
+	}
+}
+
+func (a *App) buildInfoCard(c ui.C) {
+	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
+	a.ensureDiagnostics()
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).
+		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).MarginBottom(Space1).Children(func() {
+			ui.Text(c, s.BuildInfo).Bold().Color(theme.Primary).Grow(1).MinWidth(0).Ellipsis()
+			if ui.Button(c, s.CopyDiagnostics).Icon(icons.Copy).Small().Outline().Shrink(0).Clicked() {
+				report := state.diagReport
+				c.After(func() {
+					if err := app.SetClipboardText(report); err != nil {
+						a.Toast(a.S.Settings.CopyDiagnosticsError, err.Error(), ui.ToastError)
+						return
+					}
+					a.Toast(a.S.Settings.DiagnosticsCopied, "", ui.ToastSuccess)
+				})
+			}
+		})
+		settingsInfoRow(c, s.Version, state.diagVersion)
+		ui.Divider(c)
+		settingsInfoRow(c, s.Runtime, state.diagRuntime)
+	})
+}
+
+func settingsInfoRow(c ui.C, label, value string) {
+	theme := c.Theme()
+	ui.Row(c).FillWidth().Gap(Space4).PadY(Space2).Items(ui.Center).Children(func() {
+		ui.Text(c, label).Shrink(0)
+		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.End).Children(func() {
+			ui.Text(c, value).MinWidth(0).Shrink(1).Ellipsis().Muted().FontSize(theme.Metrics.FontSizeS)
+		})
+	})
+}
+
 func settingsCard(c ui.C, title string, body func()) {
 	theme := c.Theme()
 	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).

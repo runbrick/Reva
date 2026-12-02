@@ -439,7 +439,6 @@ func (a *App) Page(c ui.C) {
 	a.declareMockServer(c)
 	a.declareWorkspace(c)
 	a.declareFunctional(c)
-	a.declareToolboxExtra(c)
 	a.declareLoadTest(c)
 	a.declarePlugins(c)
 	if a.collections.runner.open {

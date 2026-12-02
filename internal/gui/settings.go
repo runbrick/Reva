@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 
+	"github.com/runbrick/reva/internal/format"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
@@ -41,8 +43,13 @@ type settingsState struct {
 	checkError                 error
 	checked                    bool
 	updateConfirm              bool
-	install                    func(context.Context) error
+	install                    func(context.Context, func(update.InstallProgress)) error
 	installing                 *ui.EffectState[struct{}, string]
+	installMailbox             *updateProgressMailbox
+	installWake                *ui.EffectState[struct{}, int]
+	installProgress            update.InstallProgress
+	installHasProgress         bool
+	installProgressSeq         int
 	installError               error
 	quit                       func()
 	restartFailed              bool
@@ -62,6 +69,45 @@ type settingsState struct {
 type settingsUpdate struct {
 	release update.Release
 	offer   update.Offer
+}
+
+type updateProgressMailbox struct {
+	mu      sync.Mutex
+	ready   chan struct{}
+	latest  update.InstallProgress
+	pending bool
+	closed  bool
+}
+
+func newUpdateProgressMailbox() *updateProgressMailbox {
+	return &updateProgressMailbox{ready: make(chan struct{}, 1)}
+}
+
+func (m *updateProgressMailbox) publish(progress update.InstallProgress) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	m.latest = progress
+	m.pending = true
+	select {
+	case m.ready <- struct{}{}:
+	default:
+	}
+}
+
+func (m *updateProgressMailbox) drain(closed bool) (update.InstallProgress, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = m.closed || closed
+	progress, changed := m.latest, m.pending
+	m.pending = false
+	select {
+	case <-m.ready:
+	default:
+	}
+	return progress, changed
 }
 
 func (a *App) ConfigureUpdates(quit func(), restartFailed bool) {
@@ -146,7 +192,23 @@ func (a *App) declareSettingsEffects(c ui.C) {
 	if state.installing != nil {
 		ui.Effect(c, state.installing, state.latest.release.Version)
 		if _, err, ok := state.installing.Take(); ok {
+			if state.installMailbox != nil {
+				if progress, changed := state.installMailbox.drain(true); changed {
+					state.installProgress = progress
+					state.installHasProgress = true
+				}
+			}
 			state.installing, state.installError = nil, err
+			state.installMailbox, state.installWake = nil, nil
+		} else if state.installWake != nil {
+			if _, _, ok := state.installWake.Take(); ok {
+				if progress, changed := state.installMailbox.drain(false); changed {
+					state.installProgress = progress
+					state.installHasProgress = true
+				}
+				state.installProgressSeq++
+			}
+			ui.Effect(c.Part("update-progress"), state.installWake, state.installProgressSeq)
 		}
 	}
 	if state.restartFailed {
@@ -172,7 +234,7 @@ func (a *App) updateDialog(c ui.C) {
 	ui.ModalWith(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{NoClose: busy}, func() {
 		switch {
 		case busy:
-			ui.Wrap(c, s.InstallingUpdate)
+			a.updateInstallProgress(c)
 		case state.installError != nil:
 			ui.Wrap(c, s.InstallFailed+": "+state.installError.Error()).Color(c.Theme().Danger)
 		default:
@@ -197,12 +259,25 @@ func (a *App) updateDialog(c ui.C) {
 				c.After(func() {
 					install := state.install
 					if install == nil {
-						install = state.latest.offer.Install
+						install = state.latest.offer.InstallWithProgress
 					}
 					quit := state.quit
+					mailbox := newUpdateProgressMailbox()
 					state.installError = nil
+					state.installProgress = update.InstallProgress{}
+					state.installHasProgress = false
+					state.installProgressSeq = 0
+					state.installMailbox = mailbox
+					state.installWake = ui.NewEffect[struct{}, int](func(ctx context.Context) (struct{}, error) {
+						select {
+						case <-ctx.Done():
+							return struct{}{}, ctx.Err()
+						case <-mailbox.ready:
+							return struct{}{}, nil
+						}
+					})
 					state.installing = ui.NewEffect[struct{}, string](func(ctx context.Context) (struct{}, error) {
-						err := install(ctx)
+						err := install(ctx, mailbox.publish)
 						if err == nil {
 							quit()
 						}
@@ -224,6 +299,54 @@ func (a *App) updateDialog(c ui.C) {
 	if busy {
 		state.updateConfirm = true
 	}
+}
+
+func (a *App) updateInstallProgress(c ui.C) {
+	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
+	progress := state.installProgress
+	stageLabel := s.UpdateConnecting
+	var detail string
+	determinate := false
+	var fraction float32
+
+	if state.installHasProgress {
+		switch progress.Stage {
+		case update.StageDownloading:
+			stageLabel = s.UpdateDownloading
+			if progress.Total > 0 {
+				determinate = true
+				fraction = progress.Fraction()
+				pct := int(fraction * 100)
+				detail = fmt.Sprintf("%s / %s · %d%%", format.ByteSize(progress.Downloaded), format.ByteSize(progress.Total), pct)
+			} else if progress.Downloaded > 0 {
+				detail = format.ByteSize(progress.Downloaded)
+			}
+		case update.StagePreparing:
+			stageLabel = s.UpdatePreparing
+			determinate = true
+			fraction = 1
+			detail = "100%"
+		}
+	}
+
+	ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+		ui.Wrap(c, s.InstallingUpdate).FillWidth()
+		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+				if state.installHasProgress && progress.Stage == update.StagePreparing {
+					ui.Spinner(c)
+				}
+				ui.Text(c, stageLabel).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+				if detail != "" {
+					ui.Text(c, detail).FontSize(theme.Metrics.FontSizeS).Muted().Mono().Shrink(0)
+				}
+			})
+			bar := ui.Progress(c, fraction).FillWidth().Label(s.UpdateProgress)
+			if !determinate {
+				bar.Indeterminate()
+			}
+		})
+	})
 }
 
 func (a *App) settingsPage(c ui.C) {

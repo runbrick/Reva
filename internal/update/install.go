@@ -29,6 +29,48 @@ type Offer struct {
 	kind   string
 }
 
+type InstallStage uint8
+
+const (
+	StageConnecting InstallStage = iota
+	StageDownloading
+	StagePreparing
+)
+
+type InstallProgress struct {
+	Stage      InstallStage
+	Downloaded int64
+	Total      int64
+}
+
+func (p InstallProgress) Fraction() float32 {
+	if p.Total <= 0 || p.Downloaded <= 0 {
+		return 0
+	}
+	if p.Downloaded >= p.Total {
+		return 1
+	}
+	return float32(p.Downloaded) / float32(p.Total)
+}
+
+type progressWriter struct {
+	total      int64
+	written    int64
+	onProgress func(InstallProgress)
+}
+
+func (w *progressWriter) Write(p []byte) (int, error) {
+	w.written += int64(len(p))
+	if w.onProgress != nil && len(p) > 0 {
+		w.onProgress(InstallProgress{
+			Stage:      StageDownloading,
+			Downloaded: min(w.written, w.total),
+			Total:      w.total,
+		})
+	}
+	return len(p), nil
+}
+
 func (offer Offer) Available() bool { return offer.asset.Name != "" }
 
 func (release Release) Offer() Offer {
@@ -97,7 +139,10 @@ func assetRedirect(req *http.Request, via []*http.Request) error {
 	return errors.New("update download redirected outside GitHub's release hosts")
 }
 
-func download(ctx context.Context, client *http.Client, asset releaseAsset, path string) error {
+func download(ctx context.Context, client *http.Client, asset releaseAsset, path string, onProgress func(InstallProgress)) error {
+	if onProgress != nil {
+		onProgress(InstallProgress{Stage: StageConnecting, Total: asset.Size})
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, asset.URL, nil)
 	if err != nil {
 		return err
@@ -118,8 +163,15 @@ func download(ctx context.Context, client *http.Client, asset releaseAsset, path
 	if err != nil {
 		return err
 	}
+	if onProgress != nil {
+		onProgress(InstallProgress{Stage: StageDownloading, Downloaded: 0, Total: asset.Size})
+	}
 	hash := sha256.New()
-	written, copyErr := io.Copy(io.MultiWriter(file, hash), io.LimitReader(resp.Body, asset.Size+1))
+	dst := io.MultiWriter(file, hash)
+	if onProgress != nil {
+		dst = io.MultiWriter(file, hash, &progressWriter{total: asset.Size, onProgress: onProgress})
+	}
+	written, copyErr := io.Copy(dst, io.LimitReader(resp.Body, asset.Size+1))
 	if err := errors.Join(copyErr, file.Close()); err != nil {
 		return errors.Join(err, os.Remove(path))
 	}
@@ -130,6 +182,10 @@ func download(ctx context.Context, client *http.Client, asset releaseAsset, path
 }
 
 func (offer Offer) Install(ctx context.Context) error {
+	return offer.InstallWithProgress(ctx, nil)
+}
+
+func (offer Offer) InstallWithProgress(ctx context.Context, onProgress func(InstallProgress)) error {
 	if !offer.Available() {
 		return errors.New("no compatible update package")
 	}
@@ -145,8 +201,11 @@ func (offer Offer) Install(ctx context.Context) error {
 	}()
 	artifact := filepath.Join(stage, offer.asset.Name)
 	client := &http.Client{Timeout: 5 * time.Minute, CheckRedirect: assetRedirect}
-	if err := download(ctx, client, offer.asset, artifact); err != nil {
+	if err := download(ctx, client, offer.asset, artifact, onProgress); err != nil {
 		return err
+	}
+	if onProgress != nil {
+		onProgress(InstallProgress{Stage: StagePreparing, Downloaded: offer.asset.Size, Total: offer.asset.Size})
 	}
 	payload := filepath.Join(stage, payloadName(offer.kind))
 	if offer.kind == setup {

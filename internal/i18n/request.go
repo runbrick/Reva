@@ -19,7 +19,7 @@ type Request struct {
 	Text, File, FilePath, Browse, Enabled                                                 string
 	Basic, APIKey, Token, Username, Password                                              string
 	APIKeyName, APIKeyValue, APIKeyLocation, InHeader, InQuery                            string
-	URL, SendMenu, SendDownload, CopyCURL, DownloadName                                   string
+	URL, SendMenu, SendDownload, CopyCURL, DownloadName, DownloadAllFiles                 string
 	Settings, Timeout, FollowRedirects, VerifyTLS                                         string
 	CookieSessionEnabled, CookieSessionClear, CookieSessionHistoryError                   string
 	Inherit, On, Off, TimeoutHelp                                                         string
@@ -67,7 +67,7 @@ var requestZh = Request{
 	Text: "文本", File: "文件", FilePath: "文件路径", Browse: "浏览", Enabled: "启用",
 	Basic: "基本认证", APIKey: "API 密钥", Token: "令牌", Username: "用户名", Password: "密码",
 	APIKeyName: "密钥名称", APIKeyValue: "密钥值", APIKeyLocation: "密钥位置", InHeader: "请求头", InQuery: "查询参数",
-	URL: "URL", SendMenu: "发送选项", SendDownload: "发送并下载", CopyCURL: "复制为 cURL", DownloadName: "响应.bin",
+	URL: "URL", SendMenu: "发送选项", SendDownload: "发送并下载", CopyCURL: "复制为 cURL", DownloadName: "响应.bin", DownloadAllFiles: "所有文件",
 	Settings: "请求设置", Timeout: "超时（毫秒）", FollowRedirects: "跟随重定向", VerifyTLS: "验证 TLS 证书",
 	Inherit: "继承", On: "开启", Off: "关闭", TimeoutHelp: "留空以继承全局设置；输入大于 0 的毫秒数。",
 	ParamName: "参数名", ParamValue: "参数值", HeaderName: "请求头名称", HeaderValue: "请求头值",
@@ -110,7 +110,7 @@ var requestEn = Request{
 	Text: "Text", File: "File", FilePath: "File path", Browse: "Browse", Enabled: "Enabled",
 	Basic: "Basic", APIKey: "API key", Token: "Token", Username: "Username", Password: "Password",
 	APIKeyName: "API key name", APIKeyValue: "API key value", APIKeyLocation: "API key location", InHeader: "In header", InQuery: "In query",
-	URL: "URL", SendMenu: "Send options", SendDownload: "Send and download", CopyCURL: "Copy as cURL", DownloadName: "response.bin",
+	URL: "URL", SendMenu: "Send options", SendDownload: "Send and download", CopyCURL: "Copy as cURL", DownloadName: "response.bin", DownloadAllFiles: "All files",
 	Settings: "Request settings", Timeout: "Timeout (ms)", FollowRedirects: "Follow redirects", VerifyTLS: "Verify TLS",
 	Inherit: "Inherit", On: "On", Off: "Off", TimeoutHelp: "Leave empty to inherit global settings; enter a positive number of milliseconds.",
 	ParamName: "Parameter name", ParamValue: "Parameter value", HeaderName: "Header name", HeaderValue: "Header value",

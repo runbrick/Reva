@@ -51,18 +51,24 @@ func TestP3LoadTestGUI(t *testing.T) {
 	}
 }
 
-func TestP3ToolboxExtrasAndMiddlewareGUI(t *testing.T) {
+func TestP3ToolboxExtrasGUI(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
 
 	h.click(h.App.S.Toolbox.Title)
 	h.pump()
-	// Collapse built-in groups so P3 extra & middleware tiles are visible in the 800px viewport.
+	// Collapse built-in groups so P3 extra tiles are visible in the 800px viewport.
 	h.click(h.App.S.Toolbox.Encoding)
 	h.click(h.App.S.Toolbox.Crypto)
 	h.click(h.App.S.Toolbox.Views)
 	h.click(h.App.S.Toolbox.Other)
 	h.pump()
+
+	for _, removed := range []string{"中间件客户端", "Middleware Clients", "Elasticsearch", "InfluxDB", "Redis", "Kafka"} {
+		if h.shows(removed) {
+			t.Fatalf("unexpected removed middleware client label %q in toolbox", removed)
+		}
+	}
 
 	// Cron tool
 	h.click(h.App.S.P3.ToolCron)
@@ -94,22 +100,6 @@ func TestP3ToolboxExtrasAndMiddlewareGUI(t *testing.T) {
 	if !strings.Contains(h.App.toolboxExtra.sqlOutput, "SELECT") || !strings.Contains(h.App.toolboxExtra.sqlOutput, "FROM users") {
 		t.Fatalf("unexpected formatted SQL: %q", h.App.toolboxExtra.sqlOutput)
 	}
-
-	// Elasticsearch client against httptest
-	esSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"green"}`))
-	}))
-	defer esSrv.Close()
-
-	h.click("Elasticsearch")
-	h.pump()
-	h.App.toolboxExtra.mwProfile.Endpoint = esSrv.URL
-	h.App.toolboxExtra.mwMethod = "GET"
-	h.App.toolboxExtra.mwPath = "/_cluster/health"
-	h.click(h.App.S.P3.MWExecute)
-	h.waitFor("elasticsearch response", func() bool {
-		return h.App.toolboxExtra.mwJob == nil && strings.Contains(h.App.toolboxExtra.mwOutput, "green")
-	})
 }
 
 func TestP3CaptureProxyGUI(t *testing.T) {

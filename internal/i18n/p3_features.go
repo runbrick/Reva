@@ -1,7 +1,7 @@
 package i18n
 
 // P3Features holds all user-visible strings for P3 features: Load Testing,
-// Toolbox extras & Middleware clients, Local Capture Proxy, Editor Enhancements,
+// Toolbox extras, Local Capture Proxy, Editor Enhancements,
 // and Plugin Manager.
 type P3Features struct {
 	// Load Test
@@ -51,44 +51,23 @@ type P3Features struct {
 	LoadTestSaved       string
 	LoadTestExported    string
 
-	// Toolbox Extras & Middleware
-	ToolboxExtras     string
-	ToolboxMiddleware string
-	ToolCron          string
-	ToolDiff          string
-	ToolSQLFormat     string
-	ToolMarkdown      string
-	CronExpr          string
-	CronNextRuns      string
-	CronHint          string
-	DiffLeft          string
-	DiffRight         string
-	DiffCompare       string
-	DiffSummary       string
-	SQLInput          string
-	SQLFormatBtn      string
-	MarkdownInput     string
-	MarkdownPreview   string
-	MWEndpoint        string
-	MWUsername        string
-	MWPassword        string
-	MWToken           string
-	MWOrg             string
-	MWBucket          string
-	MWMethod          string
-	MWPath            string
-	MWQueryBody       string
-	MWModeQuery       string
-	MWModeWrite       string
-	MWCommand         string
-	MWTopic           string
-	MWActionMetadata  string
-	MWActionProduce   string
-	MWActionFetch     string
-	MWExecute         string
-	MWSaveProfile     string
-	MWProfileSaved    string
-	MWResult          string
+	// Toolbox Extras
+	ToolboxExtras   string
+	ToolCron        string
+	ToolDiff        string
+	ToolSQLFormat   string
+	ToolMarkdown    string
+	CronExpr        string
+	CronNextRuns    string
+	CronHint        string
+	DiffLeft        string
+	DiffRight       string
+	DiffCompare     string
+	DiffSummary     string
+	SQLInput        string
+	SQLFormatBtn    string
+	MarkdownInput   string
+	MarkdownPreview string
 
 	// Capture Proxy
 	CaptureTitle      string
@@ -189,43 +168,22 @@ var p3Zh = P3Features{
 	LoadTestSaved:       "已保存压测配置",
 	LoadTestExported:    "已导出压测报告",
 
-	ToolboxExtras:     "扩展工具",
-	ToolboxMiddleware: "中间件客户端",
-	ToolCron:          "Cron 表达式",
-	ToolDiff:          "文本 Diff",
-	ToolSQLFormat:     "SQL 格式化",
-	ToolMarkdown:      "Markdown 预览",
-	CronExpr:          "Cron 表达式（5 位或 6 位）",
-	CronNextRuns:      "未来触发时间预览",
-	CronHint:          "支持 5 位（分 时 日 月 周）或 6 位（秒 分 时 日 月 周）",
-	DiffLeft:          "原始文本",
-	DiffRight:         "对比文本",
-	DiffCompare:       "开始对比",
-	DiffSummary:       "变更统计",
-	SQLInput:          "SQL 语句",
-	SQLFormatBtn:      "格式化 SQL",
-	MarkdownInput:     "Markdown 源码",
-	MarkdownPreview:   "结构化预览",
-	MWEndpoint:        "服务地址",
-	MWUsername:        "用户名",
-	MWPassword:        "密码",
-	MWToken:           "Token / API Key",
-	MWOrg:             "Org",
-	MWBucket:          "Bucket",
-	MWMethod:          "HTTP 方法",
-	MWPath:            "请求路径",
-	MWQueryBody:       "查询 / 请求体",
-	MWModeQuery:       "查询 (Flux/InfluxQL)",
-	MWModeWrite:       "写入 (Line Protocol)",
-	MWCommand:         "命令（如 PING / GET key / SET k v）",
-	MWTopic:           "Topic",
-	MWActionMetadata:  "元数据 / Topics",
-	MWActionProduce:   "发送消息",
-	MWActionFetch:     "拉取消息",
-	MWExecute:         "执行",
-	MWSaveProfile:     "保存连接配置",
-	MWProfileSaved:    "已保存中间件配置",
-	MWResult:          "执行结果",
+	ToolboxExtras:   "扩展工具",
+	ToolCron:        "Cron 表达式",
+	ToolDiff:        "文本 Diff",
+	ToolSQLFormat:   "SQL 格式化",
+	ToolMarkdown:    "Markdown 预览",
+	CronExpr:        "Cron 表达式（5 位或 6 位）",
+	CronNextRuns:    "未来触发时间预览",
+	CronHint:        "支持 5 位（分 时 日 月 周）或 6 位（秒 分 时 日 月 周）",
+	DiffLeft:        "原始文本",
+	DiffRight:       "对比文本",
+	DiffCompare:     "开始对比",
+	DiffSummary:     "变更统计",
+	SQLInput:        "SQL 语句",
+	SQLFormatBtn:    "格式化 SQL",
+	MarkdownInput:   "Markdown 源码",
+	MarkdownPreview: "结构化预览",
 
 	CaptureTitle:      "代理抓包",
 	CaptureListenAddr: "监听地址",
@@ -323,43 +281,22 @@ var p3En = P3Features{
 	LoadTestSaved:       "Load test plan saved",
 	LoadTestExported:    "Load test report exported",
 
-	ToolboxExtras:     "Extra Tools",
-	ToolboxMiddleware: "Middleware Clients",
-	ToolCron:          "Cron Parser",
-	ToolDiff:          "Text Diff",
-	ToolSQLFormat:     "SQL Formatter",
-	ToolMarkdown:      "Markdown Preview",
-	CronExpr:          "Cron Expression (5 or 6 fields)",
-	CronNextRuns:      "Upcoming Trigger Times",
-	CronHint:          "Supports 5-field (min hour dom mon dow) and 6-field (sec min hour dom mon dow)",
-	DiffLeft:          "Original Text",
-	DiffRight:         "Modified Text",
-	DiffCompare:       "Compare",
-	DiffSummary:       "Diff Summary",
-	SQLInput:          "SQL Query",
-	SQLFormatBtn:      "Format SQL",
-	MarkdownInput:     "Markdown Source",
-	MarkdownPreview:   "Structured Preview",
-	MWEndpoint:        "Endpoint",
-	MWUsername:        "Username",
-	MWPassword:        "Password",
-	MWToken:           "Token / API Key",
-	MWOrg:             "Org",
-	MWBucket:          "Bucket",
-	MWMethod:          "HTTP Method",
-	MWPath:            "Request Path",
-	MWQueryBody:       "Query / Body",
-	MWModeQuery:       "Query (Flux/InfluxQL)",
-	MWModeWrite:       "Write (Line Protocol)",
-	MWCommand:         "Command (e.g. PING / GET key / SET k v)",
-	MWTopic:           "Topic",
-	MWActionMetadata:  "Metadata / Topics",
-	MWActionProduce:   "Produce",
-	MWActionFetch:     "Fetch",
-	MWExecute:         "Execute",
-	MWSaveProfile:     "Save Profile",
-	MWProfileSaved:    "Middleware profile saved",
-	MWResult:          "Result",
+	ToolboxExtras:   "Extra Tools",
+	ToolCron:        "Cron Parser",
+	ToolDiff:        "Text Diff",
+	ToolSQLFormat:   "SQL Formatter",
+	ToolMarkdown:    "Markdown Preview",
+	CronExpr:        "Cron Expression (5 or 6 fields)",
+	CronNextRuns:    "Upcoming Trigger Times",
+	CronHint:        "Supports 5-field (min hour dom mon dow) and 6-field (sec min hour dom mon dow)",
+	DiffLeft:        "Original Text",
+	DiffRight:       "Modified Text",
+	DiffCompare:     "Compare",
+	DiffSummary:     "Diff Summary",
+	SQLInput:        "SQL Query",
+	SQLFormatBtn:    "Format SQL",
+	MarkdownInput:   "Markdown Source",
+	MarkdownPreview: "Structured Preview",
 
 	CaptureTitle:      "Proxy Capture",
 	CaptureListenAddr: "Listen Address",

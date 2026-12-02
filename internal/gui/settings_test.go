@@ -777,14 +777,12 @@ func TestSettingsPageBothLanguagesAndThemes(t *testing.T) {
 func TestSettingsBuildInfoDisplaysAndCopiesDiagnostics(t *testing.T) {
 	diag := update.Diagnostics{
 		Version:  settingsVersion,
-		Commit:   "cbe22619abe05a6ddbd435fc3a43f48242d9513c",
 		Platform: "windows/amd64",
 		Go:       "go1.26.0",
 		Viva:     "v0.6.7",
 	}
 	wantReport := strings.Join([]string{
 		"Reva: " + settingsVersion,
-		"Commit: cbe22619abe05a6ddbd435fc3a43f48242d9513c",
 		"Platform: windows/amd64",
 		"Go: go1.26.0",
 		"Viva: v0.6.7",
@@ -812,11 +810,13 @@ func TestSettingsBuildInfoDisplaysAndCopiesDiagnostics(t *testing.T) {
 				diag.VersionSummary(),
 				labels.Runtime,
 				diag.RuntimeSummary(),
-				"Commit:",
 			} {
 				if !h.shows(want) {
 					t.Errorf("About page does not show %q", want)
 				}
+			}
+			if h.shows("Commit:") {
+				t.Error("About page should not show Commit")
 			}
 			settingsAssertLayout(t, h)
 
@@ -845,18 +845,19 @@ func TestSettingsDefaultDiagnosticsCopiesRuntimeReport(t *testing.T) {
 		t.Fatalf("diagnostics clipboard =\n%s\nwant:\n%s", clip, want)
 	}
 	if !strings.Contains(clip, "Reva: "+settingsVersion+"\n") ||
-		!strings.Contains(clip, "\nCommit: ") ||
 		!strings.Contains(clip, "\nPlatform: ") ||
 		!strings.Contains(clip, "\nGo: go") ||
 		!strings.Contains(clip, "\nViva: ") {
 		t.Fatalf("diagnostics clipboard missing expected fields:\n%s", clip)
+	}
+	if strings.Contains(clip, "Commit:") {
+		t.Fatalf("diagnostics clipboard should not contain Commit:\n%s", clip)
 	}
 }
 
 func TestSettingsBuildInfoLayoutLongValuesAcrossSizesAndFonts(t *testing.T) {
 	diag := update.Diagnostics{
 		Version:  settingsVersion,
-		Commit:   "cbe22619abe05a6ddbd435fc3a43f48242d9513c-dirty",
 		Platform: "windows/amd64",
 		Go:       "go1.26.0",
 		Viva:     "v0.6.1-0.20261130071236-2656d8cad269",

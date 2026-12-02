@@ -67,7 +67,7 @@ type settingsState struct {
 	diagnostics                update.Diagnostics
 	diagnosticsCached          update.Diagnostics
 	diagVersion, diagRuntime   string
-	diagCommit, diagReport     string
+	diagReport                 string
 }
 
 type settingsUpdate struct {
@@ -598,7 +598,6 @@ func (a *App) ensureDiagnostics() {
 		state.diagnosticsCached = state.diagnostics
 		state.diagVersion = state.diagnostics.VersionSummary()
 		state.diagRuntime = state.diagnostics.RuntimeSummary()
-		state.diagCommit = state.diagnostics.CommitLine()
 		state.diagReport = state.diagnostics.Report()
 	}
 }
@@ -606,14 +605,11 @@ func (a *App) ensureDiagnostics() {
 func (a *App) buildInfoCard(c ui.C) {
 	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
 	a.ensureDiagnostics()
-	settingsCard(c, s.BuildInfo, func() {
-		settingsInfoRow(c, s.Version, state.diagVersion)
-		ui.Divider(c)
-		settingsInfoRow(c, s.Runtime, state.diagRuntime)
-		ui.Divider(c)
-		ui.Row(c).FillWidth().Gap(Space4).PadY(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, state.diagCommit).Grow(1).MinWidth(0).Ellipsis().Mono().FontSize(theme.Metrics.FontSizeS)
-			if ui.Button(c, s.CopyDiagnostics).Icon(icons.Copy).Outline().Shrink(0).Clicked() {
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).
+		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).MarginBottom(Space1).Children(func() {
+			ui.Text(c, s.BuildInfo).Bold().Color(theme.Primary).Grow(1).MinWidth(0).Ellipsis()
+			if ui.Button(c, s.CopyDiagnostics).Icon(icons.Copy).Small().Outline().Shrink(0).Clicked() {
 				report := state.diagReport
 				c.After(func() {
 					if err := app.SetClipboardText(report); err != nil {
@@ -624,6 +620,9 @@ func (a *App) buildInfoCard(c ui.C) {
 				})
 			}
 		})
+		settingsInfoRow(c, s.Version, state.diagVersion)
+		ui.Divider(c)
+		settingsInfoRow(c, s.Runtime, state.diagRuntime)
 	})
 }
 

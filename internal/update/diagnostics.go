@@ -12,16 +12,10 @@ const (
 	unknownValue   = "unknown"
 )
 
-// buildCommit may be set at link time with
-// -ldflags "-X github.com/runbrick/reva/internal/update.buildCommit=<sha>".
-// When empty, ReadDiagnostics reads vcs.revision from runtime/debug.BuildInfo.
-var buildCommit string
-
 // Diagnostics holds build and runtime metadata displayed in Settings > About
 // and copied for troubleshooting reports.
 type Diagnostics struct {
 	Version  string
-	Commit   string
 	Platform string
 	Go       string
 	Viva     string
@@ -30,13 +24,12 @@ type Diagnostics struct {
 // ReadDiagnostics returns build and runtime diagnostics for the running binary.
 func ReadDiagnostics() Diagnostics {
 	info, _ := debug.ReadBuildInfo()
-	return diagnosticsFrom(Current, buildCommit, runtime.GOOS+"/"+runtime.GOARCH, runtime.Version(), info)
+	return diagnosticsFrom(Current, runtime.GOOS+"/"+runtime.GOARCH, runtime.Version(), info)
 }
 
-func diagnosticsFrom(version, overrideCommit, platform, goVersion string, info *debug.BuildInfo) Diagnostics {
+func diagnosticsFrom(version, platform, goVersion string, info *debug.BuildInfo) Diagnostics {
 	d := Diagnostics{
 		Version:  strings.TrimSpace(version),
-		Commit:   strings.TrimSpace(overrideCommit),
 		Platform: strings.TrimSpace(platform),
 		Go:       strings.TrimSpace(goVersion),
 		Viva:     unknownValue,
@@ -47,20 +40,9 @@ func diagnosticsFrom(version, overrideCommit, platform, goVersion string, info *
 	if d.Platform == "" {
 		d.Platform = unknownValue
 	}
-	var modified bool
 	if info != nil {
 		if v := strings.TrimSpace(info.GoVersion); v != "" {
 			d.Go = v
-		}
-		if d.Commit == "" {
-			for _, setting := range info.Settings {
-				switch setting.Key {
-				case "vcs.revision":
-					d.Commit = strings.TrimSpace(setting.Value)
-				case "vcs.modified":
-					modified = setting.Value == "true"
-				}
-			}
 		}
 		for _, dep := range info.Deps {
 			if dep == nil || dep.Path != vivaModulePath {
@@ -81,11 +63,6 @@ func diagnosticsFrom(version, overrideCommit, platform, goVersion string, info *
 	if d.Go == "" {
 		d.Go = unknownValue
 	}
-	if d.Commit == "" {
-		d.Commit = unknownValue
-	} else if modified {
-		d.Commit += "-dirty"
-	}
 	return d
 }
 
@@ -99,17 +76,11 @@ func (d Diagnostics) RuntimeSummary() string {
 	return d.Go + " · Viva " + d.Viva
 }
 
-// CommitLine formats the commit line shown in the About card.
-func (d Diagnostics) CommitLine() string {
-	return "Commit: " + d.Commit
-}
-
 // Report formats the multi-line plain-text diagnostic summary for the clipboard.
 func (d Diagnostics) Report() string {
 	return fmt.Sprintf(
-		"Reva: %s\nCommit: %s\nPlatform: %s\nGo: %s\nViva: %s",
+		"Reva: %s\nPlatform: %s\nGo: %s\nViva: %s",
 		d.Version,
-		d.Commit,
 		d.Platform,
 		d.Go,
 		d.Viva,

@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// TokenKind is a JSON presentation category, independent of the active theme.
+// TokenKind is a syntax presentation category, independent of the active theme.
 type TokenKind uint8
 
 const (
@@ -15,6 +15,7 @@ const (
 	Number
 	Literal
 	Punctuation
+	Comment
 )
 
 // Token identifies a byte range within one source line.

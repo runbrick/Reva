@@ -23,10 +23,19 @@ type requestJSONEditor struct {
 	synced     string
 	committed  string
 	dragging   bool
+	xml        bool
 	varScratch []varToken
 }
 
 func (editor *requestJSONEditor) declare(c ui.C, a *App, t *Tab, source *string, label string, palette Palette) bool {
+	return editor.declareWithSyntax(c, a, t, source, label, palette, false, "json-body")
+}
+
+func (editor *requestJSONEditor) declareXML(c ui.C, a *App, t *Tab, source *string, label string, palette Palette) bool {
+	return editor.declareWithSyntax(c, a, t, source, label, palette, true, "xml-body")
+}
+
+func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, xmlMode bool, part string) bool {
 	if editor.native.Editor == nil {
 		editor.native = app.TextInput{Editor: text.NewEditor(*source), HideNativeOverlays: true, NavigationKeys: true}
 		editor.native.Editor.MoveTo(0, false)
@@ -46,16 +55,21 @@ func (editor *requestJSONEditor) declare(c ui.C, a *App, t *Tab, source *string,
 	if changed {
 		*source, editor.synced, editor.committed = value, value, value
 	}
-	if display := doc.String(); display != editor.snapshot.Value {
-		editor.tokens = format.TokenizeJSONDraft(display)
+	if display := doc.String(); display != editor.snapshot.Value || editor.xml != xmlMode {
+		editor.xml = xmlMode
+		if xmlMode {
+			editor.tokens = format.TokenizeXMLDraft(display)
+		} else {
+			editor.tokens = format.TokenizeJSONDraft(display)
+		}
 		editor.snapshot.Value = display
 	}
 	editor.palette = palette
 	editor.theme = *c.Theme()
 	editor.app = a
 	editor.tab = t
-	id := ui.ID(c.Part("json-body"))
-	box := ui.Control(c.Part("json-body"), label, &editor.input).
+	id := ui.ID(c.Part(part))
+	box := ui.Control(c.Part(part), label, &editor.input).
 		HitWith(id, label, gfx.HitOptions{
 			Role: gfx.RoleTextField, Cursor: gfx.PointerCursorText, Value: editor.snapshot.Value,
 			Multiline: true, Placement: &editor.view, HideNativeOverlays: true,
@@ -96,7 +110,7 @@ func (editor *requestJSONEditor) highlight(_ string, line int, lineText string, 
 	colors := [...]ui.Color{
 		format.Key: editor.palette.CodeKey, format.String: editor.palette.CodeString,
 		format.Number: editor.palette.CodeNumber, format.Literal: editor.palette.CodeLiteral,
-		format.Punctuation: editor.palette.CodePunct,
+		format.Punctuation: editor.palette.CodePunct, format.Comment: editor.palette.CodeLineNo,
 	}
 	if line < len(editor.tokens) {
 		for _, token := range editor.tokens[line] {

@@ -128,3 +128,71 @@ func TestResponseCodeColorsAndSearchHighlightInBothThemes(t *testing.T) {
 		v.code.editor.MoveTo(0, false)
 	}
 }
+
+func TestResponseXMLPrettyRawBadgeAndColorsInBothThemes(t *testing.T) {
+	body := "<?xml version=\"1.0\"?>\n<!-- greeting --><response id=\"1\"><message>你好 &amp; Reva</message></response>"
+	h := responseHarness(t, model.Response{
+		StatusCode: 200, Status: "200 OK", Body: []byte(body),
+		Headers: []model.KV{{Key: "Content-Type", Value: "application/xml; charset=utf-8"}},
+	}, nil)
+	if !h.shows("XML") {
+		t.Fatal("XML response is missing XML format badge")
+	}
+	if !h.shows("  <message>你好 &amp; Reva</message>") {
+		t.Fatalf("Pretty did not show indented XML; labels=%v", h.D.Snapshot().Labels)
+	}
+	h.click("Copy body")
+	if got := h.D.Clipboard(); got != body {
+		t.Fatalf("Copy body = %q, want full original body %q", got, body)
+	}
+	for _, mode := range []string{"light", "dark"} {
+		h.App.ApplySettings(model.Settings{Language: "en", Theme: mode})
+		responsePaint(h)
+		palette := h.App.palette
+		for _, want := range []gfx.Color{palette.CodeKey, palette.CodeNumber, palette.CodeString, palette.CodeLiteral, palette.CodePunct, palette.CodeLineNo} {
+			found := false
+			for _, label := range h.D.Snapshot().Labels {
+				for _, run := range label.Runs {
+					found = found || run.Color == want
+				}
+			}
+			if !found {
+				t.Errorf("%s XML code view missing syntax color %+v", mode, want)
+			}
+		}
+	}
+	h.click("Raw")
+	if !h.shows(`<!-- greeting --><response id="1"><message>你好 &amp; Reva</message></response>`) {
+		t.Fatal("Raw did not show original compact XML")
+	}
+}
+
+func TestRequestRawXMLFormatAndHighlight(t *testing.T) {
+	h := newHarness(t)
+	h.App.ApplySettings(model.Settings{Language: "en", Theme: "light"})
+	tab := h.App.Active()
+	tab.Request.Body = model.Body{
+		Mode:        model.BodyRaw,
+		ContentType: "application/xml",
+		Text:        `<?xml version="1.0"?><req id="1"><msg>hi</msg></req>`,
+	}
+	responsePaint(h)
+	h.click(h.App.S.Request.Body)
+	h.click(h.App.S.Request.Format)
+	want := "<?xml version=\"1.0\"?>\n<req id=\"1\">\n  <msg>hi</msg>\n</req>"
+	if tab.Request.Body.Text != want {
+		t.Fatalf("formatted request XML = %q, want %q", tab.Request.Body.Text, want)
+	}
+	palette := h.App.palette
+	for _, wantColor := range []gfx.Color{palette.CodeKey, palette.CodeNumber, palette.CodeString, palette.CodePunct} {
+		found := false
+		for _, label := range h.D.Snapshot().Labels {
+			for _, run := range label.Runs {
+				found = found || run.Color == wantColor
+			}
+		}
+		if !found {
+			t.Errorf("request XML editor missing syntax color %+v", wantColor)
+		}
+	}
+}

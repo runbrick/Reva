@@ -86,6 +86,8 @@ func (v *responseCodeView) highlight(_ string, line int, _ string, dst []compone
 			color = v.palette.CodeLiteral
 		case format.Punctuation:
 			color = v.palette.CodePunct
+		case format.Comment:
+			color = v.palette.CodeLineNo
 		default:
 			continue
 		}

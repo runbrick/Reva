@@ -55,7 +55,7 @@ type responseView struct {
 	source                      *model.Response
 	raw, pretty, duration, size string
 	rawLimited, prettyLimited   bool
-	json                        bool
+	json, xml                   bool
 	testsCount                  int
 	testsPattern, testsLabel    string
 	rawTokens, prettyTokens     [][]format.Token
@@ -104,19 +104,41 @@ func (v *responseView) prepare(r *model.Response) {
 	v.raw = string(body)
 	v.pretty, v.prettyLimited = v.raw, v.rawLimited
 	// Format the received body before limiting its display, so a large valid
-	// JSON response still shows an indented prefix in Pretty mode. Invalid or
-	// incomplete JSON falls back to the original text.
+	// JSON or XML response still shows an indented prefix in Pretty mode.
+	// Invalid or incomplete payloads fall back to the original text.
 	v.json = format.IsJSON(r.Header("Content-Type"), r.Body)
-	if v.json {
+	v.xml = !v.json && format.IsXML(r.Header("Content-Type"), r.Body)
+	v.duration, v.size = format.Duration(r.Duration), format.ByteSize(r.Size)
+	switch {
+	case v.json:
 		if pretty, err := format.PrettyJSON(r.Body); err == nil {
 			v.pretty, v.prettyLimited = responseDisplayText(pretty)
 		}
-	}
-	v.duration, v.size = format.Duration(r.Duration), format.ByteSize(r.Size)
-	v.rawTokens = format.TokenizeJSON(v.raw)
-	v.prettyTokens = v.rawTokens
-	if v.pretty != v.raw {
-		v.prettyTokens = format.TokenizeJSON(v.pretty)
+		v.rawTokens = format.TokenizeJSON(v.raw)
+		v.prettyTokens = v.rawTokens
+		if v.pretty != v.raw {
+			v.prettyTokens = format.TokenizeJSON(v.pretty)
+		}
+	case v.xml:
+		if pretty, err := format.PrettyXML(r.Body); err == nil {
+			v.pretty, v.prettyLimited = responseDisplayText(pretty)
+		}
+		if v.rawLimited && format.ValidXML(r.Body) {
+			v.rawTokens = format.TokenizeXMLDraft(v.raw)
+		} else {
+			v.rawTokens = format.TokenizeXML(v.raw)
+		}
+		v.prettyTokens = v.rawTokens
+		if v.pretty != v.raw {
+			if v.prettyLimited {
+				v.prettyTokens = format.TokenizeXMLDraft(v.pretty)
+			} else {
+				v.prettyTokens = format.TokenizeXML(v.pretty)
+			}
+		}
+	default:
+		v.rawTokens = nil
+		v.prettyTokens = nil
 	}
 	v.code = responseCodeView{}
 	v.searchBody = ""
@@ -412,6 +434,9 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 		ui.Choice(c, &v.mode, responseModes, a.responseModeLabel)
 		if v.json {
 			ui.Text(c, "JSON").FontSize(theme.Metrics.FontSizeS).Bold().Muted().PadX(Space2).
+				Background(theme.Secondary).Radius(theme.Metrics.RadiusControl).Shrink(0)
+		} else if v.xml {
+			ui.Text(c, "XML").FontSize(theme.Metrics.FontSizeS).Bold().Muted().PadX(Space2).
 				Background(theme.Secondary).Radius(theme.Metrics.RadiusControl).Shrink(0)
 		}
 		if ui.Button(c, a.S.Response.Wrap).Icon(icons.Braces).IconOnly().Ghost().Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Clicked() {

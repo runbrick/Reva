@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/auth"
+	"github.com/runbrick/reva/internal/format"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/importer"
 	"github.com/runbrick/reva/internal/model"
@@ -49,6 +50,9 @@ type requestTabState struct {
 	section                        requestSection
 	params, headers, encoded, form kvTableState
 	jsonBody                       requestJSONEditor
+	xmlBody                        requestJSONEditor
+	rawXMLContentType, rawXMLText  string
+	rawXMLChecked, rawIsXML        bool
 	url                            string
 	urlField                       varFieldState
 	requestID                      string
@@ -267,11 +271,32 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 		}
 	case model.BodyRaw:
 		a.soapBodyControls(c, t)
-		if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").FillWidth().Changed() {
-			t.Dirty = true
+		if !s.rawXMLChecked || s.rawXMLContentType != b.ContentType || s.rawXMLText != b.Text {
+			s.rawXMLChecked = true
+			s.rawXMLContentType, s.rawXMLText = b.ContentType, b.Text
+			s.rawIsXML = format.IsXML(b.ContentType, []byte(b.Text))
 		}
+		isXML := s.rawIsXML
+		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").Grow(1).Changed() {
+				t.Dirty = true
+			}
+			if isXML {
+				if ui.Button(c, a.S.Request.Format).Icon(icons.Braces).Ghost().Small().Clicked() {
+					if pretty, err := format.PrettyXML([]byte(b.Text)); err != nil {
+						a.Toast(a.S.Request.InvalidXML, err.Error(), ui.ToastError)
+					} else if pretty != b.Text {
+						b.Text, t.Dirty = pretty, true
+					}
+				}
+			}
+		})
 		a.editorEnhanceToolbar(c.Key("raw-enhance"), &s.editorEnhance, &b.Text, func() { t.Dirty = true })
-		if ui.TextArea(c, &b.Text, a.S.Request.BodyText, "").Mono().FillWidth().Height(Space6 * 6).Changed() {
+		if isXML {
+			if s.xmlBody.declareXML(c, a, t, &b.Text, a.S.Request.BodyText, a.palette) {
+				t.Dirty = true
+			}
+		} else if ui.TextArea(c, &b.Text, a.S.Request.BodyText, "").Mono().FillWidth().Height(Space6 * 6).Changed() {
 			t.Dirty = true
 		}
 	case model.BodyURLEncoded:

@@ -59,6 +59,7 @@ type responseView struct {
 	testsCount                  int
 	testsPattern, testsLabel    string
 	rawTokens, prettyTokens     [][]format.Token
+	prettyFolds                 []format.JSONFold
 	code                        responseCodeView
 	wrap, find                  bool
 	query, searched, searchBody string
@@ -109,10 +110,12 @@ func (v *responseView) prepare(r *model.Response) {
 	v.json = format.IsJSON(r.Header("Content-Type"), r.Body)
 	v.xml = !v.json && format.IsXML(r.Header("Content-Type"), r.Body)
 	v.duration, v.size = format.Duration(r.Duration), format.ByteSize(r.Size)
+	v.prettyFolds = nil
 	switch {
 	case v.json:
 		if pretty, err := format.PrettyJSON(r.Body); err == nil {
 			v.pretty, v.prettyLimited = responseDisplayText(pretty)
+			v.prettyFolds = format.JSONFolds(v.pretty)
 		}
 		v.rawTokens = format.TokenizeJSON(v.raw)
 		v.prettyTokens = v.rawTokens
@@ -424,8 +427,21 @@ func (a *App) responseModeLabel(mode responseMode) string {
 	}
 }
 
+func (v *responseView) syncCodeView() (body string, limited bool) {
+	tokens, folds := v.prettyTokens, v.prettyFolds
+	body, limited = v.pretty, v.prettyLimited
+	if v.mode == responseRaw {
+		body, tokens, limited, folds = v.raw, v.rawTokens, v.rawLimited, nil
+	}
+	v.code.setWithFolds(body, tokens, folds)
+	return body, limited
+}
+
 func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 	theme := c.Theme()
+	if v.mode != responsePreview {
+		v.syncCodeView()
+	}
 	ui.Row(c).FillWidth().Height(36).Shrink(0).PadX(Space3).Gap(Space2).Items(ui.Center).
 		Background(theme.Card).Children(func() {
 		// Prototype .segmented control for Pretty / Raw / Preview
@@ -459,6 +475,16 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 		if ui.Button(c, a.S.Response.Wrap).Icon(icons.WrapText).IconOnly().Ghost().Size(26, 26).Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Clicked() {
 			v.wrap = !v.wrap
 		}
+		if v.mode == responsePretty && v.json && v.code.hasFolds() {
+			if ui.Button(c, a.S.Response.CollapseAll).Icon(icons.ChevronsDownUp).IconOnly().Ghost().Size(26, 26).
+				Tooltip(a.S.Response.CollapseAll).Disabled(v.code.allCollapsed()).Clicked() {
+				v.code.collapseAll()
+			}
+			if ui.Button(c, a.S.Response.ExpandAll).Icon(icons.ChevronsUpDown).IconOnly().Ghost().Size(26, 26).
+				Tooltip(a.S.Response.ExpandAll).Disabled(!v.code.anyCollapsed()).Clicked() {
+				v.code.expandAll()
+			}
+		}
 		ui.Spacer(c)
 		if t.sse == nil && ui.Button(c, a.S.Response.Tools.Title).Small().Outline().Clicked() {
 			c.After(func() { v.tools.show(t.Response) })
@@ -474,11 +500,8 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 		ui.Column(c).FillWidth().Grow(1).Pad(Space3).Children(func() { a.responsePreviewView(c, v) })
 		return
 	}
-	body, tokens, limited := v.pretty, v.prettyTokens, v.prettyLimited
-	if v.mode == responseRaw {
-		body, tokens, limited = v.raw, v.rawTokens, v.rawLimited
-	}
-	v.code.set(body, tokens)
+	body, limited := v.syncCodeView()
+	v.code.setFoldLabels(a.S.Response.CollapseLine, a.S.Response.ExpandLine)
 	if limited {
 		ui.Paragraph(c, a.S.Response.DisplayLimit, 0).Pad(Space2).Muted()
 	}

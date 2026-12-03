@@ -1,6 +1,9 @@
 package gui
 
 import (
+	"fmt"
+	"sort"
+
 	"github.com/runbrick/reva/internal/format"
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
@@ -8,39 +11,218 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+const (
+	codeViewPadY    float32 = 8
+	codeViewBarSize float32 = 12
+)
+
+type codeFoldEntry struct {
+	fold   format.JSONFold
+	endCol int
+}
+
+type visibleFoldHit struct {
+	id    gfx.ID
+	index int
+}
+
 // responseCodeView only connects the response's immutable text and cached tokens
 // to Viva's virtualized editor. Geometry, scrolling, wrapping and visible-line
 // painting remain in components.CodeEditor.
 type responseCodeView struct {
-	view     components.CodeEditor
-	editor   *text.Editor
-	input    ui.Handlers
-	snapshot components.CodeEditorSnapshot
-	tokens   [][]format.Token
-	palette  Palette
-	paint    func(*ui.DrawContext)
-	dragging bool
+	view           components.CodeEditor
+	editor         *text.Editor
+	input          ui.Handlers
+	snapshot       components.CodeEditorSnapshot
+	tokens         [][]format.Token
+	folds          []codeFoldEntry
+	collapsed      []bool
+	collapsedCount int
+	collapseLabels []string
+	expandLabels   []string
+	collapseFmt    string
+	expandFmt      string
+	visibleFolds   []visibleFoldHit
+	palette        Palette
+	paint          func(*ui.DrawContext)
+	dragging       bool
 }
 
 func (v *responseCodeView) set(value string, tokens [][]format.Token) {
-	if v.editor != nil && v.snapshot.Value == value {
+	v.setWithFolds(value, tokens, nil)
+}
+
+func (v *responseCodeView) setWithFolds(value string, tokens [][]format.Token, folds []format.JSONFold) {
+	sameValue := v.editor != nil && v.snapshot.Value == value
+	if sameValue && len(v.folds) == len(folds) {
 		return
 	}
-	v.editor = text.NewEditor(value)
-	v.editor.MoveTo(0, false)
-	v.tokens = tokens
-	v.view = components.CodeEditor{}
-	if v.paint == nil {
-		v.paint = v.draw
-		v.input.Key = v.key
-		v.input.Pointer = v.pointer
-		v.input.Scroll = v.view.Scroll
-		v.snapshot.HighlightLine = v.highlight
+	if !sameValue {
+		v.editor = text.NewEditor(value)
+		v.editor.MoveTo(0, false)
+		v.tokens = tokens
+		v.view = components.CodeEditor{}
+		if v.paint == nil {
+			v.paint = v.draw
+			v.input.Key = v.key
+			v.input.Pointer = v.pointer
+			v.input.Scroll = v.view.Scroll
+			v.snapshot.HighlightLine = v.highlight
+		}
+		v.snapshot.Value = value
+		v.snapshot.ReadOnly = true
+		v.snapshot.LineNumbers = true
+		v.snapshot.ShowIndentGuides = true
 	}
-	v.snapshot.Value = value
-	v.snapshot.ReadOnly = true
-	v.snapshot.LineNumbers = true
-	v.snapshot.ShowIndentGuides = true
+	v.installFolds(value, folds)
+}
+
+func (v *responseCodeView) installFolds(value string, folds []format.JSONFold) {
+	v.collapsedCount = 0
+	v.snapshot.FoldedLines = v.snapshot.FoldedLines[:0]
+	v.visibleFolds = v.visibleFolds[:0]
+	if len(folds) == 0 {
+		v.folds = nil
+		v.collapsed = nil
+		v.collapseLabels = nil
+		v.expandLabels = nil
+		return
+	}
+	v.folds = make([]codeFoldEntry, len(folds))
+	for i, fold := range folds {
+		v.folds[i] = codeFoldEntry{
+			fold:   fold,
+			endCol: codeLineCells(value[fold.LineStart:fold.LineEnd]),
+		}
+	}
+	v.collapsed = make([]bool, len(folds))
+	v.collapseLabels = make([]string, len(folds))
+	v.expandLabels = make([]string, len(folds))
+}
+
+func (v *responseCodeView) setFoldLabels(collapseFmt, expandFmt string) {
+	if v.collapseFmt == collapseFmt && v.expandFmt == expandFmt {
+		return
+	}
+	v.collapseFmt, v.expandFmt = collapseFmt, expandFmt
+	clear(v.collapseLabels)
+	clear(v.expandLabels)
+}
+
+func (v *responseCodeView) hasFolds() bool {
+	return len(v.folds) > 0
+}
+
+func (v *responseCodeView) anyCollapsed() bool {
+	return v.collapsedCount > 0
+}
+
+func (v *responseCodeView) allCollapsed() bool {
+	return len(v.folds) > 0 && v.collapsedCount == len(v.folds)
+}
+
+func (v *responseCodeView) toggleFold(index int) {
+	if index < 0 || index >= len(v.folds) {
+		return
+	}
+	collapsing := !v.collapsed[index]
+	v.collapsed[index] = collapsing
+	if collapsing {
+		v.collapsedCount++
+		if v.editor != nil {
+			fold := v.folds[index].fold
+			caret := v.editor.ByteOffset(v.editor.Caret())
+			if caret > fold.LineEnd && caret <= fold.CloseEnd {
+				v.editor.MoveTo(v.editor.RuneIndex(fold.OpenOffset), false)
+			}
+		}
+	} else {
+		v.collapsedCount--
+	}
+	v.rebuildFoldedLines()
+}
+
+func (v *responseCodeView) collapseAll() {
+	if len(v.folds) == 0 || v.collapsedCount == len(v.folds) {
+		return
+	}
+	for i := range v.collapsed {
+		v.collapsed[i] = true
+	}
+	v.collapsedCount = len(v.folds)
+	v.rebuildFoldedLines()
+	if v.editor != nil {
+		v.editor.MoveTo(0, false)
+	}
+}
+
+func (v *responseCodeView) expandAll() {
+	if v.collapsedCount == 0 {
+		return
+	}
+	clear(v.collapsed)
+	v.collapsedCount = 0
+	v.snapshot.FoldedLines = v.snapshot.FoldedLines[:0]
+}
+
+func (v *responseCodeView) unfoldOffset(offset int) bool {
+	if v.collapsedCount == 0 {
+		return false
+	}
+	changed := false
+	for i := range v.folds {
+		if !v.collapsed[i] {
+			continue
+		}
+		fold := v.folds[i].fold
+		if offset > fold.LineEnd && offset <= fold.CloseEnd {
+			v.collapsed[i] = false
+			v.collapsedCount--
+			changed = true
+		}
+	}
+	if changed {
+		v.rebuildFoldedLines()
+	}
+	return changed
+}
+
+func (v *responseCodeView) rebuildFoldedLines() {
+	ranges := v.snapshot.FoldedLines[:0]
+	hiddenUntil := -1
+	for i, entry := range v.folds {
+		if entry.fold.Header <= hiddenUntil || !v.collapsed[i] {
+			continue
+		}
+		ranges = append(ranges, components.CodeEditorFoldRange{
+			Header:   entry.fold.Header,
+			LastLine: entry.fold.LastLine,
+		})
+		hiddenUntil = entry.fold.LastLine
+	}
+	v.snapshot.FoldedLines = ranges
+}
+
+func (v *responseCodeView) foldLabel(index int, collapsed bool) string {
+	lineNo := v.folds[index].fold.Header + 1
+	if collapsed {
+		if v.expandLabels[index] == "" {
+			pattern := v.expandFmt
+			if pattern == "" {
+				pattern = "Expand line %d"
+			}
+			v.expandLabels[index] = fmt.Sprintf(pattern, lineNo)
+		}
+		return v.expandLabels[index]
+	}
+	if v.collapseLabels[index] == "" {
+		pattern := v.collapseFmt
+		if pattern == "" {
+			pattern = "Collapse line %d"
+		}
+		v.collapseLabels[index] = fmt.Sprintf(pattern, lineNo)
+	}
+	return v.collapseLabels[index]
 }
 
 func (v *responseCodeView) declare(c ui.C, label string, palette Palette, wrap bool, marks []text.Span) {
@@ -68,7 +250,244 @@ func (v *responseCodeView) draw(d *ui.DrawContext) {
 	theme.Card = v.palette.InputBg
 	theme.MutedForeground = d.Fade(v.palette.CodeLineNo)
 	theme.Input = v.palette.BorderSubtle
-	v.view.Paint(d.Canvas, theme, d.Rect, v.snapshot)
+	painted := v.view.Paint(d.Canvas, theme, d.Rect, v.snapshot)
+	v.paintFolds(d, painted)
+}
+
+func (v *responseCodeView) paintFolds(d *ui.DrawContext, painted gfx.Rect) {
+	v.visibleFolds = v.visibleFolds[:0]
+	if len(v.folds) == 0 || d.Canvas == nil || painted.Width <= 0 {
+		return
+	}
+	theme := *d.Theme
+	size := v.snapshot.FontSize
+	if size <= 0 {
+		size = theme.Metrics.FontSizeM
+	}
+	cellWidth, cellHeight := d.Canvas.MonoCellSize(size, v.snapshot.MonoFace)
+	if cellWidth <= 0 || cellHeight <= 0 {
+		return
+	}
+	lineHeight := max(cellHeight, float32(int(size*1.5+0.5)))
+	inset := theme.Metrics.TextInsetX()
+	numberLane := float32(0)
+	if v.snapshot.LineNumbers {
+		numberLane = float32(max(codeDecimalDigits(v.view.LineCount()), 2)+2) * cellWidth
+	}
+	barWidth, barHeight := float32(0), float32(0)
+	if !v.snapshot.ScrollbarID.IsZero() {
+		barWidth = codeViewBarSize
+	}
+	if !v.snapshot.Wrap && !v.snapshot.HorizontalScrollbarID.IsZero() {
+		barHeight = codeViewBarSize
+	}
+	content := gfx.Rect{
+		X:      painted.X + inset + numberLane,
+		Y:      painted.Y + codeViewPadY,
+		Width:  max(0, painted.Width-2*inset-numberLane-barWidth),
+		Height: max(0, painted.Height-2*codeViewPadY-barHeight),
+	}
+	if content.Width <= 0 || content.Height <= 0 {
+		return
+	}
+
+	firstLine, lastLine := v.view.VisibleLines()
+	startIdx := sort.Search(len(v.folds), func(i int) bool { return v.folds[i].fold.Header >= firstLine })
+	folded := v.snapshot.FoldedLines
+	foldedIdx := 0
+	if startIdx < len(v.folds) && len(folded) > 0 {
+		header := v.folds[startIdx].fold.Header
+		foldedIdx = sort.Search(len(folded), func(i int) bool { return folded[i].LastLine >= header })
+	}
+
+	boxSize := min(max(cellHeight-2, 12), 14)
+	gap := max(float32(4), cellWidth*0.5)
+	barLen := max(float32(4), boxSize-6)
+	barThick := float32(1.5)
+	parts := v.input.Parts()
+	hoveredID := d.Canvas.Hovered()
+
+	d.Canvas.Clip(content)
+	for i := startIdx; i < len(v.folds); i++ {
+		entry := v.folds[i]
+		line := entry.fold.Header
+		if line > lastLine {
+			break
+		}
+		for foldedIdx < len(folded) && folded[foldedIdx].LastLine < line {
+			foldedIdx++
+		}
+		if foldedIdx < len(folded) && folded[foldedIdx].Header < line && line <= folded[foldedIdx].LastLine {
+			continue
+		}
+
+		var screenX, screenY float32
+		if !v.snapshot.Wrap {
+			yRel, ok := v.view.YAtOffset(entry.fold.LineStart)
+			if !ok {
+				continue
+			}
+			screenY = content.Y + yRel - v.view.ScrollY()
+			screenX = content.X - v.view.ScrollX() + float32(entry.endCol)*cellWidth
+		} else {
+			yRel, ok := v.view.YAtOffset(entry.fold.OpenOffset)
+			if !ok {
+				continue
+			}
+			rowIndex := int(yRel / lineHeight)
+			rowTop := float32(rowIndex) * lineHeight
+			screenY = content.Y + rowTop - v.view.ScrollY()
+			rowStart, ok := v.view.OffsetAtY(rowTop)
+			if !ok {
+				continue
+			}
+			col := codeLineCells(v.snapshot.Value[rowStart:entry.fold.LineEnd])
+			screenX = content.X + float32(col)*cellWidth
+		}
+		if screenY+lineHeight <= content.Y || screenY >= content.Y+content.Height {
+			continue
+		}
+
+		foldID := parts.At(2 + i)
+		isCollapsed := v.collapsed[i]
+		hovered := !foldID.IsZero() && hoveredID == foldID
+
+		btnX := screenX + gap
+		btnY := screenY + (lineHeight-boxSize)/2
+		btnRect := gfx.Rect{X: btnX, Y: btnY, Width: boxSize, Height: boxSize}
+
+		var bgColor, borderColor, glyphColor gfx.Color
+		switch {
+		case isCollapsed && hovered:
+			bgColor = theme.Primary.WithAlpha(0.22)
+			borderColor = theme.Primary
+			glyphColor = theme.Primary
+		case isCollapsed:
+			bgColor = theme.Primary.WithAlpha(0.12)
+			borderColor = theme.Primary.WithAlpha(0.55)
+			glyphColor = theme.Primary
+		case hovered:
+			bgColor = theme.Primary.WithAlpha(0.14)
+			borderColor = theme.Primary
+			glyphColor = theme.Primary
+		default:
+			bgColor = v.palette.Subtle
+			borderColor = theme.Border
+			glyphColor = theme.MutedForeground
+		}
+		d.Canvas.RoundedBorder(btnRect, 2.5, 1, borderColor, bgColor)
+		d.Canvas.Fill(gfx.Rect{
+			X:      btnX + (boxSize-barLen)/2,
+			Y:      btnY + (boxSize-barThick)/2,
+			Width:  barLen,
+			Height: barThick,
+		}, glyphColor)
+		if isCollapsed {
+			d.Canvas.Fill(gfx.Rect{
+				X:      btnX + (boxSize-barThick)/2,
+				Y:      btnY + (boxSize-barLen)/2,
+				Width:  barThick,
+				Height: barLen,
+			}, glyphColor)
+		}
+
+		hitRight := btnX + boxSize + 2
+		if isCollapsed {
+			const ellipsis = "..."
+			pillX := btnX + boxSize + 4
+			pillW := float32(len(ellipsis))*cellWidth + 8
+			pillH := min(lineHeight-2, cellHeight+2)
+			pillY := screenY + (lineHeight-pillH)/2
+			pillBg := theme.Muted
+			pillBorder := theme.Border
+			pillFg := theme.MutedForeground
+			if hovered {
+				pillBg = theme.Primary.WithAlpha(0.12)
+				pillBorder = theme.Primary.WithAlpha(0.5)
+				pillFg = theme.Primary
+			}
+			d.Canvas.RoundedBorder(gfx.Rect{X: pillX, Y: pillY, Width: pillW, Height: pillH}, 3, 1, pillBorder, pillBg)
+			ellipsisRuns := [1]gfx.TextRun{{Column: 0, Bytes: int32(len(ellipsis)), Cells: int32(len(ellipsis)), Color: pillFg}}
+			d.Canvas.LabelRuns(ellipsis, gfx.Rect{
+				X:      pillX + 4,
+				Y:      screenY + (lineHeight-cellHeight)/2,
+				Width:  float32(len(ellipsis)) * cellWidth,
+				Height: cellHeight,
+			}, gfx.TextStyle{Size: size, Color: pillFg, Mono: true, MonoFace: v.snapshot.MonoFace}, cellWidth, ellipsisRuns[:])
+
+			closeText := jsonFoldCloseText(entry.fold.CloseChar, entry.fold.HasComma)
+			closeX := pillX + pillW + 4
+			closeW := float32(len(closeText)) * cellWidth
+			closeColor := v.palette.CodePunct
+			closeRuns := [1]gfx.TextRun{{Column: 0, Bytes: int32(len(closeText)), Cells: int32(len(closeText)), Color: closeColor}}
+			d.Canvas.LabelRuns(closeText, gfx.Rect{
+				X:      closeX,
+				Y:      screenY + (lineHeight-cellHeight)/2,
+				Width:  closeW,
+				Height: cellHeight,
+			}, gfx.TextStyle{Size: size, Color: closeColor, Mono: true, MonoFace: v.snapshot.MonoFace}, cellWidth, closeRuns[:])
+			hitRight = closeX + closeW + 2
+		}
+
+		hitRect := rectIntersect(gfx.Rect{
+			X:      btnX - 2,
+			Y:      screenY,
+			Width:  hitRight - (btnX - 2),
+			Height: lineHeight,
+		}, content)
+		if !foldID.IsZero() && hitRect.Width >= 4 && hitRect.Height >= 4 {
+			v.visibleFolds = append(v.visibleFolds, visibleFoldHit{id: foldID, index: i})
+			d.Canvas.HitWithOptions(foldID, hitRect, v.foldLabel(i, isCollapsed), gfx.HitOptions{
+				Role:   gfx.RoleButton,
+				Cursor: gfx.PointerCursorHand,
+			})
+		}
+	}
+	d.Canvas.Unclip()
+}
+
+func jsonFoldCloseText(closeChar byte, hasComma bool) string {
+	if closeChar == ']' {
+		if hasComma {
+			return "],"
+		}
+		return "]"
+	}
+	if hasComma {
+		return "},"
+	}
+	return "}"
+}
+
+func codeLineCells(line string) int {
+	col := 0
+	for _, r := range line {
+		if r == '\t' {
+			col += 4 - col%4
+			continue
+		}
+		col += text.CellWidth(r)
+	}
+	return col
+}
+
+func codeDecimalDigits(n int) int {
+	digits := 1
+	for ; n >= 10; n /= 10 {
+		digits++
+	}
+	return digits
+}
+
+func rectIntersect(a, b gfx.Rect) gfx.Rect {
+	x0 := max(a.X, b.X)
+	y0 := max(a.Y, b.Y)
+	x1 := min(a.X+a.Width, b.X+b.Width)
+	y1 := min(a.Y+a.Height, b.Y+b.Height)
+	if x1 <= x0 || y1 <= y0 {
+		return gfx.Rect{}
+	}
+	return gfx.Rect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}
 }
 
 func (v *responseCodeView) highlight(_ string, line int, _ string, dst []components.CodeEditorRun) []components.CodeEditorRun {
@@ -101,6 +520,14 @@ func (v *responseCodeView) highlight(_ string, line int, _ string, dst []compone
 func (v *responseCodeView) pointer(event gfx.PointerEvent) gfx.EventResult {
 	if result := v.view.Pointer(event); result.Handled {
 		return result
+	}
+	if event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonPrimary {
+		for _, hit := range v.visibleFolds {
+			if event.Target == hit.id {
+				v.toggleFold(hit.index)
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
+		}
 	}
 	if event.Kind == gfx.PointerUp {
 		v.dragging = false
@@ -136,6 +563,7 @@ func (v *responseCodeView) key(event gfx.KeyEvent) gfx.EventResult {
 }
 
 func (v *responseCodeView) selectMatch(match text.Span) {
+	v.unfoldOffset(match.Start)
 	v.editor.SetSelection(text.Range{Start: v.editor.RuneIndex(match.Start), End: v.editor.RuneIndex(match.End)})
 	v.view.Reveal(match.Start)
 }

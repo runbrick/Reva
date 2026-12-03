@@ -236,10 +236,11 @@ func TestCollectionWorkspacePickerReusesTabsAndPreservesDrafts(t *testing.T) {
 		t.Fatal("switching wrote an unsaved edit to disk")
 	}
 	h.click(text.Collection)
-	collectionsOption(h, text.Settings)
-	h.pump()
-	if tab := h.App.Active(); tab.Kind != collectionSettingsTabKind || tab.CollectionID != second.ID || tab.TargetID != "" {
-		t.Fatal("picker settings did not open the focused collection's overview")
+	if h.shows(text.Settings) {
+		t.Fatal("collection picker menu should not show collection settings")
+	}
+	if !h.shows(text.NewCollection) {
+		t.Fatal("collection picker menu did not show new collection action")
 	}
 }
 

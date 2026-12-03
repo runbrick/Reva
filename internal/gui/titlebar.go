@@ -179,18 +179,14 @@ func (a *App) studioCollectionPicker(c ui.C, width float32) {
 	}
 	ui.Menu(c, trigger, &a.titlebar.collectionsOpen, func(menu *ui.MenuItems) {
 		menu.WidthRange(Space6*7, Space6*16)
-		for _, collection := range a.Svc.Collections.List() {
+		collections := a.Svc.Collections.List()
+		for _, collection := range collections {
 			if menu.Item(collection.Name).Icon(icons.Folder).Chosen(collection.ID == activeID).Clicked() {
 				c.After(func() { a.focusWorkspaceCollection(collection.ID) })
 			}
 		}
-		if activeID != "" {
+		if len(collections) > 0 {
 			menu.Separator()
-			if menu.Item(labels.Settings).Icon(icons.Settings).Clicked() {
-				c.After(func() {
-					a.openCollectionSettings(collectionNode{collectionID: activeID}, collectionSettingsGeneral)
-				})
-			}
 		}
 		if menu.Item(labels.NewCollection).Icon(icons.Plus).Clicked() {
 			c.After(func() {

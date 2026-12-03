@@ -53,9 +53,6 @@ type settingsState struct {
 	quit                       func()
 	restartFailed              bool
 	sync                       syncState
-	guideOpen                  bool
-	guideOpenedThisSession     bool
-	guideError                 string
 	previewFormat              string
 	previewLight, previewDark  string
 	previewLabels              [2]string
@@ -229,7 +226,6 @@ func (a *App) openSettings() { a.Main = PageSettings }
 // settingsDialog declares the settings page's optional dialogs.
 func (a *App) settingsDialog(c ui.C) {
 	a.syncDialog(c)
-	a.onboardingDialog(c)
 	a.updateDialog(c)
 }
 

@@ -124,7 +124,6 @@ func TestCollectionWorkspaceFreshInstallAndRestart(t *testing.T) {
 					t.Fatal("first launch did not show the workbench in the chosen theme")
 				}
 				workspaceAssertFocus(h, locale.collection)
-				onboardingWorkbenchButton(t, h, h.App.S.Settings.GuideWorkbenchOpen)
 				if tab := h.App.Active(); len(h.App.Tabs()) != 1 || tab.CollectionID != "" || tab.Dirty || tab.Request.Method != model.MethodGet {
 					t.Fatalf("seeding changed the blank startup tab: %+v", tab)
 				}
@@ -164,7 +163,7 @@ func TestCollectionWorkspaceMigratesLegacyStore(t *testing.T) {
 	}
 	want := model.Settings{
 		Version: model.SchemaVersion, Theme: "dark", Language: "en", ActiveEnvID: env.ID,
-		OnboardingCompleted: true, HistoryLimit: 17, RequestTimeoutSec: 12, NoFollowRedirects: true, InsecureTLS: true,
+		HistoryLimit: 17, RequestTimeoutSec: 12, NoFollowRedirects: true, InsecureTLS: true,
 		CollectionWorkspaceInitialized: true,
 	}
 	if got := h.Svc.Settings.Get(); got != want {

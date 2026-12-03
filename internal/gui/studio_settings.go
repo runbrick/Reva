@@ -51,7 +51,12 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 					ui.Text(c, section.label).Color(color).Ellipsis()
 				})
 				if button.Clicked() {
-					c.After(func() { a.settings.section = studioSettingsSection(index) })
+					c.After(func() {
+						if a.settings.section != studioSettingsSection(index) {
+							a.settings.aboutCopied = false
+						}
+						a.settings.section = studioSettingsSection(index)
+					})
 				}
 			}
 		})

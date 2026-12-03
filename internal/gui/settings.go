@@ -2,7 +2,6 @@ package gui
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -66,8 +65,12 @@ type settingsState struct {
 	railVisible                [railItemCount]bool
 	diagnostics                update.Diagnostics
 	diagnosticsCached          update.Diagnostics
-	diagVersion, diagRuntime   string
+	diagVersionText            string
+	diagPlatformText           string
+	diagFrameworkText          string
+	diagGoText                 string
 	diagReport                 string
+	aboutCopied                bool
 }
 
 type settingsUpdate struct {
@@ -162,7 +165,6 @@ func (a *App) openUpdateDialog() {
 
 var settingsThemes = []string{"light", "dark", "system"}
 var settingsFontSizes = []string{themes.FontSizeSmall, themes.FontSizeMedium, themes.FontSizeLarge}
-var settingsAutoUpdateOptions = []bool{true, false}
 var settingsHistoryLimits = []int{50, 100, 200, 500, 1000}
 var settingsTimeouts = []int{10, 30, 60, 120, 300, model.NoTimeout}
 
@@ -474,53 +476,7 @@ func (a *App) settingsPage(c ui.C) {
 		a.syncSettings(c)
 	}
 	about := func() {
-		autoUpdate := !state.current.DisableAutoUpdate
-		a.buildInfoCard(c)
-		settingsCard(c, s.About, func() {
-			settingsRow(c, s.About, a.S.Common.AppName, func() {
-				ui.Text(c, "v"+settingsVersion).Muted()
-				if ui.Button(c, s.CheckUpdates).Icon(icons.RefreshCw).Outline().Disabled(state.checking != nil).Clicked() {
-					c.After(func() { a.startUpdateCheck(false) })
-				}
-			})
-			if state.checking != nil {
-				ui.Text(c, s.CheckingUpdates).Muted()
-			} else if state.checked {
-				switch {
-				case errors.Is(state.checkError, update.ErrNoRelease):
-					ui.Text(c, s.NoRelease).Muted()
-				case state.checkError != nil:
-					ui.Wrap(c, s.UpdateFailed+": "+state.checkError.Error()).FillWidth().Color(theme.Danger)
-				case update.Newer(settingsVersion, state.latest.release.Version):
-					canInstall := a.canInstallUpdate()
-					ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-						ui.Text(c, s.UpdateAvailable+" v"+state.latest.release.Version).Color(theme.Success).Grow(1)
-						if canInstall && ui.Button(c, s.DownloadUpdate).Icon(icons.Download).Clicked() {
-							a.openUpdateDialog()
-						}
-						if ui.Button(c, s.OpenRelease).Icon(icons.ExternalLink).Outline().Clicked() {
-							c.After(func() {
-								if err := app.OpenURL(state.latest.release.URL); err != nil {
-									a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
-								}
-							})
-						}
-					})
-					if !canInstall {
-						ui.Wrap(c, s.UpdateManualOnly).FillWidth().Muted()
-					}
-				default:
-					ui.Text(c, s.UpToDate).Muted()
-				}
-			}
-			ui.Divider(c)
-			settingsRow(c, s.AutoUpdate, s.AutoUpdateDescription, func() {
-				if ui.Choice(c, &autoUpdate, settingsAutoUpdateOptions, a.settingsAutoUpdateLabel).Changed() {
-					state.current.DisableAutoUpdate = !autoUpdate
-					a.saveSettingsAfter(c, state.current)
-				}
-			})
-		})
+		a.aboutSection(c)
 	}
 	a.studioSettingsPage(c, mode, appearance, requests, data, about)
 }
@@ -589,53 +545,6 @@ func (a *App) experimentalBadge(c ui.C) {
 }
 
 // settingsCard and settingsRow adapt Viva's settings-row recipe to grouped controls.
-func (a *App) ensureDiagnostics() {
-	state := &a.settings
-	if state.diagnostics == (update.Diagnostics{}) {
-		state.diagnostics = update.ReadDiagnostics()
-	}
-	if state.diagnostics != state.diagnosticsCached {
-		state.diagnosticsCached = state.diagnostics
-		state.diagVersion = state.diagnostics.VersionSummary()
-		state.diagRuntime = state.diagnostics.RuntimeSummary()
-		state.diagReport = state.diagnostics.Report()
-	}
-}
-
-func (a *App) buildInfoCard(c ui.C) {
-	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
-	a.ensureDiagnostics()
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).
-		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).MarginBottom(Space1).Children(func() {
-			ui.Text(c, s.BuildInfo).Bold().Color(theme.Primary).Grow(1).MinWidth(0).Ellipsis()
-			if ui.Button(c, s.CopyDiagnostics).Icon(icons.Copy).Small().Outline().Shrink(0).Clicked() {
-				report := state.diagReport
-				c.After(func() {
-					if err := app.SetClipboardText(report); err != nil {
-						a.Toast(a.S.Settings.CopyDiagnosticsError, err.Error(), ui.ToastError)
-						return
-					}
-					a.Toast(a.S.Settings.DiagnosticsCopied, "", ui.ToastSuccess)
-				})
-			}
-		})
-		settingsInfoRow(c, s.Version, state.diagVersion)
-		ui.Divider(c)
-		settingsInfoRow(c, s.Runtime, state.diagRuntime)
-	})
-}
-
-func settingsInfoRow(c ui.C, label, value string) {
-	theme := c.Theme()
-	ui.Row(c).FillWidth().Gap(Space4).PadY(Space2).Items(ui.Center).Children(func() {
-		ui.Text(c, label).Shrink(0)
-		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.End).Children(func() {
-			ui.Text(c, value).MinWidth(0).Shrink(1).Ellipsis().Muted().FontSize(theme.Metrics.FontSizeS)
-		})
-	})
-}
-
 func settingsCard(c ui.C, title string, body func()) {
 	theme := c.Theme()
 	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).
@@ -695,13 +604,6 @@ func (a *App) settingsLanguageLabel(lang i18n.Lang) string {
 		return a.S.Settings.English
 	}
 	return a.S.Settings.Chinese
-}
-
-func (a *App) settingsAutoUpdateLabel(enabled bool) string {
-	if enabled {
-		return a.S.Settings.AutoUpdateYes
-	}
-	return a.S.Settings.AutoUpdateNo
 }
 
 func (a *App) settingsHistoryLabel(limit int) string {

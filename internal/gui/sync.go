@@ -164,28 +164,62 @@ func (a *App) syncDialog(c ui.C) {
 	labels := &a.S.Settings
 	if s.open {
 		ui.ModalWith(c, &s.open, labels.Configure, ui.ModalSpec{Width: 560}, func() {
-			ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 				switch s.editProvider {
 				case "s3":
-					ui.TextField(c, &s.editURL, labels.Endpoint, "https://s3.example.com").FillWidth()
-					ui.TextField(c, &s.editRegion, labels.Region, "us-east-1").FillWidth()
-					ui.TextField(c, &s.editBucket, labels.Bucket, "").FillWidth()
-					ui.TextField(c, &s.editFile, labels.ObjectKey, s3.DefaultKey).FillWidth()
-					ui.TextField(c, &s.editAccessKey, labels.AccessKey, "").FillWidth()
-					ui.TextField(c, &s.editServerPassword, labels.SecretKey, "").FillWidth().Secure()
-					ui.Switch(c, &s.editPathStyle, "").Label(labels.PathStyle)
+					labeledField(c, labels.Endpoint, func() {
+						ui.TextField(c, &s.editURL, labels.Endpoint, "https://s3.example.com").FillWidth()
+					})
+					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+						labeledFieldGrow(c, labels.Region, 1, func() {
+							ui.TextField(c, &s.editRegion, labels.Region, "us-east-1").FillWidth()
+						})
+						labeledFieldGrow(c, labels.Bucket, 2, func() {
+							ui.TextField(c, &s.editBucket, labels.Bucket, labels.BucketPlaceholder).FillWidth()
+						})
+					})
+					labeledField(c, labels.ObjectKey, func() {
+						ui.TextField(c, &s.editFile, labels.ObjectKey, s3.DefaultKey).FillWidth()
+					})
+					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+						labeledFieldGrow(c, labels.AccessKey, 1, func() {
+							ui.TextField(c, &s.editAccessKey, labels.AccessKey, labels.AccessKeyPlaceholder).FillWidth()
+						})
+						labeledFieldGrow(c, labels.SecretKey, 1, func() {
+							ui.TextField(c, &s.editServerPassword, labels.SecretKey, labels.SecretKeyPlaceholder).FillWidth().Secure()
+						})
+					})
+					ui.Switch(c, &s.editPathStyle, labels.PathStyle)
 				case "github", "gitee":
-					ui.TextField(c, &s.editSnippetID, labels.SnippetID, "").FillWidth()
-					ui.TextField(c, &s.editFile, labels.SnippetFile, gist.DefaultFile).FillWidth()
-					ui.TextField(c, &s.editAPIAddress, labels.APIAddress, "").FillWidth()
-					ui.TextField(c, &s.editServerPassword, labels.ServerPassword, "").FillWidth().Secure()
+					labeledField(c, labels.SnippetID, func() {
+						ui.TextField(c, &s.editSnippetID, labels.SnippetID, labels.SnippetIDPlaceholder).FillWidth()
+					})
+					labeledField(c, labels.SnippetFile, func() {
+						ui.TextField(c, &s.editFile, labels.SnippetFile, gist.DefaultFile).FillWidth()
+					})
+					labeledField(c, labels.APIAddress, func() {
+						ui.TextField(c, &s.editAPIAddress, labels.APIAddress, labels.APIAddressPlaceholder).FillWidth()
+					})
+					labeledField(c, labels.ServerPassword, func() {
+						ui.TextField(c, &s.editServerPassword, labels.ServerPassword, labels.AccessTokenPlaceholder).FillWidth().Secure()
+					})
 				default:
-					ui.TextField(c, &s.editURL, labels.Address, "https://example.com/dav/").FillWidth()
-					ui.TextField(c, &s.editUser, labels.Username, "").FillWidth()
-					ui.TextField(c, &s.editFile, labels.RemoteFile, "reva/backup.revabak").FillWidth()
-					ui.TextField(c, &s.editServerPassword, labels.ServerPassword, "").FillWidth().Secure()
+					labeledField(c, labels.Address, func() {
+						ui.TextField(c, &s.editURL, labels.Address, "https://example.com/dav/").FillWidth()
+					})
+					labeledField(c, labels.Username, func() {
+						ui.TextField(c, &s.editUser, labels.Username, labels.UsernamePlaceholder).FillWidth()
+					})
+					labeledField(c, labels.RemoteFile, func() {
+						ui.TextField(c, &s.editFile, labels.RemoteFile, "reva/backup.revabak").FillWidth()
+					})
+					labeledField(c, labels.ServerPassword, func() {
+						ui.TextField(c, &s.editServerPassword, labels.ServerPassword, labels.ServerPasswordPlaceholder).FillWidth().Secure()
+					})
 				}
-				ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, "").FillWidth().Secure()
+				labeledField(c, labels.BackupPassword, func() {
+					ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, labels.BackupPasswordPlaceholder).FillWidth().Secure()
+				})
 				ui.Wrap(c, labels.PasswordHint).FillWidth().Muted()
 				if s.errorText != "" {
 					ui.Wrap(c, s.errorText).FillWidth().Color(c.Theme().Danger)
@@ -203,10 +237,15 @@ func (a *App) syncDialog(c ui.C) {
 	}
 	if s.passwordOpen {
 		ui.ModalWith(c, &s.passwordOpen, labels.BackupFile, ui.ModalSpec{Width: 480}, func() {
-			ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, "").FillWidth().Secure()
-			if s.errorText != "" {
-				ui.Wrap(c, s.errorText).FillWidth().Color(c.Theme().Danger)
-			}
+			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+				labeledField(c, labels.BackupPassword, func() {
+					ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, labels.BackupPasswordPlaceholder).FillWidth().Secure()
+				})
+				ui.Wrap(c, labels.PasswordHint).FillWidth().Muted()
+				if s.errorText != "" {
+					ui.Wrap(c, s.errorText).FillWidth().Color(c.Theme().Danger)
+				}
+			})
 		}, func() {
 			if ui.Button(c, labels.Cancel).Outline().Clicked() {
 				s.passwordOpen = false

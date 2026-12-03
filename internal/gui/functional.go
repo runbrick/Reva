@@ -232,14 +232,18 @@ func (a *App) functionalDetail(c ui.C) {
 				envNames[e.ID] = e.Name
 			}
 			studioCard(c, labels.Title, icons.Settings, func() {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.TextField(c, &st.draft.Name, labels.SuiteName, labels.SuiteName).Grow(1).MinWidth(0)
-					ui.Select(c, &st.draft.EnvironmentID, envIDs, func(id string) string {
-						if n, ok := envNames[id]; ok {
-							return n
-						}
-						return labels.NoEnvironment
-					}).Label(labels.Environment).Width(Space6 * 8)
+				ui.Row(c).FillWidth().Gap(Space2).Items(ui.End).Children(func() {
+					labeledFieldGrow(c, labels.SuiteName, 1, func() {
+						ui.TextField(c, &st.draft.Name, labels.SuiteName, labels.SuiteName).FillWidth()
+					})
+					labeledFieldWidth(c, labels.Environment, Space6*8, func() {
+						ui.Select(c, &st.draft.EnvironmentID, envIDs, func(id string) string {
+							if n, ok := envNames[id]; ok {
+								return n
+							}
+							return labels.NoEnvironment
+						}).Label(labels.Environment).FillWidth()
+					})
 				})
 				ui.Row(c).FillWidth().Gap(Space4).Items(ui.Center).Children(func() {
 					ui.Switch(c, &st.draft.Bail, labels.Bail)

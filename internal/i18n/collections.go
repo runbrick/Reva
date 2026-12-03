@@ -26,18 +26,20 @@ type Collections struct {
 	ShareBodyMode, ShareMethod, ShareRowName, ShareDisabled, ShareFolders, ShareAuthOverride              string
 	ShareUnsupportedAuth, ShareDuplicateHeader, ShareManagedHeader                                        string
 
-	Authentication, AuthSaved, AuthSaveFailed, AuthTargetMissing string
-	Title, NewCollection, NewFolder, NewRequest                  string
-	NewGraphQL, NewWebSocket, NewSSE                             string
-	Empty, Name, Collection, Folder, Root                        string
-	SaveRequest, Save, Saved, Cancel                             string
-	Rename, Delete, DeleteTitle, DeletePrompt                    string
-	Open, Duplicate, CopyName, Create                            string
-	InlineCollection, CollectionName                             string
-	Add, Actions, Filter, NoMatches                              string
-	WorkspaceDefaultName, WorkspaceFilter                        string
-	WorkspaceEmpty, WorkspaceNoMatches                           string
-	Variables, Export, VariablesSaved, Exported                  string
+	Authentication, AuthSaved, AuthSaveFailed, AuthTargetMissing       string
+	Title, NewCollection, NewFolder, NewRequest                        string
+	NewGraphQL, NewWebSocket, NewSSE                                   string
+	Empty, Name, Collection, Folder, Root                              string
+	SaveRequest, Save, Saved, Cancel                                   string
+	Rename, Delete, DeleteTitle, DeletePrompt                          string
+	Open, Duplicate, CopyName, Create                                  string
+	InlineCollection, CollectionName                                   string
+	NamePlaceholder, RequestNamePlaceholder, CollectionNamePlaceholder string
+	FolderNamePlaceholder                                              string
+	Add, Actions, Filter, NoMatches                                    string
+	WorkspaceDefaultName, WorkspaceFilter                              string
+	WorkspaceEmpty, WorkspaceNoMatches                                 string
+	Variables, Export, VariablesSaved, Exported                        string
 }
 
 var collectionsZh = Collections{
@@ -85,6 +87,7 @@ var collectionsZh = Collections{
 	Rename: "重命名", Delete: "删除", DeleteTitle: "确认删除", DeletePrompt: "删除“%s”及其所有内容？",
 	Open: "打开", Duplicate: "创建副本", CopyName: "%s 副本", Create: "创建",
 	InlineCollection: "创建新集合", CollectionName: "集合名称",
+	NamePlaceholder: "输入名称", RequestNamePlaceholder: "输入请求名称", CollectionNamePlaceholder: "输入集合名称", FolderNamePlaceholder: "输入文件夹名称",
 	Add: "添加集合项", Actions: "%s 的操作", Filter: "筛选集合与请求", NoMatches: "没有匹配的请求",
 	WorkspaceDefaultName: "我的集合", WorkspaceFilter: "筛选当前集合内的请求",
 	WorkspaceEmpty: "当前没有集合。请新建或导入集合。", WorkspaceNoMatches: "当前集合中没有匹配的请求。",
@@ -137,6 +140,7 @@ var collectionsEn = Collections{
 	Rename: "Rename", Delete: "Delete", DeleteTitle: "Confirm deletion", DeletePrompt: "Delete “%s” and all its contents?",
 	Open: "Open", Duplicate: "Duplicate", CopyName: "%s copy", Create: "Create",
 	InlineCollection: "Create a new collection", CollectionName: "Collection name",
+	NamePlaceholder: "Enter name", RequestNamePlaceholder: "Enter request name", CollectionNamePlaceholder: "Enter collection name", FolderNamePlaceholder: "Enter folder name",
 	Add: "Create collection item", Actions: "Actions for %s", Filter: "Filter collections and requests", NoMatches: "No matching requests",
 	WorkspaceDefaultName: "My collection", WorkspaceFilter: "Filter requests in this collection",
 	WorkspaceEmpty: "No collections available. Create or import a collection to get started.", WorkspaceNoMatches: "No matching requests in this collection.",

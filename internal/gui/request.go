@@ -288,6 +288,7 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 		}
 		isXML := s.rawIsXML
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(c, a.S.Request.ContentType).FontSize(c.Theme().Metrics.FontSizeS).Muted().Shrink(0)
 			if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").Grow(1).Changed() {
 				t.Dirty = true
 			}
@@ -306,7 +307,7 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 			if s.xmlBody.declareXML(c, a, t, &b.Text, a.S.Request.BodyText, a.palette) {
 				t.Dirty = true
 			}
-		} else if ui.TextArea(c, &b.Text, a.S.Request.BodyText, "").Mono().FillWidth().Height(Space6 * 6).Changed() {
+		} else if ui.TextArea(c, &b.Text, a.S.Request.BodyText, a.S.Request.BodyTextPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
 			t.Dirty = true
 		}
 	case model.BodyURLEncoded:
@@ -372,7 +373,7 @@ func (a *App) requestFormSection(c ui.C, t *Tab, s *kvTableState) {
 
 func (a *App) requestFileField(c ui.C, t *Tab, path *string) {
 	ui.Row(c).FillWidth().Grow(1).Gap(Space2).Children(func() {
-		if ui.TextField(c, path, a.S.Request.FilePath, "").Grow(1).Changed() {
+		if ui.TextField(c, path, a.S.Request.FilePath, a.S.Request.FilePathPlaceholder).Grow(1).Changed() {
 			t.Dirty = true
 		}
 		if ui.Button(c, a.S.Request.Browse).Clicked() {

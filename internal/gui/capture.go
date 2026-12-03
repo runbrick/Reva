@@ -53,6 +53,7 @@ func (a *App) capturePage(c ui.C) {
 			}
 			ui.Text(c, statusText).Color(statusCol).FontSize(theme.Metrics.FontSizeS).Bold()
 			ui.Spacer(c)
+			ui.Text(c, l.CaptureListenAddr).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
 			ui.TextField(c, &s.listenAddr, l.CaptureListenAddr, "127.0.0.1:8888").Mono().Width(Space6 * 8)
 			if !running {
 				if ui.Button(c, l.CaptureStart).Icon(icons.Play).Clicked() {
@@ -83,7 +84,7 @@ func (a *App) capturePage(c ui.C) {
 		// Filter bar
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 			ui.TextField(c, &s.filterQuery, l.CaptureFilter, l.CaptureFilter).Grow(1)
-			ui.TextField(c, &s.filterMeth, "Method", "ALL / GET / POST").Width(Space6 * 5)
+			ui.TextField(c, &s.filterMeth, l.CaptureMethod, "ALL / GET / POST").Width(Space6 * 5)
 			if ui.Button(c, l.CaptureRefresh).Icon(icons.RefreshCw).Outline().Clicked() {
 				// Clicking triggers repaint, refreshing entries from the ring buffer.
 			}

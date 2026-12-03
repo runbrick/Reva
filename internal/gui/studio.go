@@ -409,6 +409,27 @@ func studioDetail(c ui.C, label, value string) {
 	})
 }
 
+func labeledField(c ui.C, label string, body func()) {
+	ui.Column(c).FillWidth().Gap(Space1).Children(func() {
+		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Muted()
+		body()
+	})
+}
+
+func labeledFieldGrow(c ui.C, label string, grow float32, body func()) {
+	ui.Column(c).Grow(grow).MinWidth(0).Gap(Space1).Children(func() {
+		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Muted().Ellipsis()
+		body()
+	})
+}
+
+func labeledFieldWidth(c ui.C, label string, width float32, body func()) {
+	ui.Column(c).Width(width).Shrink(0).Gap(Space1).Children(func() {
+		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Muted().Ellipsis()
+		body()
+	})
+}
+
 func (a *App) referencedRequestVars(tab *Tab) []string {
 	var names []string
 	collect := func(s string) {

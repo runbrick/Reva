@@ -1,19 +1,19 @@
 package i18n
 
 type GRPC struct {
-	Payload, RequestContent                                                                   string
-	NewRequest, URL, URLHint, Invoke, Cancel, Save, Calling, Cancelled                        string
-	Input, InputHint, Metadata, MetadataHint, MetadataKey, MetadataValue, AddMetadata         string
-	Response, Output, CopyHex, PreviewLimit, Waiting, NoPayload, EmptyPayload                 string
-	Status, HTTPStatus, Time, Size, ExportProtocol                                            string
-	InvalidURL, InvalidHex, InvalidMetadata, Limit, Transport, Protocol, Compression, Timeout string
+	Payload, RequestContent                                                                             string
+	NewRequest, URL, URLHint, Invoke, Cancel, Save, Calling, Cancelled                                  string
+	Input, InputHint, InputPlaceholder, Metadata, MetadataHint, MetadataKey, MetadataValue, AddMetadata string
+	Response, Output, CopyHex, PreviewLimit, Waiting, NoPayload, EmptyPayload                           string
+	Status, HTTPStatus, Time, Size, ExportProtocol                                                      string
+	InvalidURL, InvalidHex, InvalidMetadata, Limit, Transport, Protocol, Compression, Timeout           string
 }
 
 var grpcZh = GRPC{
 	Payload: "请求消息", RequestContent: "gRPC 请求内容",
 	NewRequest: "新建 gRPC 请求", URL: "gRPC 地址", URLHint: "https://host:50051/package.Service/Method",
 	Invoke: "调用", Cancel: "取消调用", Save: "保存", Calling: "调用中…", Cancelled: "已取消 gRPC 调用",
-	Input: "请求 Protobuf 十六进制", InputHint: "每条消息最多 1 MiB；忽略空格、制表符和换行。留空表示零字节消息。",
+	Input: "请求 Protobuf 十六进制", InputHint: "每条消息最多 1 MiB；忽略空格、制表符和换行。留空表示零字节消息。", InputPlaceholder: "例如 0a 05 68 65 6c 6c 6f",
 	Metadata: "元数据", MetadataHint: "元数据值使用 ASCII；名称以 -bin 结尾时使用 Base64。",
 	MetadataKey: "元数据名称", MetadataValue: "元数据值", AddMetadata: "添加元数据",
 	Response: "gRPC 响应", Output: "响应 Protobuf 十六进制", CopyHex: "复制完整十六进制", PreviewLimit: "仅显示前 4 KiB。",
@@ -31,7 +31,7 @@ var grpcEn = GRPC{
 	Payload: "Message", RequestContent: "gRPC request content",
 	NewRequest: "New gRPC Request", URL: "gRPC URL", URLHint: "https://host:50051/package.Service/Method",
 	Invoke: "Invoke", Cancel: "Cancel call", Save: "Save", Calling: "Calling…", Cancelled: "gRPC call cancelled",
-	Input: "Request protobuf hex", InputHint: "1 MiB per message. Spaces, tabs, and line breaks are ignored. Blank sends a zero-byte message.",
+	Input: "Request protobuf hex", InputHint: "1 MiB per message. Spaces, tabs, and line breaks are ignored. Blank sends a zero-byte message.", InputPlaceholder: "e.g. 0a 05 68 65 6c 6c 6f",
 	Metadata: "Metadata", MetadataHint: "Use ASCII values, or Base64 for names ending in -bin.",
 	MetadataKey: "Metadata name", MetadataValue: "Metadata value", AddMetadata: "Add metadata",
 	Response: "gRPC response", Output: "Response protobuf hex", CopyHex: "Copy full hex", PreviewLimit: "Showing the first 4 KiB.",

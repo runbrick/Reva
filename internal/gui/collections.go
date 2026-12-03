@@ -835,10 +835,14 @@ func (a *App) collectionsDialogs(c ui.C) {
 	a.refreshCollections()
 	ui.Modal(c, &s.saveOpen, a.S.Collections.SaveRequest, func() {
 		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-			ui.TextField(c, &s.saveName, a.S.Collections.Name, "").FillWidth()
+			labeledField(c, a.S.Collections.Name, func() {
+				ui.TextField(c, &s.saveName, a.S.Collections.Name, a.S.Collections.RequestNamePlaceholder).FillWidth()
+			})
 			ui.Checkbox(c, &s.inlineCollection, a.S.Collections.InlineCollection)
 			if s.inlineCollection {
-				ui.TextField(c, &s.newCollectionName, a.S.Collections.CollectionName, "").FillWidth()
+				labeledField(c, a.S.Collections.CollectionName, func() {
+					ui.TextField(c, &s.newCollectionName, a.S.Collections.CollectionName, a.S.Collections.CollectionNamePlaceholder).FillWidth()
+				})
 			} else {
 				ui.Text(c, a.S.Collections.Collection)
 				ui.Select(c, &s.saveCollection, s.collectionIDs, s.collectionLabel).Label(a.S.Collections.Collection).FillWidth()
@@ -937,7 +941,16 @@ func (a *App) collectionEditDialog(c ui.C) {
 			ui.Text(c, fmt.Sprintf(text.DeletePrompt, s.target.name))
 			return
 		}
-		ui.TextField(c, &s.name, text.Name, "").FillWidth()
+		placeholder := text.CollectionNamePlaceholder
+		switch s.dialog {
+		case collectionFolder:
+			placeholder = text.FolderNamePlaceholder
+		case collectionRename:
+			placeholder = text.NamePlaceholder
+		}
+		labeledField(c, text.Name, func() {
+			ui.TextField(c, &s.name, text.Name, placeholder).FillWidth()
+		})
 	}, func() {
 		if ui.Button(c, text.Cancel).Outline().Clicked() {
 			s.dialogOpen = false

@@ -322,19 +322,19 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		}
 		a.toolboxCallout(c, hint, warning, false)
 	}
-	var auxLabel string
+	var auxLabel, auxPlaceholder string
 	switch tool {
 	case toolbox.HMAC:
-		auxLabel = labels.HMACKey
+		auxLabel, auxPlaceholder = labels.HMACKey, labels.HMACKeyPlaceholder
 	case toolbox.AES:
-		auxLabel = labels.AESKey
+		auxLabel, auxPlaceholder = labels.AESKey, labels.AESKeyPlaceholder
 	case toolbox.Regex:
-		auxLabel = labels.Pattern
+		auxLabel, auxPlaceholder = labels.Pattern, labels.PatternPlaceholder
 	}
 	if auxLabel != "" {
 		ui.Column(c).FillWidth().Gap(Space1 + 2).Children(func() {
 			ui.Text(c, auxLabel).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
-			field := ui.TextField(c, &draft.aux, auxLabel, "").Mono().FillWidth().Background(a.palette.InputBg)
+			field := ui.TextField(c, &draft.aux, auxLabel, auxPlaceholder).Mono().FillWidth().Background(a.palette.InputBg)
 			if tool != toolbox.Regex {
 				field.Secure()
 			}

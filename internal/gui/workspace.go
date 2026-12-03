@@ -266,9 +266,13 @@ func (a *App) workspacePage(c ui.C) {
 
 			// Workspaces list + Create local workspace card
 			studioCard(c, labels.NewLocal, icons.HardDrive, func() {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.TextField(c, &st.newName, labels.WorkspaceName, labels.WorkspaceName).Grow(1).MinWidth(0)
-					ui.TextField(c, &st.newPath, labels.CustomPath, labels.CustomPath).Grow(1).MinWidth(0)
+				ui.Row(c).FillWidth().Gap(Space2).Items(ui.End).Children(func() {
+					labeledFieldGrow(c, labels.WorkspaceName, 1, func() {
+						ui.TextField(c, &st.newName, labels.WorkspaceName, labels.WorkspaceName).FillWidth()
+					})
+					labeledFieldGrow(c, labels.CustomPath, 1, func() {
+						ui.TextField(c, &st.newPath, labels.CustomPath, labels.CustomPath).FillWidth()
+					})
 					if ui.Button(c, labels.Create).Icon(icons.Plus).Clicked() {
 						c.After(func() {
 							if st.reg == nil {
@@ -333,9 +337,13 @@ func (a *App) workspacePage(c ui.C) {
 			busy := st.job != nil
 			studioCard(c, labels.GitSection, icons.Globe, func() {
 				// Clone / Init controls
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.TextField(c, &st.gitRemote, labels.RemoteURL, "https://github.com/org/repo.git").Grow(1).MinWidth(0)
-					ui.TextField(c, &st.gitBranch, labels.Branch, "main").Width(Space6 * 5)
+				ui.Row(c).FillWidth().Gap(Space2).Items(ui.End).Children(func() {
+					labeledFieldGrow(c, labels.RemoteURL, 1, func() {
+						ui.TextField(c, &st.gitRemote, labels.RemoteURL, "https://github.com/org/repo.git").FillWidth()
+					})
+					labeledFieldWidth(c, labels.Branch, Space6*5, func() {
+						ui.TextField(c, &st.gitBranch, labels.Branch, "main").FillWidth()
+					})
 					if ui.Button(c, labels.GitClone).Icon(icons.Download).Disabled(busy).Clicked() {
 						c.After(func() {
 							st.job = &gitJob{
@@ -362,14 +370,22 @@ func (a *App) workspacePage(c ui.C) {
 				})
 
 				// Credentials row
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.Select(c, &st.gitAuthType, workspaceAuthTypes, func(t workspace.AuthType) string { return string(t) }).
-						Label(labels.AuthType).Width(Space6 * 5)
+				ui.Row(c).FillWidth().Gap(Space2).Items(ui.End).Children(func() {
+					labeledFieldWidth(c, labels.AuthType, Space6*5, func() {
+						ui.Select(c, &st.gitAuthType, workspaceAuthTypes, func(t workspace.AuthType) string { return string(t) }).
+							Label(labels.AuthType).FillWidth()
+					})
 					if st.gitAuthType == workspace.AuthSSH {
-						ui.TextField(c, &st.gitSSHKey, labels.SSHKeyPath, "~/.ssh/id_ed25519").Grow(1).MinWidth(0)
+						labeledFieldGrow(c, labels.SSHKeyPath, 1, func() {
+							ui.TextField(c, &st.gitSSHKey, labels.SSHKeyPath, "~/.ssh/id_ed25519").FillWidth()
+						})
 					} else {
-						ui.TextField(c, &st.gitUser, labels.Username, labels.Username).Width(Space6 * 7)
-						ui.TextField(c, &st.gitSecret, labels.PasswordOrPAT, labels.PasswordOrPAT).Secure().Grow(1).MinWidth(0)
+						labeledFieldWidth(c, labels.Username, Space6*7, func() {
+							ui.TextField(c, &st.gitUser, labels.Username, labels.Username).FillWidth()
+						})
+						labeledFieldGrow(c, labels.PasswordOrPAT, 1, func() {
+							ui.TextField(c, &st.gitSecret, labels.PasswordOrPAT, labels.PasswordOrPAT).Secure().FillWidth()
+						})
 					}
 				})
 

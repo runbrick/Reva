@@ -119,10 +119,12 @@ func (a *App) soapBodyControls(c ui.C, tab *Tab) {
 				action = value
 			}
 		}
-		if ui.TextField(c.Key("soap11-action"), &action, labels.Action, "").FillWidth().Changed() {
-			header.Value, header.Disabled = strconv.Quote(strings.TrimSpace(action)), false
-			tab.Dirty = true
-		}
+		labeledField(c, labels.Action, func() {
+			if ui.TextField(c.Key("soap11-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
+				header.Value, header.Disabled = strconv.Quote(strings.TrimSpace(action)), false
+				tab.Dirty = true
+			}
+		})
 	case soap12:
 		ui.Text(c, "SOAP 1.2").Bold()
 		for _, header := range req.Headers {
@@ -132,13 +134,15 @@ func (a *App) soapBodyControls(c ui.C, tab *Tab) {
 			}
 		}
 		action := params["action"]
-		if ui.TextField(c.Key("soap12-action"), &action, labels.Action, "").FillWidth().Changed() {
-			delete(params, "action")
-			req.Body.ContentType = mime.FormatMediaType(soap12MediaType, params)
-			if action = strings.TrimSpace(action); action != "" {
-				req.Body.ContentType += "; action=" + strconv.Quote(action)
+		labeledField(c, labels.Action, func() {
+			if ui.TextField(c.Key("soap12-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
+				delete(params, "action")
+				req.Body.ContentType = mime.FormatMediaType(soap12MediaType, params)
+				if action = strings.TrimSpace(action); action != "" {
+					req.Body.ContentType += "; action=" + strconv.Quote(action)
+				}
+				tab.Dirty = true
 			}
-			tab.Dirty = true
-		}
+		})
 	}
 }

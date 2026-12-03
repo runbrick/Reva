@@ -232,16 +232,28 @@ func (a *App) mockServerDetail(c ui.C) {
 			// Server Settings Card
 			studioCard(c, labels.Title, icons.Radio, func() {
 				ui.Row(c).FillWidth().Gap(Space3).Children(func() {
-					ui.TextField(c, &st.draft.Name, labels.ServerName, labels.ServerName).Grow(1).MinWidth(0)
-					ui.TextField(c, &st.draft.Host, labels.Host, "127.0.0.1").Width(Space6 * 7)
-					ui.TextField(c, &st.portText, labels.Port, "8088").Width(Space6 * 4)
-					ui.TextField(c, &st.delayText, labels.DefaultDelayMs, "0").Width(Space6 * 5)
+					labeledFieldGrow(c, labels.ServerName, 1, func() {
+						ui.TextField(c, &st.draft.Name, labels.ServerName, labels.ServerName).FillWidth()
+					})
+					labeledFieldWidth(c, labels.Host, Space6*7, func() {
+						ui.TextField(c, &st.draft.Host, labels.Host, "127.0.0.1").FillWidth()
+					})
+					labeledFieldWidth(c, labels.Port, Space6*4, func() {
+						ui.TextField(c, &st.portText, labels.Port, "8088").FillWidth()
+					})
+					labeledFieldWidth(c, labels.DefaultDelayMs, Space6*5, func() {
+						ui.TextField(c, &st.delayText, labels.DefaultDelayMs, "0").FillWidth()
+					})
 				})
-				ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-					ui.TextField(c, &st.draft.APIKey, labels.APIKey, labels.APIKeyHint).Grow(1).MinWidth(0)
+				ui.Row(c).FillWidth().Gap(Space3).Items(ui.End).Children(func() {
+					labeledFieldGrow(c, labels.APIKey, 1, func() {
+						ui.TextField(c, &st.draft.APIKey, labels.APIKey, labels.APIKeyHint).FillWidth()
+					})
 					ui.Switch(c, &st.draft.CORSEnabled, labels.CORS)
 				})
-				ui.TextArea(c, &st.draft.GlobalScript, labels.GlobalScript, `// pm.response.setHeader("X-Mock", "reva");`).FillWidth().Height(Space6 * 3)
+				labeledField(c, labels.GlobalScript, func() {
+					ui.TextArea(c, &st.draft.GlobalScript, labels.GlobalScript, `// pm.response.setHeader("X-Mock", "reva");`).FillWidth().Height(Space6 * 3)
+				})
 			})
 
 			// Linked Collections Card
@@ -313,14 +325,28 @@ func (a *App) mockServerDetail(c ui.C) {
 					}
 					ui.Divider(c)
 					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						ui.TextField(c, &r.Method, labels.Method, "GET").Width(Space6 * 4)
-						ui.TextField(c, &r.Path, labels.Path, "/api/users/:id").Grow(1).MinWidth(0)
-						ui.TextField(c, &r.Name, labels.RouteName, labels.RouteName).Width(Space6 * 7)
-						ui.TextField(c, &st.routeStatusTxt, labels.ResponseStatus, "200").Width(Space6 * 4)
+						labeledFieldWidth(c, labels.Method, Space6*4, func() {
+							ui.TextField(c, &r.Method, labels.Method, "GET").FillWidth()
+						})
+						labeledFieldGrow(c, labels.Path, 1, func() {
+							ui.TextField(c, &r.Path, labels.Path, "/api/users/:id").FillWidth()
+						})
+						labeledFieldWidth(c, labels.RouteName, Space6*7, func() {
+							ui.TextField(c, &r.Name, labels.RouteName, labels.RouteName).FillWidth()
+						})
+						labeledFieldWidth(c, labels.ResponseStatus, Space6*4, func() {
+							ui.TextField(c, &st.routeStatusTxt, labels.ResponseStatus, "200").FillWidth()
+						})
 					})
-					ui.TextField(c, &r.MatchBody, labels.MatchBody, `{"kind":"book"}`).FillWidth()
-					ui.TextArea(c, &r.Examples[0].Body, labels.ResponseBody, `{"ok":true}`).FillWidth().Height(Space6 * 4)
-					ui.TextArea(c, &r.Script, labels.RouteScript, `// pm.response.setBody({ id: pm.request.pathVariable("id") });`).FillWidth().Height(Space6 * 4)
+					labeledField(c, labels.MatchBody, func() {
+						ui.TextField(c, &r.MatchBody, labels.MatchBody, `{"kind":"book"}`).FillWidth()
+					})
+					labeledField(c, labels.ResponseBody, func() {
+						ui.TextArea(c, &r.Examples[0].Body, labels.ResponseBody, `{"ok":true}`).FillWidth().Height(Space6 * 4)
+					})
+					labeledField(c, labels.RouteScript, func() {
+						ui.TextArea(c, &r.Script, labels.RouteScript, `// pm.response.setBody({ id: pm.request.pathVariable("id") });`).FillWidth().Height(Space6 * 4)
+					})
 				}
 			})
 

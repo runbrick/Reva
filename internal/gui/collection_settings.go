@@ -185,7 +185,7 @@ func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 			ui.Icon(c, icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
 			if d.section == collectionSettingsGeneral {
-				ui.TextField(c, &d.name, labels.Name, "").Grow(1).MinWidth(0).MaxWidth(15 * Space6).Disabled(d.missing)
+				ui.TextField(c, &d.name, labels.Name, labels.NamePlaceholder).Grow(1).MinWidth(0).MaxWidth(15 * Space6).Disabled(d.missing)
 				ui.Row(c).Basis(0).Grow(1)
 			} else {
 				ui.Text(c, a.collectionSettingsName(t)).Bold().Ellipsis().Grow(1).MinWidth(0)

@@ -52,6 +52,10 @@ type Settings struct {
 	SyncError, FileType, FileError, ShortPassword, LocalChanges         string
 	S3, GitHub, Gitee, Endpoint, Region, Bucket, ObjectKey              string
 	AccessKey, SecretKey, SnippetID, SnippetFile, APIAddress, PathStyle string
+	BucketPlaceholder, AccessKeyPlaceholder, SecretKeyPlaceholder       string
+	SnippetIDPlaceholder, APIAddressPlaceholder, UsernamePlaceholder    string
+	ServerPasswordPlaceholder, AccessTokenPlaceholder                   string
+	BackupPasswordPlaceholder                                           string
 }
 
 var settingsZh = Settings{
@@ -111,6 +115,9 @@ var settingsZh = Settings{
 	ShortPassword: "备份密码至少需要 8 个字符", LocalChanges: "操作期间本机数据发生变化，请再次同步",
 	S3: "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "端点", Region: "区域", Bucket: "存储桶", ObjectKey: "对象路径",
 	AccessKey: "访问密钥 ID", SecretKey: "访问密钥", SnippetID: "代码片段 ID", SnippetFile: "代码片段文件", APIAddress: "API 地址", PathStyle: "路径式存储桶",
+	BucketPlaceholder: "例如 my-reva-backups", AccessKeyPlaceholder: "输入访问密钥 ID", SecretKeyPlaceholder: "输入访问密钥",
+	SnippetIDPlaceholder: "留空将自动创建新代码片段", APIAddressPlaceholder: "可选，留空使用默认官方地址", UsernamePlaceholder: "输入服务器用户名",
+	ServerPasswordPlaceholder: "输入服务器密码", AccessTokenPlaceholder: "输入个人访问令牌 (PAT)", BackupPasswordPlaceholder: "输入加密密码（至少 8 位）",
 }
 
 var settingsEn = Settings{
@@ -170,4 +177,7 @@ var settingsEn = Settings{
 	ShortPassword: "Backup password needs at least 8 characters", LocalChanges: "Local data changed during the operation; sync again",
 	S3: "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "Endpoint", Region: "Region", Bucket: "Bucket", ObjectKey: "Object key",
 	AccessKey: "Access key ID", SecretKey: "Secret key", SnippetID: "Snippet ID", SnippetFile: "Snippet file", APIAddress: "API address", PathStyle: "Path-style bucket",
+	BucketPlaceholder: "e.g. my-reva-backups", AccessKeyPlaceholder: "Enter access key ID", SecretKeyPlaceholder: "Enter secret key",
+	SnippetIDPlaceholder: "Leave blank to create a new snippet", APIAddressPlaceholder: "Optional; leave blank for the default endpoint", UsernamePlaceholder: "Enter server username",
+	ServerPasswordPlaceholder: "Enter server password", AccessTokenPlaceholder: "Enter Personal Access Token (PAT)", BackupPasswordPlaceholder: "Enter encryption password (at least 8 characters)",
 }

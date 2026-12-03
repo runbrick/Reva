@@ -27,6 +27,10 @@ type Response struct {
 	Timeline           string
 	Preview            string
 	Wrap               string
+	CollapseAll        string
+	ExpandAll          string
+	CollapseLine       string
+	ExpandLine         string
 	CodeBody           string
 	Search             string
 	SearchHint         string
@@ -131,8 +135,10 @@ var responseZh = Response{
 	Pretty: "美化", Raw: "原生", Copy: "复制正文", CopyError: "无法复制正文",
 	DisplayLimit: "仅显示正文的前 2 MiB；复制按钮可复制完整的已接收正文。",
 	HeaderName:   "名称", HeaderValue: "值", NoHeaders: "没有响应头。",
-	Cookies: "Cookie", Timeline: "时间线", Preview: "预览", Wrap: "自动换行", CodeBody: "响应正文",
-	Search: "查找正文", SearchHint: "查找…", NextMatch: "下一个匹配", PreviousMatch: "上一个匹配", CloseSearch: "关闭查找", MatchCount: "%d / %d", NoMatches: "没有匹配项",
+	Cookies: "Cookie", Timeline: "时间线", Preview: "预览", Wrap: "自动换行",
+	CollapseAll: "全部折叠", ExpandAll: "全部展开", CollapseLine: "折叠第 %d 行", ExpandLine: "展开第 %d 行",
+	CodeBody: "响应正文",
+	Search:   "查找正文", SearchHint: "查找…", NextMatch: "下一个匹配", PreviousMatch: "上一个匹配", CloseSearch: "关闭查找", MatchCount: "%d / %d", NoMatches: "没有匹配项",
 	NoCookies: "没有响应 Cookie。", CookieDomain: "域名", CookiePath: "路径", CookieExpires: "过期时间", CookieHTTPOnly: "HttpOnly", CookieSecure: "Secure",
 	Yes: "是", No: "否", SessionCookie: "会话", NoTimeline: "没有时间线数据。", Total: "总耗时",
 	PhaseDNS: "DNS 查询", PhaseConnect: "建立连接", PhaseTLS: "TLS 握手", PhaseSend: "发送请求", PhaseWait: "等待响应", PhaseDownload: "下载响应", PhaseOther: "其他",
@@ -181,8 +187,10 @@ var responseEn = Response{
 	Pretty: "Pretty", Raw: "Raw", Copy: "Copy body", CopyError: "Could not copy body",
 	DisplayLimit: "Showing only the first 2 MiB of the body; Copy copies the full received body.",
 	HeaderName:   "Name", HeaderValue: "Value", NoHeaders: "No response headers.",
-	Cookies: "Cookies", Timeline: "Timeline", Preview: "Preview", Wrap: "Word wrap", CodeBody: "Response body",
-	Search: "Find in body", SearchHint: "Find…", NextMatch: "Next match", PreviousMatch: "Previous match", CloseSearch: "Close find", MatchCount: "%d / %d", NoMatches: "No matches",
+	Cookies: "Cookies", Timeline: "Timeline", Preview: "Preview", Wrap: "Word wrap",
+	CollapseAll: "Collapse all", ExpandAll: "Expand all", CollapseLine: "Collapse line %d", ExpandLine: "Expand line %d",
+	CodeBody: "Response body",
+	Search:   "Find in body", SearchHint: "Find…", NextMatch: "Next match", PreviousMatch: "Previous match", CloseSearch: "Close find", MatchCount: "%d / %d", NoMatches: "No matches",
 	NoCookies: "No response cookies.", CookieDomain: "Domain", CookiePath: "Path", CookieExpires: "Expires", CookieHTTPOnly: "HttpOnly", CookieSecure: "Secure",
 	Yes: "Yes", No: "No", SessionCookie: "Session", NoTimeline: "No timeline data.", Total: "Total",
 	PhaseDNS: "DNS lookup", PhaseConnect: "Connect", PhaseTLS: "TLS handshake", PhaseSend: "Send request", PhaseWait: "Wait for response", PhaseDownload: "Download", PhaseOther: "Other",

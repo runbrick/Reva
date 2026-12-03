@@ -25,7 +25,7 @@ func (state *responseFilterState) run(body []byte) {
 	state.clearResult()
 	state.result, state.err = responsejson.Filter(body, state.query)
 	if state.result.Matches > 0 {
-		state.code.set(state.result.JSON, format.TokenizeJSON(state.result.JSON))
+		state.code.setWithFolds(state.result.JSON, format.TokenizeJSON(state.result.JSON), format.JSONFolds(state.result.JSON))
 	}
 }
 
@@ -56,6 +56,7 @@ func (a *App) responseFilterModal(c ui.C, v *responseView) {
 				ui.Paragraph(c, message, 0).FillWidth().Color(c.Theme().MutedForeground)
 			}
 			if state.result.Matches > 0 {
+				state.code.setFoldLabels(a.S.Response.CollapseLine, a.S.Response.ExpandLine)
 				state.code.declare(c, labels.Result, a.palette, true, nil)
 			}
 		})

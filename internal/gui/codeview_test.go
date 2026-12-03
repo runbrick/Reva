@@ -12,6 +12,7 @@ import (
 
 	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -194,5 +195,189 @@ func TestRequestRawXMLFormatAndHighlight(t *testing.T) {
 		if !found {
 			t.Errorf("request XML editor missing syntax color %+v", wantColor)
 		}
+	}
+}
+
+func hasHitLabel(h *harness, label string) bool {
+	for _, hit := range h.D.Snapshot().Hits {
+		if hit.Label == label {
+			return true
+		}
+	}
+	return false
+}
+
+func TestResponseJSONFoldCollapseAndExpandNodes(t *testing.T) {
+	body := `{"data":{"list":[{"id":1,"name":"reva"}],"ok":true}}`
+	h := responseHarness(t, model.Response{
+		StatusCode: 200, Status: "200 OK", Body: []byte(body),
+		Headers: []model.KV{{Key: "Content-Type", Value: "application/json"}},
+	}, nil)
+
+	for _, label := range []string{"Collapse line 1", "Collapse line 2", "Collapse line 3", "Collapse line 4"} {
+		if !hasHitLabel(h, label) {
+			t.Fatalf("missing fold button %q; hits=%v", label, h.hitLabels())
+		}
+	}
+	// Verify the inline fold button sits directly to the right of `"list": [` on the same row.
+	var listLabel, listHit gfx.Rect
+	for _, lbl := range h.D.Snapshot().Labels {
+		if strings.Contains(lbl.Value, `"list": [`) {
+			listLabel = lbl.Bounds
+			break
+		}
+	}
+	for _, hit := range h.D.Snapshot().Hits {
+		if hit.Label == "Collapse line 3" {
+			listHit = hit.Bounds
+			break
+		}
+	}
+	if listLabel.Width == 0 || listHit.Width == 0 {
+		t.Fatalf("could not locate list label (%+v) or fold hit (%+v)", listLabel, listHit)
+	}
+	labelRight := listLabel.X + listLabel.Width
+	if listHit.X < labelRight-1 || listHit.X > labelRight+20 {
+		t.Fatalf("fold button X=%v not adjacent to right edge %v of %q", listHit.X, labelRight, `"list": [`)
+	}
+	hitMidY := listHit.Y + listHit.Height/2
+	if hitMidY < listLabel.Y || hitMidY > listLabel.Y+listLabel.Height {
+		t.Fatalf("fold button Y=%v..%v not aligned with row Y=%v..%v", listHit.Y, listHit.Y+listHit.Height, listLabel.Y, listLabel.Y+listLabel.Height)
+	}
+	if !h.shows(`"name": "reva"`) {
+		t.Fatal("expanded JSON should show nested leaf")
+	}
+
+	// Collapse "list": [ on line 3.
+	h.click("Collapse line 3")
+	if h.shows(`"name": "reva"`) || h.shows(`"id": 1`) {
+		t.Fatal("collapsing list did not hide its inner lines")
+	}
+	if !h.shows("...") || !h.shows("],") || !h.shows(`"ok": true`) {
+		t.Fatalf("collapsed list missing ellipsis, closing delimiter, or sibling key; labels=%v", h.D.Snapshot().Labels)
+	}
+	if !hasHitLabel(h, "Expand line 3") {
+		t.Fatalf("collapsed line 3 should expose Expand line 3; hits=%v", h.hitLabels())
+	}
+
+	// Copy body must still copy the full unmodified JSON response.
+	h.click("Copy body")
+	if got := h.D.Clipboard(); got != body {
+		t.Fatalf("Copy body while collapsed = %q, want %q", got, body)
+	}
+
+	// Collapse outer "data": { on line 2; inner line 3 button must disappear.
+	h.click("Collapse line 2")
+	if h.shows(`"list": [`) || h.shows(`"ok": true`) {
+		t.Fatal("collapsing data did not hide its children")
+	}
+	if hasHitLabel(h, "Expand line 3") {
+		t.Fatal("hidden nested fold button should not be hit-testable")
+	}
+
+	// Verify clean layout in both light and dark themes while collapsed.
+	for _, mode := range []string{"light", "dark"} {
+		h.App.ApplySettings(model.Settings{Language: "en", Theme: mode})
+		responsePaint(h)
+		if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+			t.Fatalf("%s collapsed JSON layout problems: %+v", mode, problems)
+		}
+	}
+
+	// Expand "data" on line 2; "list" on line 3 should retain its collapsed state.
+	h.click("Expand line 2")
+	if !h.shows(`"list": [`) || !h.shows(`"ok": true`) {
+		t.Fatal("expanding data did not restore direct children")
+	}
+	if h.shows(`"name": "reva"`) || !hasHitLabel(h, "Expand line 3") {
+		t.Fatal("nested fold did not preserve its collapsed state across parent toggle")
+	}
+
+	// Expand "list" on line 3.
+	h.click("Expand line 3")
+	if !h.shows(`"name": "reva"`) || !hasHitLabel(h, "Collapse line 3") {
+		t.Fatal("expanding list did not restore inner lines")
+	}
+}
+
+func TestResponseJSONFoldCollapseAllExpandAllAndSearchAutoUnfold(t *testing.T) {
+	body := `{"meta":{"version":1},"data":{"list":[{"token":"secret-token"}]}}`
+	h := responseHarness(t, model.Response{
+		StatusCode: 200, Status: "200 OK", Body: []byte(body),
+		Headers: []model.KV{{Key: "Content-Type", Value: "application/json"}},
+	}, nil)
+
+	h.click(h.App.S.Response.CollapseAll)
+	if h.shows(`"meta": {`) || h.shows(`"secret-token"`) {
+		t.Fatal("Collapse all did not fold JSON root and descendants")
+	}
+	if !hasHitLabel(h, "Expand line 1") {
+		t.Fatalf("Collapse all missing root expand control; hits=%v", h.hitLabels())
+	}
+
+	// Searching for text inside collapsed JSON must automatically unfold its ancestors.
+	h.click(h.App.S.Response.Search)
+	h.typeInto(h.App.S.Response.SearchHint, "secret-token")
+	responsePaint(h)
+	if !h.shows(`"secret-token"`) {
+		t.Fatal("search did not automatically unfold collapsed JSON containing match")
+	}
+	// Unrelated sibling ("meta") should stay collapsed!
+	if h.shows(`"version": 1`) {
+		t.Fatal("search unfolded unrelated sibling block")
+	}
+
+	h.click(h.App.S.Response.ExpandAll)
+	if !h.shows(`"version": 1`) || !h.shows(`"secret-token"`) {
+		t.Fatal("Expand all did not restore every JSON node")
+	}
+}
+
+func TestResponseJSONFoldHiddenInRawAndNonJSON(t *testing.T) {
+	body := "{\n  \"a\": {\n    \"b\": 1\n  }\n}"
+	h := responseHarness(t, model.Response{
+		StatusCode: 200, Status: "200 OK", Body: []byte(body),
+		Headers: []model.KV{{Key: "Content-Type", Value: "application/json"}},
+	}, nil)
+	if !hasHitLabel(h, "Collapse line 1") || !hasHitLabel(h, h.App.S.Response.CollapseAll) {
+		t.Fatal("Pretty JSON should show fold controls")
+	}
+	h.click(h.App.S.Response.Raw)
+	if hasHitLabel(h, "Collapse line 1") || hasHitLabel(h, h.App.S.Response.CollapseAll) {
+		t.Fatal("Raw mode should not show JSON fold controls")
+	}
+
+	// XML and plain text responses should never show JSON fold controls.
+	h.App.Active().Response = &model.Response{
+		StatusCode: 200, Status: "200 OK",
+		Body:    []byte(`<root><item>1</item></root>`),
+		Headers: []model.KV{{Key: "Content-Type", Value: "application/xml"}},
+	}
+	responsePaint(h)
+	h.click(h.App.S.Response.Pretty)
+	if hasHitLabel(h, h.App.S.Response.CollapseAll) || hasHitLabel(h, "Collapse line 1") {
+		t.Fatal("XML response should not show JSON fold controls")
+	}
+}
+
+func TestResponseJSONFoldWordWrapCJKAndChineseLabels(t *testing.T) {
+	body := `{"数据":{"列表":[{"名称":"测试项目"}]}}`
+	h := responseHarness(t, model.Response{
+		StatusCode: 200, Status: "200 OK", Body: []byte(body),
+		Headers: []model.KV{{Key: "Content-Type", Value: "application/json"}},
+	}, nil)
+	h.App.ApplySettings(model.Settings{Language: "zh", Theme: "light"})
+	responsePaint(h)
+	h.click(h.App.S.Response.Wrap)
+
+	if !hasHitLabel(h, "全部折叠") || !hasHitLabel(h, "折叠第 3 行") {
+		t.Fatalf("Chinese fold controls missing; hits=%v", h.hitLabels())
+	}
+	h.click("折叠第 3 行")
+	if h.shows("测试项目") || !hasHitLabel(h, "展开第 3 行") {
+		t.Fatal("wrapped CJK JSON fold did not collapse line 3")
+	}
+	if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+		t.Fatalf("wrapped CJK folded JSON layout problems: %+v", problems)
 	}
 }

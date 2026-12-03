@@ -4,6 +4,16 @@ package i18n
 type Settings struct {
 	Title, Appearance, Requests, History, Data                          string
 	ThemePreview, PreviewTheme                                          string
+	ThemeGallery, ThemeGalleryHint                                      string
+	ThemeLightGroup, ThemeDarkGroup                                     string
+	ThemeActiveBadge, ThemeLightSlotBadge, ThemeDarkSlotBadge           string
+	ThemeSystemAutoHint                                                 string
+	ThemeObsidian, ThemeObsidianTag                                     string
+	ThemePorcelain, ThemePorcelainTag                                   string
+	ThemeNord, ThemeNordTag                                             string
+	ThemeTokyo, ThemeTokyoTag                                           string
+	ThemeLatte, ThemeLatteTag                                           string
+	ThemeEmerald, ThemeEmeraldTag                                       string
 	Theme, ThemeDescription, Light, Dark, System                        string
 	FontSize, FontSizeDescription                                       string
 	FontSizeSmall, FontSizeMedium, FontSizeLarge                        string
@@ -46,8 +56,18 @@ type Settings struct {
 
 var settingsZh = Settings{
 	ThemePreview: "主题预览", PreviewTheme: "预览主题：%s",
+	ThemeGallery: "多主题皮肤", ThemeGalleryHint: "浅色与深色可分别配置",
+	ThemeLightGroup: "浅色主题", ThemeDarkGroup: "深色主题",
+	ThemeActiveBadge: "当前生效", ThemeLightSlotBadge: "浅色已选", ThemeDarkSlotBadge: "深色已选",
+	ThemeSystemAutoHint: "跟随系统时自动切换",
+	ThemeObsidian:       "Obsidian Dark", ThemeObsidianTag: "默认深色",
+	ThemePorcelain: "Linear Light", ThemePorcelainTag: "纯净浅色",
+	ThemeNord: "Nord Frost", ThemeNordTag: "极地灰蓝",
+	ThemeTokyo: "Tokyo Night", ThemeTokyoTag: "靛蓝霓虹",
+	ThemeLatte: "Catppuccin Latte", ThemeLatteTag: "暖纸浅色",
+	ThemeEmerald: "Emerald Terminal", ThemeEmeraldTag: "森炭薄荷",
 	Title: "设置", Appearance: "外观", Requests: "请求", History: "历史记录", Data: "数据",
-	Theme: "主题", ThemeDescription: "选择应用外观，或跟随系统设置。", Light: "浅色", Dark: "深色", System: "跟随系统",
+	Theme: "主题", ThemeDescription: "跟随系统时自动使用右侧已选浅色与深色主题。", Light: "浅色", Dark: "深色", System: "跟随系统",
 	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
 	ShowRequestInspector: "显示接口信息面板", ShowRequestInspectorDescription: "在宽屏工作台右侧显示接口信息与响应摘要面板。",
@@ -95,8 +115,18 @@ var settingsZh = Settings{
 
 var settingsEn = Settings{
 	ThemePreview: "Theme preview", PreviewTheme: "Preview theme: %s",
+	ThemeGallery: "Theme skins", ThemeGalleryHint: "Configure light & dark presets",
+	ThemeLightGroup: "Light themes", ThemeDarkGroup: "Dark themes",
+	ThemeActiveBadge: "Active", ThemeLightSlotBadge: "Light preset", ThemeDarkSlotBadge: "Dark preset",
+	ThemeSystemAutoHint: "Auto-switches with OS",
+	ThemeObsidian:       "Obsidian Dark", ThemeObsidianTag: "Carbon Dark",
+	ThemePorcelain: "Linear Light", ThemePorcelainTag: "Studio Light",
+	ThemeNord: "Nord Frost", ThemeNordTag: "Arctic Slate",
+	ThemeTokyo: "Tokyo Night", ThemeTokyoTag: "Twilight Indigo",
+	ThemeLatte: "Catppuccin Latte", ThemeLatteTag: "Warm Paper",
+	ThemeEmerald: "Emerald Terminal", ThemeEmeraldTag: "Forest Mint",
 	Title: "Settings", Appearance: "Appearance", Requests: "Requests", History: "History", Data: "Data",
-	Theme: "Theme", ThemeDescription: "Choose an appearance or follow your system.", Light: "Light", Dark: "Dark", System: "Follow system",
+	Theme: "Theme", ThemeDescription: "Follow system uses your light & dark presets.", Light: "Light", Dark: "Dark", System: "Follow system",
 	FontSize: "Font size", FontSizeDescription: "Choose the interface text size.", FontSizeSmall: "Small", FontSizeMedium: "Medium", FontSizeLarge: "Large",
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
 	ShowRequestInspector: "Show request details panel", ShowRequestInspectorDescription: "Show the request details and response summary panel on the right side of a wide workbench.",

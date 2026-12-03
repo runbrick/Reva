@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/runbrick/reva/internal/gui/icons"
+	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -68,15 +69,19 @@ func (a *App) searchBox(c ui.C) {
 	if a.Platform == "darwin" {
 		hint = a.S.Search.MacHint
 	}
-	box := ui.Row(c).Width(Space6*15).Height(theme.Metrics.ControlHeight-Space1).Shrink(1).MinWidth(0).
-		PadX(Space3).Gap(Space2).Items(ui.Center).
-		Background(theme.Muted).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+	boxWidth := Space6 * 14
+	if c.Bounds().Width < 1100 {
+		boxWidth = Space6 * 9
+	}
+	box := ui.Row(c).Width(boxWidth).Height(30).Shrink(1).MinWidth(0).
+		PadX(Space2).Gap(Space2).Items(ui.Center).
+		Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
 		Hit(ui.ID(c.Part("global-search")), a.S.Search.Title).
-		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-		ui.Icon(c, icons.Search).Size(Space4, Space4).Color(theme.MutedForeground)
+		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
+		ui.Icon(c, icons.Search).Size(14, 14).Color(theme.MutedForeground)
 		ui.Text(c, a.S.Search.Placeholder).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
-		ui.Text(c, hint).FontSize(theme.Metrics.FontSizeS).Muted().Background(theme.Card).
-			PadX(Space1).Radius(theme.Metrics.RadiusControl).Shrink(0)
+		ui.Text(c, hint).FontSize(10).Mono().Muted().Background(theme.Card).Border(1, theme.Border).
+			PadX(Space1).Radius(Space1).Shrink(0)
 	})
 	if box.Clicked() {
 		a.openSearch()
@@ -396,9 +401,11 @@ func (a *App) runSearch(r searchResult) {
 
 func (a *App) toggleTheme() {
 	settings := a.Svc.Settings.Get()
-	settings.Theme = "dark"
+	settings.LightTheme = themes.LightPreset(settings.LightTheme, settings.Theme)
+	settings.DarkTheme = themes.DarkPreset(settings.DarkTheme, settings.Theme)
+	settings.Theme = themes.ThemeDark
 	if a.Dark() {
-		settings.Theme = "light"
+		settings.Theme = themes.ThemeLight
 	}
 	a.saveSearchSettings(settings)
 }

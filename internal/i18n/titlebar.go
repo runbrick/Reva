@@ -4,14 +4,20 @@ package i18n
 type Titlebar struct {
 	Title, Minimize, Maximize, Restore, Close string
 	LightTheme, DarkTheme, NewRequestTab      string
+	ThemePicker, ToggleInspector              string
+	SwitchLanguage, LangToggle                string
 }
 
 var titlebarZh = Titlebar{
 	Title: "标题栏", Minimize: "最小化", Maximize: "最大化", Restore: "还原", Close: "关闭",
 	LightTheme: "切换到浅色主题", DarkTheme: "切换到深色主题", NewRequestTab: "打开新请求标签页",
+	ThemePicker: "切换主题皮肤", ToggleInspector: "切换右侧接口信息面板",
+	SwitchLanguage: "切换界面语言", LangToggle: "中 / EN",
 }
 
 var titlebarEn = Titlebar{
 	Title: "Title bar", Minimize: "Minimize", Maximize: "Maximize", Restore: "Restore", Close: "Close",
 	LightTheme: "Switch to light theme", DarkTheme: "Switch to dark theme", NewRequestTab: "Open a new request tab",
+	ThemePicker: "Switch theme skin", ToggleInspector: "Toggle request details panel",
+	SwitchLanguage: "Switch language", LangToggle: "EN / 中",
 }

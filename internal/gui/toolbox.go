@@ -382,7 +382,7 @@ func (a *App) toolboxOutput(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	if bitmap := draft.result.image; bitmap.Width > 0 {
 		maxSide := Space6 * 14
 		if tool == toolbox.QRCode {
-			maxSide = Space6 * 11
+			maxSide = Space6 * 10
 		}
 		scale := min(1, maxSide/float32(max(bitmap.Width, bitmap.Height)))
 		w, h := float32(bitmap.Width)*scale, float32(bitmap.Height)*scale

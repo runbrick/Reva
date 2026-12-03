@@ -10,6 +10,7 @@ import (
 
 	"github.com/runbrick/reva/assets"
 	"github.com/runbrick/reva/internal/gui/icons"
+	"github.com/runbrick/reva/internal/i18n"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
@@ -36,11 +37,14 @@ func appWindowIcon() app.WindowIcon {
 	return windowIconVal
 }
 
-// titlebarState is retained for the shell's feature state slot.
-type titlebarState struct{ collectionsOpen bool }
+// titlebarState holds titlebar popover states.
+type titlebarState struct {
+	collectionsOpen bool
+	themeMenuOpen   bool
+}
 
 // windowConfig sets the window chrome on base: a custom titlebar Reva paints
-// itself. Owned by the titlebar PR.
+// itself.
 func (a *App) windowConfig(base app.Config) app.Config {
 	base.Icon = appWindowIcon()
 	base.WindowMode = app.WindowCustomTitlebar
@@ -73,39 +77,102 @@ func (a *App) titlebarInsets() (leading, trailing float32) {
 func (a *App) titlebarStrip(c ui.C) {
 	theme := c.Theme()
 	leading, trailing := a.titlebarInsets()
-	ui.Row(c).FillWidth().Height(TitlebarHeight).Shrink(0).Background(theme.Card).
-		PadLeft(leading + Space4).PadRight(trailing + Space4).Gap(Space3).Items(ui.Center).
+	width := c.Bounds().Width
+	ui.Row(c).FillWidth().Height(TitlebarHeight).Shrink(0).Background(a.palette.Rail).
+		PadLeft(leading + Space3).PadRight(trailing + Space3).Gap(Space2).Items(ui.Center).
 		Children(func() {
 			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-			a.titlebarBrand(c)
+			a.titlebarBrand(c, width)
 			if !a.requestPreviewOpen() {
-				a.studioCollectionPicker(c)
+				a.studioCollectionPicker(c, width)
 			}
 			a.envSelector(c)
-			ui.Row(c).Grow(1).MinWidth(Space4).FillHeight().MovesWindow()
+			ui.Row(c).Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
 			ui.Row(c).Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox(c) })
-			if c.Bounds().Width >= Space6*52 {
-				ui.Row(c).Grow(1).MinWidth(Space4).FillHeight().MovesWindow()
-			}
-			ui.Row(c).Width(Space4).FillHeight().MovesWindow()
+			ui.Row(c).Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
+			a.titlebarRightControls(c, width)
 			a.declareSettingsEffects(c)
 		})
 }
 
-func (a *App) studioCollectionPicker(c ui.C) {
+func (a *App) titlebarRightControls(c ui.C, width float32) {
+	theme, labels := c.Theme(), &a.S.Titlebar
+	const controlH float32 = 30
+	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
+		if width >= 1120 && a.Main == PageWorkbench && a.Section == SectionAPIs && !a.requestPreviewOpen() {
+			active := !a.hideRequestInspector
+			iconColor := theme.MutedForeground
+			btn := ui.ButtonBase(c.Key("tb-inspector"), labels.ToggleInspector).Size(controlH, controlH).Shrink(0).
+				Radius(theme.Metrics.RadiusControl).Tooltip(labels.ToggleInspector).
+				Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+				Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+			if active {
+				iconColor = theme.Primary
+				btn.Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28))
+			}
+			btn.Children(func() {
+				ui.Icon(c, icons.Eye).Size(15, 15).Color(iconColor)
+			})
+			if btn.Clicked() {
+				current := a.Svc.Settings.Get()
+				current.HideRequestInspector = !current.HideRequestInspector
+				a.saveSettingsAfter(c, current)
+			}
+		}
+
+		paletteBtn := ui.ButtonBase(c.Key("tb-theme"), labels.ThemePicker).Size(controlH, controlH).Shrink(0).
+			Radius(theme.Metrics.RadiusControl).Tooltip(labels.ThemePicker).
+			Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+			Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+			ui.Icon(c, icons.Palette).Size(15, 15).Color(theme.MutedForeground)
+		})
+		if paletteBtn.Clicked() {
+			a.titlebar.themeMenuOpen = !a.titlebar.themeMenuOpen
+		}
+		ui.Menu(c, paletteBtn, &a.titlebar.themeMenuOpen, func(menu *ui.MenuItems) {
+			a.themeMenuItems(c, menu)
+		})
+
+		if width >= 1300 {
+			langBtn := ui.ButtonBase(c.Key("tb-lang"), labels.SwitchLanguage).Height(controlH-2).Shrink(0).
+				Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).
+				PadX(Space2).Tooltip(labels.SwitchLanguage).
+				Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
+				Pressed(ui.Look{}.Background(theme.Muted)).
+				Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+				ui.Text(c, labels.LangToggle).FontSize(min(theme.Metrics.FontSizeS, 11)).Bold()
+			})
+			if langBtn.Clicked() {
+				current := a.Svc.Settings.Get()
+				if a.S.Lang == i18n.En {
+					current.Language = string(i18n.Zh)
+				} else {
+					current.Language = string(i18n.En)
+				}
+				a.saveSettingsAfter(c, current)
+			}
+		}
+	})
+}
+
+func (a *App) studioCollectionPicker(c ui.C, width float32) {
 	theme, labels := c.Theme(), a.S.Collections
 	activeID := a.workspaceCollectionID()
 	name := labels.Title
 	if collection, found := a.Svc.Collections.Get(activeID); found {
 		name = collection.Name
 	}
-	trigger := ui.ButtonBase(c, labels.Collection).Width(Space6*7).Height(theme.Metrics.ControlHeight).Shrink(0).
+	pickerWidth := Space6 * 7
+	if width < 1100 {
+		pickerWidth = Space6 * 6
+	}
+	trigger := ui.ButtonBase(c, labels.Collection).Width(pickerWidth).Height(30).Shrink(0).
 		Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).
-		PadX(Space2).Gap(Space2).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover)).
-		Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(3, theme.Ring)).Transition().Children(func() {
-		ui.Icon(c, icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
-		ui.Text(c, name).Grow(1).Ellipsis()
-		ui.Icon(c, icons.ChevronDown).Size(Space4, Space4).Color(theme.MutedForeground)
+		PadX(Space2).Gap(Space2).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
+		Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+		ui.Icon(c, icons.Folder).Size(14, 14).Color(theme.Primary)
+		ui.Text(c, name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
+		ui.Icon(c, icons.ChevronDown).Size(12, 12).Color(theme.MutedForeground)
 	})
 	if trigger.Clicked() {
 		a.titlebar.collectionsOpen = !a.titlebar.collectionsOpen
@@ -134,15 +201,21 @@ func (a *App) studioCollectionPicker(c ui.C) {
 	})
 }
 
-func (a *App) titlebarBrand(c ui.C) {
+func (a *App) titlebarBrand(c ui.C, width float32) {
 	theme := c.Theme()
-	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
-		ui.Row(c).Size(Space6+Space1, Space6+Space1).Radius(theme.Metrics.RadiusControl).
-			Background(a.palette.Surface).Border(1, theme.Border).
+	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).PadRight(Space1).Children(func() {
+		ui.Row(c).Size(26, 26).Radius(theme.Metrics.RadiusControl).
+			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).
 			Center().Children(func() {
-			ui.Icon(c, icons.Reva).Size(Space4+Space1, Space4+Space1).Color(theme.Primary)
+			ui.Icon(c, icons.Reva).Size(16, 16).Color(theme.Primary)
 		})
-		ui.Text(c, a.S.Common.AppName).Bold().FontSize(theme.Metrics.FontSizeL - Space1)
+		ui.Text(c, a.S.Common.AppName).Bold().FontSize(theme.Metrics.FontSizeM)
+		if width >= 1200 {
+			ui.Text(c, "v"+settingsVersion).Mono().FontSize(10).Muted().
+				Background(a.palette.Subtle).Border(1, theme.Border).
+				Radius(Space1).PadX(Space1).Shrink(0)
+		}
+		ui.Divider(c).Vertical().Height(18)
 	})
 }
 

@@ -62,10 +62,12 @@ func (v *responseCodeView) draw(d *ui.DrawContext) {
 	v.snapshot.SelectionEnd = v.editor.ByteOffset(selection.End)
 	v.snapshot.Caret = v.editor.ByteOffset(v.editor.Caret())
 	v.snapshot.Focused = d.State.Focused
-	// The component uses MutedForeground for its line-number lane.
+	// The component uses MutedForeground for its line-number lane and Background/Card for surface.
 	theme := *d.Theme
+	theme.Background = v.palette.InputBg
+	theme.Card = v.palette.InputBg
 	theme.MutedForeground = d.Fade(v.palette.CodeLineNo)
-	theme.Input = theme.Border
+	theme.Input = v.palette.BorderSubtle
 	v.view.Paint(d.Canvas, theme, d.Rect, v.snapshot)
 }
 

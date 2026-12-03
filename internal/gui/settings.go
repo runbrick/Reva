@@ -54,8 +54,8 @@ type settingsState struct {
 	restartFailed              bool
 	sync                       syncState
 	previewFormat              string
-	previewLight, previewDark  string
-	previewLabels              [2]string
+	previewLang                i18n.Lang
+	previewLabels              [6]string
 	railSwitchFormat           string
 	railSwitchLang             i18n.Lang
 	railSwitchLabels           [railItemCount]string
@@ -359,7 +359,7 @@ func (a *App) settingsPage(c ui.C) {
 		state.initialized = true
 	}
 	state.current = a.Svc.Settings.Get()
-	mode := themes.Mode(state.current.Theme)
+	mode := themes.Appearance(state.current.Theme)
 	fontSize := themes.FontSize(state.current.FontSize)
 	state.language = i18n.Lang(state.current.Language)
 	state.showRequestInspector = !state.current.HideRequestInspector
@@ -385,6 +385,8 @@ func (a *App) settingsPage(c ui.C) {
 		settingsCard(c, s.Appearance, func() {
 			settingsRow(c, s.Theme, s.ThemeDescription, func() {
 				if ui.Choice(c, &mode, settingsThemes, a.settingsThemeLabel).Width(Space6 * 15).Changed() {
+					state.current.LightTheme = themes.LightPreset(state.current.LightTheme, state.current.Theme)
+					state.current.DarkTheme = themes.DarkPreset(state.current.DarkTheme, state.current.Theme)
 					state.current.Theme = mode
 					a.saveSettingsAfter(c, state.current)
 				}
@@ -479,10 +481,10 @@ func (a *App) settingsPage(c ui.C) {
 
 func (a *App) railVisibilitySettingsCard(c ui.C) {
 	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).Gap(Space1).
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space1).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Text(c, s.NavigationRail).Bold().Color(theme.Primary).Grow(1).Ellipsis()
+			ui.Text(c, s.NavigationRail).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).Ellipsis()
 			if ui.Button(c, s.ResetRail).Small().Outline().Disabled(!state.current.HiddenRail.AnyHidden()).Clicked() {
 				state.current.HiddenRail = model.RailHidden{}
 				a.saveSettingsAfter(c, state.current)
@@ -490,7 +492,7 @@ func (a *App) railVisibilitySettingsCard(c ui.C) {
 		})
 		ui.Wrap(c, s.NavigationRailDescription).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
 		for rowStart := railItemID(0); rowStart < railItemCount; rowStart += 2 {
-			ui.Divider(c)
+			ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
 			ui.Row(c.KeyInt(int(rowStart))).FillWidth().Gap(Space4).PadY(Space1).Items(ui.Center).Children(func() {
 				a.railVisibilityToggleCell(c, rowStart)
 				if next := rowStart + 1; next < railItemCount {
@@ -543,9 +545,9 @@ func (a *App) experimentalBadge(c ui.C) {
 // settingsCard and settingsRow adapt Viva's settings-row recipe to grouped controls.
 func settingsCard(c ui.C, title string, body func()) {
 	theme := c.Theme()
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2).
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Text(c, title).Bold().Color(theme.Primary).MarginBottom(Space1)
+		ui.Text(c, title).FontSize(theme.Metrics.FontSizeM).Bold().MarginBottom(Space2)
 		body()
 	})
 }

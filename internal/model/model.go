@@ -379,9 +379,11 @@ func (r RailHidden) AnyHidden() bool {
 // Settings are the user's preferences.
 type Settings struct {
 	Version      int    `json:"version"`
-	Theme        string `json:"theme"`              // "light", "dark" or "system"
-	FontSize     string `json:"fontSize,omitempty"` // "small", "medium" or "large"
-	Language     string `json:"language"`           // "zh" or "en"
+	Theme        string `json:"theme"`                // "light", "dark" or "system"
+	LightTheme   string `json:"lightTheme,omitempty"` // preferred light preset ("light", "latte")
+	DarkTheme    string `json:"darkTheme,omitempty"`  // preferred dark preset ("dark", "nord", "tokyo", "emerald")
+	FontSize     string `json:"fontSize,omitempty"`   // "small", "medium" or "large"
+	Language     string `json:"language"`             // "zh" or "en"
 	ActiveEnvID  string `json:"activeEnvId,omitempty"`
 	HistoryLimit int    `json:"historyLimit"`
 	// RequestTimeoutSec is the default send timeout; 0 means 60, NoTimeout disables it.

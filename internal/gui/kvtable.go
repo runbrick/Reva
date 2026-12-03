@@ -161,18 +161,32 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 	changed := s.syncBulk(rows)
 	changed = s.sync(*rows) || changed
 	theme, labels := c.Theme(), &a.S.Request
-	ui.Column(c).FillWidth().Gap(Space1).Children(func() {
+	rowH := theme.Metrics.ControlHeight
+	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 		toggle := labels.BulkEdit
 		if s.bulk {
 			toggle = labels.TableEdit
 		}
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Row(c).FillWidth().Gap(6).Items(ui.Center).Children(func() {
 			if title != "" {
-				ui.Text(c, title).Bold().Grow(1).Ellipsis()
+				ui.Text(c, title).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
 			} else {
 				ui.Spacer(c)
 			}
-			if ui.Button(c, toggle).Icon(icons.Pencil).Outline().Shrink(0).Clicked() {
+			if !s.bulk {
+				addBtn := ui.ButtonBase(c, a.S.Common.Add).Height(26).PadX(Space2).Gap(Space1).
+					Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).Shrink(0).
+					Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
+					Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+					ui.Icon(c, icons.Plus).Size(12, 12).Color(theme.MutedForeground)
+					ui.Text(c, add).FontSize(theme.Metrics.FontSizeS)
+				})
+				if addBtn.Clicked() {
+					changed = true
+					c.After(func() { *rows = append(*rows, model.KV{}) })
+				}
+			}
+			if ui.Button(c, toggle).Small().Outline().Shrink(0).Clicked() {
 				if !s.bulk {
 					s.syncedBulk = requestBulkText(*rows)
 					s.bulkText.SetText(s.syncedBulk)
@@ -187,37 +201,35 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 			}
 			return
 		}
-		ui.Column(c).FillWidth().Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
-			ui.Row(c).FillWidth().Height(theme.Metrics.ControlHeight).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
-				ui.Row(c).Width(theme.Metrics.ControlHeight + Space4).Shrink(0)
-				ui.Divider(c).Vertical()
-				ui.Text(c, key).Basis(0).Grow(1).PadX(Space3).FontSize(theme.Metrics.FontSizeS).Muted().Bold()
-				ui.Divider(c).Vertical()
-				ui.Text(c, value).Basis(0).Grow(1).PadX(Space3).FontSize(theme.Metrics.FontSizeS).Muted().Bold()
-				ui.Divider(c).Vertical()
-				ui.Text(c, description).Basis(0).Grow(1).PadX(Space3).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-				ui.Row(c).Width(theme.Metrics.ControlHeight).Shrink(0)
+		// Prototype .kv-table: clean horizontal-hairline table without heavy vertical grid dividers
+		const checkColW float32 = 44
+		ui.Column(c).FillWidth().Children(func() {
+			ui.Row(c).FillWidth().Height(28).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
+				ui.Row(c).Width(checkColW).Shrink(0)
+				ui.Text(c, key).Basis(0).Grow(1).PadX(Space2).FontSize(11).Muted().Bold()
+				ui.Text(c, value).Basis(0).Grow(1).PadX(Space2).FontSize(11).Muted().Bold()
+				ui.Text(c, description).Basis(0).Grow(1).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
+				ui.Row(c).Width(28).Shrink(0)
 			})
+			ui.Row(c).FillWidth().Height(1).Background(theme.Border)
 			for i := range *rows {
 				r, state := &(*rows)[i], s.rows[i]
 				state.enabled = !r.Disabled
-				ui.Divider(c)
 				rowContext := c.KeyInt(state.id)
-				row := ui.Row(rowContext).FillWidth().Height(theme.Metrics.ControlHeight).Items(ui.Center).
+				row := ui.Row(rowContext).FillWidth().Height(rowH).Items(ui.Center).
 					Hit(ui.ID(rowContext.Part("row")), key).Hover(ui.Look{}.Background(theme.Hover))
 				row.Children(func() {
-					ui.Row(c).Width(theme.Metrics.ControlHeight + Space4).Shrink(0).Center().Children(func() {
+					ui.Row(c).Width(checkColW).Shrink(0).Center().Children(func() {
 						if ui.Checkbox(c, &state.enabled, "").Label(a.S.Common.Key).Changed() {
 							r.Disabled = !state.enabled
 							changed = true
 						}
 					})
-					ui.Divider(c).Vertical()
 					if s.highlightVars {
 						cellStyle := varFieldStyle{
-							height:   theme.Metrics.ControlHeight,
-							padX:     Space3,
-							bgColor:  theme.Background,
+							height:   rowH - 2,
+							padX:     Space2,
+							bgColor:  theme.Card,
 							grow:     1,
 							hasBasis: true,
 							basis:    0,
@@ -226,43 +238,31 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 							state.syncedKey = r.Key
 							changed = true
 						}
-						ui.Divider(c).Vertical()
 						if a.varTextField(c.Part("kv-val"), a.Active(), &state.varValue, &r.Value, a.S.Common.Value, value, cellStyle).Changed() {
 							state.syncedValue = r.Value
 							changed = true
 						}
 					} else {
-						if ui.TextField(c, &state.key, a.S.Common.Key, key).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {
+						if ui.TextField(c, &state.key, a.S.Common.Key, key).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
 							r.Key, state.syncedKey = state.key.Text(), state.key.Text()
 							changed = true
 						}
-						ui.Divider(c).Vertical()
-						if ui.TextField(c, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {
+						if ui.TextField(c, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
 							r.Value, state.syncedValue = state.value.Text(), state.value.Text()
 							changed = true
 						}
 					}
-					ui.Divider(c).Vertical()
-					if ui.TextField(c, &state.description, labels.Description, labels.Description).Basis(0).Grow(1).Height(theme.Metrics.ControlHeight).Border(0, theme.Border).Radius(0).Background(theme.Background).PadX(Space3).Changed() {
+					if ui.TextField(c, &state.description, labels.Description, labels.Description).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
 						r.Description, state.syncedDescription = state.description.Text(), state.description.Text()
 						changed = true
 					}
-					if ui.Button(c, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().
+					if ui.Button(c, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Size(28, 28).
 						Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focused(ui.Look{}.Opacity(1)).Clicked() {
 						changed = true
 						c.After(func() { *rows = slices.Delete(*rows, i, i+1); s.rows = slices.Delete(s.rows, i, i+1) })
 					}
 				})
-			}
-			ui.Divider(c)
-			if ui.ButtonBase(c, a.S.Common.Add).FillWidth().Height(theme.Metrics.ControlHeight).Justify(ui.Start).PadX(Space4).Gap(Space2).
-				Background(a.palette.TableHeader).
-				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-				ui.Icon(c, icons.Plus).Size(Space4, Space4).Color(theme.MutedForeground)
-				ui.Text(c, add).Color(theme.MutedForeground)
-			}).Clicked() {
-				changed = true
-				c.After(func() { *rows = append(*rows, model.KV{}) })
+				ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
 			}
 		})
 	})

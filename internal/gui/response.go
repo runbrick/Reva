@@ -302,16 +302,16 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	theme := c.Theme()
 	statusColor := a.palette.StatusColor(theme, t.Response.StatusCode)
 	labels := &a.S.Response
-	ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space4).Gap(Space2).Items(ui.Center).
-		Background(theme.Card).Children(func() {
+	ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space3).Gap(Space2).Items(ui.Center).
+		Background(a.palette.Subtle).Children(func() {
 		a.responseTabs(c, v, sections)
 		ui.Row(c).MaxWidth(Space6 * 9).Shrink(0).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
-			Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.12)).Children(func() {
+			Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.14)).Children(func() {
 			statusDot(c, statusColor)
-			ui.Text(c, t.Response.Status).FontSize(theme.Metrics.FontSizeS).Color(statusColor).Ellipsis()
+			ui.Text(c, t.Response.Status).FontSize(theme.Metrics.FontSizeS).Bold().Color(statusColor).Ellipsis()
 		})
-		ui.Text(c, v.duration).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
-		ui.Text(c, v.size).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+		ui.Text(c, v.duration).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
+		ui.Text(c, v.size).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		ui.Divider(c).Vertical().Height(Space4)
 		a.responseCopyButton(c, t.Response)
 	})
@@ -341,7 +341,7 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 
 func (a *App) responseTabs(c ui.C, v *responseView, sections []responseSection) {
 	theme, labels := c.Theme(), &a.S.Response
-	ui.Scroll(c).FillHeight().Grow(1).MinWidth(0).Sideways().Children(func() {
+	ui.Scroll(c).FillHeight().Basis(0).Grow(1).MinWidth(0).Sideways().Children(func() {
 		ui.Row(c).Height(TabBarHeight).Gap(Space1).FocusGroup(ui.FocusHorizontal).Children(func() {
 			for _, section := range sections {
 				label := labels.Body
@@ -362,10 +362,10 @@ func (a *App) responseTabs(c ui.C, v *responseView, sections []responseSection) 
 				}
 				ui.TabBase(c.KeyInt(int(section)), &v.section, section, label).FillHeight().PadX(Space2).
 					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-					text := ui.Text(c, label)
+					text := ui.Text(c, label).FontSize(theme.Metrics.FontSizeS)
 					if v.section == section {
-						text.Color(theme.AccentForeground).Bold()
-						ui.Slot(c).Absolute().Left(0).Right(0).Bottom(0).Height(Space1 / 2).Background(theme.Primary)
+						text.Color(theme.Primary).Bold()
+						ui.Slot(c).Absolute().Left(0).Right(0).Bottom(0).Height(2).Background(theme.Primary)
 					} else {
 						text.Muted()
 					}
@@ -426,17 +426,37 @@ func (a *App) responseModeLabel(mode responseMode) string {
 
 func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 	theme := c.Theme()
-	ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space4).Gap(Space2).Items(ui.Center).
+	ui.Row(c).FillWidth().Height(36).Shrink(0).PadX(Space3).Gap(Space2).Items(ui.Center).
 		Background(theme.Card).Children(func() {
-		ui.Choice(c, &v.mode, responseModes, a.responseModeLabel)
+		// Prototype .segmented control for Pretty / Raw / Preview
+		ui.Row(c).Pad(2).Gap(2).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+			FocusGroup(ui.FocusHorizontal).Children(func() {
+			for _, mode := range responseModes {
+				label := a.responseModeLabel(mode)
+				pill := ui.RadioBase(c.KeyInt(int(mode)), &v.mode, mode, label).
+					PadX(10).Height(22).Radius(Space1).
+					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+				fg := theme.MutedForeground
+				if v.mode == mode {
+					fg = theme.Foreground
+					pill.Background(theme.Card).Border(1, theme.Border)
+				}
+				pill.Children(func() {
+					lbl := ui.Text(c, label).FontSize(11).Color(fg)
+					if v.mode == mode {
+						lbl.Bold()
+					}
+				})
+			}
+		})
 		if v.json {
-			ui.Text(c, "JSON").FontSize(theme.Metrics.FontSizeS).Bold().Muted().PadX(Space2).
-				Background(theme.Secondary).Radius(theme.Metrics.RadiusControl).Shrink(0)
+			ui.Text(c, "JSON").FontSize(10).Mono().Bold().Muted().PadX(6).
+				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
 		} else if v.xml {
-			ui.Text(c, "XML").FontSize(theme.Metrics.FontSizeS).Bold().Muted().PadX(Space2).
-				Background(theme.Secondary).Radius(theme.Metrics.RadiusControl).Shrink(0)
+			ui.Text(c, "XML").FontSize(10).Mono().Bold().Muted().PadX(6).
+				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
 		}
-		if ui.Button(c, a.S.Response.Wrap).Icon(icons.Braces).IconOnly().Ghost().Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Clicked() {
+		if ui.Button(c, a.S.Response.Wrap).Icon(icons.WrapText).IconOnly().Ghost().Size(26, 26).Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Clicked() {
 			v.wrap = !v.wrap
 		}
 		ui.Spacer(c)
@@ -446,12 +466,12 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 		if ui.Button(c, i18n.ResponseFilterFor(a.S.Lang).Open).Small().Outline().Clicked() {
 			v.filter.open = true
 		}
-		if ui.Button(c, a.S.Response.Search).Icon(icons.Search).IconOnly().Ghost().Tooltip(a.S.Response.Search).Disabled(v.mode == responsePreview).Clicked() {
+		if ui.Button(c, a.S.Response.Search).Icon(icons.Search).IconOnly().Ghost().Size(26, 26).Tooltip(a.S.Response.Search).Disabled(v.mode == responsePreview).Clicked() {
 			v.find = !v.find
 		}
 	})
 	if v.mode == responsePreview {
-		ui.Column(c).FillWidth().Grow(1).Pad(Space4).Children(func() { a.responsePreviewView(c, v) })
+		ui.Column(c).FillWidth().Grow(1).Pad(Space3).Children(func() { a.responsePreviewView(c, v) })
 		return
 	}
 	body, tokens, limited := v.pretty, v.prettyTokens, v.prettyLimited
@@ -470,7 +490,12 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 	if v.find {
 		marks = v.matches
 	}
-	v.code.declare(c, a.S.Response.CodeBody, a.palette, v.wrap, marks)
+	// Recessed prototype .code-view container inside response card
+	ui.Column(c).FillWidth().Grow(1).MinHeight(0).PadX(Space3).PadBottom(Space2).Children(func() {
+		ui.Column(c).Fill().Background(a.palette.InputBg).Border(1, a.palette.BorderSubtle).Radius(8).Clip().Children(func() {
+			v.code.declare(c, a.S.Response.CodeBody, a.palette, v.wrap, marks)
+		})
+	})
 }
 
 func (v *responseView) updateSearch(body string) {

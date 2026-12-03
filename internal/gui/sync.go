@@ -474,8 +474,8 @@ func (a *App) finishSync(result syncResult) error {
 	toApply := result.snapshot
 	if result.action == "sync" || result.action == "remote-restore" {
 		settings := a.Svc.Settings.Get()
-		toApply.Settings.Theme, toApply.Settings.FontSize, toApply.Settings.Language, toApply.Settings.ActiveEnvID =
-			settings.Theme, settings.FontSize, settings.Language, settings.ActiveEnvID
+		toApply.Settings.Theme, toApply.Settings.LightTheme, toApply.Settings.DarkTheme, toApply.Settings.FontSize, toApply.Settings.Language, toApply.Settings.ActiveEnvID =
+			settings.Theme, settings.LightTheme, settings.DarkTheme, settings.FontSize, settings.Language, settings.ActiveEnvID
 		found := toApply.Settings.ActiveEnvID == ""
 		for _, env := range toApply.Environments {
 			found = found || env.ID == toApply.Settings.ActiveEnvID

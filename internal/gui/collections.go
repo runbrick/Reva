@@ -261,168 +261,217 @@ func (a *App) collectionsPane(c ui.C) {
 	if s.activeSettings {
 		s.activeRequest = a.Active().TargetID
 	}
-	ui.Column(c).Fill().Pad(Space2).Gap(Space2).Children(func() {
-		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
-			ui.Text(c, a.S.Shell.APIs).Bold().Grow(1).FontSize(theme.Metrics.FontSizeL - Space1)
-			add := ui.Button(c, text.Add).Icon(icons.Plus).IconOnly().Tooltip(text.Add)
-			if add.Clicked() {
-				s.addOpen = !s.addOpen
+	ui.Column(c).Fill().Children(func() {
+		// Prototype .sidebar-header: collection title + count pill + subtle ghost +/gear icons + filter input
+		ui.Column(c).FillWidth().PadX(10).PadY(8).Gap(Space2).Children(func() {
+			headerTitle := a.S.Shell.APIs
+			totalCount := ""
+			if col, ok := a.Svc.Collections.Get(s.workspaceID); ok {
+				headerTitle = col.Name
+				http, ws, grpc := collectionRequestCounts(col.Items)
+				totalCount = fmt.Sprintf("%d", http+ws+grpc)
 			}
-			ui.Menu(c, add, &s.addOpen, func(menu *ui.MenuItems) {
-				if menu.Item(text.NewCollection).Icon(icons.Plus).Clicked() {
-					c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
+			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
+				ui.Text(c, headerTitle).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
+				if totalCount != "" {
+					ui.Text(c, totalCount).FontSize(10).Mono().Muted().
+						Background(a.palette.Subtle).Border(1, theme.Border).
+						Radius(gfx.RadiusFull).PadX(6).Shrink(0)
 				}
-				if menu.Item(text.NewFolder).Icon(icons.Folder).Disabled(s.selected.collectionID == "").Clicked() {
-					n := s.selected
-					if !n.branch {
-						n.id = n.parentID
+				if s.workspaceID != "" {
+					if ui.Button(c.Key("sidebar-col-settings"), text.Settings).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(text.Settings).Clicked() {
+						colID := s.workspaceID
+						c.After(func() { a.openCollectionSettings(collectionNode{collectionID: colID}, collectionSettingsGeneral) })
 					}
-					c.After(func() { a.collectionNameDialog(collectionFolder, n) })
 				}
-				if menu.Item(text.NewRequest).Icon(icons.Send).Clicked() {
-					c.After(func() {
-						if s.selected.collectionID == "" {
-							a.newCollectionTab()
-						} else {
-							n := s.selected
-							if !n.branch {
-								n.id = n.parentID
-							}
-							a.newCollectionRequest(n)
-						}
-					})
+				add := ui.Button(c, text.Add).Icon(icons.Plus).IconOnly().Ghost().Size(28, 28).Tooltip(text.Add)
+				if add.Clicked() {
+					s.addOpen = !s.addOpen
 				}
-				if menu.Item(text.NewWebSocket).Icon(icons.Activity).Clicked() {
-					c.After(func() {
+				ui.Menu(c, add, &s.addOpen, func(menu *ui.MenuItems) {
+					if menu.Item(text.NewCollection).Icon(icons.Plus).Clicked() {
+						c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
+					}
+					if menu.Item(text.NewFolder).Icon(icons.Folder).Disabled(s.selected.collectionID == "").Clicked() {
 						n := s.selected
 						if !n.branch {
 							n.id = n.parentID
 						}
-						a.newWebSocket(n)
-					})
-				}
-				if menu.Item(text.NewGraphQL).Icon(icons.Braces).Clicked() {
-					c.After(func() {
-						if s.selected.collectionID == "" {
-							a.newGraphQLTab()
-						} else {
+						c.After(func() { a.collectionNameDialog(collectionFolder, n) })
+					}
+					if menu.Item(text.NewRequest).Icon(icons.Send).Clicked() {
+						c.After(func() {
+							if s.selected.collectionID == "" {
+								a.newCollectionTab()
+							} else {
+								n := s.selected
+								if !n.branch {
+									n.id = n.parentID
+								}
+								a.newCollectionRequest(n)
+							}
+						})
+					}
+					if menu.Item(text.NewWebSocket).Icon(icons.Activity).Clicked() {
+						c.After(func() {
 							n := s.selected
 							if !n.branch {
 								n.id = n.parentID
 							}
-							a.newCollectionGraphQLRequest(n)
+							a.newWebSocket(n)
+						})
+					}
+					if menu.Item(text.NewGraphQL).Icon(icons.Braces).Clicked() {
+						c.After(func() {
+							if s.selected.collectionID == "" {
+								a.newGraphQLTab()
+							} else {
+								n := s.selected
+								if !n.branch {
+									n.id = n.parentID
+								}
+								a.newCollectionGraphQLRequest(n)
+							}
+						})
+					}
+					if menu.Item(text.NewSSE).Icon(icons.Radio).Clicked() {
+						n := s.selected
+						if !n.branch {
+							n.id = n.parentID
 						}
-					})
-				}
-				if menu.Item(text.NewSSE).Icon(icons.Radio).Clicked() {
-					n := s.selected
-					if !n.branch {
-						n.id = n.parentID
+						c.After(func() { a.newSSERequest(n) })
 					}
-					c.After(func() { a.newSSERequest(n) })
-				}
-				if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
-					n := s.selected
-					if !n.branch {
-						n.id = n.parentID
+					if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
+						n := s.selected
+						if !n.branch {
+							n.id = n.parentID
+						}
+						c.After(func() { a.newGRPCRequest(n) })
 					}
-					c.After(func() { a.newGRPCRequest(n) })
+					a.soapMenuItems(c, menu, s.selected)
+					menu.Separator()
+					if menu.Item(a.S.Import.Title).Icon(icons.Download).Clicked() {
+						c.After(a.openImportDialog)
+					}
+					if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
+						c.After(a.importCurlFromClipboard)
+					}
+				})
+			})
+			if s.workspaceID != "" {
+				ui.TextField(c, &s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).Height(30).FillWidth().Background(a.palette.InputBg).Border(1, theme.Border)
+			}
+		})
+		ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
+		if s.workspaceID == "" {
+			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Children(func() {
+				ui.Paragraph(c, text.WorkspaceEmpty, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+				if !s.addOpen && !s.dialogOpen && !a.titlebar.collectionsOpen {
+					if ui.Button(c, text.NewCollection).Icon(icons.Plus).Outline().FillWidth().Clicked() {
+						c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
+					}
 				}
-				a.soapMenuItems(c, menu, s.selected)
-				menu.Separator()
-				if menu.Item(a.S.Import.Title).Icon(icons.Download).Clicked() {
+				if ui.Button(c, a.S.Import.Title).Icon(icons.Download).Ghost().FillWidth().Clicked() {
 					c.After(a.openImportDialog)
 				}
-				if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
-					c.After(a.importCurlFromClipboard)
-				}
 			})
-		})
-		if s.workspaceID == "" {
-			ui.Paragraph(c, text.WorkspaceEmpty, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-			if !s.addOpen && !s.dialogOpen && !a.titlebar.collectionsOpen {
-				if ui.Button(c, text.NewCollection).Icon(icons.Plus).Outline().FillWidth().Clicked() {
-					c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
-				}
-			}
-			if ui.Button(c, a.S.Import.Title).Icon(icons.Download).Ghost().FillWidth().Clicked() {
-				c.After(a.openImportDialog)
-			}
 			return
 		}
-		ui.TextField(c, &s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).FillWidth().Background(theme.Muted).Border(1, theme.Border)
 		// Read the bound string after declaring the editor, before the Tree reads
 		// its rows. Text input arrives in a regular repaint rather than a click.
 		if s.appliedFilter != s.filter {
 			s.flattenVisible()
 		}
-		if len(s.visible) == 0 {
-			ui.Paragraph(c, text.WorkspaceNoMatches, 0).FillWidth().Muted()
-		}
-		ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {
-			n := s.visible[i]
-			rc := c.KeyInt(n.key)
-			selected := s.node(i).Selected
-			row := ui.Row(rc).Grow(1).FillHeight().Gap(Space2).Items(ui.Center).Radius(theme.Metrics.RadiusControl).HitWith(s.tree.RowID(i), n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
-			if n.branch {
-				row.Gap(Space1)
+		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
+			if len(s.visible) == 0 {
+				ui.Paragraph(c, text.WorkspaceNoMatches, 0).FillWidth().Muted()
 			}
-			row.Children(func() {
+			ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {
+				n := s.visible[i]
+				rc := c.KeyInt(n.key)
+				selected := s.node(i).Selected
+				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).HitWith(s.tree.RowID(i), n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
 				if n.branch {
-					icon := icons.Folder
-					if !s.closed[s.nodeKey(n)] || s.filter != "" {
-						icon = icons.FolderOpen
+					row.Gap(Space1)
+				}
+				row.Children(func() {
+					if n.branch {
+						icon := icons.Folder
+						if !s.closed[s.nodeKey(n)] || s.filter != "" {
+							icon = icons.FolderOpen
+						}
+						ui.Icon(rc, icon).Size(14, 14).Color(theme.Primary)
+					} else {
+						a.MethodBadge(rc, n.method)
 					}
-					ui.Icon(rc, icon).Size(Space4+Space1, Space4+Space1).Color(theme.MutedForeground)
-				} else {
-					a.MethodBadge(rc, n.method)
-				}
-				label := ui.Text(rc, n.name).Grow(1).Ellipsis()
-				if selected {
-					label.Bold()
-				}
-				if n.branch {
-					ui.Text(rc, n.countLabel).Muted().FontSize(theme.Metrics.FontSizeS).
-						Background(theme.Muted).Radius(theme.Metrics.RadiusControl).PadX(Space1).Shrink(0)
-				}
-				if !n.branch {
-					more := ui.Button(rc, n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(Space6, Space6).Shrink(0)
-					if !selected && !(s.rowMenuOpen && s.rowMenuID == s.nodeKey(n)) {
-						more.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
+					label := ui.Text(rc, n.name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
+					if n.branch {
+						label.Bold()
 					}
-					if more.Clicked() {
-						s.selected, s.rowMenuID, s.rowMenuOpen = n, s.nodeKey(n), true
+					if selected {
+						label.Color(theme.Foreground).Bold()
 					}
-					if s.rowMenuID == s.nodeKey(n) {
-						ui.Menu(rc, more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, n) })
+					if n.branch {
+						ui.Text(rc, n.countLabel).Muted().FontSize(10).Mono().PadX(Space1).Shrink(0)
 					}
-				}
-				if n.branch {
-					gearName := n.settings
-					if ui.Button(rc, gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(Space6, Space6).Shrink(0).Clicked() {
-						c.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
+					if !n.branch {
+						more := ui.Button(rc, n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(Space6, Space6).Shrink(0)
+						if !selected && !(s.rowMenuOpen && s.rowMenuID == s.nodeKey(n)) {
+							more.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
+						}
+						if more.Clicked() {
+							s.selected, s.rowMenuID, s.rowMenuOpen = n, s.nodeKey(n), true
+						}
+						if s.rowMenuID == s.nodeKey(n) {
+							ui.Menu(rc, more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, n) })
+						}
 					}
+					if n.branch {
+						gearName := n.settings
+						if ui.Button(rc, gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(Space6, Space6).Shrink(0).Clicked() {
+							c.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
+						}
+					}
+				})
+				ui.ContextMenu(rc, row, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, n) })
+			}).FillWidth().Grow(1)
+			if i, ok := s.tree.Toggled(); ok {
+				n := s.visible[i]
+				c.After(func() { s.selected = n; k := s.nodeKey(n); s.closed[k] = !s.closed[k]; s.flattenVisible() })
+			}
+			if i, ok := s.tree.Chosen(); ok {
+				n := s.visible[i]
+				c.After(func() {
+					s.selected = n
+					if !n.branch {
+						a.openCollectionRequest(n)
+					}
+				})
+			}
+			if move, ok := s.tree.Dropped(); ok {
+				from, to := s.visible[move.From], s.visible[move.To]
+				c.After(func() { a.moveCollectionItem(from, to) })
+			}
+		})
+		ui.Divider(c)
+		folderOverview := a.Active().Kind == collectionSettingsTabKind && a.Active().TargetID != ""
+		ui.Row(c.Key("sidebar-footer")).FillWidth().PadX(10).PadY(8).Gap(6).Items(ui.Center).Shrink(0).Children(func() {
+			if !folderOverview {
+				if ui.Button(c, text.RunCollection).Icon(icons.Play).Small().Outline().Grow(1).Clicked() {
+					colID := s.workspaceID
+					c.After(func() { a.openCollectionRunner(colID) })
 				}
-			})
-			ui.ContextMenu(rc, row, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, n) })
-		}).FillWidth().Grow(1)
-		if i, ok := s.tree.Toggled(); ok {
-			n := s.visible[i]
-			c.After(func() { s.selected = n; k := s.nodeKey(n); s.closed[k] = !s.closed[k]; s.flattenVisible() })
-		}
-		if i, ok := s.tree.Chosen(); ok {
-			n := s.visible[i]
-			c.After(func() {
-				s.selected = n
-				if !n.branch {
-					a.openCollectionRequest(n)
-				}
-			})
-		}
-		if move, ok := s.tree.Dropped(); ok {
-			from, to := s.visible[move.From], s.visible[move.To]
-			c.After(func() { a.moveCollectionItem(from, to) })
-		}
+			}
+			cookiesBtn := ui.Button(c, a.S.Response.Cookies).Icon(icons.Cookie).Small().Outline()
+			if folderOverview {
+				cookiesBtn.Grow(1)
+			} else {
+				cookiesBtn.Shrink(0)
+			}
+			if cookiesBtn.Clicked() {
+				c.After(func() { a.ensureP1().cookiesUI.open = true })
+			}
+		})
 	})
 }
 

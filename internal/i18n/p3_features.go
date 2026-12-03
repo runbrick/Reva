@@ -1,8 +1,7 @@
 package i18n
 
 // P3Features holds all user-visible strings for P3 features: Load Testing,
-// Toolbox extras, Local Capture Proxy, Editor Enhancements,
-// and Plugin Manager.
+// Local Capture Proxy, Editor Enhancements, and Plugin Manager.
 type P3Features struct {
 	// Load Test
 	LoadTestTitle       string
@@ -50,24 +49,6 @@ type P3Features struct {
 	LoadTestNoResults   string
 	LoadTestSaved       string
 	LoadTestExported    string
-
-	// Toolbox Extras
-	ToolboxExtras   string
-	ToolCron        string
-	ToolDiff        string
-	ToolSQLFormat   string
-	ToolMarkdown    string
-	CronExpr        string
-	CronNextRuns    string
-	CronHint        string
-	DiffLeft        string
-	DiffRight       string
-	DiffCompare     string
-	DiffSummary     string
-	SQLInput        string
-	SQLFormatBtn    string
-	MarkdownInput   string
-	MarkdownPreview string
 
 	// Capture Proxy
 	CaptureTitle      string
@@ -168,23 +149,6 @@ var p3Zh = P3Features{
 	LoadTestSaved:       "已保存压测配置",
 	LoadTestExported:    "已导出压测报告",
 
-	ToolboxExtras:   "扩展工具",
-	ToolCron:        "Cron 表达式",
-	ToolDiff:        "文本 Diff",
-	ToolSQLFormat:   "SQL 格式化",
-	ToolMarkdown:    "Markdown 预览",
-	CronExpr:        "Cron 表达式（5 位或 6 位）",
-	CronNextRuns:    "未来触发时间预览",
-	CronHint:        "支持 5 位（分 时 日 月 周）或 6 位（秒 分 时 日 月 周）",
-	DiffLeft:        "原始文本",
-	DiffRight:       "对比文本",
-	DiffCompare:     "开始对比",
-	DiffSummary:     "变更统计",
-	SQLInput:        "SQL 语句",
-	SQLFormatBtn:    "格式化 SQL",
-	MarkdownInput:   "Markdown 源码",
-	MarkdownPreview: "结构化预览",
-
 	CaptureTitle:      "代理抓包",
 	CaptureListenAddr: "监听地址",
 	CaptureStart:      "启动代理",
@@ -280,23 +244,6 @@ var p3En = P3Features{
 	LoadTestNoResults:   "Click Start Load Test to inspect live metrics and report.",
 	LoadTestSaved:       "Load test plan saved",
 	LoadTestExported:    "Load test report exported",
-
-	ToolboxExtras:   "Extra Tools",
-	ToolCron:        "Cron Parser",
-	ToolDiff:        "Text Diff",
-	ToolSQLFormat:   "SQL Formatter",
-	ToolMarkdown:    "Markdown Preview",
-	CronExpr:        "Cron Expression (5 or 6 fields)",
-	CronNextRuns:    "Upcoming Trigger Times",
-	CronHint:        "Supports 5-field (min hour dom mon dow) and 6-field (sec min hour dom mon dow)",
-	DiffLeft:        "Original Text",
-	DiffRight:       "Modified Text",
-	DiffCompare:     "Compare",
-	DiffSummary:     "Diff Summary",
-	SQLInput:        "SQL Query",
-	SQLFormatBtn:    "Format SQL",
-	MarkdownInput:   "Markdown Source",
-	MarkdownPreview: "Structured Preview",
 
 	CaptureTitle:      "Proxy Capture",
 	CaptureListenAddr: "Listen Address",

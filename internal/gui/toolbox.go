@@ -52,6 +52,7 @@ type toolboxResult struct {
 	png       []byte
 	qrVersion int
 	qrModules int
+	qrMeta    string
 	color     [4]byte
 	swatch    bool
 }
@@ -63,11 +64,15 @@ var toolboxGroups = [...][]toolbox.Tool{
 	{toolbox.Timestamp, toolbox.UUID, toolbox.Regex, toolbox.QRCode},
 }
 
+var toolboxGroupCounts = [...]string{"5", "3", "5", "4"}
+
+const toolboxTotalCount = "17"
+
 var toolboxIcons = [toolbox.Count]gfx.Icon{
 	toolbox.Base64: icons.HardDrive, toolbox.URL: icons.Link, toolbox.JWT: icons.User,
 	toolbox.JSONEscape: icons.Braces, toolbox.Unicode: icons.Globe, toolbox.Hash: icons.Hash,
 	toolbox.HMAC: icons.Hash, toolbox.AES: icons.LockKeyhole, toolbox.JSON: icons.Braces,
-	toolbox.XML: icons.SquareTerminal, toolbox.Hex: icons.Binary, toolbox.Image: icons.Image,
+	toolbox.XML: icons.CodeXml, toolbox.Hex: icons.Binary, toolbox.Image: icons.Image,
 	toolbox.Color: icons.Palette, toolbox.Timestamp: icons.Clock, toolbox.UUID: icons.Fingerprint, toolbox.Regex: icons.Regex,
 	toolbox.QRCode: icons.QrCode,
 }
@@ -82,15 +87,63 @@ func (a *App) toolboxName(tool toolbox.Tool) string {
 		"JSON", "XML", "Hex", labels.Image, labels.Color, labels.Timestamp, "UUID", labels.Regex, labels.QRCode}[tool]
 }
 
+func (a *App) toolboxGroupName(tool toolbox.Tool) string {
+	labels := a.S.Toolbox
+	switch tool {
+	case toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode:
+		return labels.Encoding
+	case toolbox.Hash, toolbox.HMAC, toolbox.AES:
+		return labels.Crypto
+	case toolbox.JSON, toolbox.XML, toolbox.Hex, toolbox.Image, toolbox.Color:
+		return labels.Views
+	default:
+		return labels.Other
+	}
+}
+
 func (a *App) toolboxPage(c ui.C) {
 	c = c.Key("toolbox-page")
-	ui.Row(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
-		a.toolboxNavigation(c)
-		ui.Divider(c).Vertical()
-		if a.toolboxExtra.selected != extraToolNone {
-			a.toolboxExtraEditor(c.KeyInt(1000 + int(a.toolboxExtra.selected)))
-		} else {
+	ui.Column(c).Fill().Children(func() {
+		a.toolboxPageHeader(c)
+		ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Clip().Children(func() {
+			a.toolboxNavigation(c)
+			ui.Divider(c).Vertical()
 			a.toolboxEditor(c.KeyInt(int(a.toolbox.selected)))
+		})
+	})
+}
+
+func (a *App) toolboxPageHeader(c ui.C) {
+	state, theme, labels := &a.toolbox, c.Theme(), a.S.Toolbox
+	tool := state.selected
+	draft := &state.drafts[tool]
+	ui.Row(c).FillWidth().Height(46).PadX(Space4 + Space1).Gap(Space3).Items(ui.Center).
+		Background(a.palette.Sidebar).Children(func() {
+		ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+		ui.Row(c).Size(30, 30).Shrink(0).Center().Radius(Space2).
+			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
+			ui.Icon(c, icons.Package).Size(15, 15).Color(theme.Primary)
+		})
+		ui.Text(c, labels.Title).FontSize(theme.Metrics.FontSizeM + 4).Bold().Shrink(0)
+		ui.Text(c, toolboxTotalCount).FontSize(10).Mono().Muted().
+			Background(a.palette.Subtle).Border(1, theme.Border).
+			Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+		ui.Row(c).Width(1).Height(18).Background(theme.Border).Shrink(0)
+		ui.Row(c).Grow(1).MinWidth(0).Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Row(c).Size(26, 26).Shrink(0).Center().Radius(theme.Metrics.RadiusControl).
+				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).Children(func() {
+				ui.Icon(c, toolboxIcons[tool]).Size(14, 14).Color(theme.Primary)
+			})
+			ui.Text(c, a.toolboxName(tool)).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
+			ui.Text(c, a.toolboxGroupName(tool)).FontSize(10).Muted().
+				Background(a.palette.Subtle).Border(1, theme.Border).
+				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+		})
+		busy := state.job != nil && state.job.job.Tool == tool
+		if ui.Button(c, labels.Clear).Small().Icon(icons.Trash2).Outline().
+			Disabled(draft.input == "" && draft.aux == "" && !draft.ready && draft.err == nil && !busy).Clicked() {
+			draft.input, draft.aux = "", ""
+			state.invalidate(tool)
 		}
 	})
 }
@@ -98,34 +151,43 @@ func (a *App) toolboxPage(c ui.C) {
 func (a *App) toolboxNavigation(c ui.C) {
 	state, theme, labels := &a.toolbox, c.Theme(), a.S.Toolbox
 	groupNames := [...]string{labels.Encoding, labels.Crypto, labels.Views, labels.Other}
-	ui.Column(c).Width(Space6 * 16).Shrink(0).FillHeight().Background(a.palette.Sidebar).Children(func() {
-		ui.Text(c, labels.Title).FontSize(theme.Metrics.FontSizeL).Bold().Pad(Space4)
-		ui.Divider(c)
+	ui.Column(c).Width(356).Shrink(0).FillHeight().Background(a.palette.Sidebar).Children(func() {
 		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Scrollbars().Children(func() {
-			ui.Column(c).FillWidth().Pad(Space3).Gap(Space4).Children(func() {
+			ui.Column(c).FillWidth().PadX(Space3).PadY(Space2 + 2).Gap(Space2 + 2).Children(func() {
 				for index, tools := range toolboxGroups {
 					group := c.KeyInt(index)
-					ui.Column(group).FillWidth().Gap(Space1).Children(func() {
+					ui.Column(group).FillWidth().Gap(Space1 + 2).Children(func() {
 						open := !state.closed[index]
 						chevron := icons.ChevronRight
 						if open {
 							chevron = icons.ChevronDown
 						}
-						header := ui.Row(group).FillWidth().Height(theme.Metrics.ControlHeight).Items(ui.Center).PadX(Space2).
-							Radius(theme.Metrics.RadiusControl).HitWith(ui.ID(group), groupNames[index], gfx.HitOptions{Role: gfx.RoleButton, Expandable: true, Expanded: open}).
+						header := ui.Row(group).FillWidth().Height(24).Items(ui.Center).PadX(Space2).Gap(Space1+2).
+							Radius(theme.Metrics.RadiusControl).
+							HitWith(ui.ID(group), groupNames[index], gfx.HitOptions{Role: gfx.RoleButton, Expandable: true, Expanded: open}).
 							Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
-							Focus(ui.Look{}.Ring(3, theme.Ring)).Transition().Children(func() {
-							ui.Text(group, groupNames[index]).Bold().Grow(1)
-							ui.Icon(group, chevron).Size(Space4, Space4).Color(theme.MutedForeground)
+							Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+							ui.Text(group, groupNames[index]).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Grow(1).Ellipsis()
+							ui.Text(group, toolboxGroupCounts[index]).FontSize(10).Mono().Muted().
+								Background(a.palette.Subtle).Border(1, theme.Border).
+								Radius(gfx.RadiusFull).PadX(5).Shrink(0)
+							ui.Icon(group, chevron).Size(14, 14).Color(theme.MutedForeground).Shrink(0)
 						})
 						if header.Clicked() {
 							group.After(func() { state.closed[index] = open })
 						}
 						if open {
-							for start := 0; start < len(tools); start += 4 {
+							const cols = 4
+							for start := 0; start < len(tools); start += cols {
 								row := group.KeyInt(start)
-								ui.Row(row).FillWidth().Gap(Space1).Children(func() {
-									for _, tool := range tools[start:min(start+4, len(tools))] {
+								ui.Row(row).FillWidth().Gap(Space1 + 2).Children(func() {
+									for col := 0; col < cols; col++ {
+										idx := start + col
+										if idx >= len(tools) {
+											ui.Row(row.KeyInt(100 + col)).Basis(0).Grow(1).MinWidth(0)
+											continue
+										}
+										tool := tools[idx]
 										a.toolboxTile(row.KeyInt(int(tool)), tool)
 									}
 								})
@@ -133,7 +195,6 @@ func (a *App) toolboxNavigation(c ui.C) {
 						}
 					})
 				}
-				a.toolboxExtraNavGroups(c)
 			})
 		})
 	})
@@ -141,70 +202,84 @@ func (a *App) toolboxNavigation(c ui.C) {
 
 func (a *App) toolboxTile(c ui.C, tool toolbox.Tool) {
 	state, theme, name := &a.toolbox, c.Theme(), a.toolboxName(tool)
-	selected := a.toolboxExtra.selected == extraToolNone && state.selected == tool
+	selected := state.selected == tool
 	iconColor := theme.MutedForeground
-	tile := ui.Column(c).Size(Space4*5+Space2, Space6*3).Shrink(0).Gap(Space2).Center().
-		Radius(theme.Metrics.RadiusControl).HitWith(ui.ID(c), name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(name).
-		Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
-		Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
 	textColor := theme.Foreground
+	tile := ui.Column(c).Basis(0).Grow(1).MinWidth(0).Height(50).PadX(Space1).Gap(Space1).Center().
+		Background(theme.Card).Border(1, a.palette.BorderSubtle).Radius(Space2).
+		HitWith(ui.ID(c), name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(name).
+		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
+		Pressed(ui.Look{}.Background(theme.Muted)).
+		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 	if selected {
-		tile.Background(a.palette.RailActive)
-		iconColor = theme.AccentForeground
+		tile.Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.38))
+		iconColor = theme.Primary
 		textColor = theme.AccentForeground
 	}
 	tile.Children(func() {
-		ui.Icon(c, toolboxIcons[tool]).Size(Space6, Space6).Color(iconColor)
-		ui.Text(c, name).FontSize(theme.Metrics.FontSizeS).Color(textColor)
+		ui.Icon(c, toolboxIcons[tool]).Size(16, 16).Color(iconColor)
+		lbl := ui.Text(c, name).FontSize(min(theme.Metrics.FontSizeS, 11)).Color(textColor).Ellipsis()
+		if selected {
+			lbl.Bold()
+		}
 	})
 	if tile.Clicked() {
 		c.After(func() {
-			a.toolboxExtra.selected = extraToolNone
 			state.selected = tool
 		})
 	}
 }
 
 func (a *App) toolboxEditor(c ui.C) {
-	state, labels, theme := &a.toolbox, a.S.Toolbox, c.Theme()
+	state := &a.toolbox
 	tool := state.selected
 	draft := &state.drafts[tool]
 	ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
-		ui.Column(c).FillWidth().MaxWidth(Space6 * 38).Pad(Space4).Gap(Space3).Children(func() {
-			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-				ui.Icon(c, toolboxIcons[tool]).Size(Space6, Space6).Color(theme.MutedForeground)
-				ui.Text(c, a.toolboxName(tool)).FontSize(theme.Metrics.FontSizeL).Bold().Grow(1)
-				busy := state.job != nil && state.job.job.Tool == tool
-				if ui.Button(c, labels.Clear).Icon(icons.Trash2).Ghost().Disabled(draft.input == "" && draft.aux == "" && !draft.ready && draft.err == nil && !busy).Clicked() {
-					draft.input, draft.aux = "", ""
+		ui.Column(c).FillWidth().MaxWidth(Space6 * 40).Pad(Space4).Gap(Space3).Children(func() {
+			a.toolboxInputCard(c, tool, draft)
+			a.toolboxOutputCard(c, tool, draft)
+		})
+	})
+}
+
+func (a *App) toolboxInputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
+	state, labels, theme := &a.toolbox, a.S.Toolbox, c.Theme()
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space2+2).Background(theme.Card).
+		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+		a.toolboxOptions(c, tool, draft)
+		if tool != toolbox.UUID {
+			height := Space6 * 6
+			switch tool {
+			case toolbox.QRCode:
+				height = Space6 * 4
+			case toolbox.AES, toolbox.HMAC, toolbox.Regex:
+				height = Space6 * 5
+			}
+			ui.Column(c).FillWidth().Gap(Space1 + 2).Children(func() {
+				ui.Text(c, labels.Input).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
+				if ui.TextArea(c, &draft.input, labels.Input, a.toolboxPlaceholder(tool)).Mono().
+					FillWidth().Height(height).Background(a.palette.InputBg).Changed() {
 					state.invalidate(tool)
 				}
 			})
-			ui.Divider(c)
-			a.toolboxOptions(c, tool, draft)
-			if tool != toolbox.UUID {
-				ui.Text(c, labels.Input).Bold()
-				if ui.TextArea(c, &draft.input, labels.Input, a.toolboxPlaceholder(tool)).Mono().FillWidth().Height(Space6 * 6).Changed() {
-					state.invalidate(tool)
-				}
-			}
-			a.toolboxActions(c, tool, draft)
-			a.toolboxOutput(c, tool, draft)
-		})
+		}
+		a.toolboxActions(c, tool, draft)
 	})
 }
 
 func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	labels, theme := a.S.Toolbox, c.Theme()
 	toggle := func(falseLabel, trueLabel string, value *bool) {
-		if ui.Choice(c, value, toolboxToggle, func(selected bool) string {
-			if selected {
-				return trueLabel
+		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
+			if ui.Choice(c, value, toolboxToggle, func(selected bool) string {
+				if selected {
+					return trueLabel
+				}
+				return falseLabel
+			}).Changed() {
+				a.toolbox.invalidate(tool)
 			}
-			return falseLabel
-		}).Changed() {
-			a.toolbox.invalidate(tool)
-		}
+		})
 	}
 	switch tool {
 	case toolbox.Base64:
@@ -216,32 +291,36 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		if tool == toolbox.HMAC {
 			choices = choices[:2]
 		}
-		if ui.Choice(c, &draft.algorithm, choices, toolbox.Algorithm.String).Changed() {
-			a.toolbox.invalidate(tool)
-		}
+		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
+			if ui.Choice(c, &draft.algorithm, choices, toolbox.Algorithm.String).Changed() {
+				a.toolbox.invalidate(tool)
+			}
+		})
 	case toolbox.Timestamp:
 		toggle(labels.Seconds, labels.Millis, &draft.alternate)
 	case toolbox.QRCode:
-		ui.Text(c, labels.QRLevel).Bold()
-		if ui.Choice(c, &draft.qrLevel, toolboxQRLevels, toolbox.QRLevel.String).Changed() {
-			a.toolbox.invalidate(tool)
-		}
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Text(c, labels.QRLevel).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Shrink(0)
+			if ui.Choice(c, &draft.qrLevel, toolboxQRLevels, toolbox.QRLevel.String).Changed() {
+				a.toolbox.invalidate(tool)
+			}
+		})
 	}
 	if tool == toolbox.Hash || tool == toolbox.AES || tool == toolbox.JWT || tool == toolbox.Regex || tool == toolbox.QRCode {
 		hint := labels.HashHint
-		color := theme.MutedForeground
+		warning := false
 		switch tool {
 		case toolbox.AES:
 			hint = labels.AESHint
 		case toolbox.JWT:
 			hint = labels.JWTHint
-			color = a.palette.Warning
+			warning = true
 		case toolbox.Regex:
 			hint = labels.RegexHint
 		case toolbox.QRCode:
 			hint = labels.QRHint
 		}
-		ui.Wrap(c, hint).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(color)
+		a.toolboxCallout(c, hint, warning, false)
 	}
 	var auxLabel string
 	switch tool {
@@ -253,15 +332,42 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		auxLabel = labels.Pattern
 	}
 	if auxLabel != "" {
-		ui.Text(c, auxLabel).Bold()
-		field := ui.TextField(c, &draft.aux, auxLabel, "").Mono().FillWidth()
-		if tool != toolbox.Regex {
-			field.Secure()
-		}
-		if field.Changed() {
-			a.toolbox.invalidate(tool)
-		}
+		ui.Column(c).FillWidth().Gap(Space1 + 2).Children(func() {
+			ui.Text(c, auxLabel).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
+			field := ui.TextField(c, &draft.aux, auxLabel, "").Mono().FillWidth().Background(a.palette.InputBg)
+			if tool != toolbox.Regex {
+				field.Secure()
+			}
+			if field.Changed() {
+				a.toolbox.invalidate(tool)
+			}
+		})
 	}
+}
+
+func (a *App) toolboxCallout(c ui.C, text string, warning, danger bool) {
+	theme := c.Theme()
+	icon := icons.Info
+	fg := theme.MutedForeground
+	bg := a.palette.Subtle
+	border := a.palette.BorderSubtle
+	switch {
+	case danger:
+		icon = icons.TriangleAlert
+		fg = theme.Danger
+		bg = theme.Danger.WithAlpha(0.10)
+		border = theme.Danger.WithAlpha(0.32)
+	case warning:
+		icon = icons.TriangleAlert
+		fg = a.palette.Warning
+		bg = a.palette.Warning.WithAlpha(0.10)
+		border = a.palette.Warning.WithAlpha(0.32)
+	}
+	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).PadX(Space3).PadY(Space2).
+		Background(bg).Border(1, border).Radius(theme.Metrics.RadiusControl).Children(func() {
+		ui.Icon(c, icon).Size(14, 14).Color(fg).Shrink(0)
+		ui.Wrap(c, text).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(fg)
+	})
 }
 
 func (a *App) toolboxPlaceholder(tool toolbox.Tool) string {
@@ -289,7 +395,7 @@ func (a *App) toolboxPlaceholder(tool toolbox.Tool) string {
 }
 
 func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
-	labels, state := a.S.Toolbox, &a.toolbox
+	labels, state, theme := a.S.Toolbox, &a.toolbox, c.Theme()
 	primary, secondary := labels.Run, ""
 	switch tool {
 	case toolbox.Base64, toolbox.URL, toolbox.JSONEscape, toolbox.Unicode, toolbox.Hex:
@@ -324,43 +430,42 @@ func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 			})
 		}
 		if busy {
-			ui.Text(c, labels.Working).Muted()
+			ui.Text(c, labels.Working).FontSize(theme.Metrics.FontSizeS).Muted()
 		}
 	})
 }
 
-func (a *App) toolboxOutput(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
+func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	labels, theme := a.S.Toolbox, c.Theme()
-	if draft.err != nil {
-		message := labels.Invalid
-		switch draft.err {
-		case toolbox.ErrLimit:
-			message = labels.Limit
-		case toolbox.ErrKey:
-			message = labels.KeyError
-		case toolbox.ErrDecrypt:
-			message = labels.BadCipher
-		case toolbox.ErrBinary:
-			message = labels.Binary
-		case toolbox.ErrImage:
-			message = labels.BadImage
-		case toolbox.ErrNoMatch:
-			ui.Wrap(c, labels.NoMatch).FillWidth().Muted()
-			return
-		}
-		ui.Wrap(c, message).FillWidth().Color(theme.Danger)
-		return
+	dotColor := theme.MutedForeground
+	switch {
+	case draft.err != nil && draft.err != toolbox.ErrNoMatch:
+		dotColor = theme.Danger
+	case draft.ready:
+		dotColor = theme.Success
 	}
-	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-		ui.Text(c, labels.Output).Bold().Grow(1)
-		if tool == toolbox.QRCode {
-			if ui.Button(c, labels.SavePNG).Icon(icons.Download).Outline().Disabled(!draft.ready || len(draft.result.png) == 0 || a.toolbox.saveJob != nil).Clicked() {
-				pngBytes := draft.result.png
-				c.After(func() {
-					a.saveToolboxPNG(pngBytes)
-				})
-			}
-			if ui.Button(c, labels.CopyDataURL).Icon(icons.Copy).Outline().Disabled(!draft.ready || draft.result.text == "").Clicked() {
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space2+2).Background(theme.Card).
+		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			statusDot(c, dotColor)
+			ui.Text(c, labels.Output).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1)
+			if tool == toolbox.QRCode {
+				if ui.Button(c, labels.SavePNG).Small().Icon(icons.Download).Outline().Disabled(!draft.ready || len(draft.result.png) == 0 || a.toolbox.saveJob != nil).Clicked() {
+					pngBytes := draft.result.png
+					c.After(func() {
+						a.saveToolboxPNG(pngBytes)
+					})
+				}
+				if ui.Button(c, labels.CopyDataURL).Small().Icon(icons.Copy).Outline().Disabled(!draft.ready || draft.result.text == "").Clicked() {
+					c.After(func() {
+						if err := app.SetClipboardText(draft.result.text); err != nil {
+							a.Toast(a.S.Common.Error, labels.CopyError, ui.ToastError)
+						} else {
+							a.Toast(labels.Copied, "", ui.ToastSuccess)
+						}
+					})
+				}
+			} else if tool != toolbox.Image && ui.Button(c, labels.Copy).Small().Icon(icons.Copy).Outline().Disabled(!draft.ready).Clicked() {
 				c.After(func() {
 					if err := app.SetClipboardText(draft.result.text); err != nil {
 						a.Toast(a.S.Common.Error, labels.CopyError, ui.ToastError)
@@ -369,51 +474,62 @@ func (a *App) toolboxOutput(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 					}
 				})
 			}
-		} else if tool != toolbox.Image && ui.Button(c, labels.Copy).Icon(icons.Copy).Outline().Disabled(!draft.ready).Clicked() {
-			c.After(func() {
-				if err := app.SetClipboardText(draft.result.text); err != nil {
-					a.Toast(a.S.Common.Error, labels.CopyError, ui.ToastError)
-				} else {
-					a.Toast(labels.Copied, "", ui.ToastSuccess)
-				}
-			})
+		})
+		if draft.err != nil {
+			if draft.err == toolbox.ErrNoMatch {
+				a.toolboxCallout(c, labels.NoMatch, false, false)
+				return
+			}
+			message := labels.Invalid
+			switch draft.err {
+			case toolbox.ErrLimit:
+				message = labels.Limit
+			case toolbox.ErrKey:
+				message = labels.KeyError
+			case toolbox.ErrDecrypt:
+				message = labels.BadCipher
+			case toolbox.ErrBinary:
+				message = labels.Binary
+			case toolbox.ErrImage:
+				message = labels.BadImage
+			}
+			a.toolboxCallout(c, message, false, true)
+			return
 		}
-	})
-	if bitmap := draft.result.image; bitmap.Width > 0 {
-		maxSide := Space6 * 14
-		if tool == toolbox.QRCode {
-			maxSide = Space6 * 10
-		}
-		scale := min(1, maxSide/float32(max(bitmap.Width, bitmap.Height)))
-		w, h := float32(bitmap.Width)*scale, float32(bitmap.Height)*scale
-		if tool == toolbox.QRCode {
-			ui.Column(c).Gap(Space2).Children(func() {
+		if bitmap := draft.result.image; bitmap.Width > 0 {
+			maxSide := Space6 * 12
+			if tool == toolbox.QRCode {
+				maxSide = Space6 * 9
+			}
+			scale := min(1, maxSide/float32(max(bitmap.Width, bitmap.Height)))
+			w, h := float32(bitmap.Width)*scale, float32(bitmap.Height)*scale
+			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Center().
+				Background(a.palette.InputBg).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
 				ui.Column(c).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
 					ui.Image(c, bitmap).Size(w, h)
 				})
-				if draft.result.qrVersion > 0 {
-					ui.Text(c, fmt.Sprintf("QR v%d · %d×%d · %d×%d px", draft.result.qrVersion, draft.result.qrModules, draft.result.qrModules, bitmap.Width, bitmap.Height)).
-						FontSize(theme.Metrics.FontSizeS).Muted()
+				if tool == toolbox.QRCode && draft.result.qrMeta != "" {
+					ui.Text(c, draft.result.qrMeta).FontSize(theme.Metrics.FontSizeS).Mono().Muted().
+						Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2)
 				}
 			})
 			return
 		}
-		ui.Image(c, bitmap).Size(w, h)
-		return
-	}
-	if draft.result.swatch {
-		channels := draft.result.color
-		ui.Slot(c).FillWidth().Height(Space6*2).Background(gfx.RGBA(channels[0], channels[1], channels[2], float32(channels[3])/255)).
-			Radius(theme.Metrics.RadiusControl).Border(1, theme.Border)
-	}
-	height := Space6 * 7
-	if tool == toolbox.UUID || tool == toolbox.Hash || tool == toolbox.HMAC || tool == toolbox.Color || tool == toolbox.Timestamp {
-		height = Space6 * 4
-	}
-	ui.Column(c).FillWidth().Height(height).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
-		if draft.ready {
-			draft.view.declare(c, labels.Output, a.palette, true, nil)
+		if draft.result.swatch {
+			channels := draft.result.color
+			ui.Slot(c).FillWidth().Height(Space6*2).Background(gfx.RGBA(channels[0], channels[1], channels[2], float32(channels[3])/255)).
+				Radius(theme.Metrics.RadiusControl).Border(1, theme.Border)
 		}
+		height := Space6 * 7
+		if tool == toolbox.UUID || tool == toolbox.Hash || tool == toolbox.HMAC || tool == toolbox.Color || tool == toolbox.Timestamp {
+			height = Space6 * 4
+		}
+		ui.Column(c).FillWidth().Height(height).Background(a.palette.InputBg).
+			Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
+			if draft.ready {
+				draft.view.declare(c, labels.Output, a.palette, true, nil)
+			}
+		})
 	})
 }
 
@@ -522,12 +638,17 @@ func runToolbox(ctx context.Context, work *toolboxWork) (toolboxResult, error) {
 		if bitmap.Width == 0 {
 			return toolboxResult{}, toolbox.ErrImage
 		}
+		qrMeta := ""
+		if work.job.Tool == toolbox.QRCode && result.QRVersion > 0 {
+			qrMeta = fmt.Sprintf("QR v%d · %d×%d · %d×%d px", result.QRVersion, result.QRModules, result.QRModules, bitmap.Width, bitmap.Height)
+		}
 		return toolboxResult{
 			text:      result.Text,
 			image:     bitmap,
 			png:       result.Image,
 			qrVersion: result.QRVersion,
 			qrModules: result.QRModules,
+			qrMeta:    qrMeta,
 		}, nil
 	}
 	return toolboxResult{text: result.Text, color: result.Color, swatch: result.Swatch}, nil

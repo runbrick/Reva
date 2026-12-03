@@ -19,6 +19,13 @@ type Settings struct {
 	DataDirectory, OpenFolder, About, Close                             string
 	BuildInfo, Version, Runtime                                         string
 	CopyDiagnostics, DiagnosticsCopied, CopyDiagnosticsError            string
+	AboutTagline, AboutCopied, AboutPlatform, AboutFramework            string
+	AboutUpdateTitle, AboutCheckUpdates, AboutCheckUpdatesDescription   string
+	AboutProjectTitle                                                   string
+	AboutRepo, AboutRepoDescription                                     string
+	AboutIssues, AboutIssuesDescription                                 string
+	AboutReleases, AboutReleasesDescription                             string
+	AboutViva, AboutVivaDescription                                     string
 	CheckUpdates, CheckingUpdates, UpdateAvailable, OpenRelease         string
 	AutoUpdate, AutoUpdateDescription, AutoUpdateYes, AutoUpdateNo      string
 	UpToDate, NoRelease, UpdateFailed                                   string
@@ -59,10 +66,19 @@ var settingsZh = Settings{
 	VerifyTLS: "验证 TLS 证书", VerifyTLSDescription: "验证 HTTPS 服务器的证书。", TLSWarning: "证书验证已关闭，HTTPS 连接可能不安全。",
 	HistoryLimit: "历史记录上限", HistoryDescription: "保留的最近请求数量。",
 	DataDirectory: "数据目录", OpenFolder: "打开文件夹", About: "关于", Close: "关闭",
-	BuildInfo: "构建信息", Version: "版本", Runtime: "运行环境",
-	CopyDiagnostics: "复制诊断信息", DiagnosticsCopied: "已复制诊断信息", CopyDiagnosticsError: "复制诊断信息失败",
-	CheckUpdates: "检查更新", CheckingUpdates: "正在检查更新…", UpdateAvailable: "发现新版本", OpenRelease: "打开下载页",
-	AutoUpdate: "自动更新", AutoUpdateDescription: "启动时发现新版本自动弹出更新提示；选择“否”时在左侧栏底部显示下载按钮。", AutoUpdateYes: "是", AutoUpdateNo: "否",
+	BuildInfo: "版本信息", Version: "版本", Runtime: "运行时",
+	CopyDiagnostics: "复制", DiagnosticsCopied: "版本信息已复制", CopyDiagnosticsError: "复制版本信息失败",
+	AboutTagline: "HTTP、GraphQL、gRPC、WebSocket 与工具箱，都在一个原生窗口里。", AboutCopied: "已复制",
+	AboutPlatform: "运行平台", AboutFramework: "界面框架",
+	AboutUpdateTitle: "更新", AboutCheckUpdates: "检查更新",
+	AboutCheckUpdatesDescription: "到 GitHub 查找新版本，支持应用内更新或打开下载页。",
+	AboutProjectTitle:            "项目与反馈",
+	AboutRepo:                    "开源仓库", AboutRepoDescription: "查看源码、文档与项目说明。",
+	AboutIssues: "问题反馈", AboutIssuesDescription: "报告 Bug 或提交功能建议。",
+	AboutReleases: "版本发布", AboutReleasesDescription: "查看历史版本与安装包下载。",
+	AboutViva: "Viva", AboutVivaDescription: "驱动 Reva 原生窗口界面的纯 Go 框架。",
+	CheckUpdates: "立即检查", CheckingUpdates: "正在检查更新…", UpdateAvailable: "发现新版本", OpenRelease: "打开下载页",
+	AutoUpdate: "自动更新", AutoUpdateDescription: "启动时发现新版本自动弹出更新提示；关闭时在左侧栏底部显示下载按钮。", AutoUpdateYes: "是", AutoUpdateNo: "否",
 	UpToDate: "已是最新版本", NoRelease: "尚无已发布版本", UpdateFailed: "检查更新失败",
 	DownloadUpdate: "下载更新", InstallUpdate: "安装并重启", UpdateConfirm: "安装 Reva 更新",
 	RestartWarning:   "下载并校验后，Reva 会关闭、安装更新并重新打开。继续前请保存未保存的修改。",
@@ -108,10 +124,19 @@ var settingsEn = Settings{
 	VerifyTLS: "Verify TLS certificates", VerifyTLSDescription: "Validate the HTTPS server certificate.", TLSWarning: "Certificate verification is off. HTTPS connections may be unsafe.",
 	HistoryLimit: "History limit", HistoryDescription: "Number of recent requests to keep.",
 	DataDirectory: "Data directory", OpenFolder: "Open folder", About: "About", Close: "Close",
-	BuildInfo: "Build info", Version: "Version", Runtime: "Runtime",
-	CopyDiagnostics: "Copy diagnostic info", DiagnosticsCopied: "Diagnostic info copied", CopyDiagnosticsError: "Failed to copy diagnostic info",
-	CheckUpdates: "Check for updates", CheckingUpdates: "Checking for updates…", UpdateAvailable: "New version available", OpenRelease: "Open download page",
-	AutoUpdate: "Auto update", AutoUpdateDescription: "Automatically prompt when a new version is found on startup; choose No to show a download button in the rail instead.", AutoUpdateYes: "Yes", AutoUpdateNo: "No",
+	BuildInfo: "Version info", Version: "Version", Runtime: "Runtime",
+	CopyDiagnostics: "Copy", DiagnosticsCopied: "Version info copied", CopyDiagnosticsError: "Failed to copy version info",
+	AboutTagline: "HTTP, GraphQL, gRPC, WebSocket and developer tools, in one native window.", AboutCopied: "Copied",
+	AboutPlatform: "Platform", AboutFramework: "Framework",
+	AboutUpdateTitle: "Updates", AboutCheckUpdates: "Check for updates",
+	AboutCheckUpdatesDescription: "Check GitHub for new releases, with in-app updates or manual download.",
+	AboutProjectTitle:            "Project & feedback",
+	AboutRepo:                    "Source repository", AboutRepoDescription: "Browse the source code and documentation.",
+	AboutIssues: "Report an issue", AboutIssuesDescription: "Report a bug or suggest a new feature.",
+	AboutReleases: "Releases", AboutReleasesDescription: "Browse release notes and downloads.",
+	AboutViva: "Viva", AboutVivaDescription: "The pure Go desktop GUI framework powering Reva.",
+	CheckUpdates: "Check now", CheckingUpdates: "Checking for updates…", UpdateAvailable: "New version available", OpenRelease: "Open download page",
+	AutoUpdate: "Auto update", AutoUpdateDescription: "Automatically prompt when a new version is found on startup; when off, show a download button in the rail instead.", AutoUpdateYes: "Yes", AutoUpdateNo: "No",
 	UpToDate: "You're up to date", NoRelease: "No published release yet", UpdateFailed: "Update check failed",
 	DownloadUpdate: "Download update", InstallUpdate: "Install and restart", UpdateConfirm: "Install Reva update",
 	RestartWarning:   "Reva will download and verify the update, then close, install it, and reopen. Save any unsaved work before continuing.",

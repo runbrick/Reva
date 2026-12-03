@@ -248,19 +248,19 @@ func TestSettingsAutoUpdatePreferenceDefaultAndSaves(t *testing.T) {
 	}
 	h.click(h.App.S.Settings.Title)
 	h.click(h.App.S.Settings.About)
-	settingsAssertSelected(t, h, h.App.S.Settings.AutoUpdateYes)
+	settingsAssertChecked(t, h, h.App.S.Settings.AutoUpdate, true)
 
-	h.click(h.App.S.Settings.AutoUpdateNo)
+	h.click(h.App.S.Settings.AutoUpdate)
 	if !h.Svc.Settings.Get().DisableAutoUpdate {
-		t.Fatal("selecting No did not save DisableAutoUpdate")
+		t.Fatal("turning off auto update did not save DisableAutoUpdate")
 	}
-	settingsAssertSelected(t, h, h.App.S.Settings.AutoUpdateNo)
+	settingsAssertChecked(t, h, h.App.S.Settings.AutoUpdate, false)
 
-	h.click(h.App.S.Settings.AutoUpdateYes)
+	h.click(h.App.S.Settings.AutoUpdate)
 	if h.Svc.Settings.Get().DisableAutoUpdate {
-		t.Fatal("selecting Yes did not re-enable auto update")
+		t.Fatal("turning on auto update did not re-enable auto update")
 	}
-	settingsAssertSelected(t, h, h.App.S.Settings.AutoUpdateYes)
+	settingsAssertChecked(t, h, h.App.S.Settings.AutoUpdate, true)
 }
 
 func TestSettingsAllowMultipleInstancesDefaultAndSaves(t *testing.T) {
@@ -807,13 +807,22 @@ func TestSettingsBuildInfoDisplaysAndCopiesDiagnostics(t *testing.T) {
 			for _, want := range []string{
 				labels.BuildInfo,
 				labels.Version,
-				diag.VersionSummary(),
+				"v" + settingsVersion,
+				labels.AboutPlatform,
+				"Windows · x86-64",
+				labels.AboutFramework,
+				"Viva v0.6.7",
 				labels.Runtime,
-				diag.RuntimeSummary(),
+				"go1.26.0",
+				labels.AboutUpdateTitle,
+				labels.AboutProjectTitle,
 			} {
 				if !h.shows(want) {
 					t.Errorf("About page does not show %q", want)
 				}
+			}
+			if !settingsShowsWrapped(h, labels.AboutTagline) {
+				t.Errorf("About page does not show tagline %q", labels.AboutTagline)
 			}
 			if h.shows("Commit:") {
 				t.Error("About page should not show Commit")
@@ -827,7 +836,97 @@ func TestSettingsBuildInfoDisplaysAndCopiesDiagnostics(t *testing.T) {
 			if !h.shows(labels.DiagnosticsCopied) {
 				t.Fatalf("copying diagnostics did not show toast %q", labels.DiagnosticsCopied)
 			}
+			if !h.shows(labels.AboutCopied) {
+				t.Fatalf("copy button did not update to %q", labels.AboutCopied)
+			}
+			// Returning to About resets the copy button back to its default label.
+			h.click(labels.Appearance)
+			h.click(labels.About)
+			if !h.shows(labels.CopyDiagnostics) {
+				t.Fatalf("revisiting About did not reset copy button to %q", labels.CopyDiagnostics)
+			}
 		})
+	}
+}
+
+func TestSettingsAboutLinksOpenExternalURLs(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	h := newHarness(t)
+	labels := h.App.S.Settings
+	h.click(labels.Title)
+	h.click(labels.About)
+
+	for _, tc := range []struct {
+		label string
+		url   string
+	}{
+		{labels.AboutRepo, aboutRepoURL},
+		{labels.AboutIssues, aboutIssuesURL},
+		{labels.AboutReleases, aboutReleasesURL},
+		{labels.AboutViva, aboutVivaURL},
+	} {
+		// Ensure link card is visible in viewport (scroll down if needed).
+		found := false
+		for range 6 {
+			for _, hit := range h.D.Snapshot().Hits {
+				if hit.Label == tc.label && hit.Role == gfx.RoleLink {
+					found = true
+					break
+				}
+			}
+			if found {
+				break
+			}
+			if err := h.D.Scroll(gfx.ScrollEvent{X: 800, Y: 500, DeltaY: -240, Precise: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !found {
+			t.Fatalf("About link card %q not found", tc.label)
+		}
+		h.click(tc.label)
+		if opened, ok := h.D.LastOpenedURL(); !ok || opened != tc.url {
+			t.Fatalf("clicking %q opened URL %q (ok=%t), want %q", tc.label, opened, ok, tc.url)
+		}
+	}
+}
+
+func TestFormatAboutFacts(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"0.14.0", "v0.14.0"},
+		{"v0.14.0", "v0.14.0"},
+		{"unknown", "unknown"},
+		{"", ""},
+	} {
+		if got := formatAboutVersion(tc.in); got != tc.want {
+			t.Errorf("formatAboutVersion(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"windows/amd64", "Windows · x86-64"},
+		{"darwin/arm64", "macOS · arm64"},
+		{"linux/386", "Linux · x86"},
+		{"freebsd/amd64", "FreeBSD · x86-64"},
+		{"unknown", "unknown"},
+	} {
+		if got := formatAboutPlatform(tc.in); got != tc.want {
+			t.Errorf("formatAboutPlatform(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"v0.6.7", "Viva v0.6.7"},
+		{"unknown", "Viva"},
+		{"", "Viva"},
+	} {
+		if got := formatAboutFramework(tc.in); got != tc.want {
+			t.Errorf("formatAboutFramework(%q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }
 

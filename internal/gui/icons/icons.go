@@ -134,6 +134,48 @@ var Braces = gfx.Icon{
 	},
 }
 
+// bug is a compiled vector icon.
+var Bug = gfx.Icon{
+	ViewBox: 24.0,
+	Stroke:  2.0,
+	Cap:     gfx.CapRound,
+	Join:    gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(8.0, 2.0),
+		gfx.LineTo(9.88, 3.88),
+		gfx.MoveTo(14.12, 3.88),
+		gfx.LineTo(16.0, 2.0),
+		gfx.MoveTo(9.0, 7.13),
+		gfx.LineTo(9.0, 6.13),
+		gfx.CubicTo(8.95062, 5.0262, 9.51138, 3.98444, 10.4599, 3.41779),
+		gfx.CubicTo(11.4085, 2.85114, 12.5915, 2.85114, 13.5401, 3.41779),
+		gfx.CubicTo(14.4886, 3.98444, 15.0494, 5.0262, 15.0, 6.13),
+		gfx.LineTo(15.0, 7.13),
+		gfx.MoveTo(12.0, 20.0),
+		gfx.CubicTo(8.7, 20.0, 6.0, 17.3, 6.0, 14.0),
+		gfx.LineTo(6.0, 11.0),
+		gfx.CubicTo(6.0, 8.79086, 7.79086, 7.0, 10.0, 7.0),
+		gfx.LineTo(14.0, 7.0),
+		gfx.CubicTo(16.2091, 7.0, 18.0, 8.79086, 18.0, 11.0),
+		gfx.LineTo(18.0, 14.0),
+		gfx.CubicTo(18.0, 17.3, 15.3, 20.0, 12.0, 20.0),
+		gfx.MoveTo(12.0, 20.0),
+		gfx.LineTo(12.0, 11.0),
+		gfx.MoveTo(6.53, 9.0),
+		gfx.CubicTo(4.6, 8.8, 3.0, 7.1, 3.0, 5.0),
+		gfx.MoveTo(6.0, 13.0),
+		gfx.LineTo(2.0, 13.0),
+		gfx.MoveTo(3.0, 21.0),
+		gfx.CubicTo(3.0, 18.9, 4.7, 17.1, 6.8, 17.0),
+		gfx.MoveTo(20.97, 5.0),
+		gfx.CubicTo(20.97, 7.1, 19.37, 8.8, 17.47, 9.0),
+		gfx.MoveTo(22.0, 13.0),
+		gfx.LineTo(18.0, 13.0),
+		gfx.MoveTo(17.2, 17.0),
+		gfx.CubicTo(19.3, 17.1, 21.0, 18.9, 21.0, 21.0),
+	},
+}
+
 // check is a compiled vector icon.
 var Check = gfx.Icon{
 	ViewBox: 24.0,
@@ -257,6 +299,24 @@ var Clock = gfx.Icon{
 		gfx.MoveTo(12.0, 6.0),
 		gfx.LineTo(12.0, 12.0),
 		gfx.LineTo(16.0, 14.0),
+	},
+}
+
+// code-xml is a compiled vector icon.
+var CodeXml = gfx.Icon{
+	ViewBox: 24.0,
+	Stroke:  2.0,
+	Cap:     gfx.CapRound,
+	Join:    gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(18.0, 16.0),
+		gfx.LineTo(22.0, 12.0),
+		gfx.LineTo(18.0, 8.0),
+		gfx.MoveTo(6.0, 8.0),
+		gfx.LineTo(2.0, 12.0),
+		gfx.LineTo(6.0, 16.0),
+		gfx.MoveTo(14.5, 4.0),
+		gfx.LineTo(9.5, 20.0),
 	},
 }
 
@@ -781,6 +841,29 @@ var LockKeyhole = gfx.Icon{
 		gfx.CubicTo(7.0, 4.23858, 9.23858, 2.0, 12.0, 2.0),
 		gfx.CubicTo(14.7614, 2.0, 17.0, 4.23858, 17.0, 7.0),
 		gfx.LineTo(17.0, 10.0),
+	},
+}
+
+// monitor is a compiled vector icon.
+var Monitor = gfx.Icon{
+	ViewBox: 24.0,
+	Stroke:  2.0,
+	Cap:     gfx.CapRound,
+	Join:    gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(20.0, 3.0),
+		gfx.CubicTo(21.1046, 3.0, 22.0, 3.89543, 22.0, 5.0),
+		gfx.LineTo(22.0, 15.0),
+		gfx.CubicTo(22.0, 16.1046, 21.1046, 17.0, 20.0, 17.0),
+		gfx.LineTo(4.0, 17.0),
+		gfx.CubicTo(2.89543, 17.0, 2.0, 16.1046, 2.0, 15.0),
+		gfx.LineTo(2.0, 5.0),
+		gfx.CubicTo(2.0, 3.89543, 2.89543, 3.0, 4.0, 3.0),
+		gfx.ClosePath(),
+		gfx.MoveTo(8.0, 21.0),
+		gfx.LineTo(16.0, 21.0),
+		gfx.MoveTo(12.0, 17.0),
+		gfx.LineTo(12.0, 21.0),
 	},
 }
 

@@ -169,6 +169,93 @@ func TestThemeHierarchyAndContrast(t *testing.T) {
 	}
 }
 
+func TestAllPresetsHierarchyAndContrast(t *testing.T) {
+	for _, preset := range Presets {
+		t.Run(preset.ID, func(t *testing.T) {
+			theme, palette, dark := ResolvePreset(preset.ID, false)
+			if dark != preset.Dark {
+				t.Fatalf("ResolvePreset(%q) dark=%v, want %v", preset.ID, dark, preset.Dark)
+			}
+			if palette.Surface != theme.Background {
+				t.Errorf("palette.Surface %+v != theme.Background %+v", palette.Surface, theme.Background)
+			}
+			assertDistinctColors(t, "surfaces", []namedColor{
+				{"rail", palette.Rail},
+				{"sidebar", palette.Sidebar},
+				{"surface", palette.Surface},
+				{"card", theme.Card},
+				{"tableHeader", palette.TableHeader},
+			}, 0.02)
+			assertContrast(t, "primary button", theme.PrimaryForeground, theme.Primary, 4.5)
+			assertContrast(t, "selected rail icon/text", theme.Primary, palette.RailActive, 4.5)
+			assertContrast(t, "primary text on card", theme.Primary, theme.Card, 4.5)
+			assertContrast(t, "accent text on accent", theme.AccentForeground, theme.Accent, 4.5)
+			for _, surface := range []namedColor{
+				{"card", theme.Card},
+				{"background", theme.Background},
+				{"sidebar", palette.Sidebar},
+				{"rail", palette.Rail},
+				{"tableHeader", palette.TableHeader},
+			} {
+				assertContrast(t, "foreground on "+surface.name, theme.Foreground, surface.color, 4.5)
+				assertContrast(t, "muted on "+surface.name, theme.MutedForeground, surface.color, 4.5)
+			}
+			for _, code := range []int{200, 302, 404, 500} {
+				status := palette.StatusColor(&theme, code)
+				badgeBg := status.WithAlpha(0.12).Over(theme.Card)
+				assertContrast(t, "status badge", status, badgeBg, 4.5)
+			}
+			editorBg := components.TextEntryRecipe(theme, gfx.State{}).Fill
+			for _, token := range []namedColor{
+				{"codeKey", palette.CodeKey},
+				{"codeString", palette.CodeString},
+				{"codeNumber", palette.CodeNumber},
+				{"codeLiteral", palette.CodeLiteral},
+				{"codePunct", palette.CodePunct},
+			} {
+				assertContrast(t, token.name+" on editor", token.color, editorBg, 4.5)
+			}
+			assertContrast(t, "codeLineNo on editor", palette.CodeLineNo, editorBg, 3.0)
+		})
+	}
+}
+
+func TestResolveForSettingsAndLegacyFallback(t *testing.T) {
+	// System mode switches between configured light and dark presets.
+	id, _, _, dark := ResolveForSettings(ThemeSystem, ThemeLatte, ThemeTokyo, false)
+	if id != ThemeLatte || dark {
+		t.Fatalf("system light = (%q, dark=%v), want (latte, false)", id, dark)
+	}
+	id, _, _, dark = ResolveForSettings(ThemeSystem, ThemeLatte, ThemeTokyo, true)
+	if id != ThemeTokyo || !dark {
+		t.Fatalf("system dark = (%q, dark=%v), want (tokyo, true)", id, dark)
+	}
+	// Explicit light/dark modes use the configured preset regardless of OS appearance.
+	id, _, _, dark = ResolveForSettings(ThemeLight, ThemeLatte, ThemeTokyo, true)
+	if id != ThemeLatte || dark {
+		t.Fatalf("explicit light = (%q, dark=%v), want (latte, false)", id, dark)
+	}
+	id, _, _, dark = ResolveForSettings(ThemeDark, ThemeLatte, ThemeTokyo, false)
+	if id != ThemeTokyo || !dark {
+		t.Fatalf("explicit dark = (%q, dark=%v), want (tokyo, true)", id, dark)
+	}
+	// Legacy direct preset in Theme field still resolves cleanly when LightTheme/DarkTheme are empty.
+	if got := Appearance(ThemeNord); got != ThemeDark {
+		t.Fatalf("Appearance(nord) = %q, want dark", got)
+	}
+	if got := Appearance(ThemeLatte); got != ThemeLight {
+		t.Fatalf("Appearance(latte) = %q, want light", got)
+	}
+	id, _, _, dark = ResolveForSettings(ThemeNord, "", "", false)
+	if id != ThemeNord || !dark {
+		t.Fatalf("legacy nord = (%q, dark=%v), want (nord, true)", id, dark)
+	}
+	id, _, _, dark = ResolveForSettings(ThemeLatte, "", "", true)
+	if id != ThemeLatte || dark {
+		t.Fatalf("legacy latte = (%q, dark=%v), want (latte, false)", id, dark)
+	}
+}
+
 type namedColor struct {
 	name  string
 	color ui.Color

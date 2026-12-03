@@ -1,12 +1,14 @@
 package gui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
@@ -251,35 +253,57 @@ func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
 	}
 }
 
+var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemToolbox}
+var railLabItems = [...]railItemID{railItemMockServer, railItemFunctional, railItemLoadTest, railItemCapture, railItemWorkspace, railItemPlugins}
+
 func (a *App) studioRail(c ui.C) {
 	theme := c.Theme()
-	rail := ui.Column(c).Width(RailWidth).FillHeight().Shrink(0).Background(a.palette.Rail).PadY(Space3).
-		Gap(Space2).Items(ui.Center).FocusGroup(ui.FocusVertical).
+	mockRunning, _ := a.hasRunningMockServer()
+	hasVisibleLabs := false
+	for _, id := range railLabItems {
+		if !id.hidden(a.hiddenRail) {
+			hasVisibleLabs = true
+			break
+		}
+	}
+	rail := ui.Column(c).Width(RailWidth).FillHeight().Shrink(0).Background(a.palette.Rail).PadY(Space2+2).
+		Gap(Space1).Items(ui.Center).FocusGroup(ui.FocusVertical).
 		Hit(ui.ID(c.Key("rail")), a.S.Shell.RailLabel)
 	rail.Children(func() {
-		a.studioRailButton(c.Key("requests"), a.S.Shell.APIs, a.S.Shell.APIs, icons.Send, a.Main == PageWorkbench && a.Section == SectionAPIs, false, func() { a.SelectSection(SectionAPIs) })
-		for id := range railItemCount {
+		ui.Text(c, a.S.Shell.RailCore).FontSize(9).Bold().Muted()
+		a.studioRailButton(c.Key("requests"), a.S.Shell.APIs, a.S.Shell.APIs, icons.Send, a.Main == PageWorkbench && a.Section == SectionAPIs, false, false, func() { a.SelectSection(SectionAPIs) })
+		for _, id := range railCoreItems {
 			if id.hidden(a.hiddenRail) {
 				continue
 			}
 			itemID := id
 			label := itemID.label(a.S)
-			experimental := itemID.experimental()
-			tooltip := label
-			if experimental {
-				tooltip = label + " (" + a.S.Settings.Experimental + ")"
-			}
-			a.studioRailButton(c.Key(itemID.key()), label, tooltip, itemID.icon(), itemID.selected(a), experimental, func() { itemID.open(a) })
+			a.studioRailButton(c.Key(itemID.key()), label, label, itemID.icon(), itemID.selected(a), false, false, func() { itemID.open(a) })
 		}
-		a.studioRailButton(c.Key("settings"), a.S.Settings.Title, a.S.Settings.Title, icons.Settings, a.Main == PageSettings, false, a.openSettings)
+		if hasVisibleLabs {
+			ui.Row(c).Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
+			ui.Text(c, a.S.Shell.RailLabs).FontSize(9).Bold().Muted()
+			for _, id := range railLabItems {
+				if id.hidden(a.hiddenRail) {
+					continue
+				}
+				itemID := id
+				label := itemID.label(a.S)
+				tooltip := label + " (" + a.S.Settings.Experimental + ")"
+				running := itemID == railItemMockServer && mockRunning
+				a.studioRailButton(c.Key(itemID.key()), label, tooltip, itemID.icon(), itemID.selected(a), true, running, func() { itemID.open(a) })
+			}
+		}
 		if ui.Shortcut(c, ui.Primary, ",") {
 			c.After(a.openSettings)
 		}
 		ui.Spacer(c)
+		ui.Row(c).Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
+		a.studioRailButton(c.Key("settings"), a.S.Settings.Title, a.S.Settings.Title, icons.Settings, a.Main == PageSettings, false, false, a.openSettings)
 		if a.showRailUpdateButton() {
 			a.studioRailUpdateButton(c.Key("update"))
 		}
-		ui.Row(c).Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Children(func() { a.titlebarThemeButton(c) })
+		ui.Row(c).Size(40, 38).Center().Children(func() { a.titlebarThemeButton(c) })
 	})
 	ui.ContextMenu(c, rail, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
 	ui.Divider(c).Vertical()
@@ -292,48 +316,56 @@ func (a *App) studioRailUpdateButton(c ui.C) {
 	if version := a.settings.latest.release.Version; version != "" {
 		tooltip = a.S.Settings.UpdateAvailable + " v" + version
 	}
-	button := ui.Row(c).Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusControl).
-		Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.24)).
+	button := ui.Row(c).Size(40, 38).Center().Radius(Space2).
+		Background(a.palette.RailActive).
 		HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(tooltip).
-		Hover(ui.Look{}.Background(theme.Accent).Border(theme.Primary.WithAlpha(0.45))).
+		Hover(ui.Look{}.Background(theme.Accent)).
 		Pressed(ui.Look{}.Background(theme.Muted)).
 		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 	button.Children(func() {
-		ui.Icon(c, icons.Download).Size(Space6, Space6).Color(theme.Primary)
+		ui.Icon(c, icons.Download).Size(18, 18).Color(theme.Primary)
 	})
 	if button.Clicked() {
 		c.After(a.openUpdateDialog)
 	}
 }
 
-func (a *App) studioRailButton(c ui.C, label, tooltip string, icon gfx.Icon, selected, experimental bool, action func()) {
+func (a *App) studioRailButton(c ui.C, label, tooltip string, icon gfx.Icon, selected, experimental, running bool, action func()) {
 	theme := c.Theme()
 	color := theme.MutedForeground
 	hover := ui.Look{}.Background(theme.Hover)
 	if selected {
 		color = theme.Primary
-		hover = ui.Look{}.Background(theme.Accent).Border(theme.Primary.WithAlpha(0.45))
+		hover = ui.Look{}.Background(theme.Accent)
 	}
-	button := ui.Row(c).Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusControl).
-		HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(tooltip).
-		Hover(hover).Focus(ui.Look{}.Ring(2, theme.Ring))
-	if selected {
-		button.Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.24))
-	}
-	button.Children(func() {
-		glyph := ui.Icon(c, icon).Size(Space6, Space6).Color(color)
-		if !selected {
-			glyph.StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
+	ui.Row(c).FillWidth().Height(38).Center().Children(func() {
+		if selected {
+			ui.Slot(c).Absolute().Left(0).Top(8).Bottom(8).Width(3).Radius(2).Background(theme.Primary)
 		}
-		if experimental {
-			ui.Slot(c).Size(Space2, Space2).Radius(gfx.RadiusFull).Background(a.palette.Warning).
-				Absolute().Top(Space1).Right(Space1)
+		button := ui.Row(c).Size(40, 38).Center().Radius(Space2).
+			HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(tooltip).
+			Hover(hover).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+		if selected {
+			button.Background(a.palette.RailActive)
 		}
+		button.Children(func() {
+			glyph := ui.Icon(c, icon).Size(18, 18).Color(color)
+			if !selected {
+				glyph.StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
+			}
+			if running {
+				ui.Slot(c).Size(6, 6).Radius(gfx.RadiusFull).Background(theme.Success).
+					Absolute().Top(6).Right(7)
+			} else if experimental {
+				ui.Slot(c).Size(5, 5).Radius(gfx.RadiusFull).Background(a.palette.Warning).
+					Absolute().Top(6).Right(7)
+			}
+		})
+		if button.Clicked() {
+			c.After(action)
+		}
+		ui.ContextMenu(c, button, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
 	})
-	if button.Clicked() {
-		c.After(action)
-	}
-	ui.ContextMenu(c, button, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
 }
 
 func studioCard(c ui.C, title string, icon gfx.Icon, body func()) {
@@ -342,41 +374,74 @@ func studioCard(c ui.C, title string, icon gfx.Icon, body func()) {
 
 func studioCardWithAction(c ui.C, title string, icon gfx.Icon, action, body func()) {
 	theme := c.Theme()
-	ui.Column(c).FillWidth().Shrink(0).Pad(Space3).Gap(Space2).Background(theme.Card).
+	ui.Column(c).FillWidth().Shrink(0).PadX(Space4).PadY(Space3).Gap(Space3).Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Icon(c, icon).Size(Space4, Space4).Color(theme.Foreground)
-			ui.Text(c, title).Bold().Grow(1).Ellipsis()
+			ui.Icon(c, icon).Size(15, 15).Color(theme.Primary)
+			ui.Text(c, title).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).Ellipsis()
 			if action != nil {
 				action()
 			}
 		})
-		ui.Divider(c)
+		body()
+	})
+}
+
+func inspCard(c ui.C, title string, action, body func()) {
+	theme := c.Theme()
+	ui.Column(c).FillWidth().Shrink(0).PadX(Space3).PadY(Space2+2).Gap(Space2).Background(theme.Card).
+		Border(1, theme.Border).Radius(Space2).Children(func() {
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Text(c, title).FontSize(11).Bold().Muted().Grow(1).Ellipsis()
+			if action != nil {
+				action()
+			}
+		})
 		body()
 	})
 }
 
 func studioDetail(c ui.C, label, value string) {
-	ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-		ui.Text(c, label).Width(Space6 * 4).Shrink(0).Muted().Ellipsis()
-		ui.Text(c, value).Grow(1).MinWidth(0).Ellipsis()
+	theme := c.Theme()
+	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Text(c, label).Width(Space6 * 3).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()
+		ui.Text(c, value).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
 	})
+}
+
+func (a *App) referencedRequestVars(tab *Tab) []string {
+	var names []string
+	collect := func(s string) {
+		for _, name := range vars.Unresolved(s, nil) {
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	collect(tab.Request.URL)
+	for _, h := range tab.Request.Headers {
+		if !h.Disabled {
+			collect(h.Value)
+		}
+	}
+	return names
 }
 
 func (a *App) studioRequestInspector(c ui.C, tab *Tab) {
 	theme, labels := c.Theme(), a.S.Request
-	ui.Scroll(c).Width(studioInspectorWidth).FillHeight().Shrink(0).Scrollbars().Children(func() {
-		ui.Column(c).FillWidth().Pad(Space1).PadRight(Space2).Gap(Space3).Children(func() {
-			studioCardWithAction(c, labels.Details, icons.Info, func() {
+	ui.Divider(c).Vertical()
+	ui.Scroll(c).Width(studioInspectorWidth).FillHeight().Shrink(0).Background(a.palette.Sidebar).Scrollbars().Children(func() {
+		ui.Column(c).FillWidth().Pad(Space3).Gap(Space3).Children(func() {
+			inspCard(c, labels.Details, func() {
 				if ui.Button(c, labels.HideDetails).Small().Ghost().Icon(icons.X).IconOnly().Tooltip(labels.HideDetails).Shrink(0).Clicked() {
 					current := a.Svc.Settings.Get()
 					current.HideRequestInspector = true
 					a.saveSettingsAfter(c, current)
 				}
 			}, func() {
-				ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
-					a.MethodBadge(c, tab.Request.Method)
-					ui.Text(c, a.requestTabTitle(tab)).Bold().Grow(1).Ellipsis()
+				ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+					a.compactMethodBadge(c, tab.Request.Method)
+					ui.Text(c, a.requestTabTitle(tab)).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).Ellipsis()
 				})
 				if collection, found := a.Svc.Collections.Get(tab.CollectionID); found {
 					studioDetail(c, a.S.Collections.Collection, collection.Name)
@@ -386,19 +451,68 @@ func (a *App) studioRequestInspector(c ui.C, tab *Tab) {
 				}
 				studioDetail(c, labels.Params, strconv.Itoa(len(tab.Request.Params)))
 				studioDetail(c, labels.Headers, strconv.Itoa(len(tab.Request.Headers)))
-				if ui.Button(c, labels.Preview).Icon(icons.Eye).Outline().FillWidth().Clicked() {
+				if ui.Button(c, labels.Preview).Icon(icons.Eye).Small().Outline().FillWidth().Clicked() {
 					c.After(func() { a.requestTab(tab).previewOpen = true })
 				}
 			})
+
+			// Active Variables Resolution Card
+			referenced := a.referencedRequestVars(tab)
+			missing := a.UnresolvedVars()
+			inspCard(c.Key("insp-vars"), a.S.Shell.InspectorVariables, func() {
+				if len(referenced) == 0 {
+					return
+				}
+				if len(missing) == 0 {
+					ui.Text(c, a.S.Shell.InspectorAllResolved).FontSize(10).Bold().Color(theme.Success).
+						Background(theme.Success.WithAlpha(0.14)).Radius(gfx.RadiusFull).PadX(Space2)
+				} else {
+					ui.Text(c, strconv.Itoa(len(missing))).FontSize(10).Bold().Color(a.palette.Warning).
+						Background(a.palette.Warning.WithAlpha(0.14)).Radius(gfx.RadiusFull).PadX(Space2)
+				}
+			}, func() {
+				if len(referenced) == 0 {
+					ui.Text(c, a.S.Shell.InspectorNoVars).FontSize(theme.Metrics.FontSizeS).Muted()
+					return
+				}
+				for i, name := range referenced {
+					if i >= 6 {
+						break
+					}
+					unresolved := slices.Contains(missing, name)
+					pillBg, pillFg := a.palette.RailActive, theme.Primary
+					if unresolved {
+						pillBg, pillFg = a.palette.Warning.WithAlpha(0.14), a.palette.Warning
+					}
+					ui.Row(c.Key(name)).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+						ui.Text(c, "{{"+name+"}}").Mono().FontSize(11).Color(pillFg).
+							Background(pillBg).Radius(Space1).PadX(Space1 + 2).Ellipsis()
+						ui.Spacer(c)
+						if unresolved {
+							statusDot(c, a.palette.Warning)
+						} else {
+							statusDot(c, theme.Success)
+						}
+					})
+				}
+			})
+
 			if response := a.response.views[tab.ID]; response != nil && response.source == tab.Response && !tab.Sending && tab.Err == "" {
-				studioCard(c, a.S.Response.Title, icons.Braces, func() {
+				inspCard(c, a.S.Response.Title, nil, func() {
 					statusColor := a.palette.StatusColor(theme, tab.Response.StatusCode)
-					ui.Text(c, tab.Response.Status).Bold().Color(statusColor).Ellipsis()
+					ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
+						ui.Row(c).Items(ui.Center).Gap(Space1).PadX(Space2).PadY(Space1 / 2).
+							Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.14)).Children(func() {
+							statusDot(c, statusColor)
+							ui.Text(c, tab.Response.Status).FontSize(theme.Metrics.FontSizeS).Bold().Color(statusColor).Ellipsis()
+						})
+					})
 					studioDetail(c, a.S.Response.Duration, response.duration)
 					studioDetail(c, a.S.Response.Size, response.size)
 					if response.json && response.pretty != "" {
 						ui.Paragraph(c, studioResponseExcerpt(response.pretty), 10).Mono().FillWidth().Pad(Space2).
-							FontSize(theme.Metrics.FontSizeS).Background(theme.Muted).Radius(theme.Metrics.RadiusControl)
+							FontSize(theme.Metrics.FontSizeS).Background(a.palette.InputBg).
+							Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl)
 					}
 				})
 			}

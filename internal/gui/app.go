@@ -131,6 +131,9 @@ type App struct {
 	theme                ui.Theme
 	palette              Palette
 	themeMode            string
+	lightTheme           string
+	darkTheme            string
+	activeThemeID        string
 	fontSize             string
 	hideRequestInspector bool
 	hiddenRail           model.RailHidden
@@ -176,6 +179,7 @@ type App struct {
 	loadtest     loadtestState
 	capture      captureState
 	plugins      pluginsState
+	statusBar    statusBarState
 
 	collectionWorkspace collectionWorkspaceState
 }
@@ -194,7 +198,9 @@ func New(svc service.Services) *App {
 // Theme "system" follows the OS appearance (re-read every paint by syncTheme).
 func (a *App) ApplySettings(s model.Settings) {
 	a.S = i18n.For(i18n.Lang(s.Language))
-	a.themeMode = themes.Mode(s.Theme)
+	a.themeMode = themes.Appearance(s.Theme)
+	a.lightTheme = themes.LightPreset(s.LightTheme, s.Theme)
+	a.darkTheme = themes.DarkPreset(s.DarkTheme, s.Theme)
 	a.fontSize = themes.FontSize(s.FontSize)
 	a.hideRequestInspector = s.HideRequestInspector
 	a.hiddenRail = s.HiddenRail
@@ -202,22 +208,17 @@ func (a *App) ApplySettings(s model.Settings) {
 	a.syncTheme()
 }
 
-// Dark reports whether the App currently paints with the dark theme.
+// Dark reports whether the App currently paints with a dark theme.
 func (a *App) Dark() bool {
-	switch a.themeMode {
-	case "dark":
-		return true
-	case "system":
-		return app.SystemAppearance() == app.AppearanceDark
-	}
-	return false
+	return themes.IsDark(a.themeMode, app.SystemAppearance() == app.AppearanceDark)
 }
 
 func (a *App) syncTheme() {
-	dark := a.Dark()
+	systemDark := app.SystemAppearance() == app.AppearanceDark
+	presetID, theme, palette, dark := themes.ResolveForSettings(a.themeMode, a.lightTheme, a.darkTheme, systemDark)
+	a.activeThemeID = presetID
 	a.syncedDark = dark
 	a.themeSynced = true
-	theme, palette := themes.Resolve(dark)
 	a.theme = themes.ApplyFontSize(theme, a.fontSize)
 	a.palette = palette
 	if dark {
@@ -448,7 +449,7 @@ func (a *App) Page(c ui.C) {
 	// Preview hides raw background data without moving asynchronous work
 	// into a different declaration scope or changing independent UI state.
 	previewing := a.requestPreviewOpen()
-	height := c.Bounds().Height - TitlebarHeight
+	height := c.Bounds().Height - TitlebarHeight - StatusBarHeight
 	ui.Column(c).Fill().Background(a.palette.Surface).Children(func() {
 		a.titlebarStrip(c)
 		ui.Row(c).FillWidth().Height(max(0, height)).Shrink(0).Children(func() {
@@ -482,6 +483,7 @@ func (a *App) Page(c ui.C) {
 				a.workbench(c)
 			}
 		})
+		a.statusBarStrip(c)
 	})
 	if !previewing {
 		a.dialogs(c)
@@ -578,7 +580,7 @@ func (a *App) httpWorkbench(c ui.C, t *Tab, previewing bool) {
 func (a *App) workbenchPanel(c ui.C, panel ui.Box, visible bool, content func()) {
 	if visible {
 		theme := c.Theme()
-		panel.MarginX(Space1).MarginY(Space1).Background(theme.Card).
+		panel.MarginX(10).MarginY(5).Background(theme.Card).
 			Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip()
 	}
 	panel.Children(content)

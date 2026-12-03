@@ -36,7 +36,7 @@ type requestTabBinding struct {
 	id  int
 }
 
-const requestTabWidth float32 = 232
+const requestTabWidth float32 = 188
 
 // tabBar declares the strip of open request tabs above the editor.
 func (a *App) tabBar(c ui.C) {
@@ -78,15 +78,16 @@ func (a *App) tabBar(c ui.C) {
 	theme := c.Theme()
 	height := TabBarHeight
 	ui.Column(c).FillWidth().Height(height).Shrink(0).Background(a.palette.Sidebar).Children(func() {
+		ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
 		ui.Row(c).FillWidth().Grow(1).Items(ui.Center).Children(func() {
 			area := ui.Scroll(c).Grow(1).FillHeight().Sideways()
 			// Keep the selected tab visible after shortcuts, opens, and duplication.
 			scroll := area.ScrollState()
 			if a.tabBarState.revealedID != a.Active().ID && scroll.ViewportWidth > 0 {
-				left := float32(a.active) * requestTabWidth
+				left := Space2 + float32(a.active)*(requestTabWidth+Space1)
 				right := left + requestTabWidth
 				if a.active == len(a.Tabs())-1 {
-					right += height - Space2
+					right += Space1 + height - Space2
 				}
 				if left < scroll.OffsetX {
 					scroll.ScrollToX(left)
@@ -96,75 +97,90 @@ func (a *App) tabBar(c ui.C) {
 				a.tabBarState.revealedID = a.Active().ID
 			}
 			area.Children(func() {
-				ui.Row(c).Height(height - 1).Items(ui.Center).Children(func() {
+				ui.Row(c).Height(height).PadLeft(Space2).PadTop(Space1).Gap(Space1).Items(ui.Center).Children(func() {
 					for i, t := range a.Tabs() {
 						tc := c.KeyInt(t.ID)
 						title := a.requestTabTitle(t)
-						background, foreground := a.palette.Sidebar, theme.MutedForeground
+						foreground := theme.MutedForeground
 						if i == a.active {
-							background, foreground = theme.Card, theme.Foreground
+							foreground = theme.Foreground
 						}
-						row := ui.Row(tc).Width(requestTabWidth).FillHeight().PadX(Space2).Gap(Space2).Items(ui.Center)
-						row.Background(background).
-							Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
-							Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
-						if i == a.active {
-							row.Radius(theme.Metrics.RadiusControl).Clip()
-						}
+						tabBox := ui.Stack(tc).Width(requestTabWidth).FillHeight().Clip()
+						var row ui.Box
 						var id gfx.ID
-						row.Children(func() {
+						tabBox.Children(func() {
 							id = ui.ID(tc.Part("tab"))
 							s.bindings = append(s.bindings, requestTabBinding{hit: id, id: t.ID})
-							row.Hit(id, title).DragSource(&s.drag).DropTarget(&s.drag, nil, s.drop)
-							if s.drag.Dragging() && s.drag.Target() == id {
-								row.Background(theme.Accent)
-							}
+							isDragTarget := s.drag.Dragging() && s.drag.Target() == id
 							if i == a.active {
-								ui.Row(tc).Absolute().Left(0).Right(0).Top(0).Height(Space1 / 2).Background(theme.Primary)
-							}
-							if t.Kind == collectionSettingsTabKind {
-								kind := a.S.Collections.Settings
-								if t.TargetID != "" {
-									kind = a.S.Collections.FolderSettings
+								bg := a.palette.Surface
+								if isDragTarget {
+									bg = theme.Accent
 								}
-								row.Tooltip(kind)
-								ui.Icon(tc, icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
-							} else {
-								a.MethodBadge(tc, t.Request.Method)
-							}
-							caption := title
-							if t.Kind == collectionSettingsTabKind && !a.requestPreviewOpen() {
-								caption = a.collectionSettingsName(t)
-							}
-							label := ui.Text(tc, caption).Grow(1).Ellipsis().Color(foreground)
-							if i == a.active {
-								label.Bold()
-							}
-							ui.Stack(tc).Size(Space6, Space6).Children(func() {
-								close := ui.ButtonBase(tc, a.S.Tabs.Close).Tooltip(a.S.Tabs.Close).Size(Space6, Space6).
-									Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover)).
-									Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(3, theme.Ring)).Transition()
-								close.Children(func() {
-									ui.Stack(tc).Fill().Center().Children(func() {
-										if t.Dirty {
-											ui.Row(tc).Fill().Center().StateFrom(row).Hover(ui.Look{}.Opacity(0)).Focus(ui.Look{}.Opacity(0)).Children(func() {
-												ui.Text(tc, a.S.Tabs.DirtySymbol).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary).
-													StateFrom(close).Hover(ui.Look{}.Opacity(0)).Focus(ui.Look{}.Opacity(0))
-											})
-										}
-										icon := ui.Icon(tc, icons.X).Size(Space4, Space4).Color(theme.MutedForeground)
-										if i != a.active || t.Dirty {
-											// Viva tracks hover on the innermost hit: follow both
-											// the tab and the close control as the pointer enters it.
-											icon.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
-											ui.Icon(tc, icons.X).Size(Space4, Space4).Color(theme.MutedForeground).Opacity(0).
-												StateFrom(close).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
-										}
-									})
+								border := theme.Border
+								radius := theme.Metrics.RadiusControl
+								ui.Slot(tc).Fill().Draw(func(d *ui.DrawContext) {
+									r := d.Rect
+									ext := gfx.Rect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height + radius}
+									d.Canvas.RoundedBorder(ext, radius, 1, border, bg)
 								})
-								if close.Clicked() {
-									c.After(func() { a.closeRequestTabs(t.ID, false) })
+							}
+							row = ui.Row(tc).Fill().PadX(10).Gap(7).Items(ui.Center)
+							if i == a.active {
+								row.Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+							} else {
+								if isDragTarget {
+									row.Background(theme.Accent)
 								}
+								row.Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+									Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+							}
+							row.Hit(id, title).DragSource(&s.drag).DropTarget(&s.drag, nil, s.drop)
+							row.Children(func() {
+								if t.Kind == collectionSettingsTabKind {
+									kind := a.S.Collections.Settings
+									if t.TargetID != "" {
+										kind = a.S.Collections.FolderSettings
+									}
+									row.Tooltip(kind)
+									ui.Icon(tc, icons.Settings).Size(12, 12).Color(theme.Primary)
+								} else {
+									a.compactMethodBadge(tc, t.Request.Method)
+								}
+								caption := title
+								if t.Kind == collectionSettingsTabKind && !a.requestPreviewOpen() {
+									caption = a.collectionSettingsName(t)
+								}
+								label := ui.Text(tc, caption).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis().Color(foreground)
+								if i == a.active {
+									label.Bold()
+								}
+								ui.Stack(tc).Size(18, 18).Children(func() {
+									close := ui.ButtonBase(tc, a.S.Tabs.Close).Tooltip(a.S.Tabs.Close).Size(18, 18).
+										Radius(Space1).Hover(ui.Look{}.Background(theme.Hover)).
+										Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+									close.Children(func() {
+										ui.Stack(tc).Fill().Center().Children(func() {
+											if t.Dirty {
+												ui.Row(tc).Fill().Center().StateFrom(row).Hover(ui.Look{}.Opacity(0)).Focus(ui.Look{}.Opacity(0)).Children(func() {
+													ui.Text(tc, a.S.Tabs.DirtySymbol).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning).
+														StateFrom(close).Hover(ui.Look{}.Opacity(0)).Focus(ui.Look{}.Opacity(0))
+												})
+											}
+											icon := ui.Icon(tc, icons.X).Size(12, 12).Color(theme.MutedForeground)
+											if i != a.active || t.Dirty {
+												// Viva tracks hover on the innermost hit: follow both
+												// the tab and the close control as the pointer enters it.
+												icon.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
+												ui.Icon(tc, icons.X).Size(12, 12).Color(theme.MutedForeground).Opacity(0).
+													StateFrom(close).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
+											}
+										})
+									})
+									if close.Clicked() {
+										c.After(func() { a.closeRequestTabs(t.ID, false) })
+									}
+								})
 							})
 						})
 						if canvas := c.Canvas(); canvas != nil {
@@ -235,7 +251,6 @@ func (a *App) tabBar(c ui.C) {
 				})
 			}
 		})
-		ui.Row(c).FillWidth().Height(1).Background(theme.Border)
 	})
 
 	ui.Modal(c, &s.confirm, a.S.Tabs.ConfirmTitle, func() {

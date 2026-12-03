@@ -151,11 +151,14 @@ func (a *App) requestPane(c ui.C, t *Tab) {
 		requestURLFromParams(&t.Request)
 		s.url = t.Request.URL
 	}
-	ui.Column(c).Fill().Pad(Space4).Gap(Space2).Children(func() {
-		a.requestURLBar(c, t, s, pastedCurl)
+	ui.Column(c).Fill().Children(func() {
+		ui.Column(c).FillWidth().PadX(Space3).PadY(Space2).Background(c.Theme().Card).Children(func() {
+			a.requestURLBar(c, t, s, pastedCurl)
+		})
+		ui.Divider(c)
 		a.requestSectionTabs(c, t, s)
 		ui.Scroll(c).FillWidth().Grow(1).Children(func() {
-			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Children(func() {
 				switch s.section {
 				case requestParams:
 					labels := a.S.Request
@@ -234,10 +237,11 @@ func (a *App) requestBodyModeLabel(mode model.BodyMode) string {
 func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 	b := &t.Request.Body
 	theme := c.Theme()
-	ui.Row(c).FillWidth().Gap(Space1).FocusGroup(ui.FocusHorizontal).Children(func() {
+	ui.Row(c).Pad(3).Gap(2).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+		FocusGroup(ui.FocusHorizontal).Children(func() {
 		for _, mode := range model.BodyModes {
 			pill := ui.RadioBase(c.Key(string(mode)), &b.Mode, mode, a.requestBodyModeLabel(mode)).
-				PadX(Space3).Height(theme.Metrics.ControlHeight).Radius(theme.Metrics.ControlHeight / 2).
+				PadX(Space3).Height(theme.Metrics.ControlHeight - 6).Radius(theme.Metrics.RadiusControl - 2).
 				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 			if pill.Changed() {
 				t.Dirty = true
@@ -245,11 +249,17 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 					b.ContentType = ""
 				}
 			}
-			fg, bg := theme.MutedForeground, theme.Background
+			fg := theme.MutedForeground
 			if b.Mode == mode {
-				fg, bg = theme.Primary, theme.Accent
+				fg = theme.Foreground
+				pill.Background(theme.Card).Border(1, theme.Border)
 			}
-			pill.Background(bg).Children(func() { ui.Text(c, a.requestBodyModeLabel(mode)).Color(fg).FontSize(theme.Metrics.FontSizeS) })
+			pill.Children(func() {
+				lbl := ui.Text(c, a.requestBodyModeLabel(mode)).Color(fg).FontSize(theme.Metrics.FontSizeS)
+				if b.Mode == mode {
+					lbl.Bold()
+				}
+			})
 		}
 	})
 	switch b.Mode {
@@ -516,48 +526,50 @@ func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 
 func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := c.Theme(), &a.S.Request
-	height := theme.Metrics.ControlHeight + Space1
+	const height float32 = 36
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		method := ui.Select(c, &t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
-			Width(Space6 * 4).Height(height).Shrink(0)
-		color := a.palette.MethodColor(t.Request.Method)
-		method.Color(color).Background(color.WithAlpha(0.08))
-		if method.Changed() {
-			t.Dirty = true
-		}
-		field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
-			height:      height,
-			padX:        Space3,
-			radius:      theme.Metrics.RadiusControl,
-			borderWidth: 1,
-			borderColor: theme.Input,
-			bgColor:     theme.Muted,
-			minWidth:    Space6 * 4,
-			grow:        1,
-		})
-		if field.Changed() && !pastedCurl {
-			if !a.tryImportPastedCurl(t, s) {
+		ui.Row(c).Grow(1).MinWidth(Space6*8).Height(height).Items(ui.Center).
+			Background(a.palette.InputBg).Border(1, theme.Border).Radius(8).Clip().Children(func() {
+			method := ui.Select(c, &t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
+				Width(Space6*4).Height(height).Border(0, theme.Border).Radius(0).Shrink(0)
+			color := a.palette.MethodColor(t.Request.Method)
+			method.Color(color).Background(a.palette.InputBg)
+			if method.Changed() {
 				t.Dirty = true
-				requestParamsFromURL(&t.Request)
-				s.url = t.Request.URL
 			}
-		}
-		if field.Submitted() && !t.Sending && !s.graphQLError {
-			a.Send(t)
-		}
-		ui.Row(c).Height(height).Items(ui.Center).Shrink(0).Radius(theme.Metrics.RadiusControl).Background(theme.Primary).Children(func() {
-			if t.Sending {
-				if ui.Button(c, labels.Cancel).Icon(icons.X).Height(height).Clicked() {
-					a.Cancel(t)
+			ui.Divider(c).Vertical().Height(height)
+			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
+				height:   height,
+				padX:     Space3,
+				radius:   0,
+				bgColor:  a.palette.InputBg,
+				minWidth: Space6 * 4,
+				grow:     1,
+			})
+			if field.Changed() && !pastedCurl {
+				if !a.tryImportPastedCurl(t, s) {
+					t.Dirty = true
+					requestParamsFromURL(&t.Request)
+					s.url = t.Request.URL
 				}
-			} else if ui.Button(c, labels.Send).Label(labels.SendAccessible).Icon(icons.Send).Height(height).Disabled(s.graphQLError).Clicked() {
+			}
+			if field.Submitted() && !t.Sending && !s.graphQLError {
 				a.Send(t)
 			}
-			ui.Divider(c).Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.3))
-			more := ui.ButtonBase(c, labels.SendMenu).Size(theme.Metrics.ControlHeight, height).
-				Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Primary.WithAlpha(0.8))).
+		})
+		ui.Row(c).Height(height).Items(ui.Center).Shrink(0).Radius(8).Background(theme.Primary).Children(func() {
+			if t.Sending {
+				if ui.Button(c.Key("cancel"), labels.Cancel).Icon(icons.X).Height(height).Clicked() {
+					a.Cancel(t)
+				}
+			} else if ui.Button(c.Key("send"), labels.Send).Label(labels.SendAccessible).Icon(icons.Send).Height(height).Disabled(s.graphQLError).Clicked() {
+				a.Send(t)
+			}
+			ui.Divider(c).Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.25))
+			more := ui.ButtonBase(c.Key("send-menu"), labels.SendMenu).Size(28, height).
+				Radius(8).Hover(ui.Look{}.Background(theme.Primary.WithAlpha(0.85))).
 				Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-				ui.Icon(c, icons.ChevronDown).Size(Space4, Space4).Color(theme.PrimaryForeground)
+				ui.Icon(c, icons.ChevronDown).Size(12, 12).Color(theme.PrimaryForeground)
 			})
 			if more.Clicked() {
 				s.menu = !s.menu
@@ -581,7 +593,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 			})
 		})
 		save := ui.Button(c, labels.Save).Icon(icons.Save).Outline().Height(height).Shrink(0).Tooltip(labels.Save)
-		if c.Bounds().Width-a.sideSplit.Pos-RailWidth < Space6*27 {
+		if c.Bounds().Width-a.sideSplit.Pos-RailWidth < Space6*28 {
 			save.IconOnly()
 		}
 		if save.Clicked() {
@@ -591,8 +603,9 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 }
 
 func (a *App) requestSectionTabs(c ui.C, t *Tab, s *requestTabState) {
-	ui.Row(c).FillWidth().Height(c.Theme().Metrics.ControlHeight + Space1).Shrink(0).Items(ui.Center).Children(func() {
-		ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Sideways().Children(func() {
+	ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space3).Items(ui.Center).
+		Background(a.palette.Subtle).Children(func() {
+		ui.Scroll(c).Basis(0).Grow(1).MinWidth(0).FillHeight().Sideways().Children(func() {
 			a.requestSectionTabList(c, t, s)
 		})
 		a.requestPreviewButton(c, s)
@@ -638,23 +651,23 @@ func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 				}
 			}
 			tab := ui.TabBase(c.KeyInt(int(section)), &s.section, section, caption.accessible).
-				Height(theme.Metrics.ControlHeight + Space1).PadX(Space2).Gap(Space1).
+				Height(TabBarHeight).PadX(Space2).Gap(Space1).
 				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 			fg := theme.MutedForeground
 			if s.section == section {
-				fg = theme.AccentForeground
+				fg = theme.Primary
 			}
 			tab.Children(func() {
-				title := ui.Text(c, label).Color(fg).FontSize(theme.Metrics.FontSizeM)
+				title := ui.Text(c, label).Color(fg).FontSize(theme.Metrics.FontSizeS)
 				if s.section == section {
 					title.Bold()
 				}
 				if count > 0 {
-					ui.Text(c, caption.countLabel).Color(fg).Background(theme.Accent).FontSize(theme.Metrics.FontSizeS).
+					ui.Text(c, caption.countLabel).Color(theme.Primary).Background(a.palette.RailActive).FontSize(10).Mono().
 						PadX(Space1).Radius(theme.Metrics.RadiusControl)
 				}
 				if s.section == section {
-					ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(Space1 / 2).Background(theme.Primary)
+					ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(2).Background(theme.Primary)
 				}
 			})
 		}
@@ -663,7 +676,7 @@ func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 
 func (a *App) requestPreviewButton(c ui.C, state *requestTabState) {
 	label := a.S.Request.Preview
-	if ui.Button(c, label).Icon(icons.Eye).IconOnly().Ghost().Tooltip(label).Shrink(0).Clicked() {
+	if ui.Button(c, label).Ghost().Small().Tooltip(label).Shrink(0).Clicked() {
 		c.After(func() { state.previewOpen = true })
 	}
 }

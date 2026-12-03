@@ -9,6 +9,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/vars"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -147,17 +148,17 @@ func (a *App) envSelector(c ui.C) {
 			name = a.requestPreviewEnvironmentName(active)
 		}
 	}
-	trigger := ui.ButtonBase(c, a.S.Env.SelectEnvironment).Height(Space4*2).MaxWidth(Space6*7).
-		PadX(Space3).Gap(Space2).Radius(theme.Metrics.RadiusControl).
-		Border(1, theme.Border).Background(theme.Card).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover)).
-		Focus(ui.Look{}.Ring(Space1/2, theme.Ring)).Children(func() {
+	trigger := ui.ButtonBase(c, a.S.Env.SelectEnvironment).Height(30).MaxWidth(Space6*7).
+		PadX(Space2).Gap(Space2).Radius(theme.Metrics.RadiusControl).
+		Border(1, theme.Border).Background(theme.Card).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
+		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
 		if hasActive {
 			statusDot(c, theme.Success)
 		} else {
-			ui.Icon(c, icons.Globe).Size(Space4, Space4).Color(theme.MutedForeground)
+			statusDot(c, theme.MutedForeground)
 		}
-		ui.Text(c, name).Ellipsis()
-		ui.Icon(c, icons.ChevronDown).Size(Space4, Space4).Color(theme.MutedForeground)
+		ui.Text(c, name).FontSize(theme.Metrics.FontSizeS).Ellipsis()
+		ui.Icon(c, icons.ChevronDown).Size(12, 12).Color(theme.MutedForeground)
 	})
 	if trigger.Clicked() {
 		s.picker = !s.picker
@@ -294,71 +295,76 @@ func (a *App) envError(err error) {
 func (a *App) envSidebar(c ui.C) {
 	a.syncEnvironments()
 	s, theme := &a.env, c.Theme()
-	ui.Column(c).Fill().Pad(Space3).Gap(Space3).Children(func() {
-		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
-			ui.Text(c, a.S.Env.Title).Bold().Grow(1).FontSize(theme.Metrics.FontSizeL - Space1)
-			add := ui.Button(c, a.S.Env.New).Icon(icons.Plus).IconOnly().Tooltip(a.S.Env.New)
-			if add.Clicked() {
-				c.After(a.createEnvironment)
-			}
+	ui.Column(c).Fill().Children(func() {
+		ui.Column(c).FillWidth().PadX(Space3).PadTop(Space2 + 2).PadBottom(Space2).Gap(Space2).Children(func() {
+			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
+				ui.Text(c, a.S.Env.Title).Bold().Grow(1).FontSize(theme.Metrics.FontSizeS)
+				add := ui.Button(c, a.S.Env.New).Icon(icons.Plus).IconOnly().Ghost().Size(28, 28).Tooltip(a.S.Env.New)
+				if add.Clicked() {
+					c.After(a.createEnvironment)
+				}
+			})
+			ui.TextField(c, &s.filter, a.S.Env.Filter, a.S.Env.Filter).Icon(icons.Search).FillWidth().Height(30).Background(a.palette.InputBg)
 		})
-		ui.TextField(c, &s.filter, a.S.Env.Filter, a.S.Env.Filter).Icon(icons.Search).FillWidth().Background(theme.Muted)
-		a.envGlobalsSidebarRow(c)
-		activeID := a.Svc.Settings.Get().ActiveEnvID
-		query := strings.ToLower(strings.TrimSpace(s.filter))
-		ui.Scroll(c).FillWidth().Grow(1).Gap(Space1).Children(func() {
-			found := false
-			for _, env := range a.Svc.Environments.List() {
-				if query != "" && !strings.Contains(strings.ToLower(env.Name), query) {
-					continue
-				}
-				var draft *envDraft
-				for _, d := range s.drafts {
-					if d.id == env.ID {
-						draft = d
-						break
+		ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
+		ui.Column(c).FillWidth().Grow(1).MinHeight(0).PadX(Space2).PadY(Space2).Gap(Space1).Children(func() {
+			a.envGlobalsSidebarRow(c)
+			activeID := a.Svc.Settings.Get().ActiveEnvID
+			query := strings.ToLower(strings.TrimSpace(s.filter))
+			ui.Scroll(c).FillWidth().Grow(1).Gap(Space1).Children(func() {
+				found := false
+				for _, env := range a.Svc.Environments.List() {
+					if query != "" && !strings.Contains(strings.ToLower(env.Name), query) {
+						continue
 					}
-				}
-				if draft == nil {
-					continue
-				}
-				found = true
-				ui.Row(c.Key(env.ID)).FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
-					row := ui.ButtonBase(c, env.Name).Grow(1).Height(theme.Metrics.ControlHeight).
-						PadX(Space2).Gap(Space2).Justify(ui.Start).Radius(theme.Metrics.RadiusControl).
-						Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(Space1/2, theme.Ring))
-					if s.selected == env.ID {
-						row.Background(a.palette.RailActive)
+					var draft *envDraft
+					for _, d := range s.drafts {
+						if d.id == env.ID {
+							draft = d
+							break
+						}
 					}
-					row.Children(func() {
-						color := theme.MutedForeground
-						if activeID == env.ID {
-							color = theme.Success
+					if draft == nil {
+						continue
+					}
+					found = true
+					ui.Row(c.Key(env.ID)).FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
+						row := ui.ButtonBase(c, env.Name).Grow(1).Height(theme.Metrics.ControlHeight).
+							PadX(Space2).Gap(Space2).Justify(ui.Start).Radius(theme.Metrics.RadiusControl).
+							Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(Space1/2, theme.Ring))
+						if s.selected == env.ID {
+							row.Background(a.palette.RailActive)
 						}
-						statusDot(c, color)
-						ui.Text(c, env.Name).Grow(1).Ellipsis()
-						if draft.dirty() {
-							ui.Text(c, a.S.Env.UnsavedMark).Color(a.palette.Warning)
+						row.Children(func() {
+							color := theme.MutedForeground
+							if activeID == env.ID {
+								color = theme.Success
+							}
+							statusDot(c, color)
+							ui.Text(c, env.Name).Grow(1).Ellipsis()
+							if draft.dirty() {
+								ui.Text(c, a.S.Env.UnsavedMark).Color(a.palette.Warning)
+							}
+							if activeID == env.ID {
+								ui.Icon(c, icons.Check).Size(Space4, Space4).Color(theme.Primary)
+							}
+						})
+						if row.Clicked() {
+							s.selected, s.rename, s.err = env.ID, false, ""
 						}
-						if activeID == env.ID {
-							ui.Icon(c, icons.Check).Size(Space4, Space4).Color(theme.Primary)
+						more := ui.Button(c, a.S.Env.Actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(28, 28).Tooltip(a.S.Env.Actions)
+						if more.Clicked() {
+							draft.menu = !draft.menu
 						}
+						actions := func(menu *ui.MenuItems) { a.envActions(c, menu, draft) }
+						ui.Menu(c, more, &draft.menu, actions)
+						ui.ContextMenu(c, row, actions)
 					})
-					if row.Clicked() {
-						s.selected, s.rename, s.err = env.ID, false, ""
-					}
-					more := ui.Button(c, a.S.Env.Actions).Icon(icons.Ellipsis).IconOnly().Ghost().Tooltip(a.S.Env.Actions)
-					if more.Clicked() {
-						draft.menu = !draft.menu
-					}
-					actions := func(menu *ui.MenuItems) { a.envActions(c, menu, draft) }
-					ui.Menu(c, more, &draft.menu, actions)
-					ui.ContextMenu(c, row, actions)
-				})
-			}
-			if query != "" && !found {
-				ui.Text(c, a.S.Env.NoMatches).Muted()
-			}
+				}
+				if query != "" && !found {
+					ui.Text(c, a.S.Env.NoMatches).Muted()
+				}
+			})
 		})
 	})
 }
@@ -446,67 +452,96 @@ func (a *App) envMain(c ui.C) {
 		return
 	}
 	s, theme := &a.env, c.Theme()
-	ui.Row(c).Fill().Pad(Space4).Gap(Space4).Children(func() {
-		d := s.current()
-		if d == nil {
-			ui.Column(c).Fill().Center().Gap(Space4).Children(func() {
-				ui.Icon(c, icons.Globe).Size(Space6*2, Space6*2).Color(theme.MutedForeground)
-				ui.Text(c, a.S.Env.Title).Bold().FontSize(theme.Metrics.FontSizeL)
-				ui.Wrap(c, a.S.Env.Empty).Muted()
-				if ui.Button(c, a.S.Env.New).Icon(icons.Plus).Clicked() {
-					c.After(a.createEnvironment)
-				}
-			})
+	d := s.current()
+	if d == nil {
+		ui.Column(c).Fill().Center().Gap(Space4).Children(func() {
+			ui.Icon(c, icons.Globe).Size(Space6*2, Space6*2).Color(theme.MutedForeground)
+			ui.Text(c, a.S.Env.Title).Bold().FontSize(theme.Metrics.FontSizeL)
+			ui.Wrap(c, a.S.Env.Empty).Muted()
+			if ui.Button(c, a.S.Env.New).Icon(icons.Plus).Clicked() {
+				c.After(a.createEnvironment)
+			}
 			if s.err != "" {
 				ui.Wrap(c, s.err).Color(theme.Danger)
 			}
-			return
-		}
-		ui.Column(c.Key(d.id)).Grow(1).MinWidth(0).FillHeight().Gap(Space3).Children(func() {
-			// Synchronize fields before dirty indicators and shortcut save see the draft.
-			d.table.syncBulk(&d.variables)
-			d.table.sync(d.variables)
-			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space3).Children(func() {
-				ui.Row(c).Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusSurface).Background(theme.Accent).Children(func() {
-					ui.Icon(c, icons.Layers).Size(Space6, Space6).Color(theme.AccentForeground)
+		})
+		return
+	}
+	// Synchronize fields before dirty indicators and shortcut save see the draft.
+	d.table.syncBulk(&d.variables)
+	d.table.sync(d.variables)
+	ui.Column(c.Key(d.id)).Fill().Children(func() {
+		ui.Row(c).FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
+			Background(a.palette.Sidebar).Children(func() {
+			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+			ui.Row(c).Size(34, 34).Center().Radius(Space2).
+				Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
+				ui.Icon(c, icons.Layers).Size(17, 17).Color(theme.Primary)
+			})
+			ui.Text(c, a.S.Env.Manage).FontSize(theme.Metrics.FontSizeL - 2).Bold().Ellipsis()
+			if d.dirty() {
+				ui.Text(c, a.S.Env.Unsaved).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning).Ellipsis()
+			}
+			ui.Spacer(c)
+			if ui.Button(c, a.S.Env.Discard).Small().Outline().Disabled(!d.dirty()).Clicked() {
+				c.After(func() {
+					if env, ok := a.Svc.Environments.Get(d.id); ok {
+						*d = *newEnvDraft(env)
+					}
+					s.err, s.rename = "", false
 				})
-				ui.Text(c, a.S.Env.Manage).FontSize(theme.Metrics.FontSizeL).Bold().Ellipsis()
-			})
-			ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-				ui.Text(c, a.S.Env.Variables).Bold().Color(theme.AccentForeground).Ellipsis()
-				if d.dirty() {
-					ui.Text(c, a.S.Env.Unsaved).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning).Ellipsis()
-				}
-				ui.Spacer(c)
-				if ui.Button(c, a.S.Env.Discard).Outline().Disabled(!d.dirty()).Clicked() {
-					c.After(func() {
-						if env, ok := a.Svc.Environments.Get(d.id); ok {
-							*d = *newEnvDraft(env)
-						}
-						s.err, s.rename = "", false
-					})
-				}
-				if ui.Button(c, a.S.Env.Save).Icon(icons.Check).Shrink(0).Disabled(!d.dirty()).Clicked() {
-					c.After(a.saveEnvironments)
-				}
-			})
-			ui.Divider(c)
-			name := ui.TextField(c, &d.name, a.S.Env.Name, a.S.Env.NewEnvironment).FillWidth()
-			if s.rename {
-				name.AutoFocus()
 			}
-			ui.Scroll(c).FillWidth().Grow(1).Gap(Space3).Children(func() {
-				a.kvTableWithLabels(c, &d.table, &d.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
-			})
-			if s.err != "" {
-				ui.Wrap(c, s.err).Color(theme.Danger)
-			}
-			if ui.Shortcut(c, ui.Primary, "s") {
+			if ui.Button(c, a.S.Env.Save).Small().Icon(icons.Check).Shrink(0).Disabled(!d.dirty()).Clicked() {
 				c.After(a.saveEnvironments)
 			}
 		})
-		if a.studioInspectorFits(c) {
-			a.studioEnvironmentInspector(c, d)
+		ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space4).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Gap(Space3).Children(func() {
+				a.envPrecedenceBar(c)
+				ui.Column(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).
+					Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+					ui.Row(c).FillWidth().Items(ui.Center).Gap(Space3).Children(func() {
+						ui.Text(c, a.S.Env.Variables).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
+					})
+					name := ui.TextField(c, &d.name, a.S.Env.Name, a.S.Env.NewEnvironment).FillWidth().Background(a.palette.InputBg)
+					if s.rename {
+						name.AutoFocus()
+					}
+					ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space3).Children(func() {
+						a.kvTableWithLabels(c, &d.table, &d.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
+					})
+				})
+				if s.err != "" {
+					ui.Wrap(c, s.err).Color(theme.Danger)
+				}
+				if ui.Shortcut(c, ui.Primary, "s") {
+					c.After(a.saveEnvironments)
+				}
+			})
+			if a.studioInspectorFits(c) {
+				a.studioEnvironmentInspector(c, d)
+			}
+		})
+	})
+}
+
+func (a *App) envPrecedenceBar(c ui.C) {
+	theme, labels := c.Theme(), &a.S.Env
+	tag := func(text string, fg, bg ui.Color) {
+		ui.Text(c, text).FontSize(11).Color(fg).Background(bg).
+			Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+	}
+	ui.Row(c).FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Items(ui.Center).
+		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
+		ui.Text(c, labels.PrecedenceTitle).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Shrink(0)
+		tag(labels.PrecedenceGlobal, theme.MutedForeground, a.palette.Subtle)
+		ui.Text(c, "→").FontSize(11).Muted().Shrink(0)
+		tag(labels.PrecedenceCollection, theme.MutedForeground, a.palette.Subtle)
+		ui.Text(c, "→").FontSize(11).Muted().Shrink(0)
+		tag(labels.PrecedenceEnv, theme.Primary, a.palette.RailActive)
+		if c.Bounds().Width >= 1120 {
+			ui.Text(c, "→").FontSize(11).Muted().Shrink(0)
+			tag(labels.PrecedenceScript, theme.Success, theme.Success.WithAlpha(0.14))
 		}
 	})
 }

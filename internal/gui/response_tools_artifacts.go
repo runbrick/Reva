@@ -111,7 +111,8 @@ func (a *App) responseArtifactBar(ctx ui.C, tab *Tab) {
 
 func (a *App) responseArtifactControls(ctx ui.C, tab *Tab, source responseArtifactSource, canOpen, canExport bool) {
 	labels := &a.S.Response.Artifacts
-	ui.Row(ctx).FillWidth().Height(TabBarHeight).PadX(Space4).Gap(Space2).Items(ui.Center).Background(ctx.Theme().Card).Children(func() {
+	ui.Divider(ctx)
+	ui.Row(ctx).FillWidth().Height(TabBarHeight - 4).PadX(Space3).Gap(Space2).Items(ui.Center).Background(a.palette.Subtle).Children(func() {
 		state := ui.State[responseArtifactsState](ctx, "dialog")
 		if canOpen && ui.Button(ctx, labels.Example).Small().Outline().Clicked() {
 			ctx.After(func() {

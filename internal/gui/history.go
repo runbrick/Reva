@@ -193,52 +193,61 @@ func (a *App) historyViewTabLabel(tab historyViewTab) string {
 func (a *App) historyPage(c ui.C) {
 	s, text, theme := &a.history, a.S.History, c.Theme()
 	entries := a.Svc.History.List()
-	ui.Column(c).Fill().Pad(Space6).Gap(Space4).Children(func() {
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space4).Children(func() {
-			ui.Icon(c, icons.History).Size(Space6, Space6).Color(theme.Primary)
-			ui.Text(c, text.Title).Bold().FontSize(theme.Metrics.FontSizeL)
+	ui.Column(c).Fill().Children(func() {
+		ui.Row(c).FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
+			Background(a.palette.Sidebar).Children(func() {
+			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+			ui.Row(c).Size(34, 34).Center().Radius(Space2).
+				Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
+				ui.Icon(c, icons.History).Size(17, 17).Color(theme.Primary)
+			})
+			ui.Text(c, text.Title).Bold().FontSize(theme.Metrics.FontSizeL - 2)
 			ui.Choice(c, &a.p1.historyTab, historyViewTabs, a.historyViewTabLabel)
 			ui.Spacer(c)
 			if a.p1.historyTab == historyTabList {
-				if ui.Button(c, text.Clear).Icon(icons.Trash2).Destructive().Disabled(len(entries) == 0).Clicked() {
+				if ui.Button(c, text.Clear).Icon(icons.Trash2).Small().Destructive().Disabled(len(entries) == 0).Clicked() {
 					s.confirmClear = true
 				}
 			}
 		})
-		if a.p1.historyTab == historyTabNetLog {
-			a.netlogView(c)
-			return
-		}
-		if a.p1.historyTab == historyTabStats {
-			a.statsView(c)
-			return
-		}
-		field := ui.TextField(c, &s.search, text.Search, text.SearchPlaceholder).Icon(icons.Search).Action(icons.X, text.ClearSearch).FillWidth()
-		if field.ActionClicked() {
-			s.search = ""
-		}
-		a.historyFilters(c)
-		s.rebuild(entries, text, time.Now())
-		wide := c.Bounds().Width >= 75*Space4
-		s.list.RowWidth = max(42*Space4, c.Bounds().Width-RailWidth-2*Space6)
-		if wide {
-			s.list.RowWidth = max(42*Space4, s.list.RowWidth-21*Space4)
-		}
-		var content ui.Box
-		if wide {
-			content = ui.Row(c).FillWidth().Grow(1).MinHeight(0).Gap(Space4)
-		} else {
-			content = ui.Column(c).FillWidth().Grow(1).MinHeight(0).Gap(Space4)
-		}
-		content.Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).FillWidth().Children(func() { a.historyTable(c) })
-			var detail ui.Box
-			if wide {
-				detail = ui.Column(c).Width(20 * Space4).FillHeight()
-			} else {
-				detail = ui.Column(c).FillWidth().Height(15 * Space4)
+		ui.Column(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).Children(func() {
+			if a.p1.historyTab == historyTabNetLog {
+				a.netlogView(c)
+				return
 			}
-			detail.Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Pad(Space4).Gap(Space3).Children(func() { a.historyDetail(c) })
+			if a.p1.historyTab == historyTabStats {
+				a.statsView(c)
+				return
+			}
+			field := ui.TextField(c, &s.search, text.Search, text.SearchPlaceholder).Icon(icons.Search).Action(icons.X, text.ClearSearch).FillWidth().Background(a.palette.InputBg)
+			if field.ActionClicked() {
+				s.search = ""
+			}
+			a.historyFilters(c)
+			s.rebuild(entries, text, time.Now())
+			wide := c.Bounds().Width >= 75*Space4
+			s.list.RowWidth = max(42*Space4, c.Bounds().Width-RailWidth-2*Space4)
+			if wide {
+				s.list.RowWidth = max(42*Space4, s.list.RowWidth-21*Space4)
+			}
+			var content ui.Box
+			if wide {
+				content = ui.Row(c).FillWidth().Grow(1).MinHeight(0).Gap(Space4)
+			} else {
+				content = ui.Column(c).FillWidth().Grow(1).MinHeight(0).Gap(Space4)
+			}
+			content.Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).FillWidth().
+					Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip().
+					Children(func() { a.historyTable(c) })
+				var detail ui.Box
+				if wide {
+					detail = ui.Column(c).Width(20 * Space4).FillHeight()
+				} else {
+					detail = ui.Column(c).FillWidth().Height(15 * Space4)
+				}
+				detail.Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Pad(Space4).Gap(Space3).Children(func() { a.historyDetail(c) })
+			})
 		})
 	})
 	ui.Modal(c, &s.confirmClear, text.ConfirmTitle, func() { ui.Paragraph(c, text.ConfirmBody, 0) }, func() {

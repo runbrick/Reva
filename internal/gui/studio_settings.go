@@ -59,10 +59,7 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 		section := a.settings.section
 		ui.Scroll(c.KeyInt(int(section))).Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
 			ui.Column(c).FillWidth().Pad(Space4).Gap(Space4).Children(func() {
-				ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-					ui.Text(c, sections[section].label).FontSize(theme.Metrics.FontSizeL).Bold().Grow(1).Ellipsis()
-					a.onboardingEntry(c)
-				})
+				ui.Text(c, sections[section].label).FontSize(theme.Metrics.FontSizeL).Bold().FillWidth().Ellipsis()
 				if section != studioAppearance {
 					sections[section].view()
 					return

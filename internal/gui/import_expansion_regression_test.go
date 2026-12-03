@@ -32,7 +32,7 @@ func importRegressionServices(t *testing.T) (service.Services, string) {
 		t.Fatal(err)
 	}
 	settings := s.Settings().Get()
-	settings.Language, settings.OnboardingCompleted = "en", true
+	settings.Language = "en"
 	if err := s.Settings().Save(settings); err != nil {
 		t.Fatal(err)
 	}

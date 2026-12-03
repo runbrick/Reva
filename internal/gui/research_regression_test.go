@@ -57,7 +57,6 @@ func researchStore(t *testing.T, dir string, col model.Collection, env model.Env
 	}
 	settings := model.DefaultSettings()
 	settings.Language, settings.ActiveEnvID = "en", env.ID
-	settings.OnboardingCompleted = true
 	settings.NoFollowRedirects = true
 	for _, err := range []error{
 		st.Collections().Save(col), st.Environments().Save(env), st.Settings().Save(settings),

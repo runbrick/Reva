@@ -74,7 +74,7 @@ func (a *App) graphQLBodySection(c ui.C, t *Tab, s *requestTabState) bool {
 	}
 	changed := false
 	ui.Text(c, a.S.Request.GraphQLQuery).Muted()
-	if ui.TextArea(c, &s.graphQLQuery, a.S.Request.GraphQLQuery, "").Mono().FillWidth().Height(Space6 * 4).Changed() {
+	if ui.TextArea(c, &s.graphQLQuery, a.S.Request.GraphQLQuery, a.S.Request.GraphQLQueryPlaceholder).Mono().FillWidth().Height(Space6 * 4).Changed() {
 		t.Dirty = true
 		changed = true
 	}

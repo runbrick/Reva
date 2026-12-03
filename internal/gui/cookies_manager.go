@@ -36,8 +36,8 @@ func (a *App) cookieManagerDialog(c ui.C) {
 	s := &a.S.P1
 	theme := c.Theme()
 
-	ui.Modal(c, &cm.open, s.CookiesManagerTitle, func() {
-		ui.Column(c).Width(Space6 * 26).Height(Space6 * 18).Gap(Space3).Children(func() {
+	ui.ModalWith(c, &cm.open, s.CookiesManagerTitle, ui.ModalSpec{Width: 680}, func() {
+		ui.Column(c).FillWidth().Height(Space6 * 18).Gap(Space3).Children(func() {
 			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 				ui.TextField(c, &cm.filter, s.CookiesFilter, s.CookiesFilter).Icon(icons.Search).Grow(1)
 				if ui.Button(c, s.CookiesAdd).Icon(icons.Plus).Small().Clicked() {
@@ -53,12 +53,20 @@ func (a *App) cookieManagerDialog(c ui.C) {
 			if cm.editing {
 				ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Background(theme.Muted).Radius(theme.Metrics.RadiusControl).Children(func() {
 					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						ui.TextField(c, &cm.domain, s.CookiesDomain, "example.com").Grow(2)
-						ui.TextField(c, &cm.path, s.CookiesPath, "/").Grow(1)
+						labeledFieldGrow(c, s.CookiesDomain, 2, func() {
+							ui.TextField(c, &cm.domain, s.CookiesDomain, "example.com").FillWidth()
+						})
+						labeledFieldGrow(c, s.CookiesPath, 1, func() {
+							ui.TextField(c, &cm.path, s.CookiesPath, "/").FillWidth()
+						})
 					})
 					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						ui.TextField(c, &cm.name, s.CookiesName, "session").Grow(1)
-						ui.TextField(c, &cm.value, s.CookiesValue, "value").Grow(2)
+						labeledFieldGrow(c, s.CookiesName, 1, func() {
+							ui.TextField(c, &cm.name, s.CookiesName, "session").FillWidth()
+						})
+						labeledFieldGrow(c, s.CookiesValue, 2, func() {
+							ui.TextField(c, &cm.value, s.CookiesValue, "value").FillWidth()
+						})
 					})
 					ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
 						ui.Checkbox(c, &cm.secure, s.CookiesSecure)

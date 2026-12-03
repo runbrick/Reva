@@ -194,9 +194,13 @@ func (a *App) pluginsPage(c ui.C) {
 							}
 						})
 						ui.Divider(c)
-						ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-							ui.TextField(c, &s.action, l.PluginsAction, "upper").Width(Space6 * 6)
-							ui.TextField(c, &s.input, l.PluginsInput, "hello reva").Grow(1)
+						ui.Row(c).FillWidth().Gap(Space2).Items(ui.End).Children(func() {
+							labeledFieldWidth(c, l.PluginsAction, Space6*6, func() {
+								ui.TextField(c, &s.action, l.PluginsAction, "upper").FillWidth()
+							})
+							labeledFieldGrow(c, l.PluginsInput, 1, func() {
+								ui.TextField(c, &s.input, l.PluginsInput, "hello reva").FillWidth()
+							})
 							busy := s.runJob != nil
 							if ui.Button(c, l.PluginsRun).Icon(icons.Play).Disabled(busy || !m.Enabled).Clicked() {
 								c.After(func() {
@@ -224,13 +228,23 @@ func (a *App) pluginsPage(c ui.C) {
 				// Register new external JSON-RPC plugin card
 				studioCard(c, l.PluginsAdd, icons.Plus, func() {
 					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						ui.TextField(c, &s.newID, l.PluginsID, "custom.my-plugin").Grow(1)
-						ui.TextField(c, &s.newName, l.PluginsName, "My Plugin").Grow(1)
-						ui.TextField(c, &s.newVersion, l.PluginsVersion, "1.0.0").Width(Space6 * 4)
+						labeledFieldGrow(c, l.PluginsID, 1, func() {
+							ui.TextField(c, &s.newID, l.PluginsID, "custom.my-plugin").FillWidth()
+						})
+						labeledFieldGrow(c, l.PluginsName, 1, func() {
+							ui.TextField(c, &s.newName, l.PluginsName, "My Plugin").FillWidth()
+						})
+						labeledFieldWidth(c, l.PluginsVersion, Space6*4, func() {
+							ui.TextField(c, &s.newVersion, l.PluginsVersion, "1.0.0").FillWidth()
+						})
 					})
 					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						ui.TextField(c, &s.newCommand, l.PluginsCommand, "/usr/local/bin/reva-plugin").Grow(1)
-						ui.TextField(c, &s.newArgs, l.PluginsArgs, "--mode rpc").Grow(1)
+						labeledFieldGrow(c, l.PluginsCommand, 1, func() {
+							ui.TextField(c, &s.newCommand, l.PluginsCommand, "/usr/local/bin/reva-plugin").FillWidth()
+						})
+						labeledFieldGrow(c, l.PluginsArgs, 1, func() {
+							ui.TextField(c, &s.newArgs, l.PluginsArgs, "--mode rpc").FillWidth()
+						})
 					})
 					if ui.Button(c, l.PluginsAdd).Icon(icons.Plus).Clicked() {
 						c.After(func() {

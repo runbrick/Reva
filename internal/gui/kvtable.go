@@ -196,7 +196,7 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 		})
 		if s.bulk {
 			ui.Text(c, labels.BulkHelp).Muted().FontSize(theme.Metrics.FontSizeS)
-			if ui.TextArea(c, &s.bulkText, labels.BulkContent, "").Mono().FillWidth().Height(Space6 * 6).Changed() {
+			if ui.TextArea(c, &s.bulkText, labels.BulkContent, labels.BulkPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
 				changed = s.syncBulk(rows) || changed
 			}
 			return

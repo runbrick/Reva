@@ -141,7 +141,7 @@ func (a *App) grpcPane(c ui.C, tab *Tab) {
 				}
 				ui.Text(c, labels.Input).Bold()
 				ui.Wrap(c, labels.InputHint).Muted().FontSize(theme.Metrics.FontSizeS)
-				if ui.TextArea(c, &tab.Request.Body.Text, labels.Input, "").Mono().FillWidth().Height(4 * Space6).Changed() {
+				if ui.TextArea(c, &tab.Request.Body.Text, labels.Input, labels.InputPlaceholder).Mono().FillWidth().Height(4 * Space6).Changed() {
 					tab.Dirty = true
 				}
 			})

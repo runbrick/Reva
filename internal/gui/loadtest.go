@@ -400,7 +400,7 @@ func (a *App) loadtestPage(c ui.C) {
 						step := &p.Steps[i]
 						ui.Row(sc).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 							ui.Select(sc, &step.Request.Method, model.Methods, requestMethodLabel).Width(Space6 * 4)
-							ui.TextField(sc, &step.Name, l.LoadTestPlanName, "Step").Width(Space6 * 6)
+							ui.TextField(sc, &step.Name, l.LoadTestStepName, l.LoadTestStepName).Width(Space6 * 6)
 							ui.TextField(sc, &step.Request.URL, l.LoadTestStepURL, "http://127.0.0.1:8080/api").Grow(1)
 							if len(p.Steps) > 1 && ui.Button(sc, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Clicked() {
 								idx := i

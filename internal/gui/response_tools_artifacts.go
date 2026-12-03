@@ -225,7 +225,9 @@ func (a *App) responseArtifactReview(ctx ui.C, state *responseArtifactsState) {
 		pathHelp, pathLabel = labels.SaveHelp, labels.OptionalPath
 	}
 	ui.Wrap(ctx, pathHelp).Muted()
-	ui.TextField(ctx, &state.draft.Path, pathLabel, "/v1/items").FillWidth()
+	labeledField(ctx, pathLabel, func() {
+		ui.TextField(ctx, &state.draft.Path, pathLabel, "/v1/items").FillWidth()
+	})
 	if state.draft.Path != "" && !responseexample.ValidPath(state.draft.Path) {
 		ui.Wrap(ctx, labels.PathError).Color(ctx.Theme().Danger)
 	}

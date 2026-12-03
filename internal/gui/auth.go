@@ -45,20 +45,32 @@ func (a *App) authEditor(c ui.C, cfg *model.Auth, s *authEditorState, inherit, e
 	labels := &a.S.Request
 	switch s.kind {
 	case model.AuthBearer:
-		changed = ui.TextField(c, &cfg.Token, labels.Token, "").Secure().FillWidth().Changed() || changed
+		labeledField(c, labels.Token, func() {
+			changed = ui.TextField(c, &cfg.Token, labels.Token, labels.TokenPlaceholder).Secure().FillWidth().Changed() || changed
+		})
 	case model.AuthBasic:
-		changed = ui.TextField(c, &cfg.Username, labels.Username, "").FillWidth().Changed() || changed
-		changed = ui.TextField(c, &cfg.Password, labels.Password, "").Secure().FillWidth().Changed() || changed
+		labeledField(c, labels.Username, func() {
+			changed = ui.TextField(c, &cfg.Username, labels.Username, labels.UsernamePlaceholder).FillWidth().Changed() || changed
+		})
+		labeledField(c, labels.Password, func() {
+			changed = ui.TextField(c, &cfg.Password, labels.Password, labels.PasswordPlaceholder).Secure().FillWidth().Changed() || changed
+		})
 	case model.AuthAPIKey:
-		changed = ui.TextField(c, &cfg.Key, labels.APIKeyName, "").FillWidth().Changed() || changed
-		changed = ui.TextField(c, &cfg.Value, labels.APIKeyValue, "").Secure().FillWidth().Changed() || changed
+		labeledField(c, labels.APIKeyName, func() {
+			changed = ui.TextField(c, &cfg.Key, labels.APIKeyName, labels.APIKeyNamePlaceholder).FillWidth().Changed() || changed
+		})
+		labeledField(c, labels.APIKeyValue, func() {
+			changed = ui.TextField(c, &cfg.Value, labels.APIKeyValue, labels.APIKeyValuePlaceholder).Secure().FillWidth().Changed() || changed
+		})
 		s.location = cfg.In
 		if s.location == "" {
 			s.location = model.APIKeyInHeader
 		}
-		if ui.Choice(c, &s.location, requestAPIKeyLocations, a.requestAPIKeyInLabel).Label(labels.APIKeyLocation).Changed() {
-			cfg.In, changed = s.location, true
-		}
+		labeledField(c, labels.APIKeyLocation, func() {
+			if ui.Choice(c, &s.location, requestAPIKeyLocations, a.requestAPIKeyInLabel).Label(labels.APIKeyLocation).Changed() {
+				cfg.In, changed = s.location, true
+			}
+		})
 	}
 	return changed
 }

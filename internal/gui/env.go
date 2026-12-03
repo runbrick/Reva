@@ -503,10 +503,12 @@ func (a *App) envMain(c ui.C) {
 					ui.Row(c).FillWidth().Items(ui.Center).Gap(Space3).Children(func() {
 						ui.Text(c, a.S.Env.Variables).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
 					})
-					name := ui.TextField(c, &d.name, a.S.Env.Name, a.S.Env.NewEnvironment).FillWidth().Background(a.palette.InputBg)
-					if s.rename {
-						name.AutoFocus()
-					}
+					labeledField(c, a.S.Env.Name, func() {
+						name := ui.TextField(c, &d.name, a.S.Env.Name, a.S.Env.NewEnvironment).FillWidth().Background(a.palette.InputBg)
+						if s.rename {
+							name.AutoFocus()
+						}
+					})
 					ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space3).Children(func() {
 						a.kvTableWithLabels(c, &d.table, &d.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
 					})

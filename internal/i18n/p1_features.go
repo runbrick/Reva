@@ -43,6 +43,7 @@ type P1Features struct {
 	CertCAPEM       string
 	CertCAPEMHint   string
 	CertNote        string
+	CertNoteHint    string
 	CertDelete      string
 	CertEnabled     string
 	CertSaved       string
@@ -154,6 +155,7 @@ var p1Zh = P1Features{
 	CertCAPEM:       "可选 CA 证书（PEM 或文件路径）",
 	CertCAPEMHint:   "可选，用于信任自定义签发机构",
 	CertNote:        "备注",
+	CertNoteHint:    "可选备注，例如测试环境证书",
 	CertDelete:      "删除",
 	CertEnabled:     "启用",
 	CertSaved:       "客户端证书已保存",
@@ -261,6 +263,7 @@ var p1En = P1Features{
 	CertCAPEM:       "Optional CA certificate (PEM or file path)",
 	CertCAPEMHint:   "Optional custom root CA for server verification",
 	CertNote:        "Note",
+	CertNoteHint:    "Optional note, e.g. staging cert",
 	CertDelete:      "Delete",
 	CertEnabled:     "Enabled",
 	CertSaved:       "Client certificate saved",

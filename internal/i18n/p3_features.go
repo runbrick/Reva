@@ -30,6 +30,7 @@ type P3Features struct {
 	LoadTestSteps       string
 	LoadTestAddStep     string
 	LoadTestImportTab   string
+	LoadTestStepName    string
 	LoadTestStepURL     string
 	LoadTestThinkMs     string
 	LoadTestExtractors  string
@@ -58,6 +59,7 @@ type P3Features struct {
 	CaptureRunning    string
 	CaptureStopped    string
 	CaptureFilter     string
+	CaptureMethod     string
 	CaptureClear      string
 	CaptureRefresh    string
 	CaptureOpenTab    string
@@ -129,6 +131,7 @@ var p3Zh = P3Features{
 	LoadTestSteps:       "压测步骤",
 	LoadTestAddStep:     "添加步骤",
 	LoadTestImportTab:   "导入当前请求",
+	LoadTestStepName:    "步骤名称",
 	LoadTestStepURL:     "目标 URL",
 	LoadTestThinkMs:     "思考时间 (ms)",
 	LoadTestExtractors:  "提取器",
@@ -156,6 +159,7 @@ var p3Zh = P3Features{
 	CaptureRunning:    "运行中",
 	CaptureStopped:    "已停止",
 	CaptureFilter:     "过滤 URL / 主机",
+	CaptureMethod:     "请求方法",
 	CaptureClear:      "清空",
 	CaptureRefresh:    "刷新",
 	CaptureOpenTab:    "在标签页打开",
@@ -225,6 +229,7 @@ var p3En = P3Features{
 	LoadTestSteps:       "Scenario Steps",
 	LoadTestAddStep:     "Add Step",
 	LoadTestImportTab:   "Import Active Tab",
+	LoadTestStepName:    "Step Name",
 	LoadTestStepURL:     "Target URL",
 	LoadTestThinkMs:     "Think Time (ms)",
 	LoadTestExtractors:  "Extractors",
@@ -252,6 +257,7 @@ var p3En = P3Features{
 	CaptureRunning:    "Running",
 	CaptureStopped:    "Stopped",
 	CaptureFilter:     "Filter URL / Host",
+	CaptureMethod:     "Method",
 	CaptureClear:      "Clear",
 	CaptureRefresh:    "Refresh",
 	CaptureOpenTab:    "Open in Tab",

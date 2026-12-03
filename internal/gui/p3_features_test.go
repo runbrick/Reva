@@ -51,57 +51,6 @@ func TestP3LoadTestGUI(t *testing.T) {
 	}
 }
 
-func TestP3ToolboxExtrasGUI(t *testing.T) {
-	t.Setenv("REVA_HOME", t.TempDir())
-	h := newHarness(t)
-
-	h.click(h.App.S.Toolbox.Title)
-	h.pump()
-	// Collapse built-in groups so P3 extra tiles are visible in the 800px viewport.
-	h.click(h.App.S.Toolbox.Encoding)
-	h.click(h.App.S.Toolbox.Crypto)
-	h.click(h.App.S.Toolbox.Views)
-	h.click(h.App.S.Toolbox.Other)
-	h.pump()
-
-	for _, removed := range []string{"中间件客户端", "Middleware Clients", "Elasticsearch", "InfluxDB", "Redis", "Kafka"} {
-		if h.shows(removed) {
-			t.Fatalf("unexpected removed middleware client label %q in toolbox", removed)
-		}
-	}
-
-	// Cron tool
-	h.click(h.App.S.P3.ToolCron)
-	h.pump()
-	h.App.toolboxExtra.cronExpr = "0 12 * * *"
-	h.click(h.App.S.Toolbox.Run)
-	h.pump()
-	if h.App.toolboxExtra.cronResult == nil || len(h.App.toolboxExtra.cronResult.NextRuns) != 10 {
-		t.Fatalf("expected 10 cron runs, got %+v", h.App.toolboxExtra.cronResult)
-	}
-
-	// Diff tool
-	h.click(h.App.S.P3.ToolDiff)
-	h.pump()
-	h.App.toolboxExtra.diffLeft = "line1\nline2"
-	h.App.toolboxExtra.diffRight = "line1\nline3"
-	h.click(h.App.S.P3.DiffCompare)
-	h.pump()
-	if h.App.toolboxExtra.diffResult == nil || h.App.toolboxExtra.diffResult.Added != 1 || h.App.toolboxExtra.diffResult.Removed != 1 {
-		t.Fatalf("unexpected diff result: %+v", h.App.toolboxExtra.diffResult)
-	}
-
-	// SQL Formatter
-	h.click(h.App.S.P3.ToolSQLFormat)
-	h.pump()
-	h.App.toolboxExtra.sqlInput = "select id from users where id = 1"
-	h.click(h.App.S.P3.SQLFormatBtn)
-	h.pump()
-	if !strings.Contains(h.App.toolboxExtra.sqlOutput, "SELECT") || !strings.Contains(h.App.toolboxExtra.sqlOutput, "FROM users") {
-		t.Fatalf("unexpected formatted SQL: %q", h.App.toolboxExtra.sqlOutput)
-	}
-}
-
 func TestP3CaptureProxyGUI(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

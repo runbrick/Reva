@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/runbrick/reva/internal/toolbox"
@@ -250,6 +251,49 @@ func TestToolboxQRCodeLayoutAtMinimumWindow(t *testing.T) {
 					if !slices.Contains(h.hitLabels(), name) {
 						t.Fatalf("missing control %q", name)
 					}
+				}
+			})
+		}
+	}
+}
+
+func TestToolboxOmitsRemovedExtraToolsAndMatchesAllThemes(t *testing.T) {
+	removedLabels := []string{
+		"扩展工具", "Extra Tools",
+		"Cron 表达式", "Cron Parser",
+		"文本 Diff", "Text Diff",
+		"SQL 格式化", "SQL Formatter",
+		"Markdown 预览", "Markdown Preview",
+		"中间件客户端", "Middleware Clients",
+	}
+	for _, language := range []string{"zh", "en"} {
+		for _, preset := range themes.Presets {
+			t.Run(language+"/"+preset.ID, func(t *testing.T) {
+				h := newHarness(t)
+				settings := model.DefaultSettings()
+				settings.Language = language
+				if preset.Dark {
+					settings.Theme = themes.ThemeDark
+					settings.DarkTheme = preset.ID
+				} else {
+					settings.Theme = themes.ThemeLight
+					settings.LightTheme = preset.ID
+				}
+				if err := h.Svc.Settings.Save(settings); err != nil {
+					t.Fatal(err)
+				}
+				h.App.ApplySettings(settings)
+				if err := h.D.Resize(1280, 800); err != nil {
+					t.Fatal(err)
+				}
+				h.click(h.App.S.Toolbox.Title)
+				for _, label := range removedLabels {
+					if h.shows(label) {
+						t.Fatalf("removed toolbox item %q still shown", label)
+					}
+				}
+				if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+					t.Fatalf("toolbox layout problems (%s/%s): %+v", language, preset.ID, problems)
 				}
 			})
 		}

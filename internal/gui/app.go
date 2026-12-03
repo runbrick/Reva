@@ -157,29 +157,28 @@ type App struct {
 	toaster   ui.Toaster
 
 	// Feature state, one struct per feature file.
-	request      requestState
-	response     responseState
-	history      historyState
-	collections  collectionsState
-	env          envState
-	importer     importerState
-	settings     settingsState
-	tabBarState  tabsState
-	scripts      scriptsState
-	titlebar     titlebarState
-	search       searchState
-	websocket    websocketState
-	grpc         grpcState
-	toolbox      toolboxState
-	p1           p1State
-	mockserver   mockserverState
-	workspace    workspaceState
-	functional   functionalState
-	toolboxExtra toolboxExtraState
-	loadtest     loadtestState
-	capture      captureState
-	plugins      pluginsState
-	statusBar    statusBarState
+	request     requestState
+	response    responseState
+	history     historyState
+	collections collectionsState
+	env         envState
+	importer    importerState
+	settings    settingsState
+	tabBarState tabsState
+	scripts     scriptsState
+	titlebar    titlebarState
+	search      searchState
+	websocket   websocketState
+	grpc        grpcState
+	toolbox     toolboxState
+	p1          p1State
+	mockserver  mockserverState
+	workspace   workspaceState
+	functional  functionalState
+	loadtest    loadtestState
+	capture     captureState
+	plugins     pluginsState
+	statusBar   statusBarState
 
 	collectionWorkspace collectionWorkspaceState
 }

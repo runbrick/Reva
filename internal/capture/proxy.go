@@ -272,13 +272,19 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var reqBodyBytes []byte
+	var outBody io.Reader
 	if r.Body != nil {
+		defer r.Body.Close()
 		raw, _ := io.ReadAll(io.LimitReader(r.Body, MaxCapturedBody+1))
 		reqBodyBytes = raw
-		r.Body.Close()
+		if len(raw) > MaxCapturedBody {
+			outBody = io.MultiReader(bytes.NewReader(raw), r.Body)
+		} else {
+			outBody = bytes.NewReader(raw)
+		}
 	}
 
-	outReq, err := http.NewRequestWithContext(r.Context(), r.Method, targetURL, bytes.NewReader(reqBodyBytes))
+	outReq, err := http.NewRequestWithContext(r.Context(), r.Method, targetURL, outBody)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		p.buffer.Add(Entry{
@@ -293,7 +299,7 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	copyHeaders(outReq.Header, r.Header)
-	outReq.Header.Del("Proxy-Connection")
+	stripHopByHopHeaders(outReq.Header)
 
 	resp, err := p.transport.RoundTrip(outReq)
 	if err != nil {
@@ -313,6 +319,7 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
 
 	respBodyBytes, readErr := io.ReadAll(io.LimitReader(resp.Body, MaxCapturedBody+1))
 	copyHeaders(w.Header(), resp.Header)
+	stripHopByHopHeaders(w.Header())
 	w.WriteHeader(resp.StatusCode)
 	_, _ = w.Write(respBodyBytes)
 	if len(respBodyBytes) > MaxCapturedBody {
@@ -358,7 +365,7 @@ func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "hijacking not supported", http.StatusInternalServerError)
 		return
 	}
-	clientConn, _, err := hj.Hijack()
+	clientConn, bufRW, err := hj.Hijack()
 	if err != nil {
 		upstream.Close()
 		return
@@ -375,16 +382,56 @@ func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request) {
 		Duration:   time.Since(start),
 	})
 
+	var clientReader io.Reader = clientConn
+	if bufRW != nil && bufRW.Reader.Buffered() > 0 {
+		clientReader = io.MultiReader(bufRW.Reader, clientConn)
+	}
+	type closeWriter interface{ CloseWrite() error }
+	var wg sync.WaitGroup
+	wg.Add(2)
 	go func() {
-		defer upstream.Close()
-		defer clientConn.Close()
-		_, _ = io.Copy(upstream, clientConn)
+		defer wg.Done()
+		_, _ = io.Copy(upstream, clientReader)
+		if cw, ok := upstream.(closeWriter); ok {
+			_ = cw.CloseWrite()
+		}
 	}()
 	go func() {
-		defer upstream.Close()
-		defer clientConn.Close()
+		defer wg.Done()
 		_, _ = io.Copy(clientConn, upstream)
+		if cw, ok := clientConn.(closeWriter); ok {
+			_ = cw.CloseWrite()
+		}
 	}()
+	go func() {
+		wg.Wait()
+		_ = upstream.Close()
+		_ = clientConn.Close()
+	}()
+}
+
+func stripHopByHopHeaders(h http.Header) {
+	for _, connVal := range h.Values("Connection") {
+		for _, token := range strings.Split(connVal, ",") {
+			if name := strings.TrimSpace(token); name != "" {
+				h.Del(name)
+			}
+		}
+	}
+	for _, name := range []string{
+		"Connection",
+		"Keep-Alive",
+		"Proxy-Authenticate",
+		"Proxy-Authorization",
+		"Proxy-Connection",
+		"Te",
+		"Trailer",
+		"Trailers",
+		"Transfer-Encoding",
+		"Upgrade",
+	} {
+		h.Del(name)
+	}
 }
 
 func flattenHeaders(h http.Header) []model.KV {

@@ -439,10 +439,51 @@ func (a *App) referencedRequestVars(tab *Tab) []string {
 			}
 		}
 	}
-	collect(tab.Request.URL)
-	for _, h := range tab.Request.Headers {
+	req := tab.Request
+	collect(req.URL)
+	for _, p := range req.Params {
+		if !p.Disabled {
+			collect(p.Key)
+			collect(p.Value)
+		}
+	}
+	for _, h := range req.Headers {
 		if !h.Disabled {
+			collect(h.Key)
 			collect(h.Value)
+		}
+	}
+	switch req.Body.Mode {
+	case model.BodyJSON, model.BodyRaw:
+		collect(req.Body.Text)
+		collect(req.Body.ContentType)
+	case model.BodyURLEncoded:
+		for _, kv := range req.Body.URLEncoded {
+			if !kv.Disabled {
+				collect(kv.Key)
+				collect(kv.Value)
+			}
+		}
+	case model.BodyFormData:
+		for _, f := range req.Body.Form {
+			if !f.Disabled {
+				collect(f.Key)
+				collect(f.Value)
+			}
+		}
+	case model.BodyBinary:
+		collect(req.Body.FilePath)
+	}
+	if cfg, _, err := a.effectiveAuth(tab); err == nil {
+		switch cfg.Type {
+		case model.AuthBearer:
+			collect(cfg.Token)
+		case model.AuthBasic:
+			collect(cfg.Username)
+			collect(cfg.Password)
+		case model.AuthAPIKey:
+			collect(cfg.Key)
+			collect(cfg.Value)
 		}
 	}
 	return names
@@ -464,10 +505,11 @@ func (a *App) studioRequestInspector(c ui.C, tab *Tab) {
 					a.compactMethodBadge(c, tab.Request.Method)
 					ui.Text(c, a.requestTabTitle(tab)).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).Ellipsis()
 				})
-				if collection, found := a.Svc.Collections.Get(tab.CollectionID); found {
+				collection, foundCol := a.Svc.Collections.Get(tab.CollectionID)
+				if foundCol {
 					studioDetail(c, a.S.Collections.Collection, collection.Name)
 				}
-				if env, found := a.activeEnvironment(a.environmentCollection()); found {
+				if env, found := a.activeEnvironment(collection); found {
 					studioDetail(c, a.S.Env.Title, env.Name)
 				}
 				studioDetail(c, labels.Params, strconv.Itoa(len(tab.Request.Params)))

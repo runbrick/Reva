@@ -58,7 +58,7 @@ func (a *App) ensureLoadTestPlans() {
 		return
 	}
 	s.loaded = true
-	if plans, err := loadtest.LoadConfig(""); err == nil && len(plans) > 0 {
+	if plans, err := loadtest.LoadConfig(a.activeWorkspaceDir()); err == nil && len(plans) > 0 {
 		s.plans = plans
 	}
 	if len(s.plans) == 0 {
@@ -208,6 +208,7 @@ func (a *App) loadtestPage(c ui.C) {
 				ui.Text(c, l.LoadTestTitle).FontSize(theme.Metrics.FontSizeL).Bold().Grow(1)
 				if ui.Button(c, l.LoadTestNewPlan).Icon(icons.Plus).Small().Outline().Clicked() {
 					c.After(func() {
+						s.applyFieldsToSelected()
 						p := loadtest.DefaultPlan(fmt.Sprintf("%s %d", l.LoadTestTitle, len(s.plans)+1))
 						s.plans = append(s.plans, p)
 						s.selected = len(s.plans) - 1
@@ -238,6 +239,7 @@ func (a *App) loadtestPage(c ui.C) {
 						if item.Clicked() {
 							idx := i
 							row.After(func() {
+								s.applyFieldsToSelected()
 								s.selected = idx
 								s.syncedPlanID = ""
 								s.syncFieldsFromSelected()

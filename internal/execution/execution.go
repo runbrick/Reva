@@ -41,6 +41,7 @@ type Plan struct {
 	iterationCount int
 	cookieJar      *cookies.Store
 	moduleDir      string
+	settings       model.Settings
 	history        model.Request
 }
 
@@ -66,8 +67,18 @@ func New(in Input) (*Plan, error) {
 		iterationCount: in.IterationCount,
 		cookieJar:      in.CookieJar,
 		moduleDir:      in.ModuleDir,
+		settings:       in.Settings,
 		history:        history,
 	}, nil
+}
+
+// effectiveVars combines scopes in ascending precedence (globals < iterationData < values).
+func (p *Plan) effectiveVars(values, globals []model.KV) []model.KV {
+	combined := make([]model.KV, 0, len(globals)+len(p.iterationData)+len(values))
+	combined = append(combined, globals...)
+	combined = append(combined, p.iterationData...)
+	combined = append(combined, values...)
+	return combined
 }
 
 // Request returns a copy before scripting and expansion, with resolved options.
@@ -78,7 +89,13 @@ func (p *Plan) Variables() []model.KV { return append([]model.KV(nil), p.values.
 
 // ValidateAuth supports immediate GUI feedback for script-free sends. Run
 // always validates again after pre-script execution with its runtime variables.
-func (p *Plan) ValidateAuth() error { return auth.Validate(vars.Apply(p.request, p.values).Auth) }
+func (p *Plan) ValidateAuth() error {
+	return auth.Validate(vars.Apply(p.request, p.effectiveVars(p.values, p.globals)).Auth)
+}
+
+type subRequestService interface {
+	SendSubRequest(ctx context.Context, req model.Request) (model.Response, error)
+}
 
 // Stage is the last stage entered, including on failure or cancellation.
 type Stage string
@@ -144,18 +161,30 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	if r.Err = ctx.Err(); r.Err != nil {
 		return r
 	}
+	globals := append([]model.KV(nil), p.globals...)
+	var subSender script.SubRequestSender
+	if svc != nil {
+		subSender = func(subCtx context.Context, subReq model.Request) (model.Response, error) {
+			subReq.Options = subReq.Options.Resolve(p.settings)
+			if sub, ok := svc.(subRequestService); ok {
+				return sub.SendSubRequest(subCtx, subReq)
+			}
+			return svc.Send(subCtx, subReq, nil)
+		}
+	}
 	if strings.TrimSpace(r.Prepared.PreScript) != "" {
 		preOut := script.RunPreWithOptions(r.Prepared.PreScript, &r.Prepared, r.Variables, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "prerequest",
-			Globals:        p.globals,
+			Globals:        globals,
 			IterationData:  p.iterationData,
 			Iteration:      p.iteration,
 			IterationCount: p.iterationCount,
 			CookieJar:      p.cookieJar,
 			ModuleDir:      p.moduleDir,
+			SendRequest:    subSender,
 		})
-		r.Variables, r.Pre.Logs, r.Pre.Err = preOut.Vars, preOut.Logs, preOut.Err
+		r.Variables, globals, r.Pre.Logs, r.Pre.Err = preOut.Vars, preOut.Globals, preOut.Logs, preOut.Err
 		r.EnvMutations = append(r.EnvMutations, preOut.EnvMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, preOut.GlobalMutations...)
 	}
@@ -163,7 +192,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		return r
 	}
 	r.Stage = StageValidation
-	expanded := vars.Apply(r.Prepared, r.Variables)
+	expanded := vars.Apply(r.Prepared, p.effectiveVars(r.Variables, globals))
 	if r.Err = auth.Validate(expanded.Auth); r.Err != nil {
 		return r
 	}
@@ -186,12 +215,13 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		testOut := script.RunTestsWithOptions(r.Prepared.TestScript, expanded, resp, r.Variables, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "test",
-			Globals:        p.globals,
+			Globals:        globals,
 			IterationData:  p.iterationData,
 			Iteration:      p.iteration,
 			IterationCount: p.iterationCount,
 			CookieJar:      p.cookieJar,
 			ModuleDir:      p.moduleDir,
+			SendRequest:    subSender,
 		})
 		r.Tests.Assertions, r.Tests.Logs, r.Captures, r.Tests.Err = testOut.Results, testOut.Logs, testOut.Captures, testOut.Err
 		r.EnvMutations = append(r.EnvMutations, testOut.EnvMutations...)

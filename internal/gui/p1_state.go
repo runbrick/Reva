@@ -49,8 +49,11 @@ func (a *App) ensureP1() *p1State {
 	p.initialized = true
 	p.netlog = netlog.New(netlog.DefaultCapacity)
 
-	// Prefer explicit REVA_HOME when set; otherwise use storage.Dir() for real runs.
-	dir := os.Getenv("REVA_HOME")
+	// Prefer active workspace dir (which falls back to REVA_HOME / storage.Dir()).
+	dir := a.activeWorkspaceDir()
+	if dir == "" {
+		dir = os.Getenv("REVA_HOME")
+	}
 	if dir == "" {
 		if d, err := storage.Dir(); err == nil {
 			dir = d
@@ -87,7 +90,10 @@ func (a *App) ensureP1() *p1State {
 
 // p1ModuleDir returns the sandboxed scripts directory for local require().
 func (a *App) p1ModuleDir() string {
-	dir := os.Getenv("REVA_HOME")
+	dir := a.activeWorkspaceDir()
+	if dir == "" {
+		dir = os.Getenv("REVA_HOME")
+	}
 	if dir == "" {
 		if d, err := storage.Dir(); err == nil {
 			dir = d
@@ -142,7 +148,23 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 			}
 		}
 		env.Variables = varsList
-		if err := a.Svc.Environments.Save(env); err == nil {
+		var saveErr error
+		if col.ID != "" && col.EnvironmentScope != nil {
+			if _, local := col.EnvironmentScope.FindLocal(env.ID); local {
+				for i := range col.EnvironmentScope.Local {
+					if col.EnvironmentScope.Local[i].ID == env.ID {
+						col.EnvironmentScope.Local[i] = env
+						break
+					}
+				}
+				saveErr = a.Svc.Collections.Save(col)
+			} else {
+				saveErr = a.Svc.Environments.Save(env)
+			}
+		} else {
+			saveErr = a.Svc.Environments.Save(env)
+		}
+		if saveErr == nil {
 			for _, d := range a.env.drafts {
 				if d.id == env.ID && !d.dirty() {
 					*d = *newEnvDraft(env)

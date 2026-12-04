@@ -429,8 +429,7 @@ func (a *App) historyDetail(c ui.C) {
 }
 
 func (a *App) openHistory(entry model.HistoryEntry, resend bool) {
-	a.OpenRequest(entry.Request, "")
-	a.Main = PageWorkbench
+	a.openRequestSnapshot(entry.Request)
 	if resend {
 		a.Send(a.Active())
 	}

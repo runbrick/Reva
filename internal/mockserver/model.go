@@ -205,6 +205,7 @@ func (s *Store) Save(cfg ServerConfig) (ServerConfig, error) {
 	cfg = cfg.Clone()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	prev := slices.Clone(s.servers)
 	updated := false
 	for i := range s.servers {
 		if s.servers[i].ID == cfg.ID {
@@ -217,6 +218,7 @@ func (s *Store) Save(cfg ServerConfig) (ServerConfig, error) {
 		s.servers = append(s.servers, cfg)
 	}
 	if err := s.persistLocked(); err != nil {
+		s.servers = prev
 		return ServerConfig{}, err
 	}
 	return cfg.Clone(), nil
@@ -236,8 +238,13 @@ func (s *Store) Delete(id string) error {
 	if idx < 0 {
 		return ErrNotFound
 	}
+	prev := slices.Clone(s.servers)
 	s.servers = append(s.servers[:idx], s.servers[idx+1:]...)
-	return s.persistLocked()
+	if err := s.persistLocked(); err != nil {
+		s.servers = prev
+		return err
+	}
+	return nil
 }
 
 func (s *Store) persistLocked() error {

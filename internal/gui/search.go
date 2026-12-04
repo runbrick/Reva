@@ -252,6 +252,8 @@ func searchMatch(text, query string) (searchText, bool, bool) {
 	}
 	start, end := utf8.RuneCountInString(lower[:i]), utf8.RuneCountInString(lower[:i+len(query)])
 	runes := []rune(text)
+	start = min(start, len(runes))
+	end = min(max(end, start), len(runes))
 	return searchText{before: string(runes[:start]), match: string(runes[start:end]), after: string(runes[end:])}, true, i == 0
 }
 
@@ -362,13 +364,18 @@ func (a *App) indexSearch() {
 func (a *App) runSearch(r searchResult) {
 	a.search.open = false
 	switch r.kind {
-	case searchRequest, searchHistory:
+	case searchRequest:
 		a.OpenRequest(r.request, r.collectionID)
 		a.Main = PageWorkbench
+	case searchHistory:
+		a.openRequestSnapshot(r.request)
 	case searchTab:
 		for i, tab := range a.Tabs() {
 			if tab.ID == r.tabID {
 				a.active, a.Main = i, PageWorkbench
+				if a.Section == SectionEnvironments {
+					a.Section = SectionAPIs
+				}
 				break
 			}
 		}
@@ -379,11 +386,14 @@ func (a *App) runSearch(r searchResult) {
 		case searchNewRequest:
 			a.NewTab()
 			a.Main = PageWorkbench
+			if a.Section == SectionEnvironments {
+				a.Section = SectionAPIs
+			}
 		case searchNewCollection:
 			a.SelectSection(SectionAPIs)
 			a.collectionNameDialog(collectionCreate, collectionNode{})
 		case searchImport:
-			a.importer.open, a.importer.err = true, ""
+			a.openImportDialog()
 		case searchSettings:
 			a.SelectSection(SectionSettings)
 		case searchToggleTheme:

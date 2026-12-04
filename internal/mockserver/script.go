@@ -19,9 +19,15 @@ var ErrScriptTimeout = errors.New("mock script timed out")
 
 type scriptTimeoutSignal struct{}
 
-// sessionStore holds in-memory pm.state keyed by session ID.
+const (
+	maxMockSessions       = 256
+	maxMockKeysPerSession = 256
+)
+
+// sessionStore holds bounded in-memory pm.state keyed by session ID.
 type sessionStore struct {
 	mu       sync.RWMutex
+	order    []string
 	sessions map[string]map[string]any
 }
 
@@ -43,10 +49,21 @@ func (s *sessionStore) get(sessionID, key string) (any, bool) {
 func (s *sessionStore) set(sessionID, key string, val any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.sessions[sessionID] == nil {
-		s.sessions[sessionID] = make(map[string]any)
+	m := s.sessions[sessionID]
+	if m == nil {
+		for len(s.sessions) >= maxMockSessions && len(s.order) > 0 {
+			oldest := s.order[0]
+			s.order = s.order[1:]
+			delete(s.sessions, oldest)
+		}
+		m = make(map[string]any)
+		s.sessions[sessionID] = m
+		s.order = append(s.order, sessionID)
 	}
-	s.sessions[sessionID][key] = val
+	if _, exists := m[key]; !exists && len(m) >= maxMockKeysPerSession {
+		return
+	}
+	m[key] = val
 }
 
 func (s *sessionStore) del(sessionID, key string) {

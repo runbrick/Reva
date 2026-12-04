@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/request"
 	"github.com/vivaui/viva/ui"
 )
@@ -23,8 +24,16 @@ type sseSender interface {
 
 type ssePlanSender struct {
 	sender  sseSender
+	raw     service.RequestService
 	stream  *sseMailbox
 	partial *model.Response
+}
+
+func (s *ssePlanSender) SendSubRequest(ctx context.Context, req model.Request) (model.Response, error) {
+	if s.raw != nil {
+		return s.raw.Send(ctx, req, nil)
+	}
+	return s.sender.SendSSE(ctx, req, nil, request.SSEObserver{})
 }
 
 func (s *ssePlanSender) Send(ctx context.Context, req model.Request, vars []model.KV) (model.Response, error) {

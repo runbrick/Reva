@@ -81,6 +81,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if *iterations > 0 {
 		plan.ThreadGroup.Iterations = *iterations
+		if *durationMs <= 0 {
+			plan.ThreadGroup.DurationMs = 0
+		}
 	}
 	if *format != "json" && *format != "csv" {
 		fmt.Fprintf(stderr, "unsupported format: %s\n", *format)

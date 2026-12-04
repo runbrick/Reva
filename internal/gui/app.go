@@ -283,7 +283,7 @@ func (a *App) Send(t *Tab) {
 	plan, err := execution.New(execution.Input{
 		Request:    t.Request,
 		Collection: col,
-		Variables:  a.VarsFor(t),
+		Variables:  a.scopedVarsFor(t),
 		Globals:    p1.globals.Enabled(),
 		CookieJar:  p1.cookies,
 		ModuleDir:  a.p1ModuleDir(),
@@ -353,7 +353,7 @@ func (a *App) run(ctx context.Context, key sendKey) (sendResult, error) {
 	ctx = request.WithClientCerts(ctx, key.job.certs)
 	if key.stream != nil {
 		if sender, ok := a.Svc.Requests.(sseSender); ok {
-			adapter := &ssePlanSender{sender: sender, stream: key.stream}
+			adapter := &ssePlanSender{sender: sender, raw: a.Svc.Requests, stream: key.stream}
 			result := key.job.plan.Run(ctx, adapter)
 			if result.Response == nil {
 				result.Response = adapter.partial
@@ -432,6 +432,7 @@ func (a *App) Page(c ui.C) {
 		a.syncTheme()
 	}
 	a.declareSends(c)
+	a.requestDownloads(c.Key("request-downloads"))
 	a.declareWebSockets(c)
 	a.declareGRPC(c.Key("grpc"))
 	a.declareCollectionRunner(c)
@@ -536,8 +537,6 @@ func (a *App) workbench(c ui.C) {
 		a.tabBar(c)
 		t := a.Active()
 		if t.Kind == collectionSettingsTabKind {
-			// Continue already authorized request downloads while editing settings.
-			a.requestDownloads(c.KeyInt(t.ID))
 			a.collectionSettingsPane(c.KeyInt(t.ID), t)
 			return
 		}

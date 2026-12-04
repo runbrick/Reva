@@ -420,6 +420,9 @@ func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		if tool == toolbox.Image && ui.Button(c, labels.ImageFile).Icon(icons.FolderOpen).Outline().Disabled(busy).Clicked() {
 			c.After(func() {
 				paths, err := app.OpenFiles(app.OpenFileOptions{Title: labels.ImageFile})
+				if errors.Is(err, app.ErrCanceled) {
+					return
+				}
 				if err != nil {
 					state.invalidate(tool)
 					draft.err = toolbox.ErrImage

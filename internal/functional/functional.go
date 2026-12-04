@@ -364,6 +364,7 @@ func Run(
 		if ctx.Err() != nil {
 			sr.Outcome = runner.Cancelled
 			sr.Error = ctx.Err().Error()
+			report.SkippedSteps++
 			report.Outcome = runner.Cancelled
 			report.Steps = append(report.Steps, sr)
 			continue

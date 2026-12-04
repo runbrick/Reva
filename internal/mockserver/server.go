@@ -19,12 +19,13 @@ import (
 const maxRequestBodyBytes = 4 << 20 // 4 MiB
 
 type runningServer struct {
-	cfg    ServerConfig
-	addr   string
-	srv    *http.Server
-	state  *sessionStore
-	logs   *logRing
-	cancel context.CancelFunc
+	cfg     ServerConfig
+	addr    string
+	srv     *http.Server
+	handler *mockHandler
+	state   *sessionStore
+	logs    *logRing
+	cancel  context.CancelFunc
 }
 
 type logRing struct {
@@ -106,13 +107,14 @@ func (m *Manager) Start(cfg ServerConfig, collections []model.Collection) (strin
 		return "", fmt.Errorf("listen %s: %w", listenAddr, err)
 	}
 
-	allRoutes := make([]Route, 0, len(cfg.Routes))
-	allRoutes = append(allRoutes, cfg.Routes...)
-	allRoutes = append(allRoutes, routesFromCollections(collections, cfg.CollectionIDs)...)
+	cfgCopy := cfg.Clone()
+	allRoutes := make([]Route, 0, len(cfgCopy.Routes))
+	allRoutes = append(allRoutes, cfgCopy.Routes...)
+	allRoutes = append(allRoutes, routesFromCollections(collections, cfgCopy.CollectionIDs)...)
 
 	state := newSessionStore()
 	handler := &mockHandler{
-		cfg:    cfg.Clone(),
+		cfg:    cfgCopy,
 		routes: allRoutes,
 		state:  state,
 		logs:   ring,
@@ -126,16 +128,23 @@ func (m *Manager) Start(cfg ServerConfig, collections []model.Collection) (strin
 	}
 
 	rs := &runningServer{
-		cfg:    cfg.Clone(),
-		addr:   ln.Addr().String(),
-		srv:    srv,
-		state:  state,
-		logs:   ring,
-		cancel: cancel,
+		cfg:     cfgCopy,
+		addr:    ln.Addr().String(),
+		srv:     srv,
+		handler: handler,
+		state:   state,
+		logs:    ring,
+		cancel:  cancel,
 	}
 
 	m.mu.Lock()
-	m.running[cfg.ID] = rs
+	if _, exists := m.running[cfgCopy.ID]; exists {
+		m.mu.Unlock()
+		cancel()
+		_ = ln.Close()
+		return "", ErrAlreadyRun
+	}
+	m.running[cfgCopy.ID] = rs
 	m.mu.Unlock()
 
 	go func() {
@@ -143,6 +152,22 @@ func (m *Manager) Start(cfg ServerConfig, collections []model.Collection) (strin
 	}()
 
 	return rs.addr, nil
+}
+
+// Reload updates a running Mock Server's config and routes in place without restarting.
+func (m *Manager) Reload(cfg ServerConfig, collections []model.Collection) bool {
+	m.mu.RLock()
+	rs, ok := m.running[cfg.ID]
+	m.mu.RUnlock()
+	if !ok || rs.handler == nil {
+		return false
+	}
+	cfgCopy := cfg.Clone()
+	allRoutes := make([]Route, 0, len(cfgCopy.Routes))
+	allRoutes = append(allRoutes, cfgCopy.Routes...)
+	allRoutes = append(allRoutes, routesFromCollections(collections, cfgCopy.CollectionIDs)...)
+	rs.handler.update(cfgCopy, allRoutes)
+	return true
 }
 
 // Stop shuts down a running Mock Server.
@@ -208,40 +233,56 @@ func (m *Manager) ClearLogs(serverID string) {
 }
 
 type mockHandler struct {
+	mu     sync.RWMutex
 	cfg    ServerConfig
 	routes []Route
 	state  *sessionStore
 	logs   *logRing
 }
 
+func (h *mockHandler) update(cfg ServerConfig, routes []Route) {
+	h.mu.Lock()
+	h.cfg = cfg
+	h.routes = routes
+	h.mu.Unlock()
+}
+
+func (h *mockHandler) snapshot() (ServerConfig, []Route) {
+	h.mu.RLock()
+	cfg, routes := h.cfg, h.routes
+	h.mu.RUnlock()
+	return cfg, routes
+}
+
 func (h *mockHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
+	cfg, routes := h.snapshot()
 	sessionID := strings.TrimSpace(r.Header.Get(HeaderSessionID))
 
-	if h.cfg.CORSEnabled {
+	if cfg.CORSEnabled {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "*")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
-			h.recordLog(r, http.StatusNoContent, start, "CORS preflight", true, sessionID, "")
+			h.recordLog(cfg.ID, r, http.StatusNoContent, start, "CORS preflight", true, sessionID, "")
 			return
 		}
 	}
 
-	if h.cfg.APIKey != "" {
-		if r.Header.Get(HeaderAPIKey) != h.cfg.APIKey {
+	if cfg.APIKey != "" {
+		if r.Header.Get(HeaderAPIKey) != cfg.APIKey {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"error":"unauthorized","message":"invalid or missing x-api-key"}`))
-			h.recordLog(r, http.StatusUnauthorized, start, "", false, sessionID, ErrUnauthorized.Error())
+			h.recordLog(cfg.ID, r, http.StatusUnauthorized, start, "", false, sessionID, ErrUnauthorized.Error())
 			return
 		}
 	}
 
 	bodyBytes, _ := io.ReadAll(io.LimitReader(r.Body, maxRequestBodyBytes))
 
-	matched, ok := matchRoutes(h.routes, r, bodyBytes)
+	matched, ok := matchRoutes(routes, r, bodyBytes)
 	if !ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
@@ -251,7 +292,7 @@ func (h *mockHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"path":   r.URL.Path,
 		})
 		_, _ = w.Write(payload)
-		h.recordLog(r, http.StatusNotFound, start, "", false, sessionID, "no matching route")
+		h.recordLog(cfg.ID, r, http.StatusNotFound, start, "", false, sessionID, "no matching route")
 		return
 	}
 
@@ -279,7 +320,7 @@ func (h *mockHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var scriptErr string
-	if err := runCodeMock(h.cfg.GlobalScript, scriptIn, &resp, h.state, DefaultScriptTimeout); err != nil {
+	if err := runCodeMock(cfg.GlobalScript, scriptIn, &resp, h.state, DefaultScriptTimeout); err != nil {
 		scriptErr = "global script: " + err.Error()
 	}
 	if scriptErr == "" {
@@ -292,11 +333,11 @@ func (h *mockHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		payload, _ := json.Marshal(map[string]string{"error": "mock_script_error", "detail": scriptErr})
 		_, _ = w.Write(payload)
-		h.recordLog(r, http.StatusInternalServerError, start, matched.route.Name, true, sessionID, scriptErr)
+		h.recordLog(cfg.ID, r, http.StatusInternalServerError, start, matched.route.Name, true, sessionID, scriptErr)
 		return
 	}
 
-	delayMs := h.resolveDelayMs(r.Header, resp, ex)
+	delayMs := resolveDelayMs(cfg.DefaultDelayMs, r.Header, resp, ex)
 	if delayMs > 0 {
 		timer := time.NewTimer(time.Duration(delayMs) * time.Millisecond)
 		select {
@@ -308,6 +349,10 @@ func (h *mockHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for k, vals := range resp.Headers {
+		if strings.HasPrefix(k, "Access-Control-") && len(vals) > 0 {
+			w.Header().Set(k, vals[len(vals)-1])
+			continue
+		}
 		for _, v := range vals {
 			w.Header().Add(k, v)
 		}
@@ -315,13 +360,16 @@ func (h *mockHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if w.Header().Get("Content-Type") == "" && strings.HasPrefix(strings.TrimSpace(resp.Body), "{") {
 		w.Header().Set("Content-Type", "application/json")
 	}
+	if resp.StatusCode < 100 || resp.StatusCode > 599 {
+		resp.StatusCode = http.StatusOK
+	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.WriteString(w, resp.Body)
-	h.recordLog(r, resp.StatusCode, start, matched.route.Name, true, sessionID, "")
+	h.recordLog(cfg.ID, r, resp.StatusCode, start, matched.route.Name, true, sessionID, "")
 }
 
-func (h *mockHandler) resolveDelayMs(headers http.Header, resp mockScriptResponse, ex ResponseExample) int {
-	delayMs := h.cfg.DefaultDelayMs
+func resolveDelayMs(defaultDelayMs int, headers http.Header, resp mockScriptResponse, ex ResponseExample) int {
+	delayMs := defaultDelayMs
 	if ex.DelayMs > 0 {
 		delayMs = ex.DelayMs
 	}
@@ -342,14 +390,14 @@ func (h *mockHandler) resolveDelayMs(headers http.Header, resp mockScriptRespons
 	return delayMs
 }
 
-func (h *mockHandler) recordLog(r *http.Request, status int, start time.Time, routeName string, matched bool, sessionID, errMsg string) {
+func (h *mockHandler) recordLog(serverID string, r *http.Request, status int, start time.Time, routeName string, matched bool, sessionID, errMsg string) {
 	if h.logs == nil {
 		return
 	}
 	h.logs.add(CallLogEntry{
 		ID:         storage.NewID(),
 		Timestamp:  start.UTC(),
-		ServerID:   h.cfg.ID,
+		ServerID:   serverID,
 		Method:     r.Method,
 		Path:       r.URL.Path,
 		Query:      r.URL.RawQuery,

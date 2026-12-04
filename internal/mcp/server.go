@@ -15,6 +15,7 @@ import (
 	"github.com/runbrick/reva/internal/execution"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/runner"
+	"github.com/runbrick/reva/internal/script"
 	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/request"
 	"github.com/runbrick/reva/internal/service/store"
@@ -424,7 +425,7 @@ func (s *Server) toolListRequests(rawArgs json.RawMessage) (any, error) {
 				RequestID:      r.ID,
 				Name:           r.Name,
 				Method:         string(r.Method),
-				URL:            r.URL,
+				URL:            redactString(r.URL),
 			})
 		})
 	}
@@ -490,7 +491,12 @@ func (s *Server) toolRunRequest(ctx context.Context, rawArgs json.RawMessage) (a
 		out["testScriptError"] = redactString(res.Tests.Err.Error())
 	}
 	if len(res.Tests.Assertions) > 0 {
-		out["assertions"] = res.Tests.Assertions
+		redacted := make([]script.Result, len(res.Tests.Assertions))
+		for i, a := range res.Tests.Assertions {
+			a.Error = redactString(a.Error)
+			redacted[i] = a
+		}
+		out["assertions"] = redacted
 	}
 	if res.Response != nil {
 		body, truncated := boundedRedactedBody(res.Response.Body, limit)
@@ -531,7 +537,7 @@ func (s *Server) toolRunCollection(ctx context.Context, rawArgs json.RawMessage)
 	if !ok {
 		return nil, fmt.Errorf("collection %q not found", args.CollectionID)
 	}
-	envVars, err := resolveEnvOnly(st, args.EnvironmentID, args.EnvironmentOverrides)
+	envVars, err := resolveEnvOnly(st, col, args.EnvironmentID, args.EnvironmentOverrides)
 	if err != nil {
 		return nil, err
 	}
@@ -577,17 +583,20 @@ func (s *Server) toolRunCollection(ctx context.Context, rawArgs json.RawMessage)
 }
 
 func resolveEnvVariables(st *store.Store, col model.Collection, envID string, overrides map[string]string) ([]model.KV, error) {
-	envVars, err := resolveEnvOnly(st, envID, overrides)
+	envVars, err := resolveEnvOnly(st, col, envID, overrides)
 	if err != nil {
 		return nil, err
 	}
 	return append(slices.Clone(col.Variables), envVars...), nil
 }
 
-func resolveEnvOnly(st *store.Store, envID string, overrides map[string]string) ([]model.KV, error) {
+func resolveEnvOnly(st *store.Store, col model.Collection, envID string, overrides map[string]string) ([]model.KV, error) {
 	var vars []model.KV
 	if strings.TrimSpace(envID) != "" {
-		env, ok := st.Environments().Get(envID)
+		env, ok := col.EnvironmentScope.FindLocal(envID)
+		if !ok {
+			env, ok = st.Environments().Get(envID)
+		}
 		if !ok {
 			return nil, fmt.Errorf("environment %q not found", envID)
 		}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/runbrick/reva/internal/cookies"
 	"github.com/runbrick/reva/internal/execution"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service"
@@ -80,6 +81,9 @@ type Snapshot struct {
 	requests   []*model.Item
 	settings   model.Settings
 	values     []model.KV
+	globals    []model.KV
+	cookieJar  *cookies.Store
+	moduleDir  string
 }
 
 // NewSnapshot copies all execution inputs, including request and variable rows.
@@ -106,6 +110,24 @@ func (s Snapshot) WithFolder(folderID string) (Snapshot, error) {
 	}
 	s.requests = requestItems(folder.Items)
 	return s, nil
+}
+
+// WithGlobals returns a copy of s with global variables attached for script execution.
+func (s Snapshot) WithGlobals(globals []model.KV) Snapshot {
+	s.globals = append([]model.KV(nil), globals...)
+	return s
+}
+
+// WithCookieJar returns a copy of s with a persistent cookie jar for pm.cookies.jar().
+func (s Snapshot) WithCookieJar(jar *cookies.Store) Snapshot {
+	s.cookieJar = jar
+	return s
+}
+
+// WithModuleDir returns a copy of s with a sandboxed script module directory.
+func (s Snapshot) WithModuleDir(dir string) Snapshot {
+	s.moduleDir = dir
+	return s
 }
 
 var ErrInvalidFolder = errors.New("invalid run folder")
@@ -153,12 +175,15 @@ func (s Snapshot) run(ctx context.Context, sender service.RequestService, option
 	outcome := Passed
 	ordinal := 0
 	stopped := false
-	for index := range max(1, len(data.rows)) {
+	totalIterations := max(1, len(data.rows))
+	for index := range totalIterations {
 		iteration, base, iterationCtx := 0, s.values, ctx
+		var iterData []model.KV
 		if len(data.rows) != 0 {
 			iteration = index + 1
+			iterData = data.rows[index]
 			if !stopped && ctx.Err() == nil && len(s.requests) != 0 {
-				base = append(slices.Clone(base), data.rows[index]...)
+				base = append(slices.Clone(base), iterData...)
 			}
 		}
 		if options.UseCookieSession && !stopped && ctx.Err() == nil && len(s.requests) != 0 {
@@ -175,7 +200,7 @@ func (s Snapshot) run(ctx context.Context, sender service.RequestService, option
 			case stopped:
 				result.Outcome, result.Code = Skipped, CodeSkippedFailure
 			default:
-				result = s.execute(iterationCtx, sender, item, result, variables)
+				result = s.execute(iterationCtx, sender, item, result, variables, iterData, index, totalIterations)
 				if changes := result.Execution; changes != nil && len(changes.Captures) != 0 {
 					if result.Outcome == Passed {
 						next, ok := mergeCaptures(captured, changes.Captures)
@@ -218,7 +243,7 @@ func mergeCaptures(existing, incoming []model.KV) ([]model.KV, bool) {
 	return next, true
 }
 
-func (s Snapshot) execute(ctx context.Context, sender service.RequestService, item *model.Item, request RequestResult, variables []model.KV) RequestResult {
+func (s Snapshot) execute(ctx context.Context, sender service.RequestService, item *model.Item, request RequestResult, variables, iterData []model.KV, iteration, iterationCount int) RequestResult {
 	req := *item.Request
 	req.ID = item.ID
 	if ctx.Err() != nil {
@@ -229,7 +254,18 @@ func (s Snapshot) execute(ctx context.Context, sender service.RequestService, it
 		request.Outcome, request.Code, request.Stage, request.Err = Failed, CodeUnsupportedProtocol, execution.StageValidation, errUnsupportedProtocol
 		return request
 	}
-	plan, err := execution.New(execution.Input{Request: req, Collection: s.collection, Settings: s.settings, Variables: variables})
+	plan, err := execution.New(execution.Input{
+		Request:        req,
+		Collection:     s.collection,
+		Settings:       s.settings,
+		Variables:      variables,
+		Globals:        s.globals,
+		IterationData:  iterData,
+		Iteration:      iteration,
+		IterationCount: iterationCount,
+		CookieJar:      s.cookieJar,
+		ModuleDir:      s.moduleDir,
+	})
 	if ctx.Err() != nil {
 		request.Outcome, request.Code = Skipped, CodeSkippedCancellation
 		return request
@@ -285,23 +321,37 @@ type checkedSender struct {
 }
 
 func (s *checkedSender) Send(ctx context.Context, req model.Request, values []model.KV) (model.Response, error) {
-	if err := ctx.Err(); err != nil {
+	if err := validateCheckedRequest(ctx, req); err != nil {
 		return model.Response{}, err
+	}
+	s.sent = true
+	return s.sender.Send(ctx, req, values)
+}
+
+func (s *checkedSender) SendSubRequest(ctx context.Context, req model.Request) (model.Response, error) {
+	if err := validateCheckedRequest(ctx, req); err != nil {
+		return model.Response{}, err
+	}
+	return s.sender.Send(ctx, req, nil)
+}
+
+func validateCheckedRequest(ctx context.Context, req model.Request) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	switch req.Method {
 	case model.MethodGRPC:
-		return model.Response{}, errUnsupportedProtocol
+		return errUnsupportedProtocol
 	case model.MethodGet, model.MethodPost, model.MethodPut, model.MethodPatch, model.MethodDelete, model.MethodHead, model.MethodOptions:
 	default:
-		return model.Response{}, errUnsupportedMethod
+		return errUnsupportedMethod
 	}
 	// Match the HTTP service's implicit http:// handling for schemeless hosts.
 	// Syntax/host validation remains the service's responsibility.
 	if scheme, _, explicit := strings.Cut(req.URL, "://"); explicit && !strings.EqualFold(scheme, "http") && !strings.EqualFold(scheme, "https") {
-		return model.Response{}, errUnsupportedProtocol
+		return errUnsupportedProtocol
 	}
-	s.sent = true
-	return s.sender.Send(ctx, req, values)
+	return nil
 }
 
 func cloneCollection(col model.Collection) model.Collection {

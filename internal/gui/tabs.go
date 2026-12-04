@@ -212,7 +212,11 @@ func (a *App) tabBar(c ui.C) {
 							if menu.Item(a.S.Tabs.Duplicate).Clicked() {
 								c.After(func() {
 									if t.Kind == collectionSettingsTabKind {
-										a.openCollectionSettings(collectionNode{collectionID: t.CollectionID, id: t.TargetID}, a.collections.settings[t.ID].section)
+										var sec collectionSettingsSection
+										if st := a.collections.settings[t.ID]; st != nil {
+											sec = st.section
+										}
+										a.openCollectionSettings(collectionNode{collectionID: t.CollectionID, id: t.TargetID}, sec)
 										return
 									}
 									copy := a.NewTab()
@@ -354,7 +358,9 @@ func (a *App) discardRequestTab(id int) {
 		}
 		closed := closedRequestTab{kind: tab.Kind, targetID: tab.TargetID, request: tab.Request.Clone(), collectionID: tab.CollectionID, dirty: tab.Dirty}
 		if tab.Kind == collectionSettingsTabKind {
-			closed.section = a.collections.settings[tab.ID].section
+			if st := a.collections.settings[tab.ID]; st != nil {
+				closed.section = st.section
+			}
 		}
 		s.closed = append(s.closed, closed)
 		a.Cancel(a.Tabs()[i])
@@ -377,6 +383,9 @@ func (a *App) reopenRequestTab() {
 	tab := a.NewTab()
 	tab.Request, tab.CollectionID, tab.Dirty = last.request, last.collectionID, last.dirty
 	a.Main = PageWorkbench
+	if a.Section == SectionEnvironments {
+		a.Section = SectionAPIs
+	}
 }
 
 func (a *App) reorderRequestTab(fromID, toID int) {
@@ -399,6 +408,9 @@ func (a *App) reorderRequestTab(fromID, toID int) {
 // collectionID is where it is stored, or "" when it is not saved.
 func (a *App) OpenRequest(req model.Request, collectionID string) {
 	a.Main = PageWorkbench
+	if a.Section == SectionEnvironments {
+		a.Section = SectionAPIs
+	}
 	if req.ID != "" {
 		for i, t := range a.Tabs() {
 			if t.Kind == requestTabKind && t.Request.ID == req.ID {
@@ -413,5 +425,21 @@ func (a *App) OpenRequest(req model.Request, collectionID string) {
 	}
 	t.Request = req.Clone()
 	t.CollectionID = collectionID
+	t.Response, t.Err, t.Tests, t.Dirty = nil, "", nil, false
+}
+
+// openRequestSnapshot opens a historical or detached request snapshot in an
+// unused or new tab without jumping to an already-open edited tab.
+func (a *App) openRequestSnapshot(req model.Request) {
+	a.Main = PageWorkbench
+	if a.Section == SectionEnvironments {
+		a.Section = SectionAPIs
+	}
+	t := a.Active()
+	if t.Kind != requestTabKind || t.Request.URL != "" || t.Dirty || t.Response != nil || t.Sending {
+		t = a.NewTab()
+	}
+	t.Request = req.Clone()
+	t.CollectionID = ""
 	t.Response, t.Err, t.Tests, t.Dirty = nil, "", nil, false
 }

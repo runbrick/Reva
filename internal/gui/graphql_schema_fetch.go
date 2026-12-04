@@ -7,12 +7,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/service/request"
 )
 
@@ -49,6 +51,7 @@ fragment RootFields on __Type {
 
 type graphQLSchemaJob struct {
 	request model.Request
+	certs   []mtls.CertEntry
 	started atomic.Bool
 }
 
@@ -109,15 +112,30 @@ func loadGraphQLSchema(ctx context.Context, job *graphQLSchemaJob) ([]graphQLSch
 	if job.started.Swap(true) || ctx.Err() != nil {
 		return nil, errGraphQLSchemaCanceled
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
+	timeout := 30 * time.Second
+	if job.request.Options.TimeoutMs > 0 {
+		timeout = time.Duration(job.request.Options.TimeoutMs) * time.Millisecond
+	}
+	if job.request.Options.TimeoutMs != model.NoTimeout {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	defer transport.CloseIdleConnections()
 	if transport.TLSClientConfig == nil {
 		transport.TLSClientConfig = &tls.Config{}
 	}
 	transport.TLSClientConfig.InsecureSkipVerify = job.request.Options.VerifyTLS == model.ToggleOff
-	sender := &request.Service{MaxBodyBytes: graphQLSchemaMaxBytes, Transport: graphQLSchemaTransport{transport}}
+	targetURL, _ := url.Parse(job.request.URL)
+	configured, cleanup, err := request.ConfigureTransport(transport, job.request.Options, targetURL, job.certs)
+	if err != nil {
+		return nil, errGraphQLSchemaFailed
+	}
+	if cleanup != nil {
+		defer cleanup()
+	}
+	sender := &request.Service{MaxBodyBytes: graphQLSchemaMaxBytes, Transport: graphQLSchemaTransport{configured}}
 	response, err := sender.Send(ctx, graphQLSchemaHTTPRequest(job.request), nil)
 	if err != nil {
 		return nil, errGraphQLSchemaFailed

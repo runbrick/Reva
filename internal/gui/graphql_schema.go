@@ -114,7 +114,7 @@ func (a *App) startGraphQLSchema(t *Tab, s *graphQLSchemaState) {
 			s.target.params = append(s.target.params, row)
 		}
 	}
-	s.job = &graphQLSchemaJob{request: req}
+	s.job = &graphQLSchemaJob{request: req, certs: a.ensureP1().certs.List()}
 	s.load = ui.NewEffectKeyed(loadGraphQLSchema)
 }
 

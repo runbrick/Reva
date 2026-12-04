@@ -40,9 +40,13 @@ func (a *App) ensureMockServerLoaded() {
 		return
 	}
 	st.loaded = true
-	dir, err := storage.Dir()
-	if err != nil {
-		return
+	dir := a.activeWorkspaceDir()
+	if dir == "" {
+		var err error
+		dir, err = storage.Dir()
+		if err != nil {
+			return
+		}
 	}
 	st.dir = dir
 	s, err := mockserver.OpenStore(dir)
@@ -80,6 +84,17 @@ func (st *mockserverState) syncRouteStatusText() {
 		st.routeStatusTxt = strconv.Itoa(r.Examples[0].StatusCode)
 	} else {
 		st.routeStatusTxt = "200"
+	}
+}
+
+func (st *mockserverState) applyRouteStatusText() {
+	if st.selectedRoute >= 0 && st.selectedRoute < len(st.draft.Routes) {
+		r := &st.draft.Routes[st.selectedRoute]
+		if len(r.Examples) > 0 {
+			if code, err := strconv.Atoi(strings.TrimSpace(st.routeStatusTxt)); err == nil && code >= 100 && code <= 599 {
+				r.Examples[0].StatusCode = code
+			}
+		}
 	}
 }
 
@@ -206,7 +221,10 @@ func (a *App) mockServerDetail(c ui.C) {
 				if ui.Button(c, labels.CopyCLI).Icon(icons.Copy).Outline().Clicked() {
 					cmd := mockserver.HeadlessCommand(st.draft, st.dir)
 					c.After(func() {
-						_ = app.SetClipboardText(cmd)
+						if err := app.SetClipboardText(cmd); err != nil {
+							a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+							return
+						}
 						a.Toast(labels.Copied, cmd, ui.ToastSuccess)
 					})
 				}
@@ -287,13 +305,14 @@ func (a *App) mockServerDetail(c ui.C) {
 						for i, r := range st.draft.Routes {
 							kc := c.KeyInt(i)
 							label := fmt.Sprintf("%s %s", r.Method, r.Path)
-							btn := ui.Button(kc, label).Outline()
-							if i == st.selectedRoute {
-								btn = ui.Button(kc, label)
+							btn := ui.Button(kc, label)
+							if i != st.selectedRoute {
+								btn.Outline()
 							}
 							if btn.Clicked() {
 								idx := i
 								c.After(func() {
+									st.applyRouteStatusText()
 									st.selectedRoute = idx
 									st.syncRouteStatusText()
 								})
@@ -302,6 +321,7 @@ func (a *App) mockServerDetail(c ui.C) {
 					})
 					if ui.Button(c, labels.AddRoute).Icon(icons.Plus).Outline().Clicked() {
 						c.After(func() {
+							st.applyRouteStatusText()
 							st.draft.Routes = append(st.draft.Routes, mockserver.Route{
 								ID:     storage.NewID(),
 								Name:   "New Route",
@@ -316,6 +336,20 @@ func (a *App) mockServerDetail(c ui.C) {
 							st.selectedRoute = len(st.draft.Routes) - 1
 							st.syncRouteStatusText()
 						})
+					}
+					if st.selectedRoute >= 0 && st.selectedRoute < len(st.draft.Routes) {
+						if ui.Button(c.Key("delete-route"), labels.Delete).Icon(icons.Trash2).Outline().Clicked() {
+							idx := st.selectedRoute
+							c.After(func() {
+								if idx >= 0 && idx < len(st.draft.Routes) {
+									st.draft.Routes = append(st.draft.Routes[:idx], st.draft.Routes[idx+1:]...)
+									if st.selectedRoute >= len(st.draft.Routes) {
+										st.selectedRoute = max(0, len(st.draft.Routes)-1)
+									}
+									st.syncRouteStatusText()
+								}
+							})
+						}
 					}
 				})
 				if st.selectedRoute >= 0 && st.selectedRoute < len(st.draft.Routes) {
@@ -394,14 +428,7 @@ func (a *App) saveCurrentMockServer() error {
 	if d, err := strconv.Atoi(strings.TrimSpace(st.delayText)); err == nil && d >= 0 {
 		st.draft.DefaultDelayMs = d
 	}
-	if st.selectedRoute >= 0 && st.selectedRoute < len(st.draft.Routes) {
-		r := &st.draft.Routes[st.selectedRoute]
-		if len(r.Examples) > 0 {
-			if code, err := strconv.Atoi(strings.TrimSpace(st.routeStatusTxt)); err == nil && code >= 100 && code <= 599 {
-				r.Examples[0].StatusCode = code
-			}
-		}
-	}
+	st.applyRouteStatusText()
 	if st.store != nil {
 		saved, err := st.store.Save(st.draft)
 		if err != nil {
@@ -409,6 +436,9 @@ func (a *App) saveCurrentMockServer() error {
 		}
 		st.draft = saved
 		st.servers = st.store.List()
+		if st.mgr != nil {
+			st.mgr.Reload(st.draft, a.Svc.Collections.List())
+		}
 		return nil
 	}
 	for i := range st.servers {
@@ -416,6 +446,9 @@ func (a *App) saveCurrentMockServer() error {
 			st.servers[i] = st.draft.Clone()
 			break
 		}
+	}
+	if st.mgr != nil {
+		st.mgr.Reload(st.draft, a.Svc.Collections.List())
 	}
 	return nil
 }

@@ -168,7 +168,11 @@ func (a *App) startCollectionRun() {
 	if !ready {
 		return
 	}
-	input := runner.NewSnapshot(collection, a.Svc.Settings.Get(), environment.Variables)
+	p1 := a.ensureP1()
+	input := runner.NewSnapshot(collection, a.Svc.Settings.Get(), environment.Variables).
+		WithGlobals(p1.globals.Enabled()).
+		WithCookieJar(p1.cookies).
+		WithModuleDir(a.p1ModuleDir())
 	if state.folderID != "" {
 		var err error
 		input, err = input.WithFolder(state.folderID)
@@ -240,7 +244,6 @@ func (a *App) dismissCollectionRunner() {
 }
 
 func (a *App) collectionRunnerPage(c ui.C) {
-	a.requestDownloads(c)
 	a.declareSettingsEffects(c)
 	ui.Column(c).Fill().Background(a.palette.Surface)
 	a.collectionRunnerDialog(c)

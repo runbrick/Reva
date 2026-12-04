@@ -474,7 +474,7 @@ func (a *apiConversion) parameters(r *model.Request, entry, op object, path stri
 		if !a.v2 {
 			schema = a.resolve(param["schema"], p+".schema")
 		}
-		if !a.v2 && str(schema, "type", p+".schema") == "object" && in == "query" {
+		if !a.v2 && a.schemaType(schema, p+".schema") == "object" && in == "query" {
 			a.objectQuery(r, param, schema, p)
 			continue
 		}
@@ -490,7 +490,7 @@ func (a *apiConversion) parameters(r *model.Request, entry, op object, path stri
 		}
 		disabled := !boolean(param, "required", p) && !present
 		description := str(param, "description", p)
-		typeName := str(schema, "type", p+".schema")
+		typeName := a.schemaType(schema, p+".schema")
 		if typeName == "object" {
 			fail("unsupported_parameter", p)
 		}
@@ -585,11 +585,39 @@ func (a *apiConversion) parameters(r *model.Request, entry, op object, path stri
 
 func hasKey(m object, key string) bool { _, ok := m[key]; return ok }
 
+// schemaType returns the primary JSON Schema type name, supporting OpenAPI 3.1
+// type arrays such as ["string", "null"].
+func (a *apiConversion) schemaType(schema object, path string) string {
+	v, ok := schema["type"]
+	if !ok {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	if !a.v2 {
+		if list, ok := v.([]any); ok {
+			if len(list) == 0 {
+				fail("invalid_structure", path+".type")
+			}
+			chosen := ""
+			for i, elem := range list {
+				t := text(elem, index(path+".type", i))
+				if chosen == "" || (chosen == "null" && t != "null") {
+					chosen = t
+				}
+			}
+			return chosen
+		}
+	}
+	return text(v, path+".type")
+}
+
 // Several exporters encode JSON examples as text even when the schema says
 // object/array. Decode those templates once, retaining true string examples.
 func (a *apiConversion) example(value any, schema object, path string) any {
 	s, ok := value.(string)
-	if !ok || str(schema, "type", path) == "string" {
+	if !ok || a.schemaType(schema, path) == "string" {
 		return value
 	}
 	if strings.TrimSpace(s) != "" && json.Valid([]byte(s)) {
@@ -694,7 +722,7 @@ func (a *apiConversion) requestBody(v any, path string) model.Body {
 			}
 		}
 	}
-	if empty, ok := value.(string); ok && empty == "" && str(schema, "type", path+".content.schema") != "string" {
+	if empty, ok := value.(string); ok && empty == "" && a.schemaType(schema, path+".content.schema") != "string" {
 		exists = false
 	}
 	if media == "application/x-www-form-urlencoded" || media == "multipart/form-data" {
@@ -826,10 +854,7 @@ func (a *apiConversion) sample(schema object, path string, depth int) any {
 			return a.sample(obj(choices[0], index(path+"."+key, 0)), index(path+"."+key, 0), depth+1)
 		}
 	}
-	typeName := ""
-	if v, ok := schema["type"]; ok {
-		typeName = text(v, path+".type")
-	}
+	typeName := a.schemaType(schema, path)
 	if typeName == "" && hasKey(schema, "properties") {
 		typeName = "object"
 	}

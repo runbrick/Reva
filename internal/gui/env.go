@@ -43,9 +43,15 @@ func (a *App) Vars() []model.KV {
 // VarsFor uses the passed tab's collection, including when another tab is active.
 // Pre-request script variables are appended by prepareSend at send start.
 func (a *App) VarsFor(t *Tab) []model.KV {
-	col, _ := a.Svc.Collections.Get(t.CollectionID)
 	out := a.globalVariables()
-	out = append(out, col.Variables...)
+	return append(out, a.scopedVarsFor(t)...)
+}
+
+// scopedVarsFor returns collection + active environment variables without globals,
+// so execution.Plan can layer globals underneath and honor pm.globals.set/unset.
+func (a *App) scopedVarsFor(t *Tab) []model.KV {
+	col, _ := a.Svc.Collections.Get(t.CollectionID)
+	out := append([]model.KV(nil), col.Variables...)
 	if env, ok := a.activeEnvironment(col); ok {
 		for _, kv := range env.Variables {
 			if !kv.Disabled {

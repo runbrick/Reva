@@ -24,18 +24,19 @@ type requestJSONEditor struct {
 	committed  string
 	dragging   bool
 	xml        bool
+	folded     bool
 	varScratch []varToken
 }
 
-func (editor *requestJSONEditor) declare(c ui.C, a *App, t *Tab, source *string, label string, palette Palette) bool {
-	return editor.declareWithSyntax(c, a, t, source, label, palette, false, "json-body")
+func (editor *requestJSONEditor) declare(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
+	return editor.declareWithSyntax(c, a, t, source, label, palette, false, folded, "json-body")
 }
 
-func (editor *requestJSONEditor) declareXML(c ui.C, a *App, t *Tab, source *string, label string, palette Palette) bool {
-	return editor.declareWithSyntax(c, a, t, source, label, palette, true, "xml-body")
+func (editor *requestJSONEditor) declareXML(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
+	return editor.declareWithSyntax(c, a, t, source, label, palette, true, folded, "xml-body")
 }
 
-func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, xmlMode bool, part string) bool {
+func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, xmlMode, folded bool, part string) bool {
 	if editor.native.Editor == nil {
 		editor.native = app.TextInput{Editor: text.NewEditor(*source), HideNativeOverlays: true, NavigationKeys: true}
 		editor.native.Editor.MoveTo(0, false)
@@ -55,6 +56,7 @@ func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, sourc
 	if changed {
 		*source, editor.synced, editor.committed = value, value, value
 	}
+	textChanged := false
 	if display := doc.String(); display != editor.snapshot.Value || editor.xml != xmlMode {
 		editor.xml = xmlMode
 		if xmlMode {
@@ -63,6 +65,15 @@ func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, sourc
 			editor.tokens = format.TokenizeJSONDraft(display)
 		}
 		editor.snapshot.Value = display
+		textChanged = true
+	}
+	if textChanged || editor.folded != folded {
+		editor.folded = folded
+		if folded {
+			editor.snapshot.FoldedLines = ComputeTopLevelFoldRanges(editor.snapshot.Value)
+		} else {
+			editor.snapshot.FoldedLines = nil
+		}
 	}
 	editor.palette = palette
 	editor.theme = *c.Theme()

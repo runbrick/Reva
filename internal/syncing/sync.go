@@ -271,9 +271,9 @@ func Merge(base, local, remote Snapshot, now time.Time) Snapshot {
 					}
 					oldMeta, localMeta, remoteMeta := metadata(old), metadata(here), metadata(there)
 					if slices.Equal(remoteMeta, oldMeta) && !slices.Equal(localMeta, oldMeta) {
-						col.Name, col.Variables, col.Auth = here.Name, here.Variables, here.Auth
+						col.Name, col.Variables, col.Auth, col.EnvironmentScope = here.Name, here.Variables, here.Auth, here.EnvironmentScope
 					} else if slices.Equal(localMeta, oldMeta) && !slices.Equal(remoteMeta, oldMeta) {
-						col.Name, col.Variables, col.Auth = there.Name, there.Variables, there.Auth
+						col.Name, col.Variables, col.Auth, col.EnvironmentScope = there.Name, there.Variables, there.Auth, there.EnvironmentScope
 					}
 				}
 				col.Items = mergeItems("i:"+col.ID+":", old.Items, here.Items, there.Items, result.Deleted, now)
@@ -344,6 +344,12 @@ func mergeItems(prefix string, base, local, remote []model.Item, deleted map[str
 		oldData, localData, remoteData := plain(old), plain(here), plain(there)
 		localChanged := hadBase != hasLocal || hasLocal && !slices.Equal(oldData, localData)
 		remoteChanged := hadBase != hasRemote || hasRemote && !slices.Equal(oldData, remoteData)
+		if hadBase && hasLocal && !hasRemote && !localChanged && !itemsEqual(old.Items, here.Items) {
+			localChanged = true
+		}
+		if hadBase && hasRemote && !hasLocal && !remoteChanged && !itemsEqual(old.Items, there.Items) {
+			remoteChanged = true
+		}
 		if hadBase && (!hasLocal || !hasRemote) && deleted[key] == 0 {
 			deleted[key] = now.Unix()
 		}
@@ -373,6 +379,15 @@ func mergeItems(prefix string, base, local, remote []model.Item, deleted map[str
 		result = append(result, chosen)
 	}
 	return result
+}
+
+func itemsEqual(a, b []model.Item) bool {
+	if len(a) == 0 && len(b) == 0 {
+		return true
+	}
+	ab, _ := json.Marshal(a)
+	bb, _ := json.Marshal(b)
+	return slices.Equal(ab, bb)
 }
 
 func order(s *Snapshot) {

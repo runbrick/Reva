@@ -5,10 +5,10 @@
     function toStr(v) { return v === undefined || v === null ? "" : String(v); }
 
     var environmentAPI = {
-        get: function (key) { return host.getVar(String(key)); },
+        get: function (key) { return host.getEnvVar(String(key)); },
         set: function (key, value) { host.setEnvVar(String(key), String(value)); },
         unset: function (key) { host.unsetEnvVar(String(key)); },
-        has: function (key) { return host.getVar(String(key)) !== undefined; },
+        has: function (key) { return host.getEnvVar(String(key)) !== undefined; },
         toObject: function () { return host.varsObject(); }
     };
 

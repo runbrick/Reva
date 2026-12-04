@@ -222,8 +222,10 @@ func (r *Registry) CreateLocal(name, customPath string) (Workspace, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	prev := slices.Clone(r.workspaces)
 	r.workspaces = append(r.workspaces, ws)
 	if err := r.saveLocked(); err != nil {
+		r.workspaces = prev
 		return Workspace{}, err
 	}
 	return ws, nil
@@ -237,6 +239,8 @@ func (r *Registry) RegisterGit(ws Workspace) (Workspace, error) {
 	}
 	if ws.ID == "" {
 		ws.ID = storage.NewID()
+	} else if ws.ID == DefaultID {
+		return Workspace{}, ErrDeleteDefault
 	}
 	ws.Type = TypeGit
 	if ws.AuthType == "" {
@@ -255,9 +259,13 @@ func (r *Registry) RegisterGit(ws Workspace) (Workspace, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	prev := slices.Clone(r.workspaces)
 	updated := false
 	for i := range r.workspaces {
 		if r.workspaces[i].ID == ws.ID {
+			if r.workspaces[i].Default {
+				return Workspace{}, ErrDeleteDefault
+			}
 			r.workspaces[i] = ws
 			updated = true
 			break
@@ -267,6 +275,7 @@ func (r *Registry) RegisterGit(ws Workspace) (Workspace, error) {
 		r.workspaces = append(r.workspaces, ws)
 	}
 	if err := r.saveLocked(); err != nil {
+		r.workspaces = prev
 		return Workspace{}, err
 	}
 	return ws, nil
@@ -278,8 +287,10 @@ func (r *Registry) Switch(id string) (Workspace, error) {
 	defer r.mu.Unlock()
 	for _, w := range r.workspaces {
 		if w.ID == id {
+			prevActive := r.activeID
 			r.activeID = id
 			if err := r.saveLocked(); err != nil {
+				r.activeID = prevActive
 				return Workspace{}, err
 			}
 			return w, nil
@@ -306,12 +317,16 @@ func (r *Registry) Delete(id string, removeFiles bool) error {
 	if idx < 0 {
 		return ErrNotFound
 	}
+	prevList := slices.Clone(r.workspaces)
+	prevActive := r.activeID
 	targetPath := r.workspaces[idx].Path
 	r.workspaces = append(r.workspaces[:idx], r.workspaces[idx+1:]...)
 	if r.activeID == id {
 		r.activeID = DefaultID
 	}
 	if err := r.saveLocked(); err != nil {
+		r.workspaces = prevList
+		r.activeID = prevActive
 		return err
 	}
 	if removeFiles && targetPath != "" && targetPath != r.baseDir {

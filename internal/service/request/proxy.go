@@ -35,7 +35,16 @@ func configureProxy(tr *http.Transport, proxyRaw, noProxy string) error {
 			return fmt.Errorf("invalid proxy URL %q: missing host", proxyRaw)
 		}
 		tr.Proxy = func(req *http.Request) (*url.URL, error) {
-			if shouldBypassProxy(req.URL.Hostname(), req.URL.Port(), noProxy) {
+			port := req.URL.Port()
+			if port == "" {
+				switch strings.ToLower(req.URL.Scheme) {
+				case "https":
+					port = "443"
+				case "http":
+					port = "80"
+				}
+			}
+			if shouldBypassProxy(req.URL.Hostname(), port, noProxy) {
 				return nil, nil
 			}
 			return u, nil
@@ -71,7 +80,7 @@ func configureProxy(tr *http.Transport, proxyRaw, noProxy string) error {
 
 // shouldBypassProxy reports whether host[:port] matches any comma-separated rule in noProxy.
 func shouldBypassProxy(host, port, noProxy string) bool {
-	host = strings.TrimSpace(strings.ToLower(host))
+	host = strings.Trim(strings.TrimSpace(strings.ToLower(host)), "[]")
 	if host == "" || strings.TrimSpace(noProxy) == "" {
 		return false
 	}
@@ -93,7 +102,8 @@ func shouldBypassProxy(host, port, noProxy string) bool {
 		if h, p, err := net.SplitHostPort(rule); err == nil {
 			ruleHost, rulePort = h, p
 		}
-		if rulePort != "" && port != "" && rulePort != port {
+		ruleHost = strings.Trim(ruleHost, "[]")
+		if rulePort != "" && rulePort != port {
 			continue
 		}
 		if ruleHost == host {
@@ -119,8 +129,16 @@ func dialSOCKS5(ctx context.Context, dialer *net.Dialer, proxyAddr, username, pa
 	}
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
-		defer func() { _ = conn.SetDeadline(time.Time{}) }()
 	}
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = conn.SetDeadline(time.Now())
+	})
+	defer func() {
+		stopCancel()
+		if ctx.Err() == nil {
+			_ = conn.SetDeadline(time.Time{})
+		}
+	}()
 
 	// Greeting: version 5 + supported auth methods.
 	methods := []byte{0x00} // no auth
@@ -237,6 +255,10 @@ func dialSOCKS5(ctx context.Context, dialer *net.Dialer, proxyAddr, username, pa
 	if _, err := io.CopyN(io.Discard, conn, int64(discardLen)); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("socks5 reply read: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		conn.Close()
+		return nil, err
 	}
 	return conn, nil
 }

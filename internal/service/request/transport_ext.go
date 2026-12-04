@@ -2,9 +2,12 @@ package request
 
 import (
 	"context"
+	"crypto/tls"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/mtls"
@@ -29,34 +32,97 @@ func WithPersistentCookieJar(ctx context.Context, jar http.CookieJar) context.Co
 	return context.WithValue(ctx, persistentCookieJarKey{}, jar)
 }
 
+func hasEnabledCerts(certs []mtls.CertEntry) bool {
+	for _, c := range certs {
+		if c.Enabled {
+			return true
+		}
+	}
+	return false
+}
+
+// ConfigureTransport applies proxy and mTLS client certificate overrides onto a
+// clone of base when needed. The returned cleanup (if non-nil) closes idle
+// connections on the cloned transport.
+func ConfigureTransport(base http.RoundTripper, options model.RequestOptions, target *url.URL, certs []mtls.CertEntry) (http.RoundTripper, func(), error) {
+	return transportForSend(base, options, target, certs)
+}
+
 // transportForSend applies per-send proxy and mTLS client certificate overrides
 // onto a clone of base when needed, leaving the cached transport untouched.
-func transportForSend(base http.RoundTripper, options model.RequestOptions, target *url.URL, certs []mtls.CertEntry) (http.RoundTripper, error) {
+// The returned cleanup closes idle connections on any cloned transport.
+func transportForSend(base http.RoundTripper, options model.RequestOptions, target *url.URL, certs []mtls.CertEntry) (http.RoundTripper, func(), error) {
 	proxyURL := strings.TrimSpace(options.ProxyURL)
 	needProxy := proxyURL != ""
-	var needCert bool
-	if len(certs) > 0 && target != nil && strings.EqualFold(target.Scheme, "https") {
-		_, needCert = mtls.MatchEntries(certs, target.Hostname(), target.Port())
-	}
+	needCert := hasEnabledCerts(certs)
 	if !needProxy && !needCert {
-		return base, nil
+		return base, nil, nil
 	}
 	tr, ok := base.(*http.Transport)
 	if !ok {
-		return base, nil
+		return base, nil, nil
 	}
 	cloned := tr.Clone()
+	cleanup := cloned.CloseIdleConnections
+	isHTTPProxy := false
 	if needProxy {
 		if err := configureProxy(cloned, proxyURL, options.NoProxy); err != nil {
-			return nil, err
+			cleanup()
+			return nil, nil, err
+		}
+		if u, err := url.Parse(proxyURL); err == nil {
+			s := strings.ToLower(u.Scheme)
+			isHTTPProxy = s == "http" || s == "https"
 		}
 	}
 	if needCert {
-		tlsCfg, _, err := mtls.ApplyToTLSConfig(certs, cloned.TLSClientConfig, target.Hostname(), target.Port())
-		if err != nil {
-			return nil, err
+		if isHTTPProxy {
+			if target != nil && strings.EqualFold(target.Scheme, "https") {
+				tlsCfg, _, err := mtls.ApplyToTLSConfig(certs, cloned.TLSClientConfig, target.Hostname(), target.Port())
+				if err != nil {
+					cleanup()
+					return nil, nil, err
+				}
+				cloned.TLSClientConfig = tlsCfg
+			}
+		} else {
+			// Match client certs dynamically per dialed TLS host:port so
+			// http->https and cross-origin redirects never leak or drop certs.
+			baseTLS := cloned.TLSClientConfig
+			baseDial := cloned.DialContext
+			if baseDial == nil {
+				d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+				baseDial = d.DialContext
+			}
+			cloned.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				host, port, err := net.SplitHostPort(addr)
+				if err != nil {
+					host, port = addr, ""
+				}
+				tlsCfg, _, err := mtls.ApplyToTLSConfig(certs, baseTLS, host, port)
+				if err != nil {
+					return nil, err
+				}
+				if tlsCfg == nil {
+					tlsCfg = &tls.Config{}
+				} else {
+					tlsCfg = tlsCfg.Clone()
+				}
+				if tlsCfg.ServerName == "" {
+					tlsCfg.ServerName = host
+				}
+				rawConn, err := baseDial(ctx, network, addr)
+				if err != nil {
+					return nil, err
+				}
+				tlsConn := tls.Client(rawConn, tlsCfg)
+				if err := tlsConn.HandshakeContext(ctx); err != nil {
+					_ = rawConn.Close()
+					return nil, err
+				}
+				return tlsConn, nil
+			}
 		}
-		cloned.TLSClientConfig = tlsCfg
 	}
-	return cloned, nil
+	return cloned, cleanup, nil
 }

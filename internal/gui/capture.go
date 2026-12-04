@@ -54,7 +54,7 @@ func (a *App) capturePage(c ui.C) {
 			ui.Text(c, statusText).Color(statusCol).FontSize(theme.Metrics.FontSizeS).Bold()
 			ui.Spacer(c)
 			ui.Text(c, l.CaptureListenAddr).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
-			ui.TextField(c, &s.listenAddr, l.CaptureListenAddr, "127.0.0.1:8888").Mono().Width(Space6 * 8)
+			ui.TextField(c, &s.listenAddr, l.CaptureListenAddr, "127.0.0.1:8888").Mono().Width(Space6 * 8).Disabled(running)
 			if !running {
 				if ui.Button(c, l.CaptureStart).Icon(icons.Play).Clicked() {
 					c.After(func() {

@@ -9,16 +9,20 @@ import (
 )
 
 type cookieManagerState struct {
-	open     bool
-	filter   string
-	editing  bool
-	domain   string
-	path     string
-	name     string
-	value    string
-	secure   bool
-	httpOnly bool
-	err      string
+	open            bool
+	filter          string
+	editing         bool
+	editingExisting bool
+	origDomain      string
+	origPath        string
+	origName        string
+	domain          string
+	path            string
+	name            string
+	value           string
+	secure          bool
+	httpOnly        bool
+	err             string
 }
 
 func (a *App) cookieManagerButton(c ui.C) {
@@ -42,6 +46,8 @@ func (a *App) cookieManagerDialog(c ui.C) {
 				ui.TextField(c, &cm.filter, s.CookiesFilter, s.CookiesFilter).Icon(icons.Search).Grow(1)
 				if ui.Button(c, s.CookiesAdd).Icon(icons.Plus).Small().Clicked() {
 					cm.editing = true
+					cm.editingExisting = false
+					cm.origDomain, cm.origPath, cm.origName = "", "", ""
 					cm.domain, cm.path, cm.name, cm.value = "", "/", "", ""
 					cm.secure, cm.httpOnly, cm.err = false, false, ""
 				}
@@ -78,6 +84,12 @@ func (a *App) cookieManagerDialog(c ui.C) {
 						}
 						if ui.Button(c, s.CookiesSave).Icon(icons.Check).Small().Clicked() {
 							c.After(func() {
+								newDomain := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(cm.domain)), ".")
+								newPath := cm.path
+								if newPath == "" {
+									newPath = "/"
+								}
+								newName := strings.TrimSpace(cm.name)
 								if err := p.cookies.Upsert(model.Cookie{
 									Domain:   cm.domain,
 									Path:     cm.path,
@@ -89,7 +101,18 @@ func (a *App) cookieManagerDialog(c ui.C) {
 									cm.err = s.CookiesInvalid
 									return
 								}
+								if cm.editingExisting {
+									oldDomain := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(cm.origDomain)), ".")
+									oldPath := cm.origPath
+									if oldPath == "" {
+										oldPath = "/"
+									}
+									if oldDomain != newDomain || oldPath != newPath || cm.origName != newName {
+										_ = p.cookies.Delete(cm.origDomain, cm.origPath, cm.origName)
+									}
+								}
 								cm.editing = false
+								cm.editingExisting = false
 								cm.err = ""
 							})
 						}
@@ -129,6 +152,8 @@ func (a *App) cookieManagerDialog(c ui.C) {
 							})
 							if ui.Button(c, s.CookiesEdit).Icon(icons.Pencil).Small().IconOnly().Ghost().Clicked() {
 								cm.editing = true
+								cm.editingExisting = true
+								cm.origDomain, cm.origPath, cm.origName = item.Domain, item.Path, item.Name
 								cm.domain, cm.path, cm.name, cm.value = item.Domain, item.Path, item.Name, item.Value
 								cm.secure, cm.httpOnly, cm.err = item.Secure, item.HTTPOnly, ""
 							}

@@ -11,14 +11,37 @@ import (
 	"testing"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/fake"
 	requestservice "github.com/runbrick/reva/internal/service/request"
 )
 
+type readOnlyCollections struct{ service.CollectionService }
+
+func (s readOnlyCollections) Save(model.Collection) error { panic("unexpected collection save") }
+func (s readOnlyCollections) SaveRequest(string, string, model.Request) (model.Request, error) {
+	panic("unexpected request save")
+}
+
+type readOnlyEnvironments struct{ service.EnvironmentService }
+
+func (s readOnlyEnvironments) Save(model.Environment) error { panic("unexpected environment save") }
+
+type readOnlySettings struct{ service.SettingsService }
+
+func (s readOnlySettings) Save(model.Settings) error { panic("unexpected settings save") }
+
+type readOnlyHistory struct{ service.HistoryService }
+
+func (s readOnlyHistory) Add(model.HistoryEntry) error { panic("unexpected history write") }
+
 func TestRequestLoadPreservesAuthoredURLParamsAndStoredMetadata(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
-	previewFailOnSend(t, svc)
+	svc.Requests.(*fake.Requests).Fn = func(context.Context, model.Request) (model.Response, error) {
+		t.Error("opening request sent a network request")
+		return model.Response{}, nil
+	}
 	r := model.NewRequest("divergent-request")
 	r.Method = model.MethodPost
 	r.URL = "{{host}}/wire?tag=a&tag=a&api-key=old&api-key=older#original"
@@ -35,10 +58,10 @@ func TestRequestLoadPreservesAuthoredURLParamsAndStoredMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := json.Marshal(col)
-	svc.Collections = previewReadOnlyCollections{svc.Collections}
-	svc.Environments = previewReadOnlyEnvironments{svc.Environments}
-	svc.Settings = previewReadOnlySettings{svc.Settings}
-	svc.History = previewReadOnlyHistory{svc.History}
+	svc.Collections = readOnlyCollections{svc.Collections}
+	svc.Environments = readOnlyEnvironments{svc.Environments}
+	svc.Settings = readOnlySettings{svc.Settings}
+	svc.History = readOnlyHistory{svc.History}
 	h := newHarness(t, svc)
 	requestEnglish(h)
 	h.App.OpenRequest(r, col.ID)
@@ -48,13 +71,10 @@ func TestRequestLoadPreservesAuthoredURLParamsAndStoredMetadata(t *testing.T) {
 			t.Fatalf("opening changed raw draft or metadata: %+v, dirty %v", h.App.Active().Request, h.App.Active().Dirty)
 		}
 	}
-	h.click(h.App.S.Request.Preview)
-	requestRepaint(h)
-	h.click(h.App.S.Request.PreviewClose)
 	stored, _ := svc.Collections.Get(col.ID)
 	after, _ := json.Marshal(stored)
 	if string(before) != string(after) || !reflect.DeepEqual(h.App.Active().Request, r) || h.App.Active().Dirty {
-		t.Fatal("load/preview changed the collection, metadata or draft")
+		t.Fatal("load changed the collection, metadata or draft")
 	}
 	if entries, err := os.ReadDir(os.Getenv("REVA_HOME")); err != nil || len(entries) != 0 {
 		t.Fatal("opening wrote local data")

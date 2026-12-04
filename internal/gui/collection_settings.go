@@ -311,7 +311,10 @@ func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, it
 		items = item.Items
 	}
 	http, ws, grpc := collectionRequestCounts(items)
-	n := collectionNode{collectionID: t.CollectionID, id: t.TargetID, branch: true}
+	n := collectionNode{collectionID: t.CollectionID, id: t.TargetID, name: col.Name, branch: true}
+	if item != nil {
+		n.name = item.Name
+	}
 	ui.Column(c).FillWidth().Gap(Space2).PadBottom(Space4).Children(func() {
 		ui.Text(c, s.APISection).Muted().FontSize(theme.Metrics.FontSizeS)
 		ui.Divider(c)
@@ -366,6 +369,18 @@ func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, it
 				})
 				if ui.Button(c, s.Export).Icon(icons.ChevronRight).IconOnly().Ghost().Disabled(!exists).Clicked() {
 					c.After(func() { a.exportCollection(t.CollectionID) })
+				}
+			})
+			ui.Text(c, s.DangerSection).Muted().FontSize(theme.Metrics.FontSizeS).PadTop(Space4)
+			ui.Divider(c)
+			ui.Row(c).FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
+				ui.Icon(c, icons.TriangleAlert).Size(Space6, Space6).Color(theme.Danger)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+					ui.Text(c, s.DeleteCollection)
+					ui.Wrap(c, s.DeleteCollectionHelp).Muted().FontSize(theme.Metrics.FontSizeS)
+				})
+				if ui.Button(c, s.DeleteCollection).Small().Destructive().Icon(icons.Trash2).Shrink(0).Disabled(!exists).Clicked() {
+					c.After(func() { a.collectionNameDialog(collectionDelete, n) })
 				}
 			})
 		}

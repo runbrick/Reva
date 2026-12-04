@@ -8,6 +8,7 @@ type Collections struct {
 	SettingsMissing, SettingsHelp, SettingsNavigation, SettingsContent                                    string
 	DiscardHelp, SettingsFor, SettingsForTarget, RequestCount, SidebarCount                               string
 	APISection, OrganizeSection, ExportSection, NativeJSON, NativeJSONHelp                                string
+	DangerSection, DeleteCollection, DeleteCollectionHelp                                                 string
 	GuideSection, GuideIntro, GuideScopeTitle, GuideScope, GuideFolderScope                               string
 	GuideVariablesTitle, GuideVariables, GuideAuthTitle, GuideAuth                                        string
 	GuideEditingTitle, GuideEditing                                                                       string
@@ -48,6 +49,7 @@ var collectionsZh = Collections{
 	General: "概览", DiscardReload: "放弃", DiscardHelp: "放弃更改并重新加载", Unsaved: "有未保存的更改", SettingsSaved: "设置已保存", SettingsSaveFailed: "无法保存设置，请重试。",
 	SettingsFor: "%s 的设置", SettingsForTarget: "%s 的设置（%s）", RequestCount: "共 %d 个请求", SidebarCount: "(%d)",
 	APISection: "API", OrganizeSection: "组织", ExportSection: "导出", NativeJSON: "Reva JSON 文件", NativeJSONHelp: "导出已保存的集合，包含变量、共享认证和请求。",
+	DangerSection: "危险操作", DeleteCollection: "删除集合", DeleteCollectionHelp: "删除此集合及其所有内容，此操作无法撤销。",
 	ShareExport: "导出分享模板", ShareFormat: "模板格式", ShareNative: "Reva 分享模板", SharePostman: "Postman Collection v2.1", ShareHurl: "Hurl HTTP 模板", ShareK6: "k6 单流程脚本",
 	SharePrivacy:     "使用已保存的集合。名称和字段键可能含有私密信息，分享前请检查完整预览。",
 	ShareNativeHelp:  "可导回 Reva。填写生成的变量，URL 应包含协议、主机和路径，查询参数单独填写。",
@@ -101,6 +103,7 @@ var collectionsEn = Collections{
 	General: "Overview", DiscardReload: "Discard", DiscardHelp: "Discard changes and reload", Unsaved: "Unsaved changes", SettingsSaved: "Settings saved", SettingsSaveFailed: "Could not save settings. Please try again.",
 	SettingsFor: "Settings for %s", SettingsForTarget: "Settings for %s (%s)", RequestCount: "%d requests", SidebarCount: "(%d)",
 	APISection: "API", OrganizeSection: "Organize", ExportSection: "Export", NativeJSON: "Reva JSON file", NativeJSONHelp: "Export the saved collection, including variables, shared authentication and requests.",
+	DangerSection: "Danger zone", DeleteCollection: "Delete collection", DeleteCollectionHelp: "Delete this collection and all its contents. This cannot be undone.",
 	ShareExport: "Export share template", ShareFormat: "Template format", ShareNative: "Reva share template", SharePostman: "Postman Collection v2.1", ShareHurl: "Hurl HTTP template", ShareK6: "k6 single-flow script",
 	SharePrivacy:     "Uses the saved collection. Names and keys can contain private information. Review the full file before sharing.",
 	ShareNativeHelp:  "Import into Reva and fill the generated variables. Provide scheme, host and path in the URL variable. Set query values separately.",

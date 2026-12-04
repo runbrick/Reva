@@ -48,7 +48,6 @@ type requestState struct {
 }
 
 type requestTabState struct {
-	previewOpen                    bool
 	auth                           authEditorState
 	section                        requestSection
 	params, headers, encoded, form kvTableState
@@ -132,10 +131,6 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 
 func (a *App) requestPane(c ui.C, t *Tab) {
 	s := a.requestTab(t)
-	if a.requestPreviewOpen() {
-		a.requestPreview(c, t, s)
-		return
-	}
 	pastedCurl := false
 	if s.url != t.Request.URL {
 		if a.tryImportPastedCurl(t, s) {
@@ -620,7 +615,6 @@ func (a *App) requestSectionTabs(c ui.C, t *Tab, s *requestTabState) {
 		ui.Scroll(c).Basis(0).Grow(1).MinWidth(0).FillHeight().Sideways().Children(func() {
 			a.requestSectionTabList(c, t, s)
 		})
-		a.requestPreviewButton(c, s)
 	})
 	ui.Divider(c)
 }
@@ -684,13 +678,6 @@ func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 			})
 		}
 	})
-}
-
-func (a *App) requestPreviewButton(c ui.C, state *requestTabState) {
-	label := a.S.Request.Preview
-	if ui.Button(c, label).Ghost().Small().Tooltip(label).Shrink(0).Clicked() {
-		c.After(func() { state.previewOpen = true })
-	}
 }
 
 var requestToggles = []model.Toggle{model.ToggleInherit, model.ToggleOn, model.ToggleOff}

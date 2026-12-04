@@ -146,13 +146,9 @@ func (a *App) envSelector(c ui.C) {
 	col := a.environmentCollection()
 	active, hasActive := a.activeEnvironment(col)
 	s.activeID = active.ID
-	previewing := a.requestPreviewOpen()
 	name := a.S.Env.NoEnvironment
 	if hasActive {
 		name = active.Name
-		if previewing {
-			name = a.requestPreviewEnvironmentName(active)
-		}
 	}
 	trigger := ui.ButtonBase(c, a.S.Env.SelectEnvironment).Height(30).MaxWidth(Space6*7).
 		PadX(Space2).Gap(Space2).Radius(theme.Metrics.RadiusControl).
@@ -174,11 +170,7 @@ func (a *App) envSelector(c ui.C) {
 			c.After(func() { a.selectEnvironment(col.ID, "") })
 		}
 		for _, env := range a.visibleEnvironments(col) {
-			name := env.Name
-			if previewing {
-				name = a.requestPreviewEnvironmentName(env)
-			}
-			if menu.Item(name).Chosen(env.ID == s.activeID).Clicked() {
+			if menu.Item(env.Name).Chosen(env.ID == s.activeID).Clicked() {
 				c.After(func() { a.selectEnvironment(col.ID, env.ID) })
 			}
 		}
@@ -191,9 +183,6 @@ func (a *App) envSelector(c ui.C) {
 		}
 	})
 	missing := a.UnresolvedVars()
-	if previewing {
-		missing = a.requestPreviewSnapshot(a.Active()).Unresolved
-	}
 	if len(missing) > 0 {
 		label := fmt.Sprintf(a.S.Env.Unresolved, len(missing))
 		ui.Row(c).Size(Space2, Space2).Radius(Space1).Background(a.palette.Warning).

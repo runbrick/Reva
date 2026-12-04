@@ -446,9 +446,6 @@ func (a *App) Page(c ui.C) {
 		a.collectionRunnerPage(c)
 		return
 	}
-	// Preview hides raw background data without moving asynchronous work
-	// into a different declaration scope or changing independent UI state.
-	previewing := a.requestPreviewOpen()
 	height := c.Bounds().Height - TitlebarHeight - StatusBarHeight
 	ui.Column(c).Fill().Background(a.palette.Surface).Children(func() {
 		a.titlebarStrip(c)
@@ -475,9 +472,7 @@ func (a *App) Page(c ui.C) {
 				a.pluginsPage(c)
 			default:
 				ui.Column(c).Width(a.sideSplit.Pos).FillHeight().Background(a.palette.Sidebar).Children(func() {
-					if !previewing {
-						a.sidebar(c)
-					}
+					a.sidebar(c)
 				})
 				ui.Splitter(c, &a.sideSplit).Mins(220, 640).Label(a.S.Shell.SidebarLabel)
 				a.workbench(c)
@@ -485,11 +480,9 @@ func (a *App) Page(c ui.C) {
 		})
 		a.statusBarStrip(c)
 	})
-	if !previewing {
-		a.dialogs(c)
-		a.searchPalette(c)
-		ui.Toasts(c, &a.toaster)
-	}
+	a.dialogs(c)
+	a.searchPalette(c)
+	ui.Toasts(c, &a.toaster)
 }
 
 // SelectSection shows section s: the Settings item opens the Settings page,
@@ -528,7 +521,6 @@ func (a *App) sidebar(c ui.C) {
 // the Environments section is selected, the env PR's editor may take the
 // whole area instead.
 func (a *App) workbench(c ui.C) {
-	previewing := a.requestPreviewOpen()
 	if a.Section == SectionEnvironments && a.envReady() {
 		ui.Column(c).Grow(1).FillHeight().Background(a.palette.Surface).Children(func() { a.envMain(c) })
 		return
@@ -549,23 +541,20 @@ func (a *App) workbench(c ui.C) {
 			return
 		}
 		ui.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(c, t, previewing) })
-			if !previewing && !a.hideRequestInspector && a.studioInspectorFits(c) {
+			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(c, t) })
+			if !a.hideRequestInspector && a.studioInspectorFits(c) {
 				a.studioRequestInspector(c, t)
 			}
 		})
 	})
 }
 
-func (a *App) httpWorkbench(c ui.C, t *Tab, previewing bool) {
-	a.workbenchPanel(c, ui.Column(c).FillWidth().Height(a.mainSplit.Pos), !previewing, func() {
+func (a *App) httpWorkbench(c ui.C, t *Tab) {
+	a.workbenchPanel(c, ui.Column(c).FillWidth().Height(a.mainSplit.Pos), func() {
 		a.requestPane(c.KeyInt(t.ID), t)
 	})
 	ui.Splitter(c, &a.mainSplit).Mins(180, 180).Label(a.S.Shell.SplitLabel)
-	a.workbenchPanel(c, ui.Column(c).FillWidth().Grow(1), !previewing, func() {
-		if previewing {
-			return
-		}
+	a.workbenchPanel(c, ui.Column(c).FillWidth().Grow(1), func() {
 		if t.Response == nil && !t.Sending && (len(t.Tests) > 0 || len(a.scriptTab(t).logs) > 0) {
 			a.scriptFailurePane(c.KeyInt(t.ID), t)
 		} else {
@@ -575,12 +564,10 @@ func (a *App) httpWorkbench(c ui.C, t *Tab, previewing bool) {
 	})
 }
 
-func (a *App) workbenchPanel(c ui.C, panel ui.Box, visible bool, content func()) {
-	if visible {
-		theme := c.Theme()
-		panel.MarginX(10).MarginY(5).Background(theme.Card).
-			Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip()
-	}
+func (a *App) workbenchPanel(c ui.C, panel ui.Box, content func()) {
+	theme := c.Theme()
+	panel.MarginX(10).MarginY(5).Background(theme.Card).
+		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip()
 	panel.Children(content)
 }
 

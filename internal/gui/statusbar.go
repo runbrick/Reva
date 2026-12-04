@@ -4,30 +4,11 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/gui/icons"
-	"github.com/runbrick/reva/internal/i18n"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
-type statusBarState struct {
-	themeMenuOpen    bool
-	cachedLang       i18n.Lang
-	cachedPreset     string
-	cachedDark       bool
-	cachedThemeLabel string
-}
-
-func (a *App) statusBarThemeText() string {
-	s := &a.statusBar
-	dark := a.Dark()
-	preset := a.activeThemeID
-	if s.cachedThemeLabel != "" && s.cachedLang == a.S.Lang && s.cachedPreset == preset && s.cachedDark == dark {
-		return s.cachedThemeLabel
-	}
-	s.cachedLang, s.cachedPreset, s.cachedDark = a.S.Lang, preset, dark
-	s.cachedThemeLabel = a.themePresetName(preset)
-	return s.cachedThemeLabel
-}
+type statusBarState struct{}
 
 func (a *App) hasRunningMockServer() (bool, int) {
 	if a.mockserver.mgr == nil {
@@ -54,20 +35,6 @@ func (a *App) statusBarStrip(c ui.C) {
 		// Left interactive cluster stays within the non-scrolling rail/sidebar band
 		// so clipped lines in main scroll areas never collide with status bar hits.
 		ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
-			themeText := a.statusBarThemeText()
-			themeBtn := ui.ButtonBase(c.Key("sb-theme"), themeText).Height(StatusBarHeight - 4).MaxWidth(138).PadX(Space2).Gap(Space1).
-				Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover)).
-				Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-				ui.Slot(c).Size(7, 7).Radius(gfx.RadiusFull).Background(a.themePresetSwatch(a.activeThemeID)).Shrink(0)
-				ui.Text(c, themeText).FontSize(fontSize).Muted().Ellipsis()
-			})
-			if themeBtn.Clicked() {
-				a.statusBar.themeMenuOpen = !a.statusBar.themeMenuOpen
-			}
-			ui.Menu(c, themeBtn, &a.statusBar.themeMenuOpen, func(menu *ui.MenuItems) {
-				a.themeMenuItems(c, menu)
-			})
-
 			proxyLabel := s.StatusProxyDirect
 			if strings.TrimSpace(settings.ProxyURL) != "" {
 				proxyLabel = s.StatusProxyActive

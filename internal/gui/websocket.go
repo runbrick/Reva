@@ -266,11 +266,11 @@ func (a *App) websocketPane(c ui.C, t *Tab) {
 			if ui.TextField(c, &t.Request.URL, labels.URL, labels.URLHint).Grow(1).Changed() {
 				t.Dirty = true
 			}
-			if s.conn != nil {
+			if s.conn != nil || s.connecting {
 				if ui.Button(c, labels.Disconnect).Icon(icons.X).Clicked() {
 					s.disconnect()
 				}
-			} else if ui.Button(c, labels.Connect).Icon(icons.Activity).Disabled(s.connecting || strings.TrimSpace(t.Request.URL) == "").Clicked() {
+			} else if ui.Button(c, labels.Connect).Icon(icons.Activity).Disabled(strings.TrimSpace(t.Request.URL) == "").Clicked() {
 				a.websocketConnect(t, s)
 			}
 			if ui.Button(c, labels.Save).Icon(icons.Save).Ghost().Clicked() {
@@ -325,13 +325,16 @@ func (a *App) websocketPane(c ui.C, t *Tab) {
 			})
 		})
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			if ui.TextField(c, &s.message, labels.Message, labels.Message).Grow(1).Submitted() && s.conn != nil && !s.writing {
+			if ui.TextField(c, &s.message, labels.Message, labels.Message).Grow(1).Submitted() && s.conn != nil && !s.writing && s.message != "" {
 				a.websocketSend(s)
 			}
 			if ui.Button(c, labels.Send).Icon(icons.Send).Disabled(s.conn == nil || s.writing || s.message == "").Clicked() {
 				a.websocketSend(s)
 			}
 		})
+		if ui.Shortcut(c, ui.Primary, "s") {
+			c.After(func() { a.RequestSave(t) })
+		}
 	})
 }
 

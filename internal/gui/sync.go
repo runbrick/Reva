@@ -104,6 +104,8 @@ func (a *App) syncSettings(c ui.C) {
 		server := labels.NotConfigured
 		if s.config.URL != "" {
 			server = s.config.URL
+		} else if s.config.Provider == "s3" && s.config.Bucket != "" {
+			server = labels.S3 + " " + s.config.Bucket
 		}
 		if s.config.Provider == "github" {
 			server = labels.GitHub + " " + s.config.SnippetID
@@ -529,6 +531,8 @@ func (a *App) finishSync(result syncResult) error {
 		if err := syncing.Apply(a.Svc, toApply); err != nil {
 			return errors.Join(err, syncing.Apply(a.Svc, previous))
 		}
+		a.env.drafts = nil
+		a.env.selected = ""
 	}
 	priorCollections, _ := json.Marshal(previous.Collections)
 	nextCollections, _ := json.Marshal(toApply.Collections)

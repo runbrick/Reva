@@ -145,7 +145,13 @@ func (a *App) pluginsPage(c ui.C) {
 						})
 						if item.Clicked() {
 							id := m.ID
-							rc.After(func() { s.selectedID = id })
+							rc.After(func() {
+								if s.selectedID != id {
+									s.selectedID = id
+									s.output = ""
+									s.lastErr = ""
+								}
+							})
 						}
 					}
 				})

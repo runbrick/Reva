@@ -303,12 +303,14 @@ func Run(ctx context.Context, plan Plan, opts RunOptions) (Report, error) {
 
 	// Optional periodic progress callback.
 	var progressDone chan struct{}
+	var progressStop chan struct{}
 	if opts.OnProgress != nil {
 		interval := opts.ProgressEvery
 		if interval <= 0 {
 			interval = 250 * time.Millisecond
 		}
 		progressDone = make(chan struct{})
+		progressStop = make(chan struct{})
 		go func() {
 			defer close(progressDone)
 			ticker := time.NewTicker(interval)
@@ -316,6 +318,8 @@ func Run(ctx context.Context, plan Plan, opts RunOptions) (Report, error) {
 			for {
 				select {
 				case <-runCtx.Done():
+					return
+				case <-progressStop:
 					return
 				case <-ticker.C:
 					opts.OnProgress(collector.Snapshot(false))
@@ -334,6 +338,7 @@ func Run(ctx context.Context, plan Plan, opts RunOptions) (Report, error) {
 	}
 	wg.Wait()
 	if progressDone != nil {
+		close(progressStop)
 		if cancel != nil {
 			cancel()
 		}
@@ -359,9 +364,19 @@ func runVU(ctx context.Context, vuID int, startTime time.Time, plan Plan, sender
 			if ctx.Err() != nil {
 				return
 			}
-			target := ComputeTargetVUs(plan.ThreadGroup, time.Since(startTime))
+			elapsed := time.Since(startTime)
+			target := ComputeTargetVUs(plan.ThreadGroup, elapsed)
 			if vuID <= target {
 				break
+			}
+			if !useDuration && plan.ThreadGroup.Mode == ModeSpike {
+				spikeDur := int64(plan.ThreadGroup.SpikeDurationMs)
+				if spikeDur <= 0 {
+					spikeDur = 1000
+				}
+				if elapsed.Milliseconds() >= int64(plan.ThreadGroup.SpikeAtMs)+spikeDur {
+					return
+				}
 			}
 			if !sleepContext(ctx, 25*time.Millisecond) {
 				return

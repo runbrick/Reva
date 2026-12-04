@@ -57,7 +57,11 @@ const (
 )
 
 func (algorithm Algorithm) String() string {
-	return [...]string{"SHA-256", "SHA-512", "SHA-1", "MD5"}[algorithm]
+	names := [...]string{"SHA-256", "SHA-512", "SHA-1", "MD5"}
+	if int(algorithm) < 0 || int(algorithm) >= len(names) {
+		return fmt.Sprintf("Algorithm(%d)", algorithm)
+	}
+	return names[algorithm]
 }
 
 const (

@@ -64,10 +64,19 @@ func Dial(ctx context.Context, rawURL string, headers http.Header, timeout time.
 			netConn.Close()
 		}
 	}()
-	stop := context.AfterFunc(ctx, func() { netConn.SetDeadline(time.Now()) })
+	rawConn := netConn
+	var deadlineMu sync.Mutex
+	handshakeDone := false
+	stop := context.AfterFunc(ctx, func() {
+		deadlineMu.Lock()
+		if !handshakeDone {
+			_ = rawConn.SetDeadline(time.Now())
+		}
+		deadlineMu.Unlock()
+	})
 	defer stop()
 	if deadline, ok := ctx.Deadline(); ok {
-		netConn.SetDeadline(deadline)
+		_ = rawConn.SetDeadline(deadline)
 	}
 	if u.Scheme == "wss" {
 		secure := tls.Client(netConn, &tls.Config{ServerName: u.Hostname(), InsecureSkipVerify: insecureTLS})
@@ -117,7 +126,15 @@ func Dial(ctx context.Context, rawURL string, headers http.Header, timeout time.
 	if resp.StatusCode != http.StatusSwitchingProtocols || !strings.EqualFold(resp.Header.Get("Upgrade"), "websocket") || !headerHasToken(resp.Header, "Connection", "upgrade") || resp.Header.Get("Sec-WebSocket-Accept") != base64.StdEncoding.EncodeToString(hash[:]) {
 		return nil, fmt.Errorf("WebSocket handshake rejected: %s", resp.Status)
 	}
-	if err = netConn.SetDeadline(time.Time{}); err != nil {
+	deadlineMu.Lock()
+	handshakeDone = true
+	stop()
+	err = rawConn.SetDeadline(time.Time{})
+	deadlineMu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if err = ctx.Err(); err != nil {
 		return nil, err
 	}
 	connected = true

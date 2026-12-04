@@ -204,6 +204,12 @@ func (c collectionService) Import(col model.Collection) (model.Collection, error
 	if col.EnvironmentScope == nil {
 		col.EnvironmentScope = &model.CollectionEnvironmentScope{}
 	}
+	for i := range col.EnvironmentScope.Local {
+		if col.EnvironmentScope.Local[i].ID == "" {
+			col.EnvironmentScope.Local[i].ID = storage.NewID()
+		}
+		col.EnvironmentScope.Local[i].Version = model.SchemaVersion
+	}
 	var reID func([]model.Item)
 	reID = func(items []model.Item) {
 		for i := range items {

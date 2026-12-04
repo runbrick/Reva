@@ -161,7 +161,7 @@ func (a *App) mtlsAddDialog(c ui.C) {
 			ui.Text(c, s.CertKeyPEM).FontSize(c.Theme().Metrics.FontSizeS)
 			ui.TextArea(c, &m.keyPEM, s.CertKeyPEM, s.CertKeyPEMHint).Mono().FillWidth().Height(Space6 * 3)
 			ui.Text(c, s.CertCAPEM).FontSize(c.Theme().Metrics.FontSizeS)
-			ui.TextField(c, &m.caPEM, s.CertCAPEM, s.CertCAPEMHint).FillWidth()
+			ui.TextArea(c, &m.caPEM, s.CertCAPEM, s.CertCAPEMHint).Mono().FillWidth().Height(Space6 * 3)
 			ui.Text(c, s.CertNote).FontSize(c.Theme().Metrics.FontSizeS)
 			ui.TextField(c, &m.note, s.CertNote, s.CertNoteHint).FillWidth()
 			if m.err != "" {

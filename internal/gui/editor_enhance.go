@@ -3,11 +3,14 @@ package gui
 import (
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -116,6 +119,41 @@ func ComputeFoldRegions(src string) []FoldRegion {
 	return regions
 }
 
+// ComputeTopLevelFoldRanges returns sorted, non-overlapping fold ranges for
+// CodeEditorSnapshot.FoldedLines so folding never mutates the underlying text.
+func ComputeTopLevelFoldRanges(src string) []components.CodeEditorFoldRange {
+	regions := ComputeFoldRegions(src)
+	if len(regions) == 0 {
+		return nil
+	}
+	var inner []FoldRegion
+	for _, r := range regions {
+		if r.StartLine > 0 {
+			inner = append(inner, r)
+		}
+	}
+	target := inner
+	if len(target) == 0 {
+		target = regions
+	}
+	sort.Slice(target, func(i, j int) bool {
+		if target[i].StartLine != target[j].StartLine {
+			return target[i].StartLine < target[j].StartLine
+		}
+		return target[i].EndLine > target[j].EndLine
+	})
+	var ranges []components.CodeEditorFoldRange
+	lastEnd := -1
+	for _, r := range target {
+		if r.StartLine <= lastEnd || r.EndLine <= r.StartLine {
+			continue
+		}
+		ranges = append(ranges, components.CodeEditorFoldRange{Header: r.StartLine, LastLine: r.EndLine})
+		lastEnd = r.EndLine
+	}
+	return ranges
+}
+
 // FoldTopLevelBlocks collapses top-level multi-line blocks in src for compact viewing.
 func FoldTopLevelBlocks(src string) string {
 	regions := ComputeFoldRegions(src)
@@ -197,56 +235,58 @@ func ReplaceEditorMatches(src, query, replacement string, caseSensitive, all boo
 		}
 		return src, 0
 	}
-	lowerSrc := strings.ToLower(src)
-	lowerQ := strings.ToLower(query)
+	srcRunes := []rune(src)
+	qRunes := []rune(query)
+	qLen := len(qRunes)
 	var out strings.Builder
 	count := 0
-	pos := 0
-	for {
-		idx := strings.Index(lowerSrc[pos:], lowerQ)
-		if idx < 0 {
-			out.WriteString(src[pos:])
-			break
+	for i := 0; i < len(srcRunes); {
+		if i+qLen <= len(srcRunes) && runesEqualFold(srcRunes[i:i+qLen], qRunes) {
+			out.WriteString(replacement)
+			i += qLen
+			count++
+			if !all {
+				out.WriteString(string(srcRunes[i:]))
+				break
+			}
+			continue
 		}
-		out.WriteString(src[pos : pos+idx])
-		out.WriteString(replacement)
-		pos += idx + len(query)
-		count++
-		if !all {
-			out.WriteString(src[pos:])
-			break
-		}
+		out.WriteRune(srcRunes[i])
+		i++
 	}
 	return out.String(), count
 }
 
-// editorEnhanceToolbar renders collapsible Find/Replace and Fold/Unfold controls
-// above a text/code body editor.
-func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *string, onChange func()) {
-	theme, l := c.Theme(), a.S.P3
-	if ui.Shortcut(c, ui.Primary, "f") {
-		state.FindOpen = true
+func runesEqualFold(a, b []rune) bool {
+	for i := range a {
+		if a[i] != b[i] && unicode.ToLower(a[i]) != unicode.ToLower(b[i]) {
+			return false
+		}
 	}
+	return true
+}
+
+// editorEnhanceToolbar renders collapsible Find/Replace and non-destructive Fold/Unfold controls
+// above a text/code body editor.
+func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *string, canFold bool, onChange func()) {
+	theme, l := c.Theme(), a.S.P3
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		if ui.Button(c, l.EditorFind).Icon(icons.Search).Ghost().Small().Clicked() {
 			state.FindOpen = !state.FindOpen
 		}
-		if !state.Folded {
-			if ui.Button(c, l.EditorFoldAll).Ghost().Small().Clicked() {
-				c.After(func() {
-					state.UnfoldedCopy = *source
-					*source = FoldTopLevelBlocks(*source)
-					state.Folded = true
-				})
-			}
-		} else {
-			if ui.Button(c, l.EditorUnfoldAll).Ghost().Small().Clicked() {
-				c.After(func() {
-					if state.UnfoldedCopy != "" {
-						*source = state.UnfoldedCopy
-					}
-					state.Folded = false
-				})
+		if canFold {
+			if !state.Folded {
+				if ui.Button(c, l.EditorFoldAll).Ghost().Small().Clicked() {
+					c.After(func() {
+						state.Folded = true
+					})
+				}
+			} else {
+				if ui.Button(c, l.EditorUnfoldAll).Ghost().Small().Clicked() {
+					c.After(func() {
+						state.Folded = false
+					})
+				}
 			}
 		}
 	})
@@ -265,7 +305,6 @@ func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *st
 				next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, false)
 				if n > 0 {
 					*source = next
-					state.Folded = false
 					onChange()
 				}
 			})
@@ -275,7 +314,6 @@ func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *st
 				next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, true)
 				if n > 0 {
 					*source = next
-					state.Folded = false
 					onChange()
 				}
 			})
@@ -320,8 +358,17 @@ func (a *App) AttachDroppedFiles(t *Tab, paths []string) int {
 // requestFileDropBar renders a drop-zone / file-picker bar for file uploads.
 func (a *App) requestFileDropBar(c ui.C, t *Tab) {
 	theme, l := c.Theme(), a.S.P3
+	dropID := ui.ID(c.Part("file-drop"))
+	a.request.fileDropTarget = dropID
+	borderColor := theme.Border
+	bgColor := theme.Muted
+	if a.request.fileDropOver {
+		borderColor = theme.Primary
+		bgColor = theme.Accent
+	}
 	ui.Row(c).FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
-		Background(theme.Muted).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
+		Hit(dropID, l.EditorDropHint).
+		Background(bgColor).Border(1, borderColor).Radius(theme.Metrics.RadiusControl).Children(func() {
 		ui.Icon(c, icons.Upload).Size(Space4, Space4).Color(theme.Primary)
 		ui.Text(c, l.EditorDropHint).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1)
 		if ui.Button(c, l.EditorDropFiles).Icon(icons.FolderOpen).Small().Outline().Clicked() {

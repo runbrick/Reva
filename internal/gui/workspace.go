@@ -53,6 +53,7 @@ type gitJobResult struct {
 type workspaceState struct {
 	loaded     bool
 	dir        string
+	activeDir  string
 	reg        *workspace.Registry
 	workspaces []workspace.Workspace
 	activeID   string
@@ -86,6 +87,37 @@ var workspaceAuthTypes = []workspace.AuthType{
 	workspace.AuthSSH,
 }
 
+// InitWorkspaceDir configures the workspace registry base directory and the
+// active workspace directory chosen at desktop startup.
+func (a *App) InitWorkspaceDir(baseDir, activeDir string) {
+	st := &a.workspace
+	st.dir = baseDir
+	st.activeDir = activeDir
+	a.settings.dir = activeDir
+	a.settings.dirError = nil
+	if reg, err := workspace.OpenRegistry(baseDir); err == nil {
+		st.loaded = true
+		st.reg = reg
+		st.workspaces = reg.List()
+		st.activeID = reg.Active().ID
+		if p := reg.Active().Path; p != "" {
+			st.activeDir = p
+			a.settings.dir = p
+		}
+	}
+}
+
+// activeWorkspaceDir returns the data directory for the active workspace without
+// creating directories on disk.
+func (a *App) activeWorkspaceDir() string {
+	if a.workspace.reg != nil {
+		if p := a.workspace.reg.Active().Path; p != "" {
+			return p
+		}
+	}
+	return a.workspace.activeDir
+}
+
 func (a *App) ensureWorkspaceLoaded() {
 	st := &a.workspace
 	if st.loaded {
@@ -95,9 +127,13 @@ func (a *App) ensureWorkspaceLoaded() {
 	if st.gitAuthType == "" {
 		st.gitAuthType = workspace.AuthNone
 	}
-	dir, err := storage.Dir()
-	if err != nil {
-		return
+	dir := st.dir
+	if dir == "" {
+		var err error
+		dir, err = storage.Dir()
+		if err != nil {
+			return
+		}
 	}
 	st.dir = dir
 	reg, err := workspace.OpenRegistry(dir)
@@ -107,6 +143,9 @@ func (a *App) ensureWorkspaceLoaded() {
 	st.reg = reg
 	st.workspaces = reg.List()
 	st.activeID = reg.Active().ID
+	if p := reg.Active().Path; p != "" {
+		st.activeDir = p
+	}
 }
 
 func (a *App) declareWorkspace(c ui.C) {
@@ -237,8 +276,42 @@ func (a *App) switchToWorkspace(id string) {
 		a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 		return
 	}
+	a.applyActiveWorkspace(ws)
+	a.Toast(a.S.Workspace.SwitchedNotice, ws.Name, ui.ToastSuccess)
+}
+
+func (a *App) applyActiveWorkspace(ws workspace.Workspace) {
+	st := &a.workspace
 	st.activeID = ws.ID
-	st.workspaces = st.reg.List()
+	st.activeDir = ws.Path
+	if st.reg != nil {
+		st.workspaces = st.reg.List()
+	}
+	// Cancel active tab work and reset workspace-scoped UI caches cleanly.
+	for _, t := range a.tabs {
+		a.Cancel(t)
+	}
+	a.tabs = nil
+	a.active = 0
+	a.request = requestState{}
+	a.response = responseState{}
+	a.tabBarState = tabsState{}
+	a.env = envState{}
+	a.collections = collectionsState{}
+	a.collectionWorkspace = collectionWorkspaceState{}
+	a.history = historyState{}
+	a.p1 = p1State{}
+	if a.mockserver.mgr != nil {
+		a.mockserver.mgr.StopAll()
+	}
+	a.mockserver = mockserverState{}
+	a.functional = functionalState{}
+	a.loadtest = loadtestState{}
+	a.plugins = pluginsState{}
+	a.settings.dir = ws.Path
+	a.settings.dirError = nil
+	a.settings.sync = syncState{}
+
 	// Re-open disk store for the switched workspace so Collections/Environments/History reflect it.
 	if disk, err := store.Open(ws.Path); err == nil {
 		a.Svc.Collections = disk.Collections()
@@ -247,8 +320,9 @@ func (a *App) switchToWorkspace(id string) {
 		a.Svc.Settings = disk.Settings()
 		a.ApplySettings(disk.Settings().Get())
 	}
+	_ = a.InitializeCollectionWorkspace(a.S.Collections.WorkspaceDefaultName)
+	a.NewTab()
 	st.job = &gitJob{kind: gitOpStatus, dir: ws.Path}
-	a.Toast(a.S.Workspace.SwitchedNotice, ws.Name, ui.ToastSuccess)
 }
 
 func (a *App) workspacePage(c ui.C) {
@@ -320,12 +394,17 @@ func (a *App) workspacePage(c ui.C) {
 									if st.reg == nil {
 										return
 									}
+									wasActive := id == st.activeID
 									if err := st.reg.Delete(id, false); err != nil {
 										a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 										return
 									}
 									st.workspaces = st.reg.List()
-									st.activeID = st.reg.Active().ID
+									active := st.reg.Active()
+									st.activeID = active.ID
+									if wasActive {
+										a.applyActiveWorkspace(active)
+									}
 								})
 							}
 						}
@@ -485,7 +564,7 @@ func (a *App) workspacePage(c ui.C) {
 // Settings -> Data and in the Workspace page).
 func (a *App) mcpSettingsCard(c ui.C) {
 	theme, labels := c.Theme(), a.S.MCP
-	dir := a.workspace.dir
+	dir := a.activeWorkspaceDir()
 	if dir == "" {
 		dir = a.settings.dir
 	}
@@ -500,7 +579,10 @@ func (a *App) mcpSettingsCard(c ui.C) {
 			if ui.Button(c, labels.CopyConfig).Icon(icons.Copy).Outline().Clicked() {
 				snippet := cfgJSON
 				c.After(func() {
-					_ = app.SetClipboardText(snippet)
+					if err := app.SetClipboardText(snippet); err != nil {
+						a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+						return
+					}
 					a.Toast(labels.Copied, labels.Title, ui.ToastSuccess)
 				})
 			}

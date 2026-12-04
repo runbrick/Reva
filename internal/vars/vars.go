@@ -49,6 +49,9 @@ func expandRecursive(s string, vars []model.KV, depth int, visiting map[string]b
 			break
 		}
 		end += start + 2
+		if nextOpen := strings.LastIndex(s[start+2:end], "{{"); nextOpen >= 0 {
+			start += 2 + nextOpen
+		}
 		name := strings.TrimSpace(s[start+2 : end])
 		b.WriteString(s[:start])
 		if name == "" {
@@ -99,7 +102,11 @@ func collectUnresolved(s string, vars []model.KV, depth int, visiting map[string
 		if end < 0 {
 			return
 		}
-		name := strings.TrimSpace(s[start+2 : start+2+end])
+		end += start + 2
+		if nextOpen := strings.LastIndex(s[start+2:end], "{{"); nextOpen >= 0 {
+			start += 2 + nextOpen
+		}
+		name := strings.TrimSpace(s[start+2 : end])
 		if name != "" && !visiting[name] {
 			if v, ok := Lookup(vars, name); ok {
 				if strings.Contains(v, "{{") {
@@ -114,7 +121,7 @@ func collectUnresolved(s string, vars []model.KV, depth int, visiting map[string
 				*out = append(*out, name)
 			}
 		}
-		s = s[start+2+end+2:]
+		s = s[end+2:]
 	}
 }
 

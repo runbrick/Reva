@@ -84,7 +84,7 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 		}
 	}
 	for _, row := range req.Params {
-		if row.Disabled {
+		if row.Disabled || row.Key == "" {
 			continue
 		}
 		if p := (pair{row.Key, row.Value}); remaining[p] > 0 {
@@ -100,7 +100,7 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 
 	// Use the same boundary when a 307/308 redirect replays a multipart upload.
 	factory := newBodyFactory(req.Body)
-	body, contentType, err := factory()
+	body, contentType, contentLength, err := factory()
 	if err != nil {
 		return model.Response{}, err
 	}
@@ -112,13 +112,14 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 		return model.Response{}, fmt.Errorf("build request: %w", err)
 	}
 	if body != nil {
+		httpReq.ContentLength = contentLength
 		httpReq.GetBody = func() (io.ReadCloser, error) {
-			r, _, err := factory()
+			r, _, _, err := factory()
 			return r, err
 		}
 	}
 	for _, row := range req.Headers {
-		if !row.Disabled {
+		if !row.Disabled && strings.TrimSpace(row.Key) != "" {
 			httpReq.Header.Add(row.Key, row.Value)
 		}
 	}
@@ -143,9 +144,12 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 	// unless proxy or mTLS overrides require a per-send transport clone.
 	client := *s.client(req.Options)
 	certs, _ := ctx.Value(clientCertsKey{}).([]mtls.CertEntry)
-	transport, err := transportForSend(client.Transport, req.Options, httpReq.URL, certs)
+	transport, cleanupTransport, err := transportForSend(client.Transport, req.Options, httpReq.URL, certs)
 	if err != nil {
 		return model.Response{}, err
+	}
+	if cleanupTransport != nil {
+		defer cleanupTransport()
 	}
 	client.Transport = transport
 	_, explicitCookie := httpReq.Header["Cookie"]

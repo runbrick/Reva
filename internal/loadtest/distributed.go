@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -83,6 +84,7 @@ func NewMasterCoordinator(client *http.Client) *MasterCoordinator {
 
 // Register adds a worker base URL (e.g. "http://127.0.0.1:9091").
 func (m *MasterCoordinator) Register(workerURL string) {
+	workerURL = strings.TrimRight(strings.TrimSpace(workerURL), "/")
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if workerURL != "" && !slices.Contains(m.workers, workerURL) {
@@ -172,7 +174,8 @@ func (m *MasterCoordinator) dispatchOne(ctx context.Context, baseURL string, tas
 	if err != nil {
 		return Report{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/execute", bytes.NewReader(body))
+	endpoint := strings.TrimRight(strings.TrimSpace(baseURL), "/") + "/execute"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return Report{}, err
 	}
@@ -204,6 +207,7 @@ func AggregateReports(plan Plan, reports []Report) Report {
 	}
 	var latencies []float64
 	var sumWeightedLat float64
+	hasMin := false
 	trendMap := make(map[int]*trendBucket)
 
 	for i, r := range reports {
@@ -219,8 +223,9 @@ func AggregateReports(plan Plan, reports []Report) Report {
 		out.Metrics.TotalBytes += r.Metrics.TotalBytes
 		sumWeightedLat += r.Metrics.AvgMs * float64(r.Metrics.TotalRequests)
 		if r.Metrics.TotalRequests > 0 {
-			if out.Metrics.MinMs == 0 || r.Metrics.MinMs < out.Metrics.MinMs {
+			if !hasMin || r.Metrics.MinMs < out.Metrics.MinMs {
 				out.Metrics.MinMs = r.Metrics.MinMs
+				hasMin = true
 			}
 			if r.Metrics.MaxMs > out.Metrics.MaxMs {
 				out.Metrics.MaxMs = r.Metrics.MaxMs

@@ -85,6 +85,7 @@ func (a *App) envGlobalsMain(c ui.C) {
 			if ui.Button(c, a.S.Env.Discard).Outline().Disabled(!g.dirty()).Clicked() {
 				c.After(func() {
 					g.variables = slices.Clone(g.saved)
+					g.table = kvTableState{}
 					g.err = ""
 				})
 			}

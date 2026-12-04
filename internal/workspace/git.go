@@ -68,7 +68,7 @@ func GitClone(ctx context.Context, remoteURL, destDir, branch string, creds GitC
 	if b := strings.TrimSpace(branch); b != "" {
 		args = append(args, "--branch", b)
 	}
-	args = append(args, remoteURL, destDir)
+	args = append(args, "--", remoteURL, destDir)
 	_, err := runGit(ctx, "", creds, args...)
 	return err
 }
@@ -174,10 +174,11 @@ func GitCommit(ctx context.Context, dir, message, authorName, authorEmail string
 
 // GitPush pushes the current or specified branch to remote (defaults to "origin").
 func GitPush(ctx context.Context, dir, remote, branch string, creds GitCredentials) error {
-	if strings.TrimSpace(remote) == "" {
+	remote = strings.TrimSpace(remote)
+	if remote == "" {
 		remote = "origin"
 	}
-	args := []string{"push", remote}
+	args := []string{"push", "--", remote}
 	if b := strings.TrimSpace(branch); b != "" {
 		args = append(args, b)
 	}
@@ -187,10 +188,11 @@ func GitPush(ctx context.Context, dir, remote, branch string, creds GitCredentia
 
 // GitPull pulls from remote (defaults to "origin") and reports any merge conflicts.
 func GitPull(ctx context.Context, dir, remote, branch string, creds GitCredentials) (PullResult, error) {
-	if strings.TrimSpace(remote) == "" {
+	remote = strings.TrimSpace(remote)
+	if remote == "" {
 		remote = "origin"
 	}
-	args := []string{"pull", "--no-rebase", remote}
+	args := []string{"pull", "--no-rebase", "--", remote}
 	if b := strings.TrimSpace(branch); b != "" {
 		args = append(args, b)
 	}
@@ -239,6 +241,7 @@ func runGit(ctx context.Context, dir string, creds GitCredentials, args ...strin
 	fullArgs := make([]string, 0, len(args)+4)
 	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 
+	var secrets []string
 	switch creds.AuthType {
 	case AuthHTTPS, AuthPAT:
 		if creds.Password != "" {
@@ -247,11 +250,12 @@ func runGit(ctx context.Context, dir string, creds GitCredentials, args ...strin
 				user = "x-access-token"
 			}
 			token := base64.StdEncoding.EncodeToString([]byte(user + ":" + creds.Password))
+			secrets = append(secrets, creds.Password, token)
 			fullArgs = append(fullArgs, "-c", "credential.helper=", "-c", "http.extraHeader=Authorization: Basic "+token)
 		}
 	case AuthSSH:
-		if key := strings.TrimSpace(creds.SSHKeyPath); key != "" {
-			env = append(env, fmt.Sprintf("GIT_SSH_COMMAND=ssh -i %q -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new", key))
+		if key := expandSSHKeyPath(creds.SSHKeyPath); key != "" {
+			env = append(env, "GIT_SSH_COMMAND=ssh -i "+posixShellQuote(key)+" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new")
 		}
 	}
 	fullArgs = append(fullArgs, args...)
@@ -273,18 +277,42 @@ func runGit(ctx context.Context, dir string, creds GitCredentials, args ...strin
 			combined = stderrStr
 		}
 	}
+	combined = sanitizeGitOutput(combined, secrets...)
 	if err != nil {
 		if combined != "" {
-			return combined, fmt.Errorf("git %s: %s", args[0], sanitizeGitOutput(combined, creds.Password))
+			return combined, fmt.Errorf("git %s: %s", args[0], combined)
 		}
 		return "", fmt.Errorf("git %s: %w", args[0], err)
 	}
 	return combined, nil
 }
 
-func sanitizeGitOutput(text, secret string) string {
-	if secret == "" {
-		return text
+func expandSSHKeyPath(raw string) string {
+	key := strings.TrimSpace(raw)
+	if key == "" {
+		return ""
 	}
-	return strings.ReplaceAll(text, secret, "***")
+	if key == "~" || strings.HasPrefix(key, "~/") || strings.HasPrefix(key, `~\`) {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			if key == "~" {
+				key = home
+			} else {
+				key = filepath.Join(home, key[2:])
+			}
+		}
+	}
+	return key
+}
+
+func posixShellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+func sanitizeGitOutput(text string, secrets ...string) string {
+	for _, secret := range secrets {
+		if secret != "" {
+			text = strings.ReplaceAll(text, secret, "***")
+		}
+	}
+	return text
 }

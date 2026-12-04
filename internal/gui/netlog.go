@@ -12,6 +12,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/netlog"
+	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -26,16 +27,22 @@ func (a *App) recordNetworkEvent(job *sendJob, r execution.Result) {
 		return
 	}
 	p := a.ensureP1()
+	combinedVars := append(p.globals.Enabled(), r.Variables...)
+	expanded := vars.Apply(r.Prepared, combinedVars)
+	proxyUsed := strings.TrimSpace(expanded.Options.ProxyURL)
+	if strings.EqualFold(proxyUsed, "direct") || strings.EqualFold(proxyUsed, "none") {
+		proxyUsed = ""
+	}
 	ev := netlog.Event{
 		At:             time.Now(),
-		Method:         r.Prepared.Method,
-		URL:            r.Prepared.URL,
-		ProxyUsed:      r.Prepared.Options.ProxyURL,
-		TLSVerified:    r.Prepared.Options.VerifyTLS != model.ToggleOff,
-		RequestHeaders: r.Prepared.Headers,
+		Method:         expanded.Method,
+		URL:            expanded.URL,
+		ProxyUsed:      proxyUsed,
+		TLSVerified:    expanded.Options.VerifyTLS != model.ToggleOff,
+		RequestHeaders: expanded.Headers,
 	}
 	if job != nil && len(job.certs) > 0 {
-		if u, err := url.Parse(r.Prepared.URL); err == nil {
+		if u, err := url.Parse(expanded.URL); err == nil && strings.EqualFold(u.Scheme, "https") {
 			_, ev.ClientCertUsed = mtls.MatchEntries(job.certs, u.Hostname(), u.Port())
 		}
 	}

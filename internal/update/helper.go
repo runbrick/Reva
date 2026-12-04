@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -87,6 +88,20 @@ func validStage(name string) bool {
 	return ok && serial != "" && len(serial) <= 10 && strings.Trim(serial, "0123456789") == ""
 }
 
+func samePath(a, b string) bool {
+	if ra, err := filepath.EvalSymlinks(a); err == nil {
+		a = ra
+	}
+	if rb, err := filepath.EvalSymlinks(b); err == nil {
+		b = rb
+	}
+	a, b = filepath.Clean(a), filepath.Clean(b)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
 func RunHelper(args []string) error {
 	if len(args) != 3 || !filepath.IsAbs(args[1]) {
 		return errors.New("invalid update job")
@@ -106,7 +121,7 @@ func RunHelper(args []string) error {
 	}
 	stage := filepath.Dir(self)
 	stageName := filepath.Base(stage)
-	if filepath.Base(self) != helperName || !validStage(stageName) || filepath.Dir(stage) != filepath.Dir(target) {
+	if filepath.Base(self) != helperName || !validStage(stageName) || !samePath(filepath.Dir(stage), filepath.Dir(target)) {
 		return errors.New("invalid update staging directory")
 	}
 	payload := filepath.Join(stage, payloadName(kind))

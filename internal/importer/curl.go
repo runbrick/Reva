@@ -254,7 +254,10 @@ func shellWords(input string) ([]string, error) {
 			i += 3
 			continue
 		}
-		if cmdMode && ch == '^' && i+1 < len(input) {
+		if cmdMode && ch == '^' {
+			if i+1 == len(input) {
+				return nil, errors.New("unfinished curl caret escape")
+			}
 			i++
 			if input[i] == '\r' && i+1 < len(input) && input[i+1] == '\n' {
 				i++
@@ -333,9 +336,6 @@ func shellWords(input string) ([]string, error) {
 	}
 	if quote != 0 {
 		return nil, errors.New("unclosed quote in curl command")
-	}
-	if cmdMode && strings.HasSuffix(input, "^") {
-		return nil, errors.New("unfinished curl caret escape")
 	}
 	flush()
 	return words, nil

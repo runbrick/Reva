@@ -95,6 +95,9 @@ func unpackFile(entry *zip.File, target string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(out, io.LimitReader(in, int64(entry.UncompressedSize64)+1))
+	n, err := io.Copy(out, io.LimitReader(in, int64(entry.UncompressedSize64)+1))
+	if err == nil && uint64(n) != entry.UncompressedSize64 {
+		err = errors.New("update archive entry size mismatch")
+	}
 	return errors.Join(err, out.Close())
 }

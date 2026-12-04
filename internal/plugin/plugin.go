@@ -239,6 +239,21 @@ func (r *Registry) Remove(id string) error {
 	}
 	delete(r.manifests, id)
 	delete(r.toolbox, id)
+	for name, ext := range r.scriptHelpers {
+		if ext.Manifest.ID == id {
+			delete(r.scriptHelpers, name)
+		}
+	}
+	for name, ext := range r.importers {
+		if ext.Manifest.ID == id {
+			delete(r.importers, name)
+		}
+	}
+	for name, ext := range r.exporters {
+		if ext.Manifest.ID == id {
+			delete(r.exporters, name)
+		}
+	}
 	r.order = slices.DeleteFunc(r.order, func(s string) bool { return s == id })
 	return nil
 }

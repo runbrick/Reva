@@ -57,6 +57,7 @@ type RunOptions struct {
 // RunOutcome holds all outputs of a script execution.
 type RunOutcome struct {
 	Vars            []model.KV
+	Globals         []model.KV
 	Results         []Result
 	Logs            []string
 	Captures        []model.KV
@@ -105,7 +106,7 @@ func RunPre(src string, req *model.Request, values []model.KV, timeout time.Dura
 // RunPreWithOptions executes a pre-request script with extended pm.* APIs.
 func RunPreWithOptions(src string, req *model.Request, values []model.KV, timeout time.Duration, opts RunOptions) RunOutcome {
 	if req == nil {
-		return RunOutcome{Vars: append([]model.KV(nil), values...), Err: errors.New("script request is nil")}
+		return RunOutcome{Vars: append([]model.KV(nil), values...), Globals: append([]model.KV(nil), opts.Globals...), Err: errors.New("script request is nil")}
 	}
 	if opts.EventName == "" {
 		opts.EventName = "prerequest"
@@ -114,6 +115,7 @@ func RunPreWithOptions(src string, req *model.Request, values []model.KV, timeou
 	err := r.run(src, timeout)
 	return RunOutcome{
 		Vars:            r.vars,
+		Globals:         r.globals,
 		Results:         r.results,
 		Logs:            r.logs,
 		Captures:        r.captures,
@@ -145,6 +147,7 @@ func RunTestsWithOptions(src string, req model.Request, resp model.Response, val
 	err := r.run(src, timeout)
 	return RunOutcome{
 		Vars:            r.vars,
+		Globals:         r.globals,
 		Results:         r.results,
 		Logs:            r.logs,
 		Captures:        r.captures,
@@ -175,47 +178,69 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		jar = cookies.NewMemory()
 	}
 
+	paramsSeeded := false
 	syncURLFromParams := func() {
-		base, rawQuery, fragment := splitURLParts(req.URL)
-		q, err := url.ParseQuery(rawQuery)
-		if err != nil {
-			q = make(url.Values)
-		}
-		// Rebuild query from Params when Params is mutated via pm.request.url.query.
-		next := make(url.Values)
+		base, _, fragment := splitURLParts(req.URL)
+		var parts []string
 		for _, p := range req.Params {
 			if !p.Disabled && p.Key != "" {
-				next.Add(p.Key, p.Value)
+				parts = append(parts, encodeQueryPartPreservingVars(p.Key)+"="+encodeQueryPartPreservingVars(p.Value))
 			}
 		}
-		_ = q
-		if encoded := next.Encode(); encoded != "" {
-			req.URL = base + "?" + encoded + fragment
+		if len(parts) > 0 {
+			req.URL = base + "?" + strings.Join(parts, "&") + fragment
 		} else {
 			req.URL = base + fragment
 		}
 	}
 
 	ensureParamsSeeded := func() {
-		if len(req.Params) > 0 {
+		if paramsSeeded {
 			return
 		}
+		paramsSeeded = true
 		_, rawQuery, _ := splitURLParts(req.URL)
 		if rawQuery == "" {
 			return
 		}
-		if parsed, err := url.ParseQuery(rawQuery); err == nil {
-			for k, vals := range parsed {
-				for _, v := range vals {
-					req.Params = append(req.Params, model.KV{Key: k, Value: v})
-				}
+		type pair struct{ key, value string }
+		existing := make(map[pair]int)
+		for _, p := range req.Params {
+			if !p.Disabled {
+				existing[pair{p.Key, p.Value}]++
 			}
+		}
+		var seeded []model.KV
+		for _, seg := range strings.Split(rawQuery, "&") {
+			if seg == "" {
+				continue
+			}
+			kRaw, vRaw, _ := strings.Cut(seg, "=")
+			k, errK := url.QueryUnescape(kRaw)
+			if errK != nil {
+				k = kRaw
+			}
+			v, errV := url.QueryUnescape(vRaw)
+			if errV != nil {
+				v = vRaw
+			}
+			if existing[pair{k, v}] > 0 {
+				existing[pair{k, v}]--
+				continue
+			}
+			seeded = append(seeded, model.KV{Key: k, Value: v})
+		}
+		if len(seeded) > 0 {
+			req.Params = append(seeded, req.Params...)
 		}
 	}
 
 	host := map[string]any{
-		"url":       func() string { return req.URL },
-		"setURL":    func(v string) { req.URL = v },
+		"url": func() string { return req.URL },
+		"setURL": func(v string) {
+			req.URL = v
+			paramsSeeded = false
+		},
 		"method":    func() string { return string(req.Method) },
 		"setMethod": func(v string) { req.Method = model.Method(v) },
 		"addHeader": func(key, value string) {
@@ -332,7 +357,7 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		},
 		"bodyRaw": func() string { return req.Body.Text },
 		"setBodyRaw": func(text string) {
-			if req.Body.Mode == "" || req.Body.Mode == model.BodyNone {
+			if req.Body.Mode != model.BodyRaw && req.Body.Mode != model.BodyJSON {
 				req.Body.Mode = model.BodyRaw
 			}
 			req.Body.Text = text
@@ -372,6 +397,12 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			return otto.UndefinedValue()
 		},
 		// Variables, Environment, Globals, IterationData
+		"getEnvVar": func(key string) otto.Value {
+			if value, ok := vars.Lookup(r.vars, key); ok {
+				return stringValue(value)
+			}
+			return otto.UndefinedValue()
+		},
 		"getVar": func(key string) otto.Value {
 			if value, ok := vars.Lookup(r.vars, key); ok {
 				return stringValue(value)
@@ -428,10 +459,10 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			return kvToMap(r.iterationData)
 		},
 		"replaceIn": func(template string) string {
-			combined := make([]model.KV, 0, len(r.globals)+len(r.vars)+len(r.iterationData))
+			combined := make([]model.KV, 0, len(r.globals)+len(r.iterationData)+len(r.vars))
 			combined = append(combined, r.globals...)
-			combined = append(combined, r.vars...)
 			combined = append(combined, r.iterationData...)
+			combined = append(combined, r.vars...)
 			return vars.Expand(template, combined)
 		},
 		// Info & Utility helpers
@@ -501,7 +532,7 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			if err != nil {
 				return err.Error()
 			}
-			if err := jar.Delete(u.Hostname(), "/", name); err != nil {
+			if err := jar.DeleteForURL(u, name); err != nil {
 				return err.Error()
 			}
 			return ""
@@ -511,7 +542,7 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			if err != nil {
 				return err.Error()
 			}
-			if err := jar.ClearDomain(u.Hostname()); err != nil {
+			if err := jar.ClearForURL(u); err != nil {
 				return err.Error()
 			}
 			return ""
@@ -641,6 +672,11 @@ func (r *runner) execSubRequest(arg otto.Value, sender SubRequestSender) map[str
 			modeStr, _ = mv.ToString()
 		}
 		switch strings.ToLower(modeStr) {
+		case "json":
+			req.Body.Mode = model.BodyJSON
+			if rv, err := bObj.Get("raw"); err == nil && rv.IsDefined() {
+				req.Body.Text, _ = rv.ToString()
+			}
 		case "urlencoded":
 			req.Body.Mode = model.BodyURLEncoded
 			if uv, err := bObj.Get("urlencoded"); err == nil {
@@ -766,6 +802,30 @@ func splitURLParts(raw string) (base, query, fragment string) {
 	}
 	base, query, _ = strings.Cut(beforeFrag, "?")
 	return base, query, fragment
+}
+
+// encodeQueryPartPreservingVars URL-encodes s while keeping {{...}} variable
+// placeholders intact so later vars.Apply expansion can resolve them.
+func encodeQueryPartPreservingVars(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		open := strings.Index(s[i:], "{{")
+		if open < 0 {
+			b.WriteString(url.QueryEscape(s[i:]))
+			break
+		}
+		open += i
+		closeIdx := strings.Index(s[open+2:], "}}")
+		if closeIdx < 0 {
+			b.WriteString(url.QueryEscape(s[i:]))
+			break
+		}
+		end := open + 2 + closeIdx + 2
+		b.WriteString(url.QueryEscape(s[i:open]))
+		b.WriteString(s[open:end])
+		i = end
+	}
+	return b.String()
 }
 
 func parseJarURL(raw string) (*url.URL, error) {

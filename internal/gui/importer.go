@@ -789,19 +789,38 @@ func (a *App) importError(err error, fallback string) string {
 
 func (a *App) handleImportFileDrop(event gfx.FileDropEvent) gfx.EventResult {
 	s := &a.importer
-	targeted := s.open && !s.fileDropTarget.IsZero() && event.Target == s.fileDropTarget
-	over := targeted && event.Phase == gfx.FileDropOver
-	result := gfx.EventResult{Handled: over, Repaint: s.fileDropOver != over}
-	s.fileDropOver = over
-	if !targeted || event.Phase != gfx.FileDropDrop || len(event.Paths) == 0 {
-		return result
+	if s.open {
+		targeted := !s.fileDropTarget.IsZero() && event.Target == s.fileDropTarget
+		over := targeted && event.Phase == gfx.FileDropOver
+		result := gfx.EventResult{Handled: over, Repaint: s.fileDropOver != over}
+		s.fileDropOver = over
+		if !targeted || event.Phase != gfx.FileDropDrop || len(event.Paths) == 0 {
+			return result
+		}
+		if len(event.Paths) == 1 {
+			s.loadImportFile(event.Paths[0])
+		} else {
+			s.err = a.S.Import.SingleFileOnly
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
 	}
-	if len(event.Paths) == 1 {
-		s.loadImportFile(event.Paths[0])
-	} else {
-		s.err = a.S.Import.SingleFileOnly
+	if a.Main == PageWorkbench && !a.request.fileDropTarget.IsZero() && event.Target == a.request.fileDropTarget {
+		over := event.Phase == gfx.FileDropOver
+		result := gfx.EventResult{Handled: over, Repaint: a.request.fileDropOver != over}
+		a.request.fileDropOver = over
+		if event.Phase != gfx.FileDropDrop || len(event.Paths) == 0 {
+			return result
+		}
+		if n := a.AttachDroppedFiles(a.Active(), event.Paths); n > 0 {
+			a.Toast(a.S.P3.EditorFileAttached, filepath.Base(event.Paths[0]), ui.ToastSuccess)
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
 	}
-	return gfx.EventResult{Handled: true, Repaint: true}
+	if a.request.fileDropOver {
+		a.request.fileDropOver = false
+		return gfx.EventResult{Repaint: true}
+	}
+	return gfx.EventResult{}
 }
 
 func (a *App) chooseImportFile() {

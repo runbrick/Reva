@@ -45,9 +45,13 @@ func (a *App) ensureFunctionalLoaded() {
 		return
 	}
 	st.loaded = true
-	dir, err := storage.Dir()
-	if err != nil {
-		return
+	dir := a.activeWorkspaceDir()
+	if dir == "" {
+		var err error
+		dir, err = storage.Dir()
+		if err != nil {
+			return
+		}
 	}
 	st.dir = dir
 	s, err := functional.OpenStore(dir)
@@ -193,6 +197,18 @@ func (a *App) functionalDetail(c ui.C) {
 							}
 							st.draft = saved
 							st.suites = st.store.List()
+						} else {
+							updated := false
+							for i := range st.suites {
+								if st.suites[i].ID == st.draft.ID {
+									st.suites[i] = st.draft.Clone()
+									updated = true
+									break
+								}
+							}
+							if !updated {
+								st.suites = append(st.suites, st.draft.Clone())
+							}
 						}
 						a.Toast(labels.Save, st.draft.Name, ui.ToastSuccess)
 					})
@@ -200,7 +216,10 @@ func (a *App) functionalDetail(c ui.C) {
 				if ui.Button(c, labels.CopyCLI).Icon(icons.Copy).Outline().Clicked() {
 					cmd := functional.HeadlessCommand(st.draft, st.dir)
 					c.After(func() {
-						_ = app.SetClipboardText(cmd)
+						if err := app.SetClipboardText(cmd); err != nil {
+							a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+							return
+						}
 						a.Toast(labels.Copied, cmd, ui.ToastSuccess)
 					})
 				}
@@ -253,6 +272,10 @@ func (a *App) functionalDetail(c ui.C) {
 
 			// Cross-Collection Steps Card
 			cols := a.Svc.Collections.List()
+			colNames := make(map[string]string, len(cols))
+			for _, col := range cols {
+				colNames[col.ID] = col.Name
+			}
 			studioCard(c, labels.Steps, icons.Layers, func() {
 				if len(st.draft.Steps) == 0 {
 					ui.Text(c, labels.NoSteps).Muted()
@@ -263,10 +286,14 @@ func (a *App) functionalDetail(c ui.C) {
 					if stepTitle == "" {
 						stepTitle = step.RequestID
 					}
+					colLabel := colNames[step.CollectionID]
+					if colLabel == "" {
+						colLabel = step.CollectionID
+					}
 					ui.Row(kc).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 						ui.Text(kc, fmt.Sprintf("%d.", i+1)).Muted().Width(Space6).Shrink(0)
 						ui.Text(kc, stepTitle).Bold().Grow(1).MinWidth(0).Ellipsis()
-						ui.Text(kc, step.CollectionID).Muted().FontSize(theme.Metrics.FontSizeS).Width(Space6 * 6).Ellipsis()
+						ui.Text(kc, colLabel).Muted().FontSize(theme.Metrics.FontSizeS).Width(Space6 * 6).Ellipsis()
 						if ui.Button(kc, labels.RemoveStep).Icon(icons.Trash2).Outline().Clicked() {
 							idx := i
 							c.After(func() {

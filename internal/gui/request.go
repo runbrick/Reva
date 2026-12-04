@@ -20,6 +20,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -40,8 +41,10 @@ var requestAPIKeyLocations = []model.APIKeyIn{model.APIKeyInHeader, model.APIKey
 
 // requestState keeps section selection and table identities separately per tab.
 type requestState struct {
-	tabs    map[int]*requestTabState
-	cookies manualCookieState
+	tabs           map[int]*requestTabState
+	cookies        manualCookieState
+	fileDropTarget gfx.ID
+	fileDropOver   bool
 }
 
 type requestTabState struct {
@@ -129,9 +132,6 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 
 func (a *App) requestPane(c ui.C, t *Tab) {
 	s := a.requestTab(t)
-	// Keep previously authorized downloads declared in their existing scope,
-	// including a write already running when the user opens preview.
-	a.requestDownloads(c)
 	if a.requestPreviewOpen() {
 		a.requestPreview(c, t, s)
 		return
@@ -262,22 +262,28 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 			})
 		}
 	})
+	a.request.fileDropTarget = gfx.ID{}
 	switch b.Mode {
 	case model.BodyJSON:
 		if b.ContentType == graphQLBodyTag && a.graphQLBodySection(c, t, s) {
 			return
 		}
-		if ui.Button(c, a.S.Request.Format).Icon(icons.Braces).Ghost().Small().Clicked() {
-			var out bytes.Buffer
-			if err := json.Indent(&out, []byte(b.Text), "", "  "); err != nil {
-				a.Toast(a.S.Request.InvalidJSON, err.Error(), ui.ToastError)
-			} else if text := out.String(); text != b.Text {
-				b.Text, t.Dirty = text, true
+		bodyBox := ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+			if ui.Button(c, a.S.Request.Format).Icon(icons.Braces).Ghost().Small().Clicked() {
+				var out bytes.Buffer
+				if err := json.Indent(&out, []byte(b.Text), "", "  "); err != nil {
+					a.Toast(a.S.Request.InvalidJSON, err.Error(), ui.ToastError)
+				} else if text := out.String(); text != b.Text {
+					b.Text, t.Dirty = text, true
+				}
 			}
-		}
-		a.editorEnhanceToolbar(c.Key("json-enhance"), &s.editorEnhance, &b.Text, func() { t.Dirty = true })
-		if s.jsonBody.declare(c, a, t, &b.Text, a.S.Request.BodyText, a.palette) {
-			t.Dirty = true
+			a.editorEnhanceToolbar(c.Key("json-enhance"), &s.editorEnhance, &b.Text, true, func() { t.Dirty = true })
+			if s.jsonBody.declare(c, a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
+				t.Dirty = true
+			}
+		})
+		if bodyBox.Shortcut(ui.Primary, "f") {
+			s.editorEnhance.FindOpen = true
 		}
 	case model.BodyRaw:
 		a.soapBodyControls(c, t)
@@ -287,28 +293,33 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 			s.rawIsXML = format.IsXML(b.ContentType, []byte(b.Text))
 		}
 		isXML := s.rawIsXML
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, a.S.Request.ContentType).FontSize(c.Theme().Metrics.FontSizeS).Muted().Shrink(0)
-			if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").Grow(1).Changed() {
-				t.Dirty = true
-			}
-			if isXML {
-				if ui.Button(c, a.S.Request.Format).Icon(icons.Braces).Ghost().Small().Clicked() {
-					if pretty, err := format.PrettyXML([]byte(b.Text)); err != nil {
-						a.Toast(a.S.Request.InvalidXML, err.Error(), ui.ToastError)
-					} else if pretty != b.Text {
-						b.Text, t.Dirty = pretty, true
+		bodyBox := ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.Text(c, a.S.Request.ContentType).FontSize(c.Theme().Metrics.FontSizeS).Muted().Shrink(0)
+				if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").Grow(1).Changed() {
+					t.Dirty = true
+				}
+				if isXML {
+					if ui.Button(c, a.S.Request.Format).Icon(icons.Braces).Ghost().Small().Clicked() {
+						if pretty, err := format.PrettyXML([]byte(b.Text)); err != nil {
+							a.Toast(a.S.Request.InvalidXML, err.Error(), ui.ToastError)
+						} else if pretty != b.Text {
+							b.Text, t.Dirty = pretty, true
+						}
 					}
 				}
-			}
-		})
-		a.editorEnhanceToolbar(c.Key("raw-enhance"), &s.editorEnhance, &b.Text, func() { t.Dirty = true })
-		if isXML {
-			if s.xmlBody.declareXML(c, a, t, &b.Text, a.S.Request.BodyText, a.palette) {
+			})
+			a.editorEnhanceToolbar(c.Key("raw-enhance"), &s.editorEnhance, &b.Text, isXML, func() { t.Dirty = true })
+			if isXML {
+				if s.xmlBody.declareXML(c, a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
+					t.Dirty = true
+				}
+			} else if ui.TextArea(c, &b.Text, a.S.Request.BodyText, a.S.Request.BodyTextPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
 				t.Dirty = true
 			}
-		} else if ui.TextArea(c, &b.Text, a.S.Request.BodyText, a.S.Request.BodyTextPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
-			t.Dirty = true
+		})
+		if bodyBox.Shortcut(ui.Primary, "f") {
+			s.editorEnhance.FindOpen = true
 		}
 	case model.BodyURLEncoded:
 		if a.kvTable(c, &s.encoded, &b.URLEncoded) {
@@ -760,8 +771,9 @@ func (a *App) requestDownloads(c ui.C) {
 				}
 			}
 		}
+		tc := c.KeyInt(tab.ID)
 		if state.pickJob != nil {
-			ui.Effect(c.Part("download-pick"), state.pick, state.pickJob)
+			ui.Effect(tc.Part("download-pick"), state.pick, state.pickJob)
 			if path, err, ok := state.pick.Take(); ok {
 				body := state.pickJob.body
 				state.pickJob = nil
@@ -779,7 +791,7 @@ func (a *App) requestDownloads(c ui.C) {
 			}
 		}
 		if state.writeJob != nil {
-			ui.Effect(c, state.write, state.writeJob)
+			ui.Effect(tc.Part("download-write"), state.write, state.writeJob)
 			if _, err, ok := state.write.Take(); ok {
 				state.writeJob = nil
 				if err != nil {

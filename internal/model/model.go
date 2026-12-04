@@ -275,6 +275,7 @@ type Cookie struct {
 	HTTPOnly bool      `json:"httpOnly,omitempty"`
 	Secure   bool      `json:"secure,omitempty"`
 	SameSite string    `json:"sameSite,omitempty"`
+	HostOnly bool      `json:"hostOnly,omitempty"`
 }
 
 // PhaseKind names a step of sending a request.

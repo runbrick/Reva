@@ -108,9 +108,13 @@ func (s *Store) Upsert(c model.Cookie) error {
 	if c.Path == "" {
 		c.Path = "/"
 	}
+	now := time.Now()
+	if c.MaxAge > 0 && c.Expires.IsZero() {
+		c.Expires = now.Add(time.Duration(c.MaxAge) * time.Second)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cp := s.upsertLocked(slices.Clone(s.cookies), c, time.Now())
+	cp := s.upsertLocked(slices.Clone(s.cookies), c, now)
 	if err := s.persistLocked(cp); err != nil {
 		return err
 	}
@@ -157,6 +161,55 @@ func (s *Store) ClearDomain(domain string) error {
 	return nil
 }
 
+// DeleteForURL removes cookies named name that match u's host (and path when u has a non-root path).
+func (s *Store) DeleteForURL(u *url.URL, name string) error {
+	if s == nil || u == nil {
+		return nil
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return nil
+	}
+	matchPath := u.Path != "" && u.Path != "/"
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cp := slices.DeleteFunc(slices.Clone(s.cookies), func(c model.Cookie) bool {
+		if c.Name != name || !cookieDomainMatches(host, c) {
+			return false
+		}
+		if matchPath && !pathMatches(u.Path, normalizePath(c.Path)) {
+			return false
+		}
+		return true
+	})
+	if err := s.persistLocked(cp); err != nil {
+		return err
+	}
+	s.cookies = cp
+	return nil
+}
+
+// ClearForURL removes all cookies visible to u's host.
+func (s *Store) ClearForURL(u *url.URL) error {
+	if s == nil || u == nil {
+		return nil
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cp := slices.DeleteFunc(slices.Clone(s.cookies), func(c model.Cookie) bool {
+		return cookieDomainMatches(host, c)
+	})
+	if err := s.persistLocked(cp); err != nil {
+		return err
+	}
+	s.cookies = cp
+	return nil
+}
+
 // ClearAll removes every cookie from the store.
 func (s *Store) ClearAll() error {
 	if s == nil {
@@ -189,10 +242,18 @@ func (s *Store) SetCookies(u *url.URL, cookies []*http.Cookie) {
 			continue
 		}
 		domain := normalizeDomain(hc.Domain)
+		hostOnly := false
 		if domain == "" {
 			domain = host
-		} else if !domainMatches(host, domain) {
-			continue
+			hostOnly = true
+		} else {
+			if !domainMatches(host, domain) {
+				continue
+			}
+			// Reject single-label domain attributes (e.g. Domain=com) for multi-label hosts.
+			if domain != host && !strings.Contains(domain, ".") {
+				continue
+			}
 		}
 		path := hc.Path
 		if path == "" || !strings.HasPrefix(path, "/") {
@@ -228,6 +289,7 @@ func (s *Store) SetCookies(u *url.URL, cookies []*http.Cookie) {
 			HTTPOnly: hc.HttpOnly,
 			Secure:   hc.Secure,
 			SameSite: sameSite,
+			HostOnly: hostOnly,
 		}
 		cp = s.upsertLocked(cp, mc, now)
 	}
@@ -260,7 +322,7 @@ func (s *Store) Cookies(u *url.URL) []*http.Cookie {
 		if c.Secure && !isHTTPS {
 			continue
 		}
-		if !domainMatches(host, normalizeDomain(c.Domain)) {
+		if !cookieDomainMatches(host, c) {
 			continue
 		}
 		if !pathMatches(reqPath, normalizePath(c.Path)) {
@@ -333,6 +395,14 @@ func domainMatches(host, domain string) bool {
 		return true
 	}
 	return strings.HasSuffix(host, "."+domain)
+}
+
+func cookieDomainMatches(host string, c model.Cookie) bool {
+	domain := normalizeDomain(c.Domain)
+	if c.HostOnly {
+		return host == domain
+	}
+	return domainMatches(host, domain)
 }
 
 func pathMatches(reqPath, cookiePath string) bool {

@@ -491,4 +491,4 @@ desktop framework capabilities belong in Viva instead.
 - [Viva](https://github.com/vivaui/viva) — pure-Go desktop UI framework powering Reva.
 - [otto](https://github.com/robertkrimen/otto) — JavaScript engine for pre-request and response test scripts.
 - [Lucide](https://lucide.dev) — interface icons (ISC license; see [`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)).
-- [LINUX DO](https://linux.do/) — community feedback and support.
+- [LINUX DO](https://linux.do/) - 学AI，上L站！

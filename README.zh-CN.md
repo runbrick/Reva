@@ -425,3 +425,4 @@ Reva 构建在 [Viva](https://github.com/vivaui/viva) 之上。前置脚本与�
 `internal/cloudsync`、`internal/s3` 和 `internal/gist` 的部分代码改编自
 [Motty](https://github.com/t8y2/motty)（Apache License 2.0，见
 [`NOTICE-MOTTY`](NOTICE-MOTTY) 与 [`LICENSE-MOTTY`](LICENSE-MOTTY)）。
+感谢 [LINUX DO](https://linux.do/) 社区的反馈与支持。

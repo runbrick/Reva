@@ -495,3 +495,4 @@ come from [Lucide](https://lucide.dev) (ISC license; see
 Portions of `internal/cloudsync`, `internal/s3`, and `internal/gist` are
 adapted from [Motty](https://github.com/t8y2/motty) under the Apache License
 2.0; see [`NOTICE-MOTTY`](NOTICE-MOTTY) and [`LICENSE-MOTTY`](LICENSE-MOTTY).
+Thanks to the [LINUX DO](https://linux.do/) community for feedback and support.

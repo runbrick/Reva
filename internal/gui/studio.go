@@ -514,9 +514,6 @@ func (a *App) studioRequestInspector(c ui.C, tab *Tab) {
 				}
 				studioDetail(c, labels.Params, strconv.Itoa(len(tab.Request.Params)))
 				studioDetail(c, labels.Headers, strconv.Itoa(len(tab.Request.Headers)))
-				if ui.Button(c, labels.Preview).Icon(icons.Eye).Small().Outline().FillWidth().Clicked() {
-					c.After(func() { a.requestTab(tab).previewOpen = true })
-				}
 			})
 
 			// Active Variables Resolution Card

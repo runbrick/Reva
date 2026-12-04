@@ -147,13 +147,15 @@ func TestRedesignTitlebarControlsAndStatusBarThemePicker(t *testing.T) {
 		t.Fatalf("titlebar theme picker saved theme=%q dark=%q active=%q, want dark/tokyo/tokyo", got.Theme, got.DarkTheme, h.App.activeThemeID)
 	}
 
-	// Switch theme via bottom status bar menu.
-	sbLabel := h.App.statusBarThemeText()
-	h.click(sbLabel)
+	// Switch to a light preset via titlebar Palette menu; status bar does not duplicate the theme picker.
+	if h.shows(h.App.themePresetName(h.App.activeThemeID)) {
+		t.Fatal("status bar should not display the theme picker")
+	}
+	titlebarClick(t, h, h.App.S.Titlebar.ThemePicker)
 	collectionsOption(h, h.App.S.Settings.ThemeLatte)
 	h.pump()
 	if got := h.Svc.Settings.Get(); got.Theme != themes.ThemeLight || got.LightTheme != themes.ThemeLatte || h.App.activeThemeID != themes.ThemeLatte || h.App.Dark() {
-		t.Fatalf("status bar theme picker saved theme=%q light=%q active=%q (dark=%v), want light/latte/latte (dark=false)", got.Theme, got.LightTheme, h.App.activeThemeID, h.App.Dark())
+		t.Fatalf("titlebar theme picker saved theme=%q light=%q active=%q (dark=%v), want light/latte/latte (dark=false)", got.Theme, got.LightTheme, h.App.activeThemeID, h.App.Dark())
 	}
 
 	// Quick language toggle in titlebar.

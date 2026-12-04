@@ -112,7 +112,7 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			if state.preview == nil || state.preview.Environment == nil || !h.shows(text.HandoffCandidateScope+" · activeOnly") || !h.shows(text.HandoffSelectionHelp) || !reflect.DeepEqual(importRegressionDisk(t, dir), afterCollection) {
 				t.Fatal("environment review missed the candidate scope or changed storage")
 			}
-			painted := previewLabels(h)
+			painted := handoffPaintedLabels(h)
 			for _, private := range []string{server.URL, "private-active", "collection-path", "private-query", "headerOnly", "script-marker", "disabled-candidate"} {
 				if strings.Contains(painted, private) {
 					t.Fatal("handoff review exposed a value or request context")
@@ -156,12 +156,10 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			h.click("Migrated request")
 			h.click(h.App.S.Env.SelectEnvironment)
 			collectionsOption(h, "New environment")
-			h.click(h.App.S.Request.Preview)
 			stored, _ := svc.Collections.Get(collections[0].ID)
-			if !h.shows(h.App.S.Request.PreviewTitle) || stored.EnvironmentScope.ActiveID != envs[0].ID || svc.Settings.Get() != settings || sends.Load() != 0 {
-				t.Fatal("manual environment selection or pre-send preview did not behave independently")
+			if stored.EnvironmentScope.ActiveID != envs[0].ID || svc.Settings.Get() != settings || sends.Load() != 0 {
+				t.Fatal("manual environment selection did not behave independently")
 			}
-			h.click(h.App.S.Request.PreviewClose)
 			h.click(h.App.S.Request.Send)
 			tab := h.App.Active()
 			h.waitFor("explicit loopback request", func() bool { return !tab.Sending })
@@ -173,6 +171,17 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			}
 		})
 	}
+}
+
+func handoffPaintedLabels(h *harness) string {
+	var labels []string
+	for _, label := range h.D.Snapshot().Labels {
+		labels = append(labels, label.Value)
+	}
+	for _, hit := range h.D.Snapshot().Hits {
+		labels = append(labels, hit.Label)
+	}
+	return strings.Join(labels, "\n")
 }
 
 func blockHandoffSave(t *testing.T, dir, folder string) func() {

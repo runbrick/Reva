@@ -19,7 +19,6 @@ import (
 	"github.com/runbrick/reva/internal/service"
 	requestservice "github.com/runbrick/reva/internal/service/request"
 	"github.com/runbrick/reva/internal/service/store"
-	"github.com/vivaui/viva/gfx"
 )
 
 // Include directory names as well as bytes: a read-only operation must not
@@ -218,85 +217,5 @@ func TestResearchGUIAndRunnerAgreeOnStoredSendSemantics(t *testing.T) {
 				t.Fatal("send changed the saved editor draft")
 			}
 		})
-	}
-}
-
-func TestResearchPreviewUsesPersistedEnvironmentWithoutExecuting(t *testing.T) {
-	const canary = "QAPRIV17"
-	const responseCanary = "QARESP17"
-	const logCanary = "QALOG17"
-	got := make(chan string, 4)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got <- r.Header.Get("Authorization")
-		_, _ = io.WriteString(w, responseCanary)
-	}))
-	defer srv.Close()
-	dir := t.TempDir()
-	t.Setenv("REVA_HOME", dir)
-	req := model.NewRequest("preview-request")
-	req.Name, req.URL, req.Auth.Type = canary+" request", "{{host}}/route?q={{value}}", model.AuthInherit
-	req.Body = model.Body{Mode: model.BodyRaw, Text: canary}
-	req.PreScript = `pm.variables.set("token", "after-pre-token"); console.log("` + logCanary + `");`
-	req.TestScript = `console.log(pm.response.text());`
-	col := model.Collection{ID: "collection", Name: canary + " collection", Auth: model.Auth{Type: model.AuthBearer, Token: "{{token}}"}, Variables: []model.KV{{Key: "host", Value: srv.URL}, {Key: "value", Value: "collection-private"}}, Items: []model.Item{{ID: req.ID, Name: req.Name, Type: model.ItemRequest, Request: &req}}}
-	env := model.Environment{ID: "environment", Name: canary + " Persisted QA environment", Variables: []model.KV{{Key: "value", Value: "shadowed-private"}, {Key: "value", Value: canary}, {Key: "token", Value: "before-pre-private"}}}
-	st := researchStore(t, dir, col, env)
-	h := newHarness(t, service.Services{Requests: requestservice.New(), Collections: st.Collections(), Environments: st.Environments(), Settings: st.Settings(), History: st.History()})
-	h.App.OpenRequest(req, col.ID)
-	requestRepaint(h)
-	h.click(h.App.S.Request.Send)
-	h.waitFor("response before preview", func() bool { return !h.App.Active().Sending })
-	if len(got) != 1 || <-got != "Bearer after-pre-token" || h.App.Active().Response == nil || string(h.App.Active().Response.Body) != responseCanary {
-		t.Fatal("could not establish real prior response and script logs")
-	}
-	// A preview must preserve prior results without painting them behind its
-	// modal, and must not execute this newly edited, throwing pre script.
-	h.App.Active().Request.PreScript = `throw new Error("preview-script-must-not-run");`
-	requestRepaint(h)
-	priorResponse := h.App.Active().Response
-	priorLogs := append([]string(nil), h.App.scriptTab(h.App.Active()).logs...)
-	if !reflect.DeepEqual(priorLogs, []string{logCanary, responseCanary}) {
-		t.Fatal("prior send did not retain expected script diagnostics")
-	}
-	before := researchDisk(t, dir)
-	draft := h.App.Active().Request.Clone()
-	h.click(h.App.S.Request.Preview)
-	seen := ""
-	for i := 0; i < 7; i++ {
-		snapshot := h.D.Snapshot()
-		for _, label := range snapshot.Labels {
-			seen += label.Value + "\n"
-		}
-		for _, hit := range snapshot.Hits {
-			seen += hit.Label + "\n"
-		}
-		if err := h.D.Scroll(gfx.ScrollEvent{X: 640, Y: 380, DeltaY: 150, Precise: true}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, secret := range []string{canary, responseCanary, logCanary, srv.URL, "shadowed-private", "collection-private", "before-pre-private", "after-pre-token", "preview-script-must-not-run"} {
-		if strings.Contains(seen, secret) {
-			t.Fatalf("preview painted private data %q", secret)
-		}
-	}
-	for _, visible := range []string{"Persisted QA environment", "Source: Collection", "Environment row 2", "Shadowed by a later enabled row", "[masked]", "BEFORE pre-request scripts"} {
-		if !strings.Contains(seen, visible) {
-			t.Fatalf("preview omitted persisted provenance %q", visible)
-		}
-	}
-	if len(got) != 0 || !reflect.DeepEqual(h.App.scriptTab(h.App.Active()).logs, priorLogs) || h.App.Active().Response != priorResponse || h.App.Active().Err != "" || !reflect.DeepEqual(before, researchDisk(t, dir)) || !reflect.DeepEqual(draft, h.App.Active().Request) {
-		t.Fatal("preview executed or changed native data/draft")
-	}
-	h.click(h.App.S.Request.PreviewClose)
-	if !h.shows(canary+" collection") || h.App.requestTabTitle(h.App.Active()) != req.Name {
-		t.Fatal("closing preview did not restore stored display names")
-	}
-	if !h.shows(responseCanary) {
-		t.Fatal("closing preview did not restore the previous response")
-	}
-	h.click(h.App.S.Request.Send)
-	h.waitFor("send after preview", func() bool { return !h.App.Active().Sending })
-	if len(got) != 0 || h.App.Active().Response != nil || !h.shows("preview-script-must-not-run") || !reflect.DeepEqual(before, researchDisk(t, dir)) {
-		t.Fatal("explicit send after preview did not abort at its newly edited pre script")
 	}
 }

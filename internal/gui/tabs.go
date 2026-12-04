@@ -148,7 +148,7 @@ func (a *App) tabBar(c ui.C) {
 									a.compactMethodBadge(tc, t.Request.Method)
 								}
 								caption := title
-								if t.Kind == collectionSettingsTabKind && !a.requestPreviewOpen() {
+								if t.Kind == collectionSettingsTabKind {
 									caption = a.collectionSettingsName(t)
 								}
 								label := ui.Text(tc, caption).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis().Color(foreground)
@@ -285,12 +285,6 @@ func (a *App) tabBar(c ui.C) {
 }
 
 func (a *App) requestTabTitle(t *Tab) string {
-	// Tabs sit behind the preview modal. Their accessible names and overflow
-	// menu labels must not retain raw request or configuration names or URLs
-	// containing current secrets, regardless of the tab's kind.
-	if a.requestPreviewOpen() {
-		return a.S.Request.PreviewTitle
-	}
 	if t.Kind == collectionSettingsTabKind {
 		return a.collectionSettingsTitle(t)
 	}

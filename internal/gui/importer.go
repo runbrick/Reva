@@ -246,7 +246,7 @@ func (a *App) checkClipboardForCurl() bool {
 		return false
 	}
 	s.clipLastSeen = normalized
-	if s.open || a.requestPreviewOpen() {
+	if s.open {
 		return false
 	}
 	req, err := importer.Curl(normalized)

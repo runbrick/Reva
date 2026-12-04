@@ -77,7 +77,8 @@ const (
 
 func (s *collectionsState) node(i int) ui.TreeNode {
 	n := s.visible[i]
-	return ui.TreeNode{Depth: n.depth, Branch: n.branch, Expanded: s.filter != "" || !s.closed[s.nodeKey(n)], Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
+	depth := max(n.depth-1, 0)
+	return ui.TreeNode{Depth: depth, Branch: n.branch, Expanded: s.filter != "" || !s.closed[s.nodeKey(n)], Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
 }
 
 func (s *collectionsState) nodeKey(n collectionNode) string { return n.collectionID + "/" + n.id }
@@ -160,7 +161,7 @@ func (s *collectionsState) flattenVisible() {
 	s.appliedFilter = s.filter
 	hiddenBelow := -1
 	for i, n := range s.all {
-		if n.collectionID != s.workspaceID {
+		if n.collectionID != s.workspaceID || n.id == "" {
 			continue
 		}
 		if query != "" {
@@ -266,23 +267,48 @@ func (a *App) collectionsPane(c ui.C) {
 		ui.Column(c).FillWidth().PadX(10).PadY(8).Gap(Space2).Children(func() {
 			headerTitle := a.S.Shell.APIs
 			totalCount := ""
-			if col, ok := a.Svc.Collections.Get(s.workspaceID); ok {
-				headerTitle = col.Name
-				http, ws, grpc := collectionRequestCounts(col.Items)
-				totalCount = fmt.Sprintf("%d", http+ws+grpc)
+			var rootNode collectionNode
+			hasRoot := false
+			for _, n := range s.all {
+				if n.collectionID == s.workspaceID && n.id == "" {
+					rootNode = n
+					hasRoot = true
+					headerTitle = n.name
+					totalCount = fmt.Sprintf("%d", n.requests)
+					break
+				}
 			}
 			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
-				ui.Text(c, headerTitle).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
-				if totalCount != "" {
-					ui.Text(c, totalCount).FontSize(10).Mono().Muted().
-						Background(a.palette.Subtle).Border(1, theme.Border).
-						Radius(gfx.RadiusFull).PadX(6).Shrink(0)
-				}
-				if s.workspaceID != "" {
-					if ui.Button(c.Key("sidebar-col-settings"), text.Settings).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(text.Settings).Clicked() {
-						colID := s.workspaceID
-						c.After(func() { a.openCollectionSettings(collectionNode{collectionID: colID}, collectionSettingsGeneral) })
+				if hasRoot {
+					rootSelected := s.activeSettings && s.activeCollection == rootNode.collectionID && s.activeRequest == ""
+					hc := c.Key("sidebar-col-header")
+					headerHit := ui.Row(hc).Grow(1).MinWidth(0).Items(ui.Center).Gap(Space1).
+						PadY(Space1).Radius(theme.Metrics.RadiusControl).
+						HitWith(ui.ID(hc), rootNode.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: rootSelected}).
+						Hover(ui.Look{}.Background(theme.Hover))
+					headerHit.Children(func() {
+						title := ui.Text(hc, headerTitle).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
+						if rootSelected {
+							title.Color(theme.Primary)
+						}
+						if totalCount != "" {
+							ui.Text(hc, totalCount).FontSize(10).Mono().Muted().
+								Background(a.palette.Subtle).Border(1, theme.Border).
+								Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+						}
+					})
+					if headerHit.Clicked() {
+						n := rootNode
+						c.After(func() { s.selected = n })
 					}
+					ui.ContextMenu(hc, headerHit, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, rootNode) })
+					gearName := rootNode.settings
+					if ui.Button(c.Key("sidebar-col-settings"), gearName).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(gearName).Clicked() {
+						n := rootNode
+						c.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
+					}
+				} else {
+					ui.Text(c, headerTitle).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
 				}
 				add := ui.Button(c, text.Add).Icon(icons.Plus).IconOnly().Ghost().Size(28, 28).Tooltip(text.Add)
 				if add.Clicked() {
@@ -292,8 +318,12 @@ func (a *App) collectionsPane(c ui.C) {
 					if menu.Item(text.NewCollection).Icon(icons.Plus).Clicked() {
 						c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
 					}
-					if menu.Item(text.NewFolder).Icon(icons.Folder).Disabled(s.selected.collectionID == "").Clicked() {
-						n := s.selected
+					folderTarget := s.selected
+					if folderTarget.collectionID == "" && hasRoot {
+						folderTarget = rootNode
+					}
+					if menu.Item(text.NewFolder).Icon(icons.Folder).Disabled(folderTarget.collectionID == "").Clicked() {
+						n := folderTarget
 						if !n.branch {
 							n.id = n.parentID
 						}
@@ -383,7 +413,7 @@ func (a *App) collectionsPane(c ui.C) {
 			s.flattenVisible()
 		}
 		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
-			if len(s.visible) == 0 {
+			if len(s.visible) == 0 && strings.TrimSpace(s.filter) != "" {
 				ui.Paragraph(c, text.WorkspaceNoMatches, 0).FillWidth().Muted()
 			}
 			ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {

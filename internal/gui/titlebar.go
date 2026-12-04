@@ -83,9 +83,7 @@ func (a *App) titlebarStrip(c ui.C) {
 		Children(func() {
 			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
 			a.titlebarBrand(c, width)
-			if !a.requestPreviewOpen() {
-				a.studioCollectionPicker(c, width)
-			}
+			a.studioCollectionPicker(c, width)
 			a.envSelector(c)
 			ui.Row(c).Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
 			ui.Row(c).Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox(c) })
@@ -99,7 +97,7 @@ func (a *App) titlebarRightControls(c ui.C, width float32) {
 	theme, labels := c.Theme(), &a.S.Titlebar
 	const controlH float32 = 30
 	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
-		if width >= 1120 && a.Main == PageWorkbench && a.Section == SectionAPIs && !a.requestPreviewOpen() {
+		if width >= 1120 && a.Main == PageWorkbench && a.Section == SectionAPIs {
 			active := !a.hideRequestInspector
 			iconColor := theme.MutedForeground
 			btn := ui.ButtonBase(c.Key("tb-inspector"), labels.ToggleInspector).Size(controlH, controlH).Shrink(0).
@@ -170,7 +168,6 @@ func (a *App) studioCollectionPicker(c ui.C, width float32) {
 		Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).
 		PadX(Space2).Gap(Space2).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 		Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-		ui.Icon(c, icons.Folder).Size(14, 14).Color(theme.Primary)
 		ui.Text(c, name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
 		ui.Icon(c, icons.ChevronDown).Size(12, 12).Color(theme.MutedForeground)
 	})
@@ -181,7 +178,7 @@ func (a *App) studioCollectionPicker(c ui.C, width float32) {
 		menu.WidthRange(Space6*7, Space6*16)
 		collections := a.Svc.Collections.List()
 		for _, collection := range collections {
-			if menu.Item(collection.Name).Icon(icons.Folder).Chosen(collection.ID == activeID).Clicked() {
+			if menu.Item(collection.Name).Chosen(collection.ID == activeID).Clicked() {
 				c.After(func() { a.focusWorkspaceCollection(collection.ID) })
 			}
 		}

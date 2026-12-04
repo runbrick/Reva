@@ -84,7 +84,8 @@ func TestCollectionOverviewGearCountsReuseAndDisclosure(t *testing.T) {
 	}
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 3), true)
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 2), true)
-	collectionLayoutText(t, h, fmt.Sprintf(s.SidebarCount, 5), false)
+	collectionLayoutText(t, h, "5", false)
+	collectionLayoutText(t, h, fmt.Sprintf(s.SidebarCount, 3), false)
 	bareTitle := false
 	for _, label := range h.D.Snapshot().Labels {
 		if label.Bounds.Y >= TitlebarHeight && label.Bounds.Y < TitlebarHeight+TabBarHeight && label.Bounds.X > RailWidth+SidebarWidth {
@@ -103,11 +104,21 @@ func TestCollectionOverviewGearCountsReuseAndDisclosure(t *testing.T) {
 	if h.App.collectionSettingsName(tab) != "Payments (2026)" {
 		t.Fatal("count changed saved collection name")
 	}
+	// The active collection is shown only in the sidebar header, never duplicated in the tree.
 	for i, n := range h.App.collections.visible {
-		if n.id == "" && n.collectionID == col.ID {
-			if !h.App.collections.node(i).Selected {
-				t.Fatal("root overview target not highlighted")
-			}
+		if n.id == "" {
+			t.Fatal("collection root row should not be duplicated inside the sidebar tree")
+		}
+		if n.parentID == "" && h.App.collections.node(i).Depth != 0 {
+			t.Fatalf("top-level item %q rendered at depth %d, want 0", n.name, h.App.collections.node(i).Depth)
+		}
+	}
+	if !collectionsRowHit(h, col.Name).Selected {
+		t.Fatal("root overview target not highlighted in sidebar header")
+	}
+	beforeCollapse := len(h.App.collections.visible)
+	for i, n := range h.App.collections.visible {
+		if n.id == "folder" && n.collectionID == col.ID {
 			id := h.App.collections.tree.DisclosureID(i)
 			for _, hit := range h.D.Snapshot().Hits {
 				if hit.ID == id {
@@ -119,8 +130,8 @@ func TestCollectionOverviewGearCountsReuseAndDisclosure(t *testing.T) {
 			break
 		}
 	}
-	if len(h.App.collections.visible) != 1 || h.App.Active() != tab {
-		t.Fatal("disclosure did not collapse the tree independently of settings")
+	if len(h.App.collections.visible) >= beforeCollapse || h.App.Active() != tab {
+		t.Fatal("disclosure did not collapse the folder independently of settings")
 	}
 	collectionsReplace(h, s.Name, "Retained draft")
 	h.click(gear)
@@ -151,8 +162,8 @@ func TestCollectionOverviewFolderActionsAndSavedExport(t *testing.T) {
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 2), true)
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 1), true)
 	for _, hit := range h.D.Snapshot().Hits {
-		if hit.Label == s.Export || hit.Label == s.Variables {
-			t.Fatal("folder offered collection-only configuration/export")
+		if hit.Label == s.Export || hit.Label == s.Variables || hit.Label == s.DeleteCollection {
+			t.Fatal("folder offered collection-only configuration/export/delete")
 		}
 	}
 	for _, action := range []string{s.NewRequest, s.NewWebSocket} {
@@ -201,6 +212,61 @@ func TestCollectionOverviewFolderActionsAndSavedExport(t *testing.T) {
 	}
 	if h.App.Active().Kind != collectionSettingsTabKind || h.App.collections.dialogOpen || h.App.collections.saveOpen {
 		t.Fatal("export changed configuration target or left a dialog open")
+	}
+}
+
+func TestCollectionOverviewDeleteCollectionMatchesContextMenu(t *testing.T) {
+	h, col := collectionLayoutFixture(t)
+	s := h.App.S.Collections
+	h.click(fmt.Sprintf(s.SettingsFor, col.Name))
+	tab := h.App.Active()
+	collectionsReplace(h, s.Name, "Unsaved renamed draft")
+	if !tab.Dirty {
+		t.Fatal("expected dirty name draft")
+	}
+
+	// Scroll to ensure the delete button is clickable at default window size.
+	authMust(t, h.D.Resize(1440, 900))
+	h.click(s.DeleteCollection)
+	if !h.App.collections.dialogOpen || h.App.collections.dialog != collectionDelete {
+		t.Fatal("delete collection button did not open the delete confirmation dialog")
+	}
+	if h.App.collections.target.collectionID != col.ID || h.App.collections.target.id != "" || h.App.collections.target.name != col.Name || !h.App.collections.target.branch {
+		t.Fatalf("delete target did not match collection node: %+v", h.App.collections.target)
+	}
+	if !h.shows(s.DeleteTitle) || !h.shows(fmt.Sprintf(s.DeletePrompt, col.Name)) {
+		t.Fatal("delete dialog did not show confirmation title and saved collection name")
+	}
+	if _, ok := h.Svc.Collections.Get(col.ID); !ok {
+		t.Fatal("collection deleted before confirmation")
+	}
+
+	// Cancelling preserves both the collection and the unsaved draft.
+	h.click(s.Cancel)
+	h.pump()
+	if h.App.collections.dialogOpen {
+		t.Fatal("cancel did not close delete dialog")
+	}
+	if _, ok := h.Svc.Collections.Get(col.ID); !ok || settingsDraft(h).name != "Unsaved renamed draft" {
+		t.Fatal("cancel removed collection or lost draft")
+	}
+
+	// Confirming deletes the collection identically to right-click Delete.
+	h.click(s.DeleteCollection)
+	collectionsOption(h, s.Delete)
+	h.pump()
+	if h.App.collections.dialogOpen {
+		t.Fatal("confirm did not close delete dialog")
+	}
+	if _, ok := h.Svc.Collections.Get(col.ID); ok || len(h.Svc.Collections.List()) != 0 {
+		t.Fatal("confirming overview delete did not remove collection")
+	}
+	if !workspaceSidebarShows(h, s.WorkspaceEmpty) || !h.shows(s.SettingsMissing) {
+		t.Fatal("sidebar or overview did not reflect deleted collection")
+	}
+	deleteHit := collectionLayoutHit(t, h, s.DeleteCollection)
+	if !deleteHit.Disabled {
+		t.Fatal("delete collection button remained enabled after deletion")
 	}
 }
 

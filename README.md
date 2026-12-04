@@ -488,11 +488,7 @@ desktop framework capabilities belong in Viva instead.
 
 ## Acknowledgements
 
-Reva is built on [Viva](https://github.com/vivaui/viva). Pre-request and test
-scripts run on [otto](https://github.com/robertkrimen/otto). Interface icons
-come from [Lucide](https://lucide.dev) (ISC license; see
-[`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)).
-Portions of `internal/cloudsync`, `internal/s3`, and `internal/gist` are
-adapted from [Motty](https://github.com/t8y2/motty) under the Apache License
-2.0; see [`NOTICE-MOTTY`](NOTICE-MOTTY) and [`LICENSE-MOTTY`](LICENSE-MOTTY).
-Thanks to the [LINUX DO](https://linux.do/) community for feedback and support.
+- [Viva](https://github.com/vivaui/viva) — pure-Go desktop UI framework powering Reva.
+- [otto](https://github.com/robertkrimen/otto) — JavaScript engine for pre-request and response test scripts.
+- [Lucide](https://lucide.dev) — interface icons (ISC license; see [`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)).
+- [LINUX DO](https://linux.do/) — community feedback and support.

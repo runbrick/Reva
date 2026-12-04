@@ -418,11 +418,7 @@ API 协议、运行器与产品逻辑留在本仓库；属于桌面框架的通�
 
 ## 致谢
 
-Reva 构建在 [Viva](https://github.com/vivaui/viva) 之上。前置脚本与测试脚本运行在
-[otto](https://github.com/robertkrimen/otto) 之上。界面图标来自
-[Lucide](https://lucide.dev)（ISC 许可证，见
-[`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)）。
-`internal/cloudsync`、`internal/s3` 和 `internal/gist` 的部分代码改编自
-[Motty](https://github.com/t8y2/motty)（Apache License 2.0，见
-[`NOTICE-MOTTY`](NOTICE-MOTTY) 与 [`LICENSE-MOTTY`](LICENSE-MOTTY)）。
-感谢 [LINUX DO](https://linux.do/) 社区的反馈与支持。
+- [Viva](https://github.com/vivaui/viva) — 驱动 Reva 的纯 Go 桌面 UI 框架。
+- [otto](https://github.com/robertkrimen/otto) — 用于前置脚本与响应测试脚本的 JavaScript 引擎。
+- [Lucide](https://lucide.dev) — 界面图标（ISC 许可证，见 [`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)）。
+- [LINUX DO](https://linux.do/) — 社区反馈与支持。

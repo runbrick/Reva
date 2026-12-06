@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/robertkrimen/otto v0.5.1
-	github.com/vivaui/viva v0.6.7
+	github.com/vivaui/viva v0.6.12
 )
 
 require (
@@ -18,5 +18,3 @@ require (
 )
 
 tool github.com/vivaui/viva/cmd/viva
-
-replace github.com/vivaui/viva => ../viva

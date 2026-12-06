@@ -220,10 +220,12 @@ func TestResponseJSONFoldCollapseAndExpandNodes(t *testing.T) {
 		}
 	}
 	// Verify the inline fold button sits directly to the right of `"list": [` on the same row.
+	// Use Snapshot.Texts rather than Labels because fixed-pitch grid Labels are widened by one
+	// overhang cell on each side during frame building.
 	var listLabel, listHit gfx.Rect
-	for _, lbl := range h.D.Snapshot().Labels {
-		if strings.Contains(lbl.Value, `"list": [`) {
-			listLabel = lbl.Bounds
+	for _, txt := range h.D.Snapshot().Texts {
+		if strings.Contains(txt.Value, `"list": [`) {
+			listLabel = txt.Bounds
 			break
 		}
 	}

@@ -647,7 +647,7 @@ func (a *App) responseCookieTable(c ui.C, v *responseView) {
 		ui.Column(c).FillWidth().MinWidth(Space6 * 43).Gap(Space2).Children(func() {
 			ui.Row(c).FillWidth().Pad(Space2).Gap(Space3).Background(a.palette.TableHeader).Children(func() {
 				for i, label := range []string{a.S.Response.HeaderName, a.S.Response.HeaderValue, a.S.Response.CookieDomain, a.S.Response.CookiePath, a.S.Response.CookieExpires, a.S.Response.CookieHTTPOnly, a.S.Response.CookieSecure} {
-					ui.Text(c.KeyInt(i), label).Width(responseCookieWidth(i)).Bold()
+					ui.Text(c, label).Width(responseCookieWidth(i)).Bold()
 				}
 			})
 			for i, cookie := range v.source.Cookies {
@@ -657,7 +657,7 @@ func (a *App) responseCookieTable(c ui.C, v *responseView) {
 						expires = a.S.Response.SessionCookie
 					}
 					for j, value := range []string{cookie.Name, cookie.Value, cookie.Domain, cookie.Path, expires, a.responseBool(cookie.HTTPOnly), a.responseBool(cookie.Secure)} {
-						ui.Paragraph(c.KeyInt(j), value, 0).Width(responseCookieWidth(j)).Mono()
+						ui.Paragraph(c, value, 0).Width(responseCookieWidth(j)).Mono()
 					}
 				})
 			}

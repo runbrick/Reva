@@ -124,8 +124,8 @@ func (a *App) collectionShareExportDialog(c ui.C, tab *Tab, draft *collectionSet
 				ui.Text(c, labels.ShareNotices).Bold().FontSize(theme.Metrics.FontSizeS)
 				ui.Scroll(c.Key("notices")).FillWidth().Height(4 * Space6).Scrollbars().Label(labels.ShareNotices).Children(func() {
 					ui.Column(c).FillWidth().Gap(Space1).Children(func() {
-						for index, notice := range state.notices {
-							ui.Wrap(c.KeyInt(index), notice).FontSize(theme.Metrics.FontSizeS)
+						for _, notice := range state.notices {
+							ui.Wrap(c, notice).FontSize(theme.Metrics.FontSizeS)
 						}
 					})
 				})

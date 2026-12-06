@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/chart"
 )
 
 type loadtestState struct {
@@ -38,6 +40,14 @@ type loadtestState struct {
 	exportEffect *ui.EffectState[struct{}, *loadtestExportWork]
 	report       *loadtest.Report
 	lastErr      string
+	trendChart   chart.BarChartView
+	trendReport  *loadtest.Report
+	trendVersion uint32
+	trendX       []float32
+	trendOK      []float32
+	trendErr     []float32
+	trendSeries  [2]chart.Series
+	trendValues  [2][]float32
 }
 
 type loadtestRunWork struct {
@@ -418,14 +428,47 @@ func (a *App) loadtestPage(c ui.C) {
 				if s.report == nil {
 					ui.Wrap(c, l.LoadTestNoResults).Muted()
 				} else {
-					a.loadtestReportView(c, *s.report)
+					a.loadtestReportView(c, s.report)
 				}
 			})
 		})
 	})
 }
 
-func (a *App) loadtestReportView(c ui.C, rep loadtest.Report) {
+func (s *loadtestState) syncTrendChart(rep *loadtest.Report) {
+	if rep == nil || (s.trendReport == rep && len(s.trendX) == len(rep.Trend)) {
+		return
+	}
+	s.trendReport = rep
+	s.trendVersion++
+	s.trendX = s.trendX[:0]
+	s.trendOK = s.trendOK[:0]
+	s.trendErr = s.trendErr[:0]
+	nan := float32(math.NaN())
+	for _, tp := range rep.Trend {
+		s.trendX = append(s.trendX, float32(tp.Second))
+		if tp.ErrorCount > 0 {
+			s.trendOK = append(s.trendOK, nan)
+			s.trendErr = append(s.trendErr, float32(tp.Requests))
+		} else {
+			s.trendOK = append(s.trendOK, float32(tp.Requests))
+			s.trendErr = append(s.trendErr, nan)
+		}
+	}
+	s.trendValues[0] = s.trendOK
+	s.trendValues[1] = s.trendErr
+}
+
+func formatTrendSecond(dst []byte, v float32) []byte {
+	dst = strconv.AppendInt(dst, int64(v), 10)
+	return append(dst, 's')
+}
+
+func formatTrendCount(dst []byte, v float32) []byte {
+	return strconv.AppendInt(dst, int64(v), 10)
+}
+
+func (a *App) loadtestReportView(c ui.C, rep *loadtest.Report) {
 	theme, l := c.Theme(), a.S.P3
 	m := rep.Metrics
 
@@ -444,49 +487,30 @@ func (a *App) loadtestReportView(c ui.C, rep loadtest.Report) {
 		a.loadtestMetricCard(c.Key("p99"), l.LoadTestP99, fmt.Sprintf("%.1f ms", m.P99Ms), theme.Foreground)
 	})
 
-	// Trend bar chart using Viva Slot.Draw
+	// Trend bar chart using Viva ui/chart
 	if len(rep.Trend) > 0 {
 		studioCard(c, l.LoadTestTrend, icons.Activity, func() {
-			trend := rep.Trend
-			barColor := theme.Primary
-			errBarColor := theme.Danger
-			gridColor := theme.Border
-			ui.Slot(c).FillWidth().Height(Space6 * 5).Draw(func(d *ui.DrawContext) {
-				r := d.Rect
-				if r.Width <= 0 || r.Height <= 0 || len(trend) == 0 {
-					return
-				}
-				var maxReq int64 = 1
-				for _, tp := range trend {
-					if tp.Requests > maxReq {
-						maxReq = tp.Requests
-					}
-				}
-				// Baseline
-				d.Canvas.Fill(gfx.Rect{X: r.X, Y: r.Y + r.Height - 1, Width: r.Width, Height: 1}, gridColor)
-				gap := float32(4)
-				barW := (r.Width - gap*float32(len(trend)+1)) / float32(len(trend))
-				if barW < 4 {
-					barW = 4
-				}
-				if barW > 36 {
-					barW = 36
-				}
-				for i, tp := range trend {
-					h := float32(tp.Requests) / float32(maxReq) * (r.Height - 16)
-					if h < 2 && tp.Requests > 0 {
-						h = 2
-					}
-					x := r.X + gap + float32(i)*(barW+gap)
-					if x+barW > r.X+r.Width {
-						break
-					}
-					col := barColor
-					if tp.ErrorCount > 0 {
-						col = errBarColor
-					}
-					d.Canvas.Rounded(gfx.Rect{X: x, Y: r.Y + r.Height - h - 2, Width: barW, Height: h}, 3, col)
-				}
+			s := &a.loadtest
+			s.syncTrendChart(rep)
+			s.trendSeries[0] = chart.Series{Key: "ok", Label: l.LoadTestTotalReqs, Color: theme.Primary}
+			s.trendSeries[1] = chart.Series{Key: "err", Label: l.LoadTestErrorRate, Color: theme.Danger}
+			s.trendChart.Chart = chart.BarChart{
+				Series:      s.trendSeries[:],
+				X:           s.trendX,
+				Values:      s.trendValues[:],
+				Stack:       chart.StackStacked,
+				Radius:      3,
+				XAxis:       chart.Axis{Hidden: true, Format: formatTrendSecond},
+				YAxis:       chart.Axis{Hidden: true},
+				Grid:        chart.GridNone,
+				Legend:      chart.LegendNone,
+				ValueFormat: formatTrendCount,
+				Label:       l.LoadTestTrend,
+				Version:     s.trendVersion,
+			}
+			ui.Column(c).FillWidth().Children(func() {
+				chart.Bar(c, l.LoadTestTrend, &s.trendChart).FillWidth().Height(Space6 * 5)
+				ui.Divider(c)
 			})
 		})
 	}

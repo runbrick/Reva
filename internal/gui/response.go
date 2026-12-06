@@ -647,7 +647,7 @@ func (a *App) responseCookieTable(c ui.C, v *responseView) {
 		ui.Column(c).FillWidth().MinWidth(Space6 * 43).Gap(Space2).Children(func() {
 			ui.Row(c).FillWidth().Pad(Space2).Gap(Space3).Background(a.palette.TableHeader).Children(func() {
 				for i, label := range []string{a.S.Response.HeaderName, a.S.Response.HeaderValue, a.S.Response.CookieDomain, a.S.Response.CookiePath, a.S.Response.CookieExpires, a.S.Response.CookieHTTPOnly, a.S.Response.CookieSecure} {
-					ui.Text(c.KeyInt(i), label).Width(responseCookieWidth(i)).Bold()
+					ui.Text(c, label).Width(responseCookieWidth(i)).Bold()
 				}
 			})
 			for i, cookie := range v.source.Cookies {
@@ -657,7 +657,7 @@ func (a *App) responseCookieTable(c ui.C, v *responseView) {
 						expires = a.S.Response.SessionCookie
 					}
 					for j, value := range []string{cookie.Name, cookie.Value, cookie.Domain, cookie.Path, expires, a.responseBool(cookie.HTTPOnly), a.responseBool(cookie.Secure)} {
-						ui.Paragraph(c.KeyInt(j), value, 0).Width(responseCookieWidth(j)).Mono()
+						ui.Paragraph(c, value, 0).Width(responseCookieWidth(j)).Mono()
 					}
 				})
 			}
@@ -709,11 +709,7 @@ func (a *App) responseTimelineChart(c ui.C, v *responseView) {
 			for i, phase := range v.source.Timeline {
 				ui.Row(c.KeyInt(i)).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
 					ui.Text(c, a.responsePhaseLabel(phase.Kind)).Width(Space6 * 6)
-					ui.Slot(c).Grow(1).Height(Space3).Background(c.Theme().Muted).Radius(c.Theme().Metrics.RadiusControl).Draw(func(d *ui.DrawContext) {
-						r := d.Rect
-						r.Width *= v.phaseShares[i]
-						d.Canvas.Rounded(r, d.Theme.Metrics.RadiusControl, d.Theme.Primary)
-					})
+					ui.Progress(c, v.phaseShares[i]).Grow(1).Height(Space3)
 					ui.Text(c, v.phaseTimes[i]).Width(Space6 * 5).Mono()
 				})
 			}

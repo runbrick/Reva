@@ -505,12 +505,12 @@ func (a *App) studioRequestInspector(c ui.C, tab *Tab) {
 					a.compactMethodBadge(c, tab.Request.Method)
 					ui.Text(c, a.requestTabTitle(tab)).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).Ellipsis()
 				})
-				collection, foundCol := a.Svc.Collections.Get(tab.CollectionID)
+				collection, foundCol := a.tabCollection(tab)
 				if foundCol {
 					studioDetail(c, a.S.Collections.Collection, collection.Name)
 				}
-				if env, found := a.activeEnvironment(collection); found {
-					studioDetail(c, a.S.Env.Title, env.Name)
+				if env, found := a.activeScopedEnvironment(collection); found {
+					studioDetail(c, a.envScopeLabel(env.scope), env.env.Name)
 				}
 				studioDetail(c, labels.Params, strconv.Itoa(len(tab.Request.Params)))
 				studioDetail(c, labels.Headers, strconv.Itoa(len(tab.Request.Headers)))

@@ -40,7 +40,7 @@ func (a *App) cookieManagerDialog(c ui.C) {
 	s := &a.S.P1
 	theme := c.Theme()
 
-	ui.ModalWith(c, &cm.open, s.CookiesManagerTitle, ui.ModalSpec{Width: 680}, func() {
+	ui.Modal(c, &cm.open, s.CookiesManagerTitle, ui.ModalSpec{Width: 680}, func() {
 		ui.Column(c).FillWidth().Height(Space6 * 18).Gap(Space3).Children(func() {
 			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 				ui.TextField(c, &cm.filter, s.CookiesFilter, s.CookiesFilter).Icon(icons.Search).Grow(1)

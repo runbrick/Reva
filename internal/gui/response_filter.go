@@ -36,7 +36,7 @@ func (a *App) responseFilterModal(c ui.C, v *responseView) {
 	}
 	labels := i18n.ResponseFilterFor(a.S.Lang)
 	truncated := v.source.Truncated
-	ui.ModalWith(c, &state.open, labels.Title, ui.ModalSpec{
+	ui.Modal(c, &state.open, labels.Title, ui.ModalSpec{
 		Description: labels.Syntax, Width: Space6 * 28, Height: Space6 * 19,
 	}, func() {
 		ui.Column(c).Fill().Gap(Space2).Children(func() {

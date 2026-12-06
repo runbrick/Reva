@@ -2,7 +2,6 @@ package gui
 
 import (
 	"fmt"
-	"runtime"
 	"testing"
 
 	"github.com/runbrick/reva/internal/service/fake"
@@ -15,26 +14,33 @@ func TestTitlebarKeepsPlatformInsetsClear(t *testing.T) {
 		for _, lang := range []string{"zh", "en"} {
 			for _, width := range []int{960, 1280, 1440} {
 				t.Run(fmt.Sprintf("%s/%s/%d", platform, lang, width), func(t *testing.T) {
-					h := newHarness(t)
-					h.App.Platform = platform
-					settings := h.Svc.Settings.Get()
+					svc := fake.New()
+					a := New(svc)
+					a.Platform = platform
+					settings := svc.Settings.Get()
 					settings.Language = lang
-					h.App.ApplySettings(settings)
-					if err := h.D.Resize(width, 800); err != nil {
+					a.ApplySettings(settings)
+					page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
+					d, err := app.NewDriver(ui.Configure(page, a.windowConfig(app.Config{Width: width, Height: 800})), nil)
+					if err != nil {
 						t.Fatal(err)
 					}
-					// Viva v0.6.0 app/window_controls_darwin.go reserves 70 px.
+					t.Cleanup(d.Close)
+					h := &harness{t: t, App: a, Svc: svc, D: d}
+					// Viva app/window_controls_darwin.go reserves 70 px.
 					// app/window_controls_viva.go reserves 3*46 = 138 px.
-					leading, trailing := float32(0), float32(138)
+					leading, trailing := float32(0), float32(3*app.WindowControlWidth)
 					if platform == "darwin" {
 						leading, trailing = 70, 0
 					}
-					if platform == runtime.GOOS {
-						leading, trailing = app.TitlebarInsets()
-					}
+					controls := h.App.S.Titlebar
 					for _, hit := range h.D.Snapshot().Hits {
 						r := hit.Bounds
 						if r.Y >= TitlebarHeight || r.Width <= 0 || r.Height <= 0 {
+							continue
+						}
+						if hit.Label == controls.Minimize || hit.Label == controls.Maximize ||
+							hit.Label == controls.Restore || hit.Label == controls.Close {
 							continue
 						}
 						if r.X < leading || r.X+r.Width > float32(width)-trailing {

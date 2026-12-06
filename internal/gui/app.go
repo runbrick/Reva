@@ -471,11 +471,13 @@ func (a *App) Page(c ui.C) {
 			case PagePlugins:
 				a.pluginsPage(c)
 			default:
-				ui.Column(c).Width(a.sideSplit.Pos).FillHeight().Background(a.palette.Sidebar).Children(func() {
-					a.sidebar(c)
+				ui.Row(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
+					ui.Column(c).Width(a.sideSplit.Pos).FillHeight().Background(a.palette.Sidebar).Children(func() {
+						a.sidebar(c)
+					})
+					ui.Splitter(c, &a.sideSplit).Mins(220, 640).Label(a.S.Shell.SidebarLabel)
+					a.workbench(c)
 				})
-				ui.Splitter(c, &a.sideSplit).Mins(220, 640).Label(a.S.Shell.SidebarLabel)
-				a.workbench(c)
 			}
 		})
 		a.statusBarStrip(c)

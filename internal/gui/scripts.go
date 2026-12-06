@@ -178,8 +178,8 @@ func (a *App) testsSection(c ui.C, t *Tab) {
 			if len(s.logs) > 0 {
 				ui.Divider(c)
 				ui.Text(c, a.S.Scripts.Console).Bold()
-				for i, line := range s.logs {
-					ui.Wrap(c.KeyInt(i).Key("console"), line).Mono()
+				for _, line := range s.logs {
+					ui.Wrap(c, line).Mono()
 				}
 			}
 		})

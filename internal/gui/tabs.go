@@ -257,7 +257,7 @@ func (a *App) tabBar(c ui.C) {
 		})
 	})
 
-	ui.Modal(c, &s.confirm, a.S.Tabs.ConfirmTitle, func() {
+	ui.Modal(c, &s.confirm, a.S.Tabs.ConfirmTitle, ui.ModalSpec{}, func() {
 		ui.Wrap(c, a.S.Tabs.ConfirmDiscard)
 		if len(s.pending) > 0 {
 			if i := a.requestTabIndex(s.pending[0]); i >= 0 {

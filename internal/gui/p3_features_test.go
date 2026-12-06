@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/runbrick/reva/internal/loadtest"
 	"github.com/runbrick/reva/internal/model"
 )
 
@@ -48,6 +49,65 @@ func TestP3LoadTestGUI(t *testing.T) {
 	h.pump()
 	if !h.shows(h.App.S.P3.LoadTestSpikePeak) {
 		t.Fatalf("expected spike peak field when in spike mode")
+	}
+}
+
+func TestLoadTestTrendChartRendersPrimaryAndErrorBars(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	enableAllExperimentalRail(t, h)
+	h.App.Main = PageLoadTest
+	h.App.loadtest.report = &loadtest.Report{
+		Metrics: loadtest.Metrics{TotalRequests: 30, ErrorCount: 5, ErrorRate: 5.0 / 30.0, TPS: 15},
+		Trend: []loadtest.TrendPoint{
+			{Second: 1, Requests: 10, ErrorCount: 0},
+			{Second: 2, Requests: 20, ErrorCount: 5},
+		},
+	}
+	for _, mode := range []string{"light", "dark"} {
+		settings := h.Svc.Settings.Get()
+		settings.Theme = mode
+		h.App.ApplySettings(settings)
+		if err := h.D.Resize(1280, 1400); err != nil {
+			t.Fatal(err)
+		}
+		h.pump()
+		snap := h.D.Snapshot()
+		var chartBounds struct {
+			found  bool
+			x, y   float32
+			x2, y2 float32
+		}
+		for _, hit := range snap.Hits {
+			if hit.Label == h.App.S.P3.LoadTestTrend {
+				chartBounds.found = true
+				chartBounds.x, chartBounds.y = hit.Bounds.X, hit.Bounds.Y
+				chartBounds.x2, chartBounds.y2 = hit.Bounds.X+hit.Bounds.Width, hit.Bounds.Y+hit.Bounds.Height
+				break
+			}
+		}
+		if !chartBounds.found {
+			t.Fatalf("%s theme: chart hit %q not found", mode, h.App.S.P3.LoadTestTrend)
+		}
+		var hasPrimary, hasDanger bool
+		for _, p := range snap.Primitives {
+			if p.Bounds.X < chartBounds.x || p.Bounds.X+p.Bounds.Width > chartBounds.x2 ||
+				p.Bounds.Y < chartBounds.y || p.Bounds.Y+p.Bounds.Height > chartBounds.y2 {
+				continue
+			}
+			if p.Bounds.Height <= 2 || p.Bounds.Width <= 2 || p.Radius <= 0 {
+				continue
+			}
+			if p.Color == h.App.theme.Primary {
+				hasPrimary = true
+			}
+			if p.Color == h.App.theme.Danger {
+				hasDanger = true
+			}
+		}
+		if !hasPrimary || !hasDanger {
+			t.Fatalf("%s theme trend chart missing rounded bars inside chart bounds: primary=%t danger=%t", mode, hasPrimary, hasDanger)
+		}
 	}
 }
 

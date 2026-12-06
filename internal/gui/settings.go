@@ -233,7 +233,7 @@ func (a *App) updateDialog(c ui.C) {
 	state, s := &a.settings, &a.S.Settings
 	busy := state.installing != nil
 	canInstall := a.canInstallUpdate()
-	ui.ModalWith(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{NoClose: busy}, func() {
+	ui.Modal(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{NoClose: busy}, func() {
 		switch {
 		case busy:
 			a.updateInstallProgress(c)

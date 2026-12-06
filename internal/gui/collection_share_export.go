@@ -102,7 +102,7 @@ func (a *App) collectionShareExportDialog(c ui.C, tab *Tab, draft *collectionSet
 	}
 	theme := c.Theme()
 	spec := ui.ModalSpec{Width: 30 * Space6, Height: 25 * Space6, NoClose: state.job != nil}
-	dismissed := ui.ModalWith(c, &state.open, labels.ShareExport, spec, func() {
+	dismissed := ui.Modal(c, &state.open, labels.ShareExport, spec, func() {
 		ui.Column(c).Fill().Gap(Space2).Children(func() {
 			if state.job == nil {
 				ui.Select(c, &state.selected, collectionShareFormats[:], func(format shareexport.Format) string {
@@ -124,8 +124,8 @@ func (a *App) collectionShareExportDialog(c ui.C, tab *Tab, draft *collectionSet
 				ui.Text(c, labels.ShareNotices).Bold().FontSize(theme.Metrics.FontSizeS)
 				ui.Scroll(c.Key("notices")).FillWidth().Height(4 * Space6).Scrollbars().Label(labels.ShareNotices).Children(func() {
 					ui.Column(c).FillWidth().Gap(Space1).Children(func() {
-						for index, notice := range state.notices {
-							ui.Wrap(c.KeyInt(index), notice).FontSize(theme.Metrics.FontSizeS)
+						for _, notice := range state.notices {
+							ui.Wrap(c, notice).FontSize(theme.Metrics.FontSizeS)
 						}
 					})
 				})

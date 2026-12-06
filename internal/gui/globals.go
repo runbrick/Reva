@@ -1,10 +1,13 @@
 package gui
 
 import (
+	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -49,10 +52,17 @@ func (a *App) envGlobalsSidebarRow(c ui.C) {
 		row.Background(a.palette.RailActive)
 	}
 	row.Children(func() {
-		ui.Icon(c, icons.Globe).Size(Space4, Space4).Color(theme.Primary)
-		ui.Text(c, a.S.P1.GlobalsTitle).Grow(1).Ellipsis()
+		ui.Icon(c, icons.Globe).Size(14, 14).Color(theme.Primary).Shrink(0)
+		label := ui.Text(c, a.S.P1.GlobalsTitle).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
+		if selected {
+			label.Bold()
+		}
 		if g.dirty() {
-			ui.Text(c, a.S.Env.UnsavedMark).Color(a.palette.Warning)
+			ui.Text(c, a.S.Env.UnsavedMark).Color(a.palette.Warning).Shrink(0)
+		}
+		if count := len(g.variables); count > 0 {
+			ui.Text(c, strconv.Itoa(count)).FontSize(10).Mono().Muted().
+				Background(a.palette.Subtle).Radius(gfx.RadiusFull).PadX(5).Shrink(0)
 		}
 	})
 	if row.Clicked() {
@@ -64,45 +74,55 @@ func (a *App) envGlobalsSidebarRow(c ui.C) {
 func (a *App) envGlobalsMain(c ui.C) {
 	g := a.syncGlobalsDraft()
 	theme := c.Theme()
-	ui.Column(c.Key("globals-editor")).Fill().Pad(Space4).Gap(Space3).Children(func() {
-		g.table.syncBulk(&g.variables)
-		g.table.sync(g.variables)
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space3).Children(func() {
-			ui.Row(c).Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusSurface).Background(theme.Accent).Children(func() {
-				ui.Icon(c, icons.Globe).Size(Space6, Space6).Color(theme.AccentForeground)
-			})
-			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-				ui.Text(c, a.S.P1.GlobalsTitle).FontSize(theme.Metrics.FontSizeL).Bold().Ellipsis()
-				ui.Wrap(c, a.S.P1.GlobalsDescription).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
-			})
+	g.table.syncBulk(&g.variables)
+	g.table.sync(g.variables)
+	ui.Column(c.Key("globals-editor")).Fill().Children(func() {
+		a.envEditorHeader(c, envHeaderSpec{
+			icon:      icons.Globe,
+			title:     a.S.P1.GlobalsTitle,
+			isGlobals: true,
+			dirty:     g.dirty(),
+			onDiscard: func() {
+				g.variables = slices.Clone(g.saved)
+				g.table = kvTableState{}
+				g.err = ""
+			},
+			onSave: a.saveGlobals,
 		})
-		ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-			ui.Text(c, a.S.P1.GlobalsPrecedence).Muted().FontSize(theme.Metrics.FontSizeS).Ellipsis()
-			if g.dirty() {
-				ui.Text(c, a.S.Env.Unsaved).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning).Ellipsis()
-			}
-			ui.Spacer(c)
-			if ui.Button(c, a.S.Env.Discard).Outline().Disabled(!g.dirty()).Clicked() {
-				c.After(func() {
-					g.variables = slices.Clone(g.saved)
-					g.table = kvTableState{}
-					g.err = ""
+		ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space4).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Gap(Space3).Children(func() {
+				a.envPrecedenceBar(c, true)
+				ui.Column(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).
+					Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+					ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+						ui.Text(c, a.S.P1.GlobalsTitle).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
+						ui.Text(c, strconv.Itoa(len(g.variables))).FontSize(11).Mono().Muted().
+							Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+					})
+					ui.Wrap(c, a.S.P1.GlobalsDescription).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
+					ui.Wrap(c, a.S.P1.GlobalsPrecedence).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
+					ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space3).Children(func() {
+						a.kvTableWithLabels(c, &g.table, &g.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
+					})
+				})
+				if g.err != "" {
+					ui.Wrap(c, g.err).Color(theme.Danger)
+				}
+				if ui.Shortcut(c, ui.Primary, "s") {
+					c.After(a.saveGlobals)
+				}
+			})
+			if a.studioInspectorFits(c) {
+				enabled := envEnabledCount(g.variables)
+				ui.Column(c).Width(studioInspectorWidth).Shrink(0).Children(func() {
+					studioCard(c, a.S.Env.Details, icons.Info, func() {
+						studioDetail(c, a.S.Env.Scope, a.S.Env.ScopeGlobalsTag)
+						studioDetail(c, a.S.Env.Variables, strconv.Itoa(len(g.variables)))
+						studioDetail(c, a.S.Env.EnabledVariables, fmt.Sprintf("%d / %d", enabled, len(g.variables)))
+					})
 				})
 			}
-			if ui.Button(c, a.S.Env.Save).Icon(icons.Check).Shrink(0).Disabled(!g.dirty()).Clicked() {
-				c.After(a.saveGlobals)
-			}
 		})
-		ui.Divider(c)
-		ui.Scroll(c).FillWidth().Grow(1).Gap(Space3).Children(func() {
-			a.kvTableWithLabels(c, &g.table, &g.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
-		})
-		if g.err != "" {
-			ui.Wrap(c, g.err).Color(theme.Danger)
-		}
-		if ui.Shortcut(c, ui.Primary, "s") {
-			c.After(a.saveGlobals)
-		}
 	})
 }
 

@@ -66,7 +66,7 @@ func (a *App) responseToolsModal(ctx ui.C, tab *Tab, state *responseToolsState) 
 		return
 	}
 	labels := &a.S.Response.Tools
-	ui.ModalWith(ctx, &state.open, labels.Title, ui.ModalSpec{Width: Space6 * 30, Height: Space6 * 20}, func() {
+	ui.Modal(ctx, &state.open, labels.Title, ui.ModalSpec{Width: Space6 * 30, Height: Space6 * 20}, func() {
 		ui.Column(ctx).Fill().Gap(Space3).Children(func() {
 			ui.Choice(ctx, &state.inspect, responseToolModes, func(inspect bool) string {
 				if inspect {

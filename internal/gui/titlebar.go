@@ -60,11 +60,12 @@ func (a *App) windowConfig(base app.Config) app.Config {
 	return base
 }
 
-// titlebarInsets uses Viva on the host and its v0.6.0 constants when previewing
-// another platform. macOS reserves 70 px; Windows and Linux reserve three buttons.
-func (a *App) titlebarInsets() (leading, trailing float32) {
+// titlebarInsets uses Viva's live window insets on the host and its platform
+// defaults when previewing another platform. macOS reserves 70 px; Windows and
+// Linux reserve three buttons.
+func (a *App) titlebarInsets(c ui.C) (leading, trailing float32) {
 	if a.Platform == runtime.GOOS {
-		return app.TitlebarInsets()
+		return c.TitlebarInsets()
 	}
 	if a.Platform == "darwin" {
 		return 70, 0
@@ -76,7 +77,7 @@ func (a *App) titlebarInsets() (leading, trailing float32) {
 // space moves the window; Viva supplies dragging and double-click maximize/zoom.
 func (a *App) titlebarStrip(c ui.C) {
 	theme := c.Theme()
-	leading, trailing := a.titlebarInsets()
+	leading, trailing := a.titlebarInsets(c)
 	width := c.Bounds().Width
 	ui.Row(c).FillWidth().Height(TitlebarHeight).Shrink(0).Background(a.palette.Rail).
 		PadLeft(leading + Space3).PadRight(trailing + Space3).Gap(Space2).Items(ui.Center).

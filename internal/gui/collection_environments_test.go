@@ -142,3 +142,127 @@ func clickCollectionEnvironmentCheckbox(h *harness, label string) {
 	}
 	h.t.Fatalf("no environment checkbox %q; controls: %q", label, h.hitLabels())
 }
+
+func TestEnvironmentPickerAndVarScopeDistinguishCollectionVsGlobal(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			h := newHarness(t)
+			settings := h.Svc.Settings.Get()
+			settings.Language = lang
+			authMust(t, h.Svc.Settings.Save(settings))
+			h.App.ApplySettings(settings)
+
+			globalEnv := model.Environment{
+				ID:        "global-dev",
+				Name:      "Shared Dev",
+				Variables: []model.KV{{Key: "host", Value: "global.example.test"}},
+			}
+			authMust(t, h.Svc.Environments.Save(globalEnv))
+
+			col, err := h.Svc.Collections.Create("Orders")
+			authMust(t, err)
+			localEnv := model.Environment{
+				ID:        "col-local",
+				Name:      "Orders Local",
+				Variables: []model.KV{{Key: "host", Value: "local.example.test"}},
+			}
+			col.EnvironmentScope = &model.CollectionEnvironmentScope{
+				Local: []model.Environment{localEnv},
+			}
+			authMust(t, h.Svc.Collections.Save(col))
+
+			req := model.NewRequest("List orders")
+			req.URL = "https://{{host}}/orders"
+			h.App.OpenRequest(req, col.ID)
+			requestRepaint(h)
+
+			// Dropdown must display both scope section headers distinctly.
+			h.click(h.App.S.Env.SelectEnvironment)
+			if !h.shows(h.App.S.Env.ScopeCollection) || !h.shows(h.App.S.Env.ScopeGlobal) {
+				t.Fatalf("picker missing scope headings (%q, %q)", h.App.S.Env.ScopeCollection, h.App.S.Env.ScopeGlobal)
+			}
+
+			// Selecting collection-only environment shows collection short badge and collection var scope.
+			collectionsOption(h, localEnv.Name)
+			if !h.shows(h.App.S.Env.ScopeCollectionShort) {
+				t.Fatalf("titlebar trigger missing collection badge %q", h.App.S.Env.ScopeCollectionShort)
+			}
+			localInfo := h.App.resolveVarInfo(h.App.Active(), "host")
+			if localInfo.Value != "local.example.test" || localInfo.Scope != h.App.S.Request.VarScopeCollectionEnv[:len(h.App.S.Request.VarScopeCollectionEnv)-2]+localEnv.Name {
+				t.Fatalf("unexpected local var scope: %+v", localInfo)
+			}
+
+			// Selecting global environment shows global short badge and global var scope.
+			envSelect(h, globalEnv.Name)
+			if !h.shows(h.App.S.Env.ScopeGlobalShort) {
+				t.Fatalf("titlebar trigger missing global badge %q", h.App.S.Env.ScopeGlobalShort)
+			}
+			globalInfo := h.App.resolveVarInfo(h.App.Active(), "host")
+			if globalInfo.Value != "global.example.test" || globalInfo.Scope != h.App.S.Request.VarScopeGlobalEnv[:len(h.App.S.Request.VarScopeGlobalEnv)-2]+globalEnv.Name {
+				t.Fatalf("unexpected global var scope: %+v", globalInfo)
+			}
+		})
+	}
+}
+
+func TestWorkspaceCollectionSwitchUpdatesEnvironmentPickerAndVars(t *testing.T) {
+	h := newHarness(t)
+	first, err := h.Svc.Collections.Create("Alpha")
+	authMust(t, err)
+	firstEnv := model.Environment{
+		ID:        "alpha-local",
+		Name:      "Alpha Env",
+		Variables: []model.KV{{Key: "baseUrl", Value: "https://alpha.example.test"}},
+	}
+	first.EnvironmentScope = &model.CollectionEnvironmentScope{
+		ActiveID: firstEnv.ID,
+		Local:    []model.Environment{firstEnv},
+	}
+	authMust(t, h.Svc.Collections.Save(first))
+
+	second, err := h.Svc.Collections.Create("Beta")
+	authMust(t, err)
+	secondEnv := model.Environment{
+		ID:        "beta-local",
+		Name:      "Beta Env",
+		Variables: []model.KV{{Key: "baseUrl", Value: "https://beta.example.test"}},
+	}
+	second.EnvironmentScope = &model.CollectionEnvironmentScope{
+		ActiveID: secondEnv.ID,
+		Local:    []model.Environment{secondEnv},
+	}
+	authMust(t, h.Svc.Collections.Save(second))
+
+	// Standalone unsaved tab (CollectionID == "") follows workspace collection switches.
+	h.App.focusWorkspaceCollection(first.ID)
+	requestRepaint(h)
+	if h.App.Active().CollectionID != "" {
+		t.Fatalf("expected standalone tab, got CollectionID %q", h.App.Active().CollectionID)
+	}
+	if h.App.env.activeID != firstEnv.ID || !h.shows(firstEnv.Name) {
+		t.Fatalf("picker did not show first collection environment: activeID=%q", h.App.env.activeID)
+	}
+	if got := h.App.resolveVarInfo(h.App.Active(), "baseUrl"); got.Value != "https://alpha.example.test" {
+		t.Fatalf("first collection var = %+v", got)
+	}
+	h.click(h.App.S.Env.SelectEnvironment)
+	if !h.shows(h.App.S.Env.ScopeCollection) || !h.shows(firstEnv.Name) || h.shows(secondEnv.Name) {
+		t.Fatalf("picker did not list only first collection's local env")
+	}
+	// Close picker before switching collections.
+	h.click(h.App.S.Env.SelectEnvironment)
+
+	// Switch to second collection via focusWorkspaceCollection: picker and vars must update dynamically.
+	h.App.focusWorkspaceCollection(second.ID)
+	requestRepaint(h)
+	if h.App.env.activeID != secondEnv.ID || !h.shows(secondEnv.Name) {
+		t.Fatalf("picker did not dynamically switch to second collection environment: activeID=%q", h.App.env.activeID)
+	}
+	if got := h.App.resolveVarInfo(h.App.Active(), "baseUrl"); got.Value != "https://beta.example.test" {
+		t.Fatalf("second collection var = %+v", got)
+	}
+	h.click(h.App.S.Env.SelectEnvironment)
+	if !h.shows(h.App.S.Env.ScopeCollection) || !h.shows(secondEnv.Name) || h.shows(firstEnv.Name) {
+		t.Fatalf("picker did not dynamically update dropdown to second collection's local env")
+	}
+}

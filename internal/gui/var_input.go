@@ -82,11 +82,8 @@ func lookupKVEntry(list []model.KV, name string) (model.KV, bool) {
 }
 
 func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
-	var col model.Collection
-	if t != nil && t.CollectionID != "" {
-		col, _ = a.Svc.Collections.Get(t.CollectionID)
-	}
-	env, hasEnv := a.activeEnvironment(col)
+	col, _ := a.tabCollection(t)
+	scopedEnv, hasEnv := a.activeScopedEnvironment(col)
 	var allVars []model.KV
 	if t != nil {
 		allVars = a.VarsFor(t)
@@ -95,13 +92,17 @@ func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
 	}
 
 	if hasEnv {
-		if kv, ok := lookupKVEntry(env.Variables, name); ok {
+		if kv, ok := lookupKVEntry(scopedEnv.env.Variables, name); ok {
+			scopeFmt := a.S.Request.VarScopeGlobalEnv
+			if scopedEnv.scope == envScopeCollection {
+				scopeFmt = a.S.Request.VarScopeCollectionEnv
+			}
 			return varInfo{
 				Name:        name,
 				Status:      varStatusResolved,
 				RawValue:    kv.Value,
 				Value:       vars.Expand(kv.Value, allVars),
-				Scope:       fmt.Sprintf(a.S.Request.VarScopeEnv, env.Name),
+				Scope:       fmt.Sprintf(scopeFmt, scopedEnv.env.Name),
 				Description: kv.Description,
 				HasEnv:      true,
 			}

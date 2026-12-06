@@ -319,8 +319,12 @@ func (a *App) indexSearch() {
 		seen[entry.Request.URL] = true
 		add(searchResult{kind: searchHistory, name: requestName(entry.Request), detail: entry.Request.URL, request: entry.Request})
 	}
-	for _, env := range a.visibleEnvironments(a.environmentCollection()) {
-		add(searchResult{kind: searchEnvironment, name: env.Name, environmentID: env.ID})
+	localEnvs, globalEnvs := a.partitionVisibleEnvironments(a.environmentCollection())
+	for _, env := range localEnvs {
+		add(searchResult{kind: searchEnvironment, name: env.Name, detail: a.S.Env.ScopeCollection, environmentID: env.ID})
+	}
+	for _, env := range globalEnvs {
+		add(searchResult{kind: searchEnvironment, name: env.Name, detail: a.S.Env.ScopeGlobal, environmentID: env.ID})
 	}
 	commands := [...]string{text.NewRequest, text.NewCollection, text.Import, text.Settings, text.ToggleTheme, text.SwitchLanguage}
 	for i, name := range commands {

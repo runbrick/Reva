@@ -250,7 +250,7 @@ func (a *App) historyPage(c ui.C) {
 			})
 		})
 	})
-	ui.Modal(c, &s.confirmClear, text.ConfirmTitle, func() { ui.Paragraph(c, text.ConfirmBody, 0) }, func() {
+	ui.Modal(c, &s.confirmClear, text.ConfirmTitle, ui.ModalSpec{}, func() { ui.Paragraph(c, text.ConfirmBody, 0) }, func() {
 		if ui.Button(c, text.Cancel).Outline().Clicked() {
 			s.confirmClear = false
 		}

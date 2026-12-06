@@ -165,7 +165,7 @@ func (a *App) syncDialog(c ui.C) {
 	s := &a.settings.sync
 	labels := &a.S.Settings
 	if s.open {
-		ui.ModalWith(c, &s.open, labels.Configure, ui.ModalSpec{Width: 560}, func() {
+		ui.Modal(c, &s.open, labels.Configure, ui.ModalSpec{Width: 560}, func() {
 			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 				switch s.editProvider {
 				case "s3":
@@ -238,7 +238,7 @@ func (a *App) syncDialog(c ui.C) {
 		})
 	}
 	if s.passwordOpen {
-		ui.ModalWith(c, &s.passwordOpen, labels.BackupFile, ui.ModalSpec{Width: 480}, func() {
+		ui.Modal(c, &s.passwordOpen, labels.BackupFile, ui.ModalSpec{Width: 480}, func() {
 			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 				labeledField(c, labels.BackupPassword, func() {
 					ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, labels.BackupPasswordPlaceholder).FillWidth().Secure()
@@ -259,7 +259,7 @@ func (a *App) syncDialog(c ui.C) {
 		})
 	}
 	if s.confirm {
-		ui.ModalWith(c, &s.confirm, labels.ConfirmRestore, ui.ModalSpec{Width: 520, Description: labels.RestoreWarning}, func() {}, func() {
+		ui.Modal(c, &s.confirm, labels.ConfirmRestore, ui.ModalSpec{Width: 520, Description: labels.RestoreWarning}, func() {}, func() {
 			if ui.Button(c, labels.Cancel).Outline().Clicked() {
 				s.confirm = false
 			}

@@ -146,7 +146,7 @@ func (a *App) responseArtifactDialog(ctx ui.C, tab *Tab, state *responseArtifact
 	if state.mode == mappingReview || state.mode == mappingPreview {
 		title = labels.Export
 	}
-	ui.ModalWith(ctx, &state.open, title, ui.ModalSpec{Width: Space6 * 29, Height: Space6 * 21}, func() {
+	ui.Modal(ctx, &state.open, title, ui.ModalSpec{Width: Space6 * 29, Height: Space6 * 21}, func() {
 		ui.Column(ctx).Fill().Gap(Space2).Children(func() {
 			if state.errorText != "" {
 				ui.Wrap(ctx, state.errorText).Color(ctx.Theme().Danger)

@@ -255,7 +255,7 @@ func (a *App) collectionRunnerDialog(c ui.C) {
 	if state.job == nil && state.report.Version == 0 {
 		spec.Height = 21 * Space6
 	}
-	dismissed := ui.ModalWith(c, &state.open, text.RunCollection, spec, func() {
+	dismissed := ui.Modal(c, &state.open, text.RunCollection, spec, func() {
 		ui.Column(c).Fill().Gap(Space3).Children(func() {
 			switch {
 			case state.report.Version != 0:

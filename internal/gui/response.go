@@ -709,11 +709,7 @@ func (a *App) responseTimelineChart(c ui.C, v *responseView) {
 			for i, phase := range v.source.Timeline {
 				ui.Row(c.KeyInt(i)).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
 					ui.Text(c, a.responsePhaseLabel(phase.Kind)).Width(Space6 * 6)
-					ui.Slot(c).Grow(1).Height(Space3).Background(c.Theme().Muted).Radius(c.Theme().Metrics.RadiusControl).Draw(func(d *ui.DrawContext) {
-						r := d.Rect
-						r.Width *= v.phaseShares[i]
-						d.Canvas.Rounded(r, d.Theme.Metrics.RadiusControl, d.Theme.Primary)
-					})
+					ui.Progress(c, v.phaseShares[i]).Grow(1).Height(Space3)
 					ui.Text(c, v.phaseTimes[i]).Width(Space6 * 5).Mono()
 				})
 			}

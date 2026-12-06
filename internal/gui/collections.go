@@ -863,7 +863,7 @@ func (a *App) collectionsDialogs(c ui.C) {
 		return
 	}
 	a.refreshCollections()
-	ui.Modal(c, &s.saveOpen, a.S.Collections.SaveRequest, func() {
+	ui.Modal(c, &s.saveOpen, a.S.Collections.SaveRequest, ui.ModalSpec{}, func() {
 		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
 			labeledField(c, a.S.Collections.Name, func() {
 				ui.TextField(c, &s.saveName, a.S.Collections.Name, a.S.Collections.RequestNamePlaceholder).FillWidth()
@@ -966,7 +966,7 @@ func (a *App) collectionEditDialog(c ui.C) {
 	case collectionDelete:
 		title, action = text.DeleteTitle, text.Delete
 	}
-	ui.Modal(c, &s.dialogOpen, title, func() {
+	ui.Modal(c, &s.dialogOpen, title, ui.ModalSpec{}, func() {
 		if s.dialog == collectionDelete {
 			ui.Text(c, fmt.Sprintf(text.DeletePrompt, s.target.name))
 			return

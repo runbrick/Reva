@@ -402,7 +402,7 @@ func (a *App) envDialog(c ui.C) {
 		s.deleteOpen = false
 		return
 	}
-	ui.Modal(c, &s.deleteOpen, a.S.Env.Delete, func() {
+	ui.Modal(c, &s.deleteOpen, a.S.Env.Delete, ui.ModalSpec{}, func() {
 		ui.Wrap(c, fmt.Sprintf(a.S.Env.DeleteConfirm, env.Name))
 		if s.err != "" {
 			ui.Wrap(c, s.err).Color(c.Theme().Danger)

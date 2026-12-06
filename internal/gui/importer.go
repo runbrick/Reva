@@ -299,7 +299,7 @@ func (a *App) clipboardCurlPromptDialog(c ui.C) {
 		return
 	}
 	theme, text := c.Theme(), a.S.Import
-	ui.ModalWith(c, &s.clipPromptOpen, text.ClipboardDetectedTitle, ui.ModalSpec{
+	ui.Modal(c, &s.clipPromptOpen, text.ClipboardDetectedTitle, ui.ModalSpec{
 		Description: text.ClipboardDetectedDescription,
 		Width:       Space6 * 22,
 	}, func() {
@@ -426,7 +426,7 @@ func (a *App) importDialog(c ui.C) {
 	if s.environmentHandoff != nil {
 		title, description = a.S.Import.HandoffTitle, a.S.Import.HandoffDescription
 	}
-	ui.ModalWith(c, &s.open, title, ui.ModalSpec{
+	ui.Modal(c, &s.open, title, ui.ModalSpec{
 		Description: description, Width: Space6 * 44, Height: min(Space6*31, c.Bounds().Height-Space4*2),
 	}, func() {
 		gap := Space2

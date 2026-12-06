@@ -144,7 +144,7 @@ func (a *App) mtlsAddDialog(c ui.C) {
 		return
 	}
 	s := &a.S.P1
-	ui.Modal(c, &m.addOpen, s.CertsAdd, func() {
+	ui.Modal(c, &m.addOpen, s.CertsAdd, ui.ModalSpec{}, func() {
 		ui.Column(c).Width(Space6 * 22).Gap(Space2).Children(func() {
 			ui.Row(c).FillWidth().Gap(Space2).Children(func() {
 				ui.Column(c).Grow(2).Gap(Space1).Children(func() {

@@ -12,8 +12,11 @@ require (
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/gabstv/go-bsdiff v1.0.5 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	gopkg.in/sourcemap.v1 v1.0.5 // indirect
 )
 
 tool github.com/vivaui/viva/cmd/viva
+
+replace github.com/vivaui/viva => ../viva

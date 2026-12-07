@@ -26,11 +26,106 @@ func TestTabsNewButtonActivatesNewTab(t *testing.T) {
 	h := newHarness(t)
 	first := h.App.Active()
 	h.click(h.App.S.Tabs.New)
+	if !h.App.tabBarState.newMenu || len(h.App.Tabs()) != 1 {
+		t.Fatal("new button did not open the request type menu")
+	}
+	clickTabsContextItem(t, h, h.App.S.Collections.NewRequest)
 	if len(h.App.Tabs()) != 2 || h.App.Active() == first || h.App.active != 1 {
-		t.Fatalf("new button did not open and activate a tab: count=%d active=%d", len(h.App.Tabs()), h.App.active)
+		t.Fatalf("new request menu item did not open and activate a tab: count=%d active=%d", len(h.App.Tabs()), h.App.active)
 	}
 	if h.App.Active().Request.URL != "" || h.App.Active().Dirty {
 		t.Fatal("new tab should start empty and clean")
+	}
+}
+
+func TestTabsNewButtonMenuCreatesAllRequestTypes(t *testing.T) {
+	cases := []struct {
+		name  string
+		item  func(a *App) string
+		check func(t *testing.T, tab *Tab)
+	}{
+		{
+			name: "http",
+			item: func(a *App) string { return a.S.Collections.NewRequest },
+			check: func(t *testing.T, tab *Tab) {
+				if tab.Request.Method != model.MethodGet || tab.CollectionID != "" || tab.Dirty {
+					t.Fatalf("unexpected HTTP tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "websocket",
+			item: func(a *App) string { return a.S.Collections.NewWebSocket },
+			check: func(t *testing.T, tab *Tab) {
+				if !isWebSocket(tab.Request) || tab.CollectionID != "" {
+					t.Fatalf("unexpected WebSocket tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "graphql",
+			item: func(a *App) string { return a.S.Collections.NewGraphQL },
+			check: func(t *testing.T, tab *Tab) {
+				if tab.Request.Method != model.MethodPost || tab.Request.Body.ContentType != graphQLBodyTag {
+					t.Fatalf("unexpected GraphQL tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "sse",
+			item: func(a *App) string { return a.S.Collections.NewSSE },
+			check: func(t *testing.T, tab *Tab) {
+				if len(tab.Request.Headers) == 0 || tab.Request.Headers[0].Value != "text/event-stream" {
+					t.Fatalf("unexpected SSE tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "grpc",
+			item: func(a *App) string { return a.S.GRPC.NewRequest },
+			check: func(t *testing.T, tab *Tab) {
+				if tab.Request.Method != model.MethodGRPC || tab.CollectionID != "" {
+					t.Fatalf("unexpected gRPC tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "soap11",
+			item: func(a *App) string { return a.S.SOAP.NewRequest },
+			check: func(t *testing.T, tab *Tab) {
+				if v, _ := soapBodyInfo(&tab.Request); v != soap11 {
+					t.Fatalf("expected SOAP 1.1 tab, got %v", v)
+				}
+			},
+		},
+		{
+			name: "soap12",
+			item: func(a *App) string { return a.S.SOAP.New12Request },
+			check: func(t *testing.T, tab *Tab) {
+				if v, _ := soapBodyInfo(&tab.Request); v != soap12 {
+					t.Fatalf("expected SOAP 1.2 tab, got %v", v)
+				}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.click(h.App.S.Tabs.New)
+			if !h.App.tabBarState.newMenu {
+				t.Fatal("tab new menu did not open")
+			}
+			clickTabsContextItem(t, h, tc.item(h.App))
+			h.pump()
+			if len(h.App.Tabs()) != 2 || h.App.tabBarState.newMenu {
+				t.Fatalf("menu item did not create tab and close menu: count=%d open=%v", len(h.App.Tabs()), h.App.tabBarState.newMenu)
+			}
+			tc.check(t, h.App.Active())
+			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+				t.Fatalf("created %s tab layout problems: %+v", tc.name, problems)
+			}
+		})
 	}
 }
 
@@ -628,6 +723,60 @@ func TestTabsDragHalfTargetsTrailingStripAndCancel(t *testing.T) {
 	h.pump()
 	if h.App.Tabs()[0] != first || h.App.Tabs()[1] != middle || h.App.Tabs()[2] != last {
 		t.Fatal("Escape did not cancel tab drag")
+	}
+}
+
+func TestTabsBarLayoutAndOverflowActions(t *testing.T) {
+	for _, theme := range []string{"light", "latte", "dark"} {
+		t.Run(theme, func(t *testing.T) {
+			h := newHarness(t)
+			settings := h.Svc.Settings.Get()
+			settings.Theme, settings.LightTheme = theme, theme
+			h.App.ApplySettings(settings)
+
+			first := h.App.Active()
+			first.Request.Name = "Health"
+			for i := 1; i <= 7; i++ {
+				tab := h.App.NewTab()
+				tab.Request.Name = fmt.Sprintf("Endpoint %d", i)
+				tab.Dirty = i%2 == 0
+			}
+			repaintTabs(t, h)
+			repaintTabs(t, h)
+
+			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+				t.Fatalf("overflow tab bar layout problems (%s): %+v", theme, problems)
+			}
+
+			activeHit := tabsHit(t, h, h.App.Active().Request.Name).Bounds
+			newHit := tabsHit(t, h, h.App.S.Tabs.New).Bounds
+			allHit := tabsHit(t, h, h.App.S.Tabs.AllTabs).Bounds
+
+			centerY := func(r gfx.Rect) float32 { return r.Y + r.Height/2 }
+			if diff := centerY(newHit) - centerY(allHit); diff < -1 || diff > 1 {
+				t.Fatalf("add button (cy=%.1f) and overflow button (cy=%.1f) are misaligned", centerY(newHit), centerY(allHit))
+			}
+			if diff := centerY(activeHit) - centerY(newHit); diff < -1 || diff > 1 {
+				t.Fatalf("active tab (cy=%.1f) and add button (cy=%.1f) are misaligned", centerY(activeHit), centerY(newHit))
+			}
+			if newHit.X >= allHit.X || allHit.X+allHit.Width > 1280 {
+				t.Fatalf("pinned actions out of order or clipped: add=%+v all=%+v", newHit, allHit)
+			}
+			if activeHit.X+activeHit.Width > newHit.X {
+				t.Fatalf("active tab overlaps pinned actions: active=%+v add=%+v", activeHit, newHit)
+			}
+
+			// Pinned "+" button still opens the request type menu when overflowing.
+			h.click(h.App.S.Tabs.New)
+			if !h.App.tabBarState.newMenu {
+				t.Fatal("pinned add button did not open request type menu")
+			}
+			clickTabsContextItem(t, h, h.App.S.Collections.NewWebSocket)
+			h.pump()
+			if len(h.App.Tabs()) != 9 || !isWebSocket(h.App.Active().Request) {
+				t.Fatal("pinned add menu did not create WebSocket tab")
+			}
+		})
 	}
 }
 

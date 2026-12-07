@@ -175,6 +175,31 @@ func (s *collectionsState) appendItems(colID, parentID string, items []model.Ite
 	}
 }
 
+func (s *collectionsState) workspaceFolderState() (hasFolders, hasCollapsed, hasExpanded bool) {
+	for _, n := range s.all {
+		if n.collectionID != s.workspaceID || n.id == "" || !n.branch {
+			continue
+		}
+		hasFolders = true
+		if s.closed[s.nodeKey(n)] {
+			hasCollapsed = true
+		} else {
+			hasExpanded = true
+		}
+	}
+	return hasFolders, hasCollapsed, hasExpanded
+}
+
+func (s *collectionsState) setWorkspaceFoldersExpanded(expanded bool) {
+	for _, n := range s.all {
+		if n.collectionID != s.workspaceID || n.id == "" || !n.branch {
+			continue
+		}
+		s.closed[s.nodeKey(n)] = !expanded
+	}
+	s.flattenVisible()
+}
+
 func (s *collectionsState) flattenVisible() {
 	s.visible = s.visible[:0]
 	query := strings.ToLower(strings.TrimSpace(s.filter))
@@ -322,6 +347,16 @@ func (a *App) collectionsPane(c ui.C) {
 						c.After(func() { s.selected = n })
 					}
 					ui.ContextMenu(hc, headerHit, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, rootNode) })
+					if hasFolders, hasCollapsed, _ := s.workspaceFolderState(); hasFolders {
+						expandLabel, expandIcon, expandNext := text.CollapseAll, icons.ChevronsDownUp, false
+						if hasCollapsed {
+							expandLabel, expandIcon, expandNext = text.ExpandAll, icons.ChevronsUpDown, true
+						}
+						if ui.Button(c.Key("sidebar-col-expand"), expandLabel).Icon(expandIcon).IconOnly().Ghost().Size(28, 28).Tooltip(expandLabel).Disabled(strings.TrimSpace(s.filter) != "").Clicked() {
+							next := expandNext
+							c.After(func() { s.setWorkspaceFoldersExpanded(next) })
+						}
+					}
 					gearName := rootNode.settings
 					if ui.Button(c.Key("sidebar-col-settings"), gearName).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(gearName).Clicked() {
 						n := rootNode
@@ -820,6 +855,14 @@ func (a *App) collectionMenu(c ui.C, menu *ui.MenuItems, n collectionNode) {
 		}
 		a.soapMenuItems(c, menu, n)
 		if n.id == "" {
+			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
+				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {
+					c.After(func() { a.collections.setWorkspaceFoldersExpanded(true) })
+				}
+				if hasExpanded && menu.Item(s.CollapseAll).Icon(icons.ChevronsDownUp).Clicked() {
+					c.After(func() { a.collections.setWorkspaceFoldersExpanded(false) })
+				}
+			}
 			if menu.Item(s.Variables).Clicked() {
 				c.After(func() { a.openCollectionSettings(n, collectionSettingsVariables) })
 			}

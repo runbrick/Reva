@@ -905,3 +905,95 @@ func TestCollectionsDragReorderAndMoveOutOfFolder(t *testing.T) {
 		t.Fatal("Escape did not cancel tree drag")
 	}
 }
+
+func TestCollectionsExpandAndCollapseAllFolders(t *testing.T) {
+	svc := fake.New()
+	col, _ := svc.Collections.Create("Payments")
+	topReq := model.NewRequest("top-req")
+	topReq.Name = "Health"
+	_, _ = svc.Collections.SaveRequest(col.ID, "", topReq)
+
+	// Without folders the expand/collapse toggle stays hidden.
+	h := newHarness(t, svc)
+	for _, hit := range h.D.Snapshot().Hits {
+		if hit.Label == h.App.S.Collections.ExpandAll || hit.Label == h.App.S.Collections.CollapseAll {
+			t.Fatalf("unexpected expand/collapse button when collection has no folders: %q", hit.Label)
+		}
+	}
+
+	// Add nested folders and a second collection to verify workspace isolation.
+	authFolder, _ := svc.Collections.AddFolder(col.ID, "", "Auth")
+	nestedFolder, _ := svc.Collections.AddFolder(col.ID, authFolder.ID, "OAuth")
+	nestedReq := model.NewRequest("nested-req")
+	nestedReq.Name = "Token"
+	_, _ = svc.Collections.SaveRequest(col.ID, nestedFolder.ID, nestedReq)
+	billingFolder, _ := svc.Collections.AddFolder(col.ID, "", "Billing")
+	billingReq := model.NewRequest("billing-req")
+	billingReq.Name = "Invoice"
+	_, _ = svc.Collections.SaveRequest(col.ID, billingFolder.ID, billingReq)
+
+	other, _ := svc.Collections.Create("Z Other")
+	otherFolder, _ := svc.Collections.AddFolder(other.ID, "", "Archive")
+	otherKey := other.ID + "/" + otherFolder.ID
+	h.App.collections.closed[otherKey] = true
+
+	collectionsPaint(h)
+	s := h.App.S.Collections
+
+	// Initially all folders in Payments are expanded -> button offers CollapseAll.
+	if !collectionsTreeHasItem(h, nestedReq.ID) || !collectionsTreeHasItem(h, billingReq.ID) {
+		t.Fatal("expected folders to start expanded")
+	}
+	h.click(s.CollapseAll)
+	h.pump()
+	if collectionsTreeHasItem(h, nestedFolder.ID) || collectionsTreeHasItem(h, nestedReq.ID) || collectionsTreeHasItem(h, billingReq.ID) {
+		t.Fatal("CollapseAll did not collapse all folders")
+	}
+	if !collectionsTreeHasItem(h, topReq.ID) || !collectionsTreeHasItem(h, authFolder.ID) || !collectionsTreeHasItem(h, billingFolder.ID) {
+		t.Fatal("CollapseAll hid top-level items")
+	}
+
+	// Button now offers ExpandAll -> clicking expands every folder including nested ones.
+	h.click(s.ExpandAll)
+	h.pump()
+	if !collectionsTreeHasItem(h, nestedFolder.ID) || !collectionsTreeHasItem(h, nestedReq.ID) || !collectionsTreeHasItem(h, billingReq.ID) {
+		t.Fatal("ExpandAll did not expand all folders including nested ones")
+	}
+	if !h.App.collections.closed[otherKey] {
+		t.Fatal("ExpandAll modified folder state of another collection")
+	}
+
+	// Collapsing a single nested folder flips the toggle back to ExpandAll.
+	h.App.collections.closed[col.ID+"/"+nestedFolder.ID] = true
+	h.App.collections.flattenVisible()
+	collectionsPaint(h)
+	if collectionsTreeHasItem(h, nestedReq.ID) {
+		t.Fatal("manual collapse did not hide nested request")
+	}
+	h.click(s.ExpandAll)
+	h.pump()
+	if !collectionsTreeHasItem(h, nestedReq.ID) {
+		t.Fatal("ExpandAll did not re-expand partially collapsed nested folder")
+	}
+
+	// Context menu on collection root can collapse and expand all as well.
+	collectionsContext(h, col.Name, s.CollapseAll)
+	if collectionsTreeHasItem(h, billingReq.ID) {
+		t.Fatal("context menu CollapseAll did not collapse folders")
+	}
+	collectionsContext(h, col.Name, s.ExpandAll)
+	if !collectionsTreeHasItem(h, nestedReq.ID) || !collectionsTreeHasItem(h, billingReq.ID) {
+		t.Fatal("context menu ExpandAll did not expand folders")
+	}
+
+	// Layout stays clean in both zh and en.
+	for _, lang := range []string{"zh", "en"} {
+		settings := h.Svc.Settings.Get()
+		settings.Language = lang
+		h.App.ApplySettings(settings)
+		collectionsPaint(h)
+		if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+			t.Fatalf("layout problems in %s: %+v", lang, problems)
+		}
+	}
+}

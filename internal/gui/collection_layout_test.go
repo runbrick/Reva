@@ -384,6 +384,75 @@ func TestCollectionOverviewSidebarResizeAndIndependentScroll(t *testing.T) {
 	}
 }
 
+func TestCollectionSidebarRequestAlignment(t *testing.T) {
+	for _, fontSize := range []string{"small", "medium", "large"} {
+		for _, mode := range []string{"light", "dark"} {
+			t.Run(mode+"/"+fontSize, func(t *testing.T) {
+				h, _ := collectionLayoutFixture(t)
+				settings := h.Svc.Settings.Get()
+				settings.Theme, settings.FontSize = mode, fontSize
+				h.App.ApplySettings(settings)
+				authMust(t, h.D.Resize(1280, 800))
+				authMust(t, h.D.Resize(1280, 800))
+				snap := h.D.Snapshot()
+
+				sidebarText := func(value string) gfx.Rect {
+					t.Helper()
+					for _, txt := range snap.Texts {
+						if txt.Value == value && txt.Bounds.X >= RailWidth && txt.Bounds.X < RailWidth+h.App.sideSplit.Pos {
+							return txt.Bounds
+						}
+					}
+					t.Fatalf("sidebar text %q missing", value)
+					return gfx.Rect{}
+				}
+				disclosureX := func(id string) float32 {
+					t.Helper()
+					for i, n := range h.App.collections.visible {
+						if n.id == id {
+							did := h.App.collections.tree.DisclosureID(i)
+							for _, hit := range snap.Hits {
+								if hit.ID == did {
+									return hit.Bounds.X
+								}
+							}
+						}
+					}
+					t.Fatalf("disclosure for %q missing", id)
+					return 0
+				}
+
+				rootFolderDisclosure := disclosureX("folder")
+				rootGet := sidebarText("GET")
+				wantRootBadgeX := rootFolderDisclosure + treeDisclosureWidth
+				if rootGet.X < wantRootBadgeX-1 || rootGet.X > wantRootBadgeX+1 {
+					t.Fatalf("top-level GET badge X=%.1f, want %.1f (aligned with top-level folder icon after disclosure gutter)", rootGet.X, wantRootBadgeX)
+				}
+
+				childFolderDisclosure := disclosureX("nested")
+				childPost := sidebarText("POST")
+				wantChildBadgeX := childFolderDisclosure + treeDisclosureWidth
+				if childPost.X < wantChildBadgeX-1 || childPost.X > wantChildBadgeX+1 {
+					t.Fatalf("child POST badge X=%.1f, want %.1f (aligned with child folder icon)", childPost.X, wantChildBadgeX)
+				}
+				if childPost.X <= rootGet.X {
+					t.Fatalf("child request X=%.1f should be indented past top-level request X=%.1f", childPost.X, rootGet.X)
+				}
+
+				childOptions := sidebarText("OPTIONS")
+				childHTTP := sidebarText("http")
+				if childOptions.X+childOptions.Width >= childHTTP.X {
+					t.Fatalf("OPTIONS badge %+v overlaps or touches label %+v", childOptions, childHTTP)
+				}
+
+				if problems := headless.CheckLayout(snap); len(problems) > 0 {
+					t.Fatalf("sidebar layout problems: %+v", problems)
+				}
+			})
+		}
+	}
+}
+
 // Optional review artifacts use Viva's real offscreen renderer, never a window.
 // Run with REVA_COLLECTION_CAPTURE_DIR pointing outside the repository.
 func TestCollectionOverviewHeadlessCapture(t *testing.T) {

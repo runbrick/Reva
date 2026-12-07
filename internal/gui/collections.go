@@ -75,6 +75,26 @@ const (
 	collectionDelete
 )
 
+// treeDisclosureWidth matches Viva's ui.Tree branch chevron gutter (24px) so
+// leaf request rows align their method badge with sibling folder icons instead
+// of sitting flush against the left edge of the tree.
+const treeDisclosureWidth float32 = 24
+
+func (a *App) collectionMethodBadge(c ui.C, method model.Method) ui.Box {
+	fontSize := max(c.Theme().Metrics.FontSizeS-1, 10)
+	minWidth := float32(38)
+	switch {
+	case fontSize <= 10:
+		minWidth = 34
+	case fontSize >= 13:
+		minWidth = 46
+	}
+	color := a.palette.MethodColor(method)
+	return ui.Row(c).MinWidth(minWidth).Shrink(0).Items(ui.Center).Children(func() {
+		ui.Text(c, string(method)).FontSize(fontSize).Mono().Bold().Color(color).Shrink(0)
+	})
+}
+
 func (s *collectionsState) node(i int) ui.TreeNode {
 	n := s.visible[i]
 	depth := max(n.depth-1, 0)
@@ -153,6 +173,31 @@ func (s *collectionsState) appendItems(colID, parentID string, items []model.Ite
 		s.appendNode(n)
 		s.appendItems(colID, item.ID, item.Items, depth+1)
 	}
+}
+
+func (s *collectionsState) workspaceFolderState() (hasFolders, hasCollapsed, hasExpanded bool) {
+	for _, n := range s.all {
+		if n.collectionID != s.workspaceID || n.id == "" || !n.branch {
+			continue
+		}
+		hasFolders = true
+		if s.closed[s.nodeKey(n)] {
+			hasCollapsed = true
+		} else {
+			hasExpanded = true
+		}
+	}
+	return hasFolders, hasCollapsed, hasExpanded
+}
+
+func (s *collectionsState) setWorkspaceFoldersExpanded(expanded bool) {
+	for _, n := range s.all {
+		if n.collectionID != s.workspaceID || n.id == "" || !n.branch {
+			continue
+		}
+		s.closed[s.nodeKey(n)] = !expanded
+	}
+	s.flattenVisible()
 }
 
 func (s *collectionsState) flattenVisible() {
@@ -302,6 +347,16 @@ func (a *App) collectionsPane(c ui.C) {
 						c.After(func() { s.selected = n })
 					}
 					ui.ContextMenu(hc, headerHit, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, rootNode) })
+					if hasFolders, hasCollapsed, _ := s.workspaceFolderState(); hasFolders {
+						expandLabel, expandIcon, expandNext := text.CollapseAll, icons.ChevronsDownUp, false
+						if hasCollapsed {
+							expandLabel, expandIcon, expandNext = text.ExpandAll, icons.ChevronsUpDown, true
+						}
+						if ui.Button(c.Key("sidebar-col-expand"), expandLabel).Icon(expandIcon).IconOnly().Ghost().Size(28, 28).Tooltip(expandLabel).Disabled(strings.TrimSpace(s.filter) != "").Clicked() {
+							next := expandNext
+							c.After(func() { s.setWorkspaceFoldersExpanded(next) })
+						}
+					}
 					gearName := rootNode.settings
 					if ui.Button(c.Key("sidebar-col-settings"), gearName).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(gearName).Clicked() {
 						n := rootNode
@@ -423,6 +478,11 @@ func (a *App) collectionsPane(c ui.C) {
 				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).HitWith(s.tree.RowID(i), n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
 				if n.branch {
 					row.Gap(Space1)
+				} else {
+					row.PadLeft(treeDisclosureWidth)
+				}
+				if dragSrc, _, dragging := s.tree.DragSource(); dragging && dragSrc == i {
+					row.Opacity(0.45)
 				}
 				row.Children(func() {
 					if n.branch {
@@ -432,7 +492,7 @@ func (a *App) collectionsPane(c ui.C) {
 						}
 						ui.Icon(rc, icon).Size(14, 14).Color(theme.Primary)
 					} else {
-						a.MethodBadge(rc, n.method)
+						a.collectionMethodBadge(rc, n.method)
 					}
 					label := ui.Text(rc, n.name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
 					if n.branch {
@@ -465,6 +525,27 @@ func (a *App) collectionsPane(c ui.C) {
 				})
 				ui.ContextMenu(rc, row, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, n) })
 			}).FillWidth().Grow(1)
+			if dragSrc, dragAt, dragging := s.tree.DragSource(); dragging && dragSrc >= 0 && dragSrc < len(s.visible) {
+				dragged := s.visible[dragSrc]
+				bounds := c.Bounds()
+				ghostW := min(max(a.sideSplit.Pos-Space4, 160), 240)
+				ghostH := float32(32)
+				gx := min(max(dragAt.X+Space3, bounds.X+Space1), max(bounds.X+bounds.Width-ghostW-Space1, bounds.X))
+				gy := min(max(dragAt.Y-ghostH/2, bounds.Y+Space1), max(bounds.Y+bounds.Height-ghostH-Space1, bounds.Y))
+				ui.Overlay(c, ui.OverlaySpec{Band: ui.LayerDrag, Bounds: gfx.Rect{X: gx, Y: gy, Width: ghostW, Height: ghostH}}).Children(func() {
+					gc := c.Key("tree-drag-ghost")
+					ui.Row(gc).Fill().PadX(Space2).Gap(Space1).Items(ui.Center).
+						Background(a.palette.Elevated).Border(1, theme.Primary).Radius(theme.Metrics.RadiusControl).
+						Opacity(0.92).Children(func() {
+						if dragged.branch {
+							ui.Icon(gc, icons.Folder).Size(14, 14).Color(theme.Primary)
+						} else {
+							a.collectionMethodBadge(gc, dragged.method)
+						}
+						ui.Text(gc, dragged.name).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
+					})
+				})
+			}
 			if i, ok := s.tree.Toggled(); ok {
 				n := s.visible[i]
 				c.After(func() { s.selected = n; k := s.nodeKey(n); s.closed[k] = !s.closed[k]; s.flattenVisible() })
@@ -480,7 +561,8 @@ func (a *App) collectionsPane(c ui.C) {
 			}
 			if move, ok := s.tree.Dropped(); ok {
 				from, to := s.visible[move.From], s.visible[move.To]
-				c.After(func() { a.moveCollectionItem(from, to) })
+				intoFirstChild := move.Where == ui.TreeDropAfter && s.hasVisibleChildren(move.To)
+				c.After(func() { a.moveCollectionItemAt(from, to, move.Where, intoFirstChild) })
 			}
 		})
 		ui.Divider(c)
@@ -539,28 +621,21 @@ func (a *App) focusWorkspaceCollection(id string) {
 	}
 }
 
-// Only an inside drop is accepted; collection roots cannot themselves be moved.
-func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
-	if from < 0 || to < 0 || from >= len(s.visible) || to >= len(s.visible) || from == to || where != ui.TreeDropInside {
+func (s *collectionsState) hasVisibleChildren(i int) bool {
+	return i >= 0 && i+1 < len(s.visible) && s.visible[i].branch && s.visible[i+1].depth > s.visible[i].depth
+}
+
+func (s *collectionsState) isDescendant(colID, ancestorID, nodeID string) bool {
+	if ancestorID == "" || nodeID == "" {
 		return false
 	}
-	source, target := s.visible[from], s.visible[to]
-	if source.id == "" || !target.branch {
-		return false
-	}
-	if source.collectionID != target.collectionID {
-		return true
-	}
-	if source.id == target.id || source.parentID == target.id {
-		return false
-	}
-	for parent := target.id; parent != ""; {
-		if parent == source.id {
-			return false
+	for parent := nodeID; parent != ""; {
+		if parent == ancestorID {
+			return true
 		}
 		found := false
 		for _, n := range s.all {
-			if n.collectionID == target.collectionID && n.id == parent {
+			if n.collectionID == colID && n.id == parent {
 				parent, found = n.parentID, true
 				break
 			}
@@ -569,7 +644,67 @@ func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
 			return false
 		}
 	}
+	return false
+}
+
+func (s *collectionsState) isImmediatelyBeforeSibling(a, b int) bool {
+	if a >= b {
+		return false
+	}
+	na, nb := s.visible[a], s.visible[b]
+	if na.collectionID != nb.collectionID || na.parentID != nb.parentID {
+		return false
+	}
+	for i := a + 1; i < b; i++ {
+		if s.visible[i].collectionID == na.collectionID && s.visible[i].parentID == na.parentID {
+			return false
+		}
+	}
 	return true
+}
+
+// Reorder siblings before/after any visible item, or drop inside a folder.
+// Collection roots cannot themselves be moved, and a folder cannot drop into
+// or around its own descendants.
+func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
+	if from < 0 || to < 0 || from >= len(s.visible) || to >= len(s.visible) || from == to {
+		return false
+	}
+	source, target := s.visible[from], s.visible[to]
+	if source.id == "" {
+		return false
+	}
+	if source.collectionID == target.collectionID && (source.id == target.id || s.isDescendant(target.collectionID, source.id, target.id)) {
+		return false
+	}
+	switch where {
+	case ui.TreeDropInside:
+		if !target.branch {
+			return false
+		}
+		if source.collectionID == target.collectionID && source.parentID == target.id {
+			return false
+		}
+		return true
+	case ui.TreeDropBefore:
+		if target.id == "" {
+			return false
+		}
+		return !s.isImmediatelyBeforeSibling(from, to)
+	case ui.TreeDropAfter:
+		if target.id == "" {
+			return false
+		}
+		if s.hasVisibleChildren(to) {
+			if source.collectionID == target.collectionID && source.parentID == target.id && to+1 == from {
+				return false
+			}
+			return true
+		}
+		return !s.isImmediatelyBeforeSibling(to, from)
+	default:
+		return false
+	}
 }
 
 // Copy the hierarchy before mutation: in-memory services may return shared slices.
@@ -581,7 +716,63 @@ func cloneCollectionItems(items []model.Item) []model.Item {
 	return out
 }
 
+func insertCollectionItemRelative(items []model.Item, targetID string, before bool, item model.Item) ([]model.Item, bool) {
+	for i := range items {
+		if items[i].ID == targetID {
+			at := i + 1
+			if before {
+				at = i
+			}
+			out := make([]model.Item, 0, len(items)+1)
+			out = append(out, items[:at]...)
+			out = append(out, item)
+			out = append(out, items[at:]...)
+			return out, true
+		}
+		if items[i].Type == model.ItemFolder {
+			if sub, ok := insertCollectionItemRelative(items[i].Items, targetID, before, item); ok {
+				items[i].Items = sub
+				return items, true
+			}
+		}
+	}
+	return items, false
+}
+
+func prependCollectionItem(items []model.Item, parentID string, item model.Item) ([]model.Item, bool) {
+	if parentID == "" {
+		out := make([]model.Item, 0, len(items)+1)
+		out = append(out, item)
+		out = append(out, items...)
+		return out, true
+	}
+	parent := model.FindItem(items, parentID)
+	if parent == nil || parent.Type != model.ItemFolder {
+		return items, false
+	}
+	out := make([]model.Item, 0, len(parent.Items)+1)
+	out = append(out, item)
+	out = append(out, parent.Items...)
+	parent.Items = out
+	return items, true
+}
+
+func placeCollectionItem(items []model.Item, to collectionNode, where ui.TreeDrop, intoFirstChild bool, moved model.Item) ([]model.Item, bool) {
+	switch {
+	case where == ui.TreeDropInside:
+		return model.InsertItem(items, to.id, moved)
+	case intoFirstChild:
+		return prependCollectionItem(items, to.id, moved)
+	default:
+		return insertCollectionItemRelative(items, to.id, where == ui.TreeDropBefore, moved)
+	}
+}
+
 func (a *App) moveCollectionItem(from, to collectionNode) {
+	a.moveCollectionItemAt(from, to, ui.TreeDropInside, false)
+}
+
+func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, intoFirstChild bool) {
 	source, ok := a.Svc.Collections.Get(from.collectionID)
 	if !ok {
 		return
@@ -599,7 +790,7 @@ func (a *App) moveCollectionItem(from, to collectionNode) {
 	}
 	if from.collectionID == to.collectionID {
 		var inserted bool
-		source.Items, inserted = model.InsertItem(source.Items, to.id, moved)
+		source.Items, inserted = placeCollectionItem(source.Items, to, where, intoFirstChild, moved)
 		if !inserted || a.collectionError(a.Svc.Collections.Save(source)) {
 			return
 		}
@@ -611,7 +802,7 @@ func (a *App) moveCollectionItem(from, to collectionNode) {
 		previous := target
 		target.Items = cloneCollectionItems(target.Items)
 		var inserted bool
-		target.Items, inserted = model.InsertItem(target.Items, to.id, moved)
+		target.Items, inserted = placeCollectionItem(target.Items, to, where, intoFirstChild, moved)
 		if !inserted || a.collectionError(a.Svc.Collections.Save(target)) {
 			return
 		}
@@ -625,7 +816,9 @@ func (a *App) moveCollectionItem(from, to collectionNode) {
 			}
 		}
 	}
-	a.collections.closed[a.collections.nodeKey(to)] = false
+	if where == ui.TreeDropInside || intoFirstChild {
+		a.collections.closed[a.collections.nodeKey(to)] = false
+	}
 	a.refreshCollections()
 }
 
@@ -662,6 +855,14 @@ func (a *App) collectionMenu(c ui.C, menu *ui.MenuItems, n collectionNode) {
 		}
 		a.soapMenuItems(c, menu, n)
 		if n.id == "" {
+			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
+				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {
+					c.After(func() { a.collections.setWorkspaceFoldersExpanded(true) })
+				}
+				if hasExpanded && menu.Item(s.CollapseAll).Icon(icons.ChevronsDownUp).Clicked() {
+					c.After(func() { a.collections.setWorkspaceFoldersExpanded(false) })
+				}
+			}
 			if menu.Item(s.Variables).Clicked() {
 				c.After(func() { a.openCollectionSettings(n, collectionSettingsVariables) })
 			}

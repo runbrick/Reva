@@ -129,6 +129,7 @@ func TestRailThemeToggleAndNewRequestAfterHistory(t *testing.T) {
 	h.click(h.App.S.Shell.History)
 	h.click(h.App.S.Shell.APIs)
 	h.click(h.App.S.Tabs.New)
+	clickTabsContextItem(t, h, h.App.S.Collections.NewRequest)
 	if h.App.Main != PageWorkbench || h.App.Section != SectionAPIs || len(h.App.Tabs()) != 2 || h.App.Active() != h.App.Tabs()[1] {
 		t.Fatal("new-request button did not open a new workbench tab")
 	}

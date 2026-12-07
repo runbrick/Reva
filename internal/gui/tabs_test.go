@@ -10,6 +10,7 @@ import (
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -25,11 +26,106 @@ func TestTabsNewButtonActivatesNewTab(t *testing.T) {
 	h := newHarness(t)
 	first := h.App.Active()
 	h.click(h.App.S.Tabs.New)
+	if !h.App.tabBarState.newMenu || len(h.App.Tabs()) != 1 {
+		t.Fatal("new button did not open the request type menu")
+	}
+	clickTabsContextItem(t, h, h.App.S.Collections.NewRequest)
 	if len(h.App.Tabs()) != 2 || h.App.Active() == first || h.App.active != 1 {
-		t.Fatalf("new button did not open and activate a tab: count=%d active=%d", len(h.App.Tabs()), h.App.active)
+		t.Fatalf("new request menu item did not open and activate a tab: count=%d active=%d", len(h.App.Tabs()), h.App.active)
 	}
 	if h.App.Active().Request.URL != "" || h.App.Active().Dirty {
 		t.Fatal("new tab should start empty and clean")
+	}
+}
+
+func TestTabsNewButtonMenuCreatesAllRequestTypes(t *testing.T) {
+	cases := []struct {
+		name  string
+		item  func(a *App) string
+		check func(t *testing.T, tab *Tab)
+	}{
+		{
+			name: "http",
+			item: func(a *App) string { return a.S.Collections.NewRequest },
+			check: func(t *testing.T, tab *Tab) {
+				if tab.Request.Method != model.MethodGet || tab.CollectionID != "" || tab.Dirty {
+					t.Fatalf("unexpected HTTP tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "websocket",
+			item: func(a *App) string { return a.S.Collections.NewWebSocket },
+			check: func(t *testing.T, tab *Tab) {
+				if !isWebSocket(tab.Request) || tab.CollectionID != "" {
+					t.Fatalf("unexpected WebSocket tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "graphql",
+			item: func(a *App) string { return a.S.Collections.NewGraphQL },
+			check: func(t *testing.T, tab *Tab) {
+				if tab.Request.Method != model.MethodPost || tab.Request.Body.ContentType != graphQLBodyTag {
+					t.Fatalf("unexpected GraphQL tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "sse",
+			item: func(a *App) string { return a.S.Collections.NewSSE },
+			check: func(t *testing.T, tab *Tab) {
+				if len(tab.Request.Headers) == 0 || tab.Request.Headers[0].Value != "text/event-stream" {
+					t.Fatalf("unexpected SSE tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "grpc",
+			item: func(a *App) string { return a.S.GRPC.NewRequest },
+			check: func(t *testing.T, tab *Tab) {
+				if tab.Request.Method != model.MethodGRPC || tab.CollectionID != "" {
+					t.Fatalf("unexpected gRPC tab: %+v", tab)
+				}
+			},
+		},
+		{
+			name: "soap11",
+			item: func(a *App) string { return a.S.SOAP.NewRequest },
+			check: func(t *testing.T, tab *Tab) {
+				if v, _ := soapBodyInfo(&tab.Request); v != soap11 {
+					t.Fatalf("expected SOAP 1.1 tab, got %v", v)
+				}
+			},
+		},
+		{
+			name: "soap12",
+			item: func(a *App) string { return a.S.SOAP.New12Request },
+			check: func(t *testing.T, tab *Tab) {
+				if v, _ := soapBodyInfo(&tab.Request); v != soap12 {
+					t.Fatalf("expected SOAP 1.2 tab, got %v", v)
+				}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.click(h.App.S.Tabs.New)
+			if !h.App.tabBarState.newMenu {
+				t.Fatal("tab new menu did not open")
+			}
+			clickTabsContextItem(t, h, tc.item(h.App))
+			h.pump()
+			if len(h.App.Tabs()) != 2 || h.App.tabBarState.newMenu {
+				t.Fatalf("menu item did not create tab and close menu: count=%d open=%v", len(h.App.Tabs()), h.App.tabBarState.newMenu)
+			}
+			tc.check(t, h.App.Active())
+			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+				t.Fatalf("created %s tab layout problems: %+v", tc.name, problems)
+			}
+		})
 	}
 }
 
@@ -540,6 +636,145 @@ func TestTabsDragReordersAndKeepsActiveRequest(t *testing.T) {
 			drag(first.Request.Name, middle.Request.Name)
 			if h.App.Tabs()[0] != first || h.App.Tabs()[1] != middle || h.App.Tabs()[2] != last || h.App.Active() != active {
 				t.Fatal("drag left changed active request or order")
+			}
+		})
+	}
+}
+
+func TestTabsDragHalfTargetsTrailingStripAndCancel(t *testing.T) {
+	h := newHarness(t)
+	first := h.App.Active()
+	first.Request.Name = "Alpha"
+	middle := h.App.NewTab()
+	middle.Request.Name = "Beta"
+	last := h.App.NewTab()
+	last.Request.Name = "Gamma"
+	repaintTabs(t, h)
+
+	dragTo := func(from string, tx, ty float32) {
+		t.Helper()
+		start := tabsHit(t, h, from).Bounds
+		if err := h.D.Press(start.X+start.Width/2, start.Y+start.Height/2, gfx.PointerButtonPrimary); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.D.Move((start.X+start.Width/2+tx)/2, ty); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.D.Move(tx, ty); err != nil {
+			t.Fatal(err)
+		}
+		if !h.App.tabBarState.drag.Dragging() {
+			t.Fatal("tab drag did not activate")
+		}
+		if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+			t.Fatalf("tab drag ghost layout problems: %+v", problems)
+		}
+		if err := h.D.Release(tx, ty, gfx.PointerButtonPrimary); err != nil {
+			t.Fatal(err)
+		}
+		h.pump()
+	}
+
+	// 1. Drag Alpha onto the left quarter of Gamma -> [Beta, Alpha, Gamma].
+	gamma := tabsHit(t, h, "Gamma").Bounds
+	dragTo("Alpha", gamma.X+gamma.Width*0.2, gamma.Y+gamma.Height/2)
+	if h.App.Tabs()[0] != middle || h.App.Tabs()[1] != first || h.App.Tabs()[2] != last {
+		t.Fatalf("left-half drop order = [%s %s %s], want [Beta Alpha Gamma]", h.App.Tabs()[0].Request.Name, h.App.Tabs()[1].Request.Name, h.App.Tabs()[2].Request.Name)
+	}
+
+	// 2. Drag Beta onto the empty trailing strip past the "+" button -> [Alpha, Gamma, Beta].
+	newBtn := tabsHit(t, h, h.App.S.Tabs.New).Bounds
+	dragTo("Beta", newBtn.X+newBtn.Width+80, newBtn.Y+newBtn.Height/2)
+	if h.App.Tabs()[0] != first || h.App.Tabs()[1] != last || h.App.Tabs()[2] != middle {
+		t.Fatalf("trailing strip drop order = [%s %s %s], want [Alpha Gamma Beta]", h.App.Tabs()[0].Request.Name, h.App.Tabs()[1].Request.Name, h.App.Tabs()[2].Request.Name)
+	}
+
+	// 3. Drag Beta onto the right quarter of Alpha -> [Alpha, Beta, Gamma].
+	alpha := tabsHit(t, h, "Alpha").Bounds
+	dragTo("Beta", alpha.X+alpha.Width*0.8, alpha.Y+alpha.Height/2)
+	if h.App.Tabs()[0] != first || h.App.Tabs()[1] != middle || h.App.Tabs()[2] != last {
+		t.Fatalf("right-half drop order = [%s %s %s], want [Alpha Beta Gamma]", h.App.Tabs()[0].Request.Name, h.App.Tabs()[1].Request.Name, h.App.Tabs()[2].Request.Name)
+	}
+
+	// 4. Dragging slightly onto itself never self-targets, and Escape cancels cleanly.
+	alpha = tabsHit(t, h, "Alpha").Bounds
+	if err := h.D.Press(alpha.X+alpha.Width*0.3, alpha.Y+alpha.Height/2, gfx.PointerButtonPrimary); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Move(alpha.X+alpha.Width*0.7, alpha.Y+alpha.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Move(alpha.X+alpha.Width*0.75, alpha.Y+alpha.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if !h.App.tabBarState.drag.Target().IsZero() {
+		t.Fatalf("source tab accepted itself or strip while still over source: %v", h.App.tabBarState.drag.Target())
+	}
+	gamma = tabsHit(t, h, "Gamma").Bounds
+	if err := h.D.Move(gamma.X+gamma.Width*0.8, gamma.Y+gamma.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Release(gamma.X+gamma.Width*0.8, gamma.Y+gamma.Height/2, gfx.PointerButtonPrimary); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	if h.App.Tabs()[0] != first || h.App.Tabs()[1] != middle || h.App.Tabs()[2] != last {
+		t.Fatal("Escape did not cancel tab drag")
+	}
+}
+
+func TestTabsBarLayoutAndOverflowActions(t *testing.T) {
+	for _, theme := range []string{"light", "latte", "dark"} {
+		t.Run(theme, func(t *testing.T) {
+			h := newHarness(t)
+			settings := h.Svc.Settings.Get()
+			settings.Theme, settings.LightTheme = theme, theme
+			h.App.ApplySettings(settings)
+
+			first := h.App.Active()
+			first.Request.Name = "Health"
+			for i := 1; i <= 7; i++ {
+				tab := h.App.NewTab()
+				tab.Request.Name = fmt.Sprintf("Endpoint %d", i)
+				tab.Dirty = i%2 == 0
+			}
+			repaintTabs(t, h)
+			repaintTabs(t, h)
+
+			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+				t.Fatalf("overflow tab bar layout problems (%s): %+v", theme, problems)
+			}
+
+			activeHit := tabsHit(t, h, h.App.Active().Request.Name).Bounds
+			newHit := tabsHit(t, h, h.App.S.Tabs.New).Bounds
+			allHit := tabsHit(t, h, h.App.S.Tabs.AllTabs).Bounds
+
+			centerY := func(r gfx.Rect) float32 { return r.Y + r.Height/2 }
+			if diff := centerY(newHit) - centerY(allHit); diff < -1 || diff > 1 {
+				t.Fatalf("add button (cy=%.1f) and overflow button (cy=%.1f) are misaligned", centerY(newHit), centerY(allHit))
+			}
+			if diff := centerY(activeHit) - centerY(newHit); diff < -1 || diff > 1 {
+				t.Fatalf("active tab (cy=%.1f) and add button (cy=%.1f) are misaligned", centerY(activeHit), centerY(newHit))
+			}
+			if newHit.X >= allHit.X || allHit.X+allHit.Width > 1280 {
+				t.Fatalf("pinned actions out of order or clipped: add=%+v all=%+v", newHit, allHit)
+			}
+			if activeHit.X+activeHit.Width > newHit.X {
+				t.Fatalf("active tab overlaps pinned actions: active=%+v add=%+v", activeHit, newHit)
+			}
+
+			// Pinned "+" button still opens the request type menu when overflowing.
+			h.click(h.App.S.Tabs.New)
+			if !h.App.tabBarState.newMenu {
+				t.Fatal("pinned add button did not open request type menu")
+			}
+			clickTabsContextItem(t, h, h.App.S.Collections.NewWebSocket)
+			h.pump()
+			if len(h.App.Tabs()) != 9 || !isWebSocket(h.App.Active().Request) {
+				t.Fatal("pinned add menu did not create WebSocket tab")
 			}
 		})
 	}

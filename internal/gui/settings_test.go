@@ -3,12 +3,14 @@ package gui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
@@ -38,6 +40,7 @@ func TestSettingsCheckUpdates(t *testing.T) {
 		{"new release", update.Release{Version: nextVersion, URL: releaseURL + nextVersion}, nil, "New version available"},
 		{"current release", update.Release{Version: settingsVersion, URL: releaseURL + settingsVersion}, nil, "You're up to date"},
 		{"no release", update.Release{}, update.ErrNoRelease, "No published release yet"},
+		{"rate limited", update.Release{}, &update.RateLimitError{Status: "403 Forbidden"}, "GitHub API rate limit exceeded. Please try again later."},
 		{"offline", update.Release{}, errors.New("connection failed"), "connection failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -59,6 +62,31 @@ func TestSettingsCheckUpdates(t *testing.T) {
 					t.Fatalf("opened URL %q (ok=%t), want %q", opened, ok, tc.release.URL)
 				}
 			}
+		})
+	}
+}
+
+func TestSettingsCheckUpdatesShowsRateLimitResetTimeInBothLanguages(t *testing.T) {
+	resetAt := time.Date(2026, 12, 7, 13, 45, 0, 0, time.Local)
+	formattedTime := resetAt.Local().Format("15:04")
+	for _, lang := range []string{"zh", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv(storage.EnvHome, t.TempDir())
+			svc := fake.New()
+			settings := svc.Settings.Get()
+			settings.Language = lang
+			if err := svc.Settings.Save(settings); err != nil {
+				t.Fatal(err)
+			}
+			h := newHarness(t, svc)
+			h.App.settings.check = func(context.Context) (update.Release, error) {
+				return update.Release{}, &update.RateLimitError{Status: "403 Forbidden", ResetAt: resetAt}
+			}
+			h.click(h.App.S.Settings.Title)
+			h.click(h.App.S.Settings.About)
+			h.click(h.App.S.Settings.CheckUpdates)
+			want := fmt.Sprintf(h.App.S.Settings.UpdateRateLimitedAt, formattedTime)
+			h.waitFor(want, func() bool { return settingsShowsWrapped(h, want) })
 		})
 	}
 }

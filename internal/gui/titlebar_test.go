@@ -134,6 +134,30 @@ func TestRailThemeToggleAndNewRequestAfterHistory(t *testing.T) {
 	}
 }
 
+func TestTitlebarGitHubButtonOpensRepoHomepage(t *testing.T) {
+	h := newHarness(t)
+	var githubX, themeX float32
+	var foundGitHub, foundTheme bool
+	for _, hit := range h.D.Snapshot().Hits {
+		if hit.Bounds.Y >= TitlebarHeight || hit.Bounds.Width <= 0 || hit.Bounds.Height <= 0 {
+			continue
+		}
+		switch hit.Label {
+		case h.App.S.Titlebar.GitHub:
+			githubX, foundGitHub = hit.Bounds.X, true
+		case h.App.S.Titlebar.ThemePicker:
+			themeX, foundTheme = hit.Bounds.X, true
+		}
+	}
+	if !foundGitHub || !foundTheme || githubX >= themeX {
+		t.Fatalf("GitHub button (found=%t, x=%g) should sit to the left of ThemePicker (found=%t, x=%g)", foundGitHub, githubX, foundTheme, themeX)
+	}
+	titlebarClick(t, h, h.App.S.Titlebar.GitHub)
+	if opened, ok := h.D.LastOpenedURL(); !ok || opened != aboutRepoURL {
+		t.Fatalf("opened URL = %q (ok=%t), want %q", opened, ok, aboutRepoURL)
+	}
+}
+
 // titlebarClick selects a control in the window strip.
 func titlebarClick(t *testing.T, h *harness, label string) {
 	t.Helper()

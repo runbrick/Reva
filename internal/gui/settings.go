@@ -131,7 +131,7 @@ func (a *App) startUpdateCheck(auto bool) {
 	}
 	check := state.check
 	if check == nil {
-		check = func(ctx context.Context) (update.Release, error) { return update.Latest(ctx, nil, update.Feed) }
+		check = update.Check
 	}
 	state.checked, state.checkError, state.latest = false, nil, settingsUpdate{}
 	state.checkingAuto = auto

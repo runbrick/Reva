@@ -119,6 +119,16 @@ func (a *App) titlebarRightControls(c ui.C, width float32) {
 			}
 		}
 
+		githubBtn := ui.ButtonBase(c.Key("tb-github"), labels.GitHub).Size(controlH, controlH).Shrink(0).
+			Radius(theme.Metrics.RadiusControl).Tooltip(labels.GitHub).
+			Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+			Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+			ui.Icon(c, icons.Github).Size(15, 15).Color(theme.MutedForeground)
+		})
+		if githubBtn.Clicked() {
+			c.After(func() { a.openAboutURL(aboutRepoURL) })
+		}
+
 		paletteBtn := ui.ButtonBase(c.Key("tb-theme"), labels.ThemePicker).Size(controlH, controlH).Shrink(0).
 			Radius(theme.Metrics.RadiusControl).Tooltip(labels.ThemePicker).
 			Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).

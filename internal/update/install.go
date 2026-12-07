@@ -90,22 +90,13 @@ func (release Release) Offer() Offer {
 }
 
 func (release Release) offerFor(goos, arch, target, kind string) Offer {
-	if target == "" || (arch != "amd64" && arch != "arm64") {
+	if target == "" {
 		return Offer{}
 	}
-	if _, valid := parse(release.Version); !valid {
+	name := assetName(release.Version, goos, arch, kind)
+	if name == "" {
 		return Offer{}
 	}
-	var suffix string
-	switch kind {
-	case setup:
-		suffix = "-setup.exe"
-	case portable, bundle:
-		suffix = ".zip"
-	default:
-		return Offer{}
-	}
-	name := "reva-" + release.Version + "-" + goos + "-" + arch + suffix
 	var offer Offer
 	for _, asset := range release.assets {
 		if asset.Name != name {
@@ -118,6 +109,41 @@ func (release Release) offerFor(goos, arch, target, kind string) Offer {
 		offer = Offer{asset: asset, target: target, kind: kind}
 	}
 	return offer
+}
+
+func assetName(version, goos, arch, kind string) string {
+	if arch != "amd64" && arch != "arm64" {
+		return ""
+	}
+	if _, valid := parse(version); !valid {
+		return ""
+	}
+	var suffix string
+	switch kind {
+	case setup:
+		suffix = "-setup.exe"
+	case portable, bundle:
+		suffix = ".zip"
+	default:
+		return ""
+	}
+	return "reva-" + version + "-" + goos + "-" + arch + suffix
+}
+
+func currentAssetName(version string) string {
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	executable, err = filepath.EvalSymlinks(executable)
+	if err != nil {
+		return ""
+	}
+	target, kind := installation(executable)
+	if target == "" {
+		return ""
+	}
+	return assetName(version, runtime.GOOS, runtime.GOARCH, kind)
 }
 
 func validDigest(digest string) bool {

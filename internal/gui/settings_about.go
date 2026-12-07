@@ -2,6 +2,7 @@ package gui
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/runbrick/reva/internal/gui/icons"
@@ -220,9 +221,20 @@ func (a *App) aboutUpdatesCard(c ui.C) {
 			if state.checking != nil {
 				statusText = s.CheckingUpdates
 			} else if state.checked {
+				var rateLimitErr *update.RateLimitError
 				switch {
 				case errors.Is(state.checkError, update.ErrNoRelease):
 					statusText = s.NoRelease
+				case errors.As(state.checkError, &rateLimitErr):
+					if !rateLimitErr.ResetAt.IsZero() {
+						statusText = fmt.Sprintf(s.UpdateRateLimitedAt, rateLimitErr.ResetAt.Local().Format("15:04"))
+					} else {
+						statusText = s.UpdateRateLimited
+					}
+					statusColor = theme.Danger
+				case errors.Is(state.checkError, update.ErrRateLimited):
+					statusText = s.UpdateRateLimited
+					statusColor = theme.Danger
 				case state.checkError != nil:
 					statusText = s.UpdateFailed + ": " + state.checkError.Error()
 					statusColor = theme.Danger

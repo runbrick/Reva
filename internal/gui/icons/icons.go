@@ -612,6 +612,33 @@ var FolderOpen = gfx.Icon{
 	},
 }
 
+// github is a compiled vector icon.
+var Github = gfx.Icon{
+	ViewBox: 24.0,
+	Stroke:  2.0,
+	Cap:     gfx.CapRound,
+	Join:    gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(15.0, 22.0),
+		gfx.LineTo(15.0, 18.0),
+		gfx.CubicTo(15.1391, 16.7473, 14.7799, 15.4901, 14.0, 14.5),
+		gfx.CubicTo(17.0, 14.5, 20.0, 12.5, 20.0, 9.0),
+		gfx.CubicTo(20.08, 7.75, 19.73, 6.52, 19.0, 5.5),
+		gfx.CubicTo(19.28, 4.35, 19.28, 3.15, 19.0, 2.0),
+		gfx.CubicTo(19.0, 2.0, 18.0, 2.0, 16.0, 3.5),
+		gfx.CubicTo(13.36, 3.0, 10.64, 3.0, 8.0, 3.5),
+		gfx.CubicTo(6.0, 2.0, 5.0, 2.0, 5.0, 2.0),
+		gfx.CubicTo(4.7, 3.15, 4.7, 4.35, 5.0, 5.5),
+		gfx.CubicTo(4.27187, 6.51588, 3.91847, 7.75279, 4.0, 9.0),
+		gfx.CubicTo(4.0, 12.5, 7.0, 14.5, 10.0, 14.5),
+		gfx.CubicTo(9.61, 14.99, 9.32, 15.55, 9.15, 16.15),
+		gfx.CubicTo(8.98, 16.75, 8.93, 17.38, 9.0, 18.0),
+		gfx.LineTo(9.0, 22.0),
+		gfx.MoveTo(9.0, 18.0),
+		gfx.CubicTo(4.49, 20.0, 4.0, 16.0, 2.0, 16.0),
+	},
+}
+
 // globe is a compiled vector icon.
 var Globe = gfx.Icon{
 	ViewBox: 24.0,

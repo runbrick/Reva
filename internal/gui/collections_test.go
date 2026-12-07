@@ -808,3 +808,100 @@ func TestCollectionsFailedCrossCollectionMoveKeepsOriginal(t *testing.T) {
 		t.Fatal("failed move did not report error")
 	}
 }
+
+func collectionsDragEdge(h *harness, from, to string, yFraction float32) {
+	h.t.Helper()
+	source, target := collectionsRowHit(h, from).Bounds, collectionsRowHit(h, to).Bounds
+	x, y := source.X+source.Width/3, source.Y+source.Height/2
+	tx, ty := target.X+target.Width/3, target.Y+target.Height*yFraction
+	if err := h.D.Press(x, y, gfx.PointerButtonPrimary); err != nil {
+		h.t.Fatal(err)
+	}
+	for _, step := range []float32{0.5, 1} {
+		if err := h.D.Move(x+(tx-x)*step, y+(ty-y)*step); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	if err := h.D.Release(tx, ty, gfx.PointerButtonPrimary); err != nil {
+		h.t.Fatal(err)
+	}
+	h.pump()
+}
+
+func TestCollectionsDragReorderAndMoveOutOfFolder(t *testing.T) {
+	svc := fake.New()
+	col, _ := svc.Collections.Create("Payments")
+	reqA := model.NewRequest("req-a")
+	reqA.Name = "Health"
+	_, _ = svc.Collections.SaveRequest(col.ID, "", reqA)
+	folder1, _ := svc.Collections.AddFolder(col.ID, "", "Auth")
+	child1 := model.NewRequest("child-1")
+	child1.Name = "Login"
+	_, _ = svc.Collections.SaveRequest(col.ID, folder1.ID, child1)
+	child2 := model.NewRequest("child-2")
+	child2.Name = "Logout"
+	_, _ = svc.Collections.SaveRequest(col.ID, folder1.ID, child2)
+	folder2, _ := svc.Collections.AddFolder(col.ID, "", "Billing")
+	reqB := model.NewRequest("req-b")
+	reqB.Name = "Ping"
+	_, _ = svc.Collections.SaveRequest(col.ID, "", reqB)
+
+	h := newHarness(t, svc)
+	// Initial top-level order: Health, Auth(Login, Logout), Billing, Ping.
+
+	// 1. Reorder top-level request Health after Ping (bottom edge).
+	collectionsDragEdge(h, "Health", "Ping", 0.88)
+	stored, _ := svc.Collections.Get(col.ID)
+	if len(stored.Items) != 4 || stored.Items[0].ID != folder1.ID || stored.Items[2].ID != reqB.ID || stored.Items[3].ID != reqA.ID {
+		t.Fatalf("top-level reorder after failed: %+v", stored.Items)
+	}
+
+	// 2. Reorder folder Billing before folder Auth (top edge).
+	collectionsDragEdge(h, "Billing", "Auth", 0.12)
+	stored, _ = svc.Collections.Get(col.ID)
+	if stored.Items[0].ID != folder2.ID || stored.Items[1].ID != folder1.ID {
+		t.Fatalf("folder reorder before failed: %+v", stored.Items)
+	}
+
+	// 3. Reorder child Logout to become first child of expanded folder Auth (bottom edge of Auth).
+	collectionsDragEdge(h, "Logout", "Auth", 0.88)
+	stored, _ = svc.Collections.Get(col.ID)
+	authFolder := model.FindItem(stored.Items, folder1.ID)
+	if len(authFolder.Items) != 2 || authFolder.Items[0].ID != child2.ID || authFolder.Items[1].ID != child1.ID {
+		t.Fatalf("reorder inside expanded folder failed: %+v", authFolder.Items)
+	}
+
+	// 4. Drag child Login OUT of folder Auth to top level before Billing.
+	collectionsDragEdge(h, "Login", "Billing", 0.12)
+	stored, _ = svc.Collections.Get(col.ID)
+	authFolder = model.FindItem(stored.Items, folder1.ID)
+	if len(stored.Items) != 5 || stored.Items[0].ID != child1.ID || len(authFolder.Items) != 1 {
+		t.Fatalf("drag out of folder to top level failed: top=%d first=%q authChildren=%d", len(stored.Items), stored.Items[0].ID, len(authFolder.Items))
+	}
+
+	// 5. Verify mid-drag visual ghost has clean layout and Escape cancels without moving.
+	source, target := collectionsRowHit(h, "Ping").Bounds, collectionsRowHit(h, "Login").Bounds
+	if err := h.D.Press(source.X+source.Width/3, source.Y+source.Height/2, gfx.PointerButtonPrimary); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Move(target.X+target.Width/3, target.Y+target.Height*0.12); err != nil {
+		t.Fatal(err)
+	}
+	if !h.App.collections.tree.Dragging() {
+		t.Fatal("tree drag did not activate on move")
+	}
+	if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+		t.Fatalf("tree drag ghost caused layout problems: %+v", problems)
+	}
+	if err := h.D.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Release(target.X+target.Width/3, target.Y+target.Height*0.12, gfx.PointerButtonPrimary); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	stored, _ = svc.Collections.Get(col.ID)
+	if stored.Items[0].ID != child1.ID {
+		t.Fatal("Escape did not cancel tree drag")
+	}
+}

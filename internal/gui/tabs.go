@@ -19,6 +19,9 @@ type tabsState struct {
 	closed   []closedRequestTab
 	drag     ui.DragState
 	bindings []requestTabBinding
+	stripHit gfx.ID
+	dragAt   gfx.Point
+	accept   func(source, target gfx.ID) bool
 	drop     func(source, target gfx.ID)
 }
 
@@ -32,29 +35,120 @@ type closedRequestTab struct {
 }
 
 type requestTabBinding struct {
-	hit gfx.ID
-	id  int
+	hit  gfx.ID
+	id   int
+	rect gfx.Rect
 }
 
 const requestTabWidth float32 = 188
+
+func tabDropIndex(from, to int, atX float32, rect gfx.Rect) (dest int, after bool) {
+	if rect.Width <= 0 {
+		return to, from < to
+	}
+	center := rect.X + rect.Width/2
+	after = atX > center || (atX == center && from < to)
+	dest = to
+	if from < to {
+		if !after {
+			dest = to - 1
+		}
+		if dest == from {
+			after = true
+			dest = to
+		}
+	} else {
+		if after {
+			dest = to + 1
+		}
+		if dest == from {
+			after = false
+			dest = to
+		}
+	}
+	return dest, after
+}
 
 // tabBar declares the strip of open request tabs above the editor.
 func (a *App) tabBar(c ui.C) {
 	s := &a.tabBarState
 	if s.drop == nil {
+		s.drag.OnMove = func(event gfx.PointerEvent) {
+			s.dragAt = gfx.Point{X: event.X, Y: event.Y}
+		}
+		s.accept = func(source, target gfx.ID) bool {
+			if source == target {
+				return false
+			}
+			if target == s.stripHit && !s.stripHit.IsZero() {
+				at := s.drag.At()
+				for _, b := range s.bindings {
+					if b.hit == source && b.rect.Width > 0 && at.X >= b.rect.X && at.X < b.rect.X+b.rect.Width {
+						return false
+					}
+				}
+				if len(s.bindings) > 0 {
+					firstRect := s.bindings[0].rect
+					if firstRect.Width > 0 && at.X < firstRect.X+firstRect.Width/2 {
+						return s.bindings[0].hit != source
+					}
+					return s.bindings[len(s.bindings)-1].hit != source
+				}
+			}
+			return true
+		}
 		s.drop = func(source, target gfx.ID) {
-			var from, to int
+			var fromID, toID int
+			var targetRect gfx.Rect
+			isStrip := target == s.stripHit && !s.stripHit.IsZero()
 			for _, binding := range s.bindings {
 				if binding.hit == source {
-					from = binding.id
+					fromID = binding.id
 				}
 				if binding.hit == target {
-					to = binding.id
+					toID = binding.id
+					targetRect = binding.rect
 				}
+			}
+			fromIdx := a.requestTabIndex(fromID)
+			if fromIdx < 0 {
+				return
 			}
 			// Viva 0.6 calls drop outside declaration and outside an event
 			// paint, where c.After is ignored. Moving here is already safe.
-			a.reorderRequestTab(from, to)
+			if isStrip {
+				if len(s.bindings) == 0 {
+					return
+				}
+				firstRect := s.bindings[0].rect
+				if firstRect.Width > 0 && s.dragAt.X < firstRect.X+firstRect.Width/2 {
+					a.moveRequestTabToIndex(fromIdx, 0)
+				} else {
+					a.moveRequestTabToIndex(fromIdx, len(a.tabs)-1)
+				}
+				return
+			}
+			toIdx := a.requestTabIndex(toID)
+			if toIdx < 0 || fromIdx == toIdx {
+				return
+			}
+			dest, _ := tabDropIndex(fromIdx, toIdx, s.dragAt.X, targetRect)
+			a.moveRequestTabToIndex(fromIdx, dest)
+		}
+	}
+	dragging := s.drag.Dragging()
+	dragSourceIdx := -1
+	var draggedTab *Tab
+	if dragging {
+		srcHit := s.drag.Source()
+		for _, binding := range s.bindings {
+			if binding.hit == srcHit {
+				if idx := a.requestTabIndex(binding.id); idx >= 0 {
+					dragSourceIdx = idx
+					draggedTab = a.Tabs()[idx]
+				}
+				break
+			}
 		}
 	}
 	s.bindings = s.bindings[:0]
@@ -77,16 +171,22 @@ func (a *App) tabBar(c ui.C) {
 
 	theme := c.Theme()
 	height := TabBarHeight
+	tabs := a.Tabs()
 	ui.Column(c).FillWidth().Height(height).Shrink(0).Background(a.palette.Sidebar).Children(func() {
 		ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-		ui.Row(c).FillWidth().Grow(1).Items(ui.Center).Children(func() {
+		stripRow := ui.Row(c).FillWidth().Grow(1).Items(ui.Center)
+		s.stripHit = ui.ID(c.Part("tab-strip"))
+		if dragging {
+			stripRow.Hit(s.stripHit, a.S.Tabs.Title).DropTarget(&s.drag, s.accept, s.drop)
+		}
+		stripRow.Children(func() {
 			area := ui.Scroll(c).Grow(1).FillHeight().Sideways()
 			// Keep the selected tab visible after shortcuts, opens, and duplication.
 			scroll := area.ScrollState()
 			if a.tabBarState.revealedID != a.Active().ID && scroll.ViewportWidth > 0 {
 				left := Space2 + float32(a.active)*(requestTabWidth+Space1)
 				right := left + requestTabWidth
-				if a.active == len(a.Tabs())-1 {
+				if a.active == len(tabs)-1 {
 					right += Space1 + height - Space2
 				}
 				if left < scroll.OffsetX {
@@ -98,7 +198,7 @@ func (a *App) tabBar(c ui.C) {
 			}
 			area.Children(func() {
 				ui.Row(c).Height(height).PadLeft(Space2).PadTop(Space1).Gap(Space1).Items(ui.Center).Children(func() {
-					for i, t := range a.Tabs() {
+					for i, t := range tabs {
 						tc := c.KeyInt(t.ID)
 						title := a.requestTabTitle(t)
 						foreground := theme.MutedForeground
@@ -110,14 +210,20 @@ func (a *App) tabBar(c ui.C) {
 						var id gfx.ID
 						tabBox.Children(func() {
 							id = ui.ID(tc.Part("tab"))
+							bindIdx := len(s.bindings)
 							s.bindings = append(s.bindings, requestTabBinding{hit: id, id: t.ID})
-							isDragTarget := s.drag.Dragging() && s.drag.Target() == id
+							isDragSource := dragging && s.drag.Source() == id
+							isDragTarget := dragging && s.drag.Target() == id && !isDragSource
 							if i == a.active {
 								bg := a.palette.Surface
 								if isDragTarget {
 									bg = theme.Accent
 								}
 								border := theme.Border
+								if isDragSource {
+									bg = bg.WithAlpha(0.45)
+									border = border.WithAlpha(0.45)
+								}
 								radius := theme.Metrics.RadiusControl
 								ui.Slot(tc).Fill().Draw(func(d *ui.DrawContext) {
 									r := d.Rect
@@ -126,6 +232,9 @@ func (a *App) tabBar(c ui.C) {
 								})
 							}
 							row = ui.Row(tc).Fill().PadX(10).Gap(7).Items(ui.Center)
+							if isDragSource {
+								row.Opacity(0.45)
+							}
 							if i == a.active {
 								row.Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 							} else {
@@ -135,7 +244,7 @@ func (a *App) tabBar(c ui.C) {
 								row.Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
 									Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 							}
-							row.Hit(id, title).DragSource(&s.drag).DropTarget(&s.drag, nil, s.drop)
+							row.Hit(id, title).HitOutset(Space1, Space1/2, 0, Space1/2).DragSource(&s.drag).DropTarget(&s.drag, s.accept, s.drop)
 							row.Children(func() {
 								if t.Kind == collectionSettingsTabKind {
 									kind := a.S.Collections.Settings
@@ -182,6 +291,38 @@ func (a *App) tabBar(c ui.C) {
 									}
 								})
 							})
+							if dragging {
+								tabIdx := i
+								tabCount := len(tabs)
+								srcIdx := dragSourceIdx
+								atX := s.drag.At().X
+								isStripTarget := s.drag.Target() == s.stripHit && !s.stripHit.IsZero()
+								primary := theme.Primary
+								ui.Slot(tc.Part("drop-line")).Fill().Draw(func(d *ui.DrawContext) {
+									if bindIdx < len(s.bindings) {
+										s.bindings[bindIdx].rect = d.Rect
+									}
+									r := d.Rect
+									drawEdge := func(rightEdge bool) {
+										x := r.X
+										if rightEdge {
+											x = r.X + r.Width - 2
+										}
+										d.Canvas.Rounded(gfx.Rect{X: x, Y: r.Y + 3, Width: 2, Height: max(r.Height-6, 0)}, 1, primary)
+									}
+									if isDragTarget && srcIdx >= 0 {
+										_, after := tabDropIndex(srcIdx, tabIdx, atX, r)
+										drawEdge(after)
+									} else if isStripTarget && srcIdx >= 0 && len(s.bindings) > 0 {
+										firstRect := s.bindings[0].rect
+										if tabIdx == 0 && firstRect.Width > 0 && atX < firstRect.X+firstRect.Width/2 && srcIdx != 0 {
+											drawEdge(false)
+										} else if tabIdx == tabCount-1 && (firstRect.Width == 0 || atX >= firstRect.X+firstRect.Width/2) && srcIdx != tabCount-1 {
+											drawEdge(true)
+										}
+									}
+								})
+							}
 						})
 						if canvas := c.Canvas(); canvas != nil {
 							if event, ok := canvas.PointerOn(id); ok && event.Kind == gfx.PointerUp && event.Button == gfx.PointerButtonMiddle {
@@ -256,6 +397,32 @@ func (a *App) tabBar(c ui.C) {
 			}
 		})
 	})
+
+	if dragging && draggedTab != nil {
+		bounds := c.Bounds()
+		at := s.drag.At()
+		ghostW := requestTabWidth
+		ghostH := TabBarHeight - Space1
+		gx := min(max(at.X-ghostW/2, bounds.X+Space1), max(bounds.X+bounds.Width-ghostW-Space1, bounds.X))
+		gy := min(max(at.Y-ghostH/2, bounds.Y+Space1), max(bounds.Y+bounds.Height-ghostH-Space1, bounds.Y))
+		ui.Overlay(c, ui.OverlaySpec{Band: ui.LayerDrag, Bounds: gfx.Rect{X: gx, Y: gy, Width: ghostW, Height: ghostH}}).Children(func() {
+			gc := c.Key("tab-drag-ghost")
+			ui.Row(gc).Fill().PadX(10).Gap(7).Items(ui.Center).
+				Background(a.palette.Elevated).Border(1, theme.Primary).Radius(theme.Metrics.RadiusControl).
+				Opacity(0.92).Children(func() {
+				if draggedTab.Kind == collectionSettingsTabKind {
+					ui.Icon(gc, icons.Settings).Size(12, 12).Color(theme.Primary)
+				} else {
+					a.compactMethodBadge(gc, draggedTab.Request.Method)
+				}
+				caption := a.requestTabTitle(draggedTab)
+				if draggedTab.Kind == collectionSettingsTabKind {
+					caption = a.collectionSettingsName(draggedTab)
+				}
+				ui.Text(gc, caption).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis().Color(theme.Foreground)
+			})
+		})
+	}
 
 	ui.Modal(c, &s.confirm, a.S.Tabs.ConfirmTitle, ui.ModalSpec{}, func() {
 		ui.Wrap(c, a.S.Tabs.ConfirmDiscard)
@@ -383,8 +550,11 @@ func (a *App) reopenRequestTab() {
 }
 
 func (a *App) reorderRequestTab(fromID, toID int) {
-	from, to := a.requestTabIndex(fromID), a.requestTabIndex(toID)
-	if from < 0 || to < 0 || from == to {
+	a.moveRequestTabToIndex(a.requestTabIndex(fromID), a.requestTabIndex(toID))
+}
+
+func (a *App) moveRequestTabToIndex(from, to int) {
+	if from < 0 || to < 0 || from >= len(a.tabs) || to >= len(a.tabs) || from == to {
 		return
 	}
 	active, moved := a.Active(), a.tabs[from]

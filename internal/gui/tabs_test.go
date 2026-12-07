@@ -10,6 +10,7 @@ import (
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -542,6 +543,91 @@ func TestTabsDragReordersAndKeepsActiveRequest(t *testing.T) {
 				t.Fatal("drag left changed active request or order")
 			}
 		})
+	}
+}
+
+func TestTabsDragHalfTargetsTrailingStripAndCancel(t *testing.T) {
+	h := newHarness(t)
+	first := h.App.Active()
+	first.Request.Name = "Alpha"
+	middle := h.App.NewTab()
+	middle.Request.Name = "Beta"
+	last := h.App.NewTab()
+	last.Request.Name = "Gamma"
+	repaintTabs(t, h)
+
+	dragTo := func(from string, tx, ty float32) {
+		t.Helper()
+		start := tabsHit(t, h, from).Bounds
+		if err := h.D.Press(start.X+start.Width/2, start.Y+start.Height/2, gfx.PointerButtonPrimary); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.D.Move((start.X+start.Width/2+tx)/2, ty); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.D.Move(tx, ty); err != nil {
+			t.Fatal(err)
+		}
+		if !h.App.tabBarState.drag.Dragging() {
+			t.Fatal("tab drag did not activate")
+		}
+		if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+			t.Fatalf("tab drag ghost layout problems: %+v", problems)
+		}
+		if err := h.D.Release(tx, ty, gfx.PointerButtonPrimary); err != nil {
+			t.Fatal(err)
+		}
+		h.pump()
+	}
+
+	// 1. Drag Alpha onto the left quarter of Gamma -> [Beta, Alpha, Gamma].
+	gamma := tabsHit(t, h, "Gamma").Bounds
+	dragTo("Alpha", gamma.X+gamma.Width*0.2, gamma.Y+gamma.Height/2)
+	if h.App.Tabs()[0] != middle || h.App.Tabs()[1] != first || h.App.Tabs()[2] != last {
+		t.Fatalf("left-half drop order = [%s %s %s], want [Beta Alpha Gamma]", h.App.Tabs()[0].Request.Name, h.App.Tabs()[1].Request.Name, h.App.Tabs()[2].Request.Name)
+	}
+
+	// 2. Drag Beta onto the empty trailing strip past the "+" button -> [Alpha, Gamma, Beta].
+	newBtn := tabsHit(t, h, h.App.S.Tabs.New).Bounds
+	dragTo("Beta", newBtn.X+newBtn.Width+80, newBtn.Y+newBtn.Height/2)
+	if h.App.Tabs()[0] != first || h.App.Tabs()[1] != last || h.App.Tabs()[2] != middle {
+		t.Fatalf("trailing strip drop order = [%s %s %s], want [Alpha Gamma Beta]", h.App.Tabs()[0].Request.Name, h.App.Tabs()[1].Request.Name, h.App.Tabs()[2].Request.Name)
+	}
+
+	// 3. Drag Beta onto the right quarter of Alpha -> [Alpha, Beta, Gamma].
+	alpha := tabsHit(t, h, "Alpha").Bounds
+	dragTo("Beta", alpha.X+alpha.Width*0.8, alpha.Y+alpha.Height/2)
+	if h.App.Tabs()[0] != first || h.App.Tabs()[1] != middle || h.App.Tabs()[2] != last {
+		t.Fatalf("right-half drop order = [%s %s %s], want [Alpha Beta Gamma]", h.App.Tabs()[0].Request.Name, h.App.Tabs()[1].Request.Name, h.App.Tabs()[2].Request.Name)
+	}
+
+	// 4. Dragging slightly onto itself never self-targets, and Escape cancels cleanly.
+	alpha = tabsHit(t, h, "Alpha").Bounds
+	if err := h.D.Press(alpha.X+alpha.Width*0.3, alpha.Y+alpha.Height/2, gfx.PointerButtonPrimary); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Move(alpha.X+alpha.Width*0.7, alpha.Y+alpha.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Move(alpha.X+alpha.Width*0.75, alpha.Y+alpha.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if !h.App.tabBarState.drag.Target().IsZero() {
+		t.Fatalf("source tab accepted itself or strip while still over source: %v", h.App.tabBarState.drag.Target())
+	}
+	gamma = tabsHit(t, h, "Gamma").Bounds
+	if err := h.D.Move(gamma.X+gamma.Width*0.8, gamma.Y+gamma.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Release(gamma.X+gamma.Width*0.8, gamma.Y+gamma.Height/2, gfx.PointerButtonPrimary); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	if h.App.Tabs()[0] != first || h.App.Tabs()[1] != middle || h.App.Tabs()[2] != last {
+		t.Fatal("Escape did not cancel tab drag")
 	}
 }
 

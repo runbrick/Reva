@@ -83,37 +83,6 @@ type Workspace struct {
 	SwitchedNotice string
 }
 
-// Functional holds UI copy for cross-collection functional test suites.
-type Functional struct {
-	Title          string
-	NewSuite       string
-	SuiteName      string
-	Description    string
-	Environment    string
-	NoEnvironment  string
-	Bail           string
-	CookieSession  string
-	Save           string
-	Delete         string
-	Run            string
-	Running        string
-	CopyCLI        string
-	Copied         string
-	Steps          string
-	AddStep        string
-	PickCollection string
-	PickRequest    string
-	RemoveStep     string
-	Results        string
-	Assertions     string
-	Passed         string
-	Failed         string
-	Skipped        string
-	NoSuites       string
-	NoSteps        string
-	NoResults      string
-}
-
 var mockServerZh = MockServer{
 	Title:          "Mock 服务",
 	NewServer:      "新建 Mock 服务",
@@ -272,64 +241,4 @@ var workspaceEn = Workspace{
 	AbortMerge:     "Abort Merge",
 	DiffSummary:    "Diff Summary",
 	SwitchedNotice: "Workspace switched",
-}
-
-var functionalZh = Functional{
-	Title:          "功能测试",
-	NewSuite:       "新建测试套件",
-	SuiteName:      "套件名称",
-	Description:    "描述",
-	Environment:    "运行环境",
-	NoEnvironment:  "不使用环境",
-	Bail:           "失败即停 (--bail)",
-	CookieSession:  "共享 Cookie 会话",
-	Save:           "保存套件",
-	Delete:         "删除套件",
-	Run:            "运行套件",
-	Running:        "运行中...",
-	CopyCLI:        "复制无头 CLI 命令",
-	Copied:         "已复制",
-	Steps:          "跨集合测试步骤",
-	AddStep:        "添加步骤",
-	PickCollection: "选择集合",
-	PickRequest:    "选择请求",
-	RemoveStep:     "移除",
-	Results:        "执行结果与断言汇总",
-	Assertions:     "断言",
-	Passed:         "通过",
-	Failed:         "失败",
-	Skipped:        "跳过",
-	NoSuites:       "暂无功能测试套件，点击上方按钮新建。",
-	NoSteps:        "请从下方选择集合与请求添加测试步骤。",
-	NoResults:      "尚未运行此套件。",
-}
-
-var functionalEn = Functional{
-	Title:          "Functional Tests",
-	NewSuite:       "New Test Suite",
-	SuiteName:      "Suite Name",
-	Description:    "Description",
-	Environment:    "Environment",
-	NoEnvironment:  "No Environment",
-	Bail:           "Stop on Failure (--bail)",
-	CookieSession:  "Share Cookie Session",
-	Save:           "Save Suite",
-	Delete:         "Delete Suite",
-	Run:            "Run Suite",
-	Running:        "Running...",
-	CopyCLI:        "Copy Headless CLI",
-	Copied:         "Copied",
-	Steps:          "Cross-Collection Steps",
-	AddStep:        "Add Step",
-	PickCollection: "Select Collection",
-	PickRequest:    "Select Request",
-	RemoveStep:     "Remove",
-	Results:        "Results & Assertions Summary",
-	Assertions:     "Assertions",
-	Passed:         "Passed",
-	Failed:         "Failed",
-	Skipped:        "Skipped",
-	NoSuites:       "No functional test suites yet. Click New Test Suite to create one.",
-	NoSteps:        "Select a collection and request below to add steps.",
-	NoResults:      "Suite has not been run yet.",
 }

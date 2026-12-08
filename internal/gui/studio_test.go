@@ -220,7 +220,7 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 				}
 			}
 			for _, label := range []string{
-				h.App.S.MockServer.Title, h.App.S.Functional.Title, h.App.S.Workspace.Title,
+				h.App.S.MockServer.Title, h.App.S.Workspace.Title,
 				h.App.S.P3.LoadTestTitle, h.App.S.P3.CaptureTitle, h.App.S.P3.PluginsTitle,
 			} {
 				if railShowsItem(h, label) {
@@ -248,8 +248,8 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 				}
 				return n
 			}
-			if got := countLabel(h.App.S.Settings.Experimental); got != 6 {
-				t.Fatalf("visible experimental badges = %d, want 6", got)
+			if got := countLabel(h.App.S.Settings.Experimental); got != 5 {
+				t.Fatalf("visible experimental badges = %d, want 5", got)
 			}
 			for _, hit := range h.D.Snapshot().Hits {
 				if hit.Label == mockSwitch {
@@ -258,8 +258,8 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 					}
 					authMust(t, h.D.Move(hit.Bounds.X+hit.Bounds.Width/2, hit.Bounds.Y+hit.Bounds.Height/2))
 					authMust(t, h.D.Advance(time.Second))
-					if got := countLabel(h.App.S.Settings.Experimental); got != 7 {
-						t.Fatalf("hovering %q: experimental label count = %d, want 7 (6 badges + 1 tooltip)", mockSwitch, got)
+					if got := countLabel(h.App.S.Settings.Experimental); got != 6 {
+						t.Fatalf("hovering %q: experimental label count = %d, want 6 (5 badges + 1 tooltip)", mockSwitch, got)
 					}
 				}
 				if hit.Label == historySwitch && hit.Hint != "" {

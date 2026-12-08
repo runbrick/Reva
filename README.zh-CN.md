@@ -34,9 +34,9 @@ Reva 是一个桌面 API 客户端。HTTP、GraphQL、WebSocket、Server-Sent Ev
   <tr>
     <td width="50%" valign="top">
       <p><strong>桌面与 CI 一致自动化。</strong>既可以在窗口内运行，也可以通过
-      <code>reva-run</code>、<code>reva-functional</code>、<code>reva-mock</code>
-      和 <code>reva-load</code> 无头执行集合、跨集合功能测试套件、Mock 服务和分布式压测，
-      输出 JSON、CSV 与 JUnit XML 报告。</p>
+      <code>reva-run</code>、<code>reva-mock</code>
+      和 <code>reva-load</code> 无头执行集合、Mock 服务和分布式压测，
+      输出 JSON、CSV、JTL、HTML 与 JUnit XML 报告。</p>
     </td>
     <td width="50%" valign="top">
       <p><strong>导入先审后存，分享默认脱敏。</strong>导入 Swagger/OpenAPI JSON、
@@ -225,8 +225,6 @@ Reva 提供多个用于自动化与 CI 的无头命令行工具：
   | `2` | 参数无效、数据目录不可用，或所选数据缺失/非法 |
   | `130` | 父上下文取消（`Ctrl+C` 或 `SIGTERM`） |
 
-- **功能测试套件（`cmd/reva-functional`）：** 执行跨集合功能测试套件，支持
-  `--suite`、`--config`、`--environment`、`--bail` 和 `--report-format json|junit`。
 - **Mock 服务（`cmd/reva-mock`）：** 本地或无头运行已配置的 Mock 服务（`--server`、
   `--host`、`--port`、`REVA_MOCK_API_KEY`）。
 - **压力测试（`cmd/reva-load`）：** 类 JMeter 的压测工作台与 CLI，支持 `fixed`、
@@ -287,7 +285,6 @@ go build -ldflags="-s -w" -o bin/reva ./cmd/reva # 构建精简二进制
 
 ```sh
 go build -o bin/reva-run ./cmd/reva-run
-go build -o bin/reva-functional ./cmd/reva-functional
 go build -o bin/reva-mock ./cmd/reva-mock
 go build -o bin/reva-load ./cmd/reva-load
 go build -o bin/reva-mcp ./cmd/reva-mcp
@@ -361,7 +358,7 @@ Direct3D 和 Vulkan 绘制界面，没有 Electron 或内嵌浏览器。UI 仅�
 | 路径 | 内容 |
 | --- | --- |
 | `cmd/reva` | 桌面应用入口、单实例锁与更新助手 |
-| `cmd/reva-run`、`cmd/reva-functional` | 无头集合运行器与跨集合功能测试 CLI |
+| `cmd/reva-run` | 无头集合运行器 CLI |
 | `cmd/reva-mock`、`cmd/reva-load`、`cmd/reva-mcp` | 无头 Mock 服务、压测运行器/Worker 与 STDIO MCP 服务 |
 | `internal/model`、`internal/storage`、`internal/vars` | 纯数据模型、原子 JSON 存储与 `{{变量}}` 替换 |
 | `internal/service` | 服务接口及 `fake`、`request`（HTTP/SSE）、`store` 实现 |
@@ -369,7 +366,7 @@ Direct3D 和 Vulkan 绘制界面，没有 Electron 或内嵌浏览器。UI 仅�
 | `internal/auth`、`internal/cookies`、`internal/mtls` | 认证继承、Cookie 会话/持久化与 mTLS 客户端证书 |
 | `internal/websocket`、`internal/grpcclient` | WebSocket 与一元 HTTP/2 gRPC 客户端 |
 | `internal/importer`、`internal/shareexport`、`internal/responseexample`、`internal/responsejson` | 有界导入器、脱敏分享模板、响应示例、WireMock 导出与 JSON 对比/断言 |
-| `internal/mockserver`、`internal/functional`、`internal/loadtest`、`internal/capture`、`internal/mcp` | Mock 服务、功能测试套件、压测引擎、HTTP 代理抓包与 MCP 服务器 |
+| `internal/mockserver`、`internal/loadtest`、`internal/capture`、`internal/mcp` | Mock 服务、压测引擎、HTTP 代理抓包与 MCP 服务器 |
 | `internal/syncing`、`internal/cloudsync`、`internal/s3`、`internal/gist` | 加密 `.revabak` 快照与 WebDAV / S3 / Gist / Gitee 同步 |
 | `internal/workspace`、`internal/plugin`、`internal/toolbox`、`internal/update` | 多工作区与 Git、插件加载、离线工具箱与自更新 |
 | `internal/i18n`、`internal/gui` | 类型化中英双语字符串表、Viva UI 外壳、主题与图标 |

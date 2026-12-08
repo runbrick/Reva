@@ -305,7 +305,6 @@ func (a *App) applyActiveWorkspace(ws workspace.Workspace) {
 		a.mockserver.mgr.StopAll()
 	}
 	a.mockserver = mockserverState{}
-	a.functional = functionalState{}
 	a.loadtest = loadtestState{}
 	a.plugins = pluginsState{}
 	a.settings.dir = ws.Path

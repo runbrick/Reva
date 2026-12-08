@@ -36,10 +36,10 @@ Everything is stored locally as indented JSON in `<user config dir>/Reva` (or
   <tr>
     <td width="50%" valign="top">
       <p><strong>Desktop and CI automation.</strong> Run collections,
-      cross-collection functional suites, mock servers and distributed load tests
+      mock servers and distributed load tests
       from the window or headlessly via <code>reva-run</code>,
-      <code>reva-functional</code>, <code>reva-mock</code> and
-      <code>reva-load</code> with JSON, CSV and JUnit XML reports.</p>
+      <code>reva-mock</code> and
+      <code>reva-load</code> with JSON, CSV, JTL, HTML and JUnit XML reports.</p>
     </td>
     <td width="50%" valign="top">
       <p><strong>Clean imports, safe sharing.</strong> Review Swagger/OpenAPI
@@ -275,9 +275,6 @@ Reva ships companion headless CLIs for automation and CI:
   | `2` | Invalid arguments, unavailable data directory, or invalid/missing selected data |
   | `130` | Parent context cancelled (`Ctrl+C` or `SIGTERM`) |
 
-- **Functional test suites (`cmd/reva-functional`):** Runs cross-collection
-  functional suites with `--suite`, `--config`, `--environment`, `--bail`, and
-  `--report-format json|junit`.
 - **Mock server (`cmd/reva-mock`):** Serves configured mock endpoints locally
   or headlessly (`--server`, `--host`, `--port`, `REVA_MOCK_API_KEY`).
 - **Load testing (`cmd/reva-load`):** JMeter-style load test workbench and CLI
@@ -343,7 +340,6 @@ Headless CLIs can be built directly:
 
 ```sh
 go build -o bin/reva-run ./cmd/reva-run
-go build -o bin/reva-functional ./cmd/reva-functional
 go build -o bin/reva-mock ./cmd/reva-mock
 go build -o bin/reva-load ./cmd/reva-load
 go build -o bin/reva-mcp ./cmd/reva-mcp
@@ -425,7 +421,7 @@ cancellation.
 | Path | Contents |
 | --- | --- |
 | `cmd/reva` | Desktop application entry point, single-instance lock, updater helper |
-| `cmd/reva-run`, `cmd/reva-functional` | Headless collection runner and cross-collection functional test CLI |
+| `cmd/reva-run` | Headless collection runner CLI |
 | `cmd/reva-mock`, `cmd/reva-load`, `cmd/reva-mcp` | Headless mock server, load test runner/worker, and STDIO MCP server |
 | `internal/model`, `internal/storage`, `internal/vars` | Plain data models, atomic JSON storage, and `{{variable}}` expansion |
 | `internal/service` | Service interfaces plus `fake`, `request` (HTTP/SSE), and `store` implementations |
@@ -433,7 +429,7 @@ cancellation.
 | `internal/auth`, `internal/cookies`, `internal/mtls` | Auth inheritance, cookie sessions/jar, and mTLS client certificates |
 | `internal/websocket`, `internal/grpcclient` | WebSocket and unary HTTP/2 gRPC clients |
 | `internal/importer`, `internal/shareexport`, `internal/responseexample`, `internal/responsejson` | Bounded importers, sanitized share templates, saved examples, WireMock export, JSON diff/assertions |
-| `internal/mockserver`, `internal/functional`, `internal/loadtest`, `internal/capture`, `internal/mcp` | Mock server, functional suites, load test engine, HTTP proxy capture, and MCP server |
+| `internal/mockserver`, `internal/loadtest`, `internal/capture`, `internal/mcp` | Mock server, load test engine, HTTP proxy capture, and MCP server |
 | `internal/syncing`, `internal/cloudsync`, `internal/s3`, `internal/gist` | Encrypted `.revabak` snapshots and WebDAV / S3 / Gist / Gitee sync |
 | `internal/workspace`, `internal/plugin`, `internal/toolbox`, `internal/update` | Multi-workspace & Git, plugin loader, offline developer tools, and self-updater |
 | `internal/i18n`, `internal/gui` | Typed `zh` + `en` string tables, Viva UI shell, themes, and icons |

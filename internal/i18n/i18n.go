@@ -43,7 +43,6 @@ type Strings struct {
 	MockServer  MockServer
 	MCP         MCP
 	Workspace   Workspace
-	Functional  Functional
 	P3          P3Features
 }
 
@@ -78,7 +77,6 @@ var zh = Strings{
 	MockServer:  mockServerZh,
 	MCP:         mcpZh,
 	Workspace:   workspaceZh,
-	Functional:  functionalZh,
 	P3:          p3Zh,
 }
 
@@ -105,6 +103,5 @@ var en = Strings{
 	MockServer:  mockServerEn,
 	MCP:         mcpEn,
 	Workspace:   workspaceEn,
-	Functional:  functionalEn,
 	P3:          p3En,
 }

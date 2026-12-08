@@ -19,7 +19,6 @@ import (
 	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/request"
 	"github.com/runbrick/reva/internal/service/store"
-	"github.com/runbrick/reva/internal/workspace"
 )
 
 const (
@@ -34,18 +33,16 @@ const (
 // Server serves MCP requests over STDIO (newline-delimited JSON-RPC 2.0).
 // All protocol responses are written strictly to out; diagnostics go to errOut.
 type Server struct {
-	baseDir          string
-	defaultWorkspace string
-	sender           service.RequestService
-	errOut           io.Writer
+	baseDir string
+	sender  service.RequestService
+	errOut  io.Writer
 }
 
 // Options configures an MCP Server instance.
 type Options struct {
-	BaseDir          string
-	DefaultWorkspace string
-	Sender           service.RequestService
-	ErrOut           io.Writer
+	BaseDir string
+	Sender  service.RequestService
+	ErrOut  io.Writer
 }
 
 // NewServer constructs an MCP Server backed by baseDir.
@@ -59,10 +56,9 @@ func NewServer(opts Options) *Server {
 		errOut = io.Discard
 	}
 	return &Server{
-		baseDir:          opts.BaseDir,
-		defaultWorkspace: opts.DefaultWorkspace,
-		sender:           sender,
-		errOut:           errOut,
+		baseDir: opts.BaseDir,
+		sender:  sender,
+		errOut:  errOut,
 	}
 }
 
@@ -190,29 +186,14 @@ func (s *Server) handle(ctx context.Context, req rpcRequest) (rpcResponse, bool)
 func toolDefinitions() []toolDefinition {
 	return []toolDefinition{
 		{
-			Name:        "list_workspaces",
-			Description: "List configured Reva workspaces (ID, name, type, active flag).",
-			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
-		},
-		{
 			Name:        "list_collections",
-			Description: "List saved API collections in a workspace.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"workspaceId": map[string]any{"type": "string", "description": "Optional workspace ID"},
-				},
-			},
+			Description: "List saved API collections.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
 			Name:        "list_environments",
 			Description: "List environments (IDs, names, and variable keys only; never exposes secret values).",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"workspaceId": map[string]any{"type": "string", "description": "Optional workspace ID"},
-				},
-			},
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
 			Name:        "list_requests",
@@ -220,7 +201,6 @@ func toolDefinitions() []toolDefinition {
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"workspaceId":  map[string]any{"type": "string"},
 					"collectionId": map[string]any{"type": "string"},
 				},
 			},
@@ -232,7 +212,6 @@ func toolDefinitions() []toolDefinition {
 				"type":     "object",
 				"required": []string{"collectionId", "requestId"},
 				"properties": map[string]any{
-					"workspaceId":          map[string]any{"type": "string"},
 					"collectionId":         map[string]any{"type": "string"},
 					"requestId":            map[string]any{"type": "string"},
 					"environmentId":        map[string]any{"type": "string"},
@@ -248,7 +227,6 @@ func toolDefinitions() []toolDefinition {
 				"type":     "object",
 				"required": []string{"collectionId"},
 				"properties": map[string]any{
-					"workspaceId":          map[string]any{"type": "string"},
 					"collectionId":         map[string]any{"type": "string"},
 					"folderId":             map[string]any{"type": "string"},
 					"environmentId":        map[string]any{"type": "string"},
@@ -265,12 +243,10 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 	var payload any
 	var err error
 	switch name {
-	case "list_workspaces":
-		payload, err = s.toolListWorkspaces()
 	case "list_collections":
-		payload, err = s.toolListCollections(rawArgs)
+		payload, err = s.toolListCollections()
 	case "list_environments":
-		payload, err = s.toolListEnvironments(rawArgs)
+		payload, err = s.toolListEnvironments()
 	case "list_requests":
 		payload, err = s.toolListRequests(rawArgs)
 	case "run_request":
@@ -293,54 +269,12 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 	}
 }
 
-func (s *Server) openWorkspaceStore(workspaceID string) (*store.Store, error) {
-	reg, err := workspace.OpenRegistry(s.baseDir)
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(workspaceID) == "" {
-		workspaceID = s.defaultWorkspace
-	}
-	dir, err := reg.ResolveDir(workspaceID)
-	if err != nil {
-		return nil, err
-	}
-	return store.Open(dir)
+func (s *Server) openStore() (*store.Store, error) {
+	return store.Open(s.baseDir)
 }
 
-func (s *Server) toolListWorkspaces() (any, error) {
-	reg, err := workspace.OpenRegistry(s.baseDir)
-	if err != nil {
-		return nil, err
-	}
-	activeID := reg.Active().ID
-	type wsItem struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
-		Type    string `json:"type"`
-		Active  bool   `json:"active"`
-		Default bool   `json:"default,omitempty"`
-	}
-	list := reg.List()
-	items := make([]wsItem, 0, len(list))
-	for _, w := range list {
-		items = append(items, wsItem{
-			ID:      w.ID,
-			Name:    w.Name,
-			Type:    string(w.Type),
-			Active:  w.ID == activeID,
-			Default: w.Default,
-		})
-	}
-	return map[string]any{"workspaces": items}, nil
-}
-
-func (s *Server) toolListCollections(rawArgs json.RawMessage) (any, error) {
-	var args struct {
-		WorkspaceID string `json:"workspaceId"`
-	}
-	_ = unmarshalOptional(rawArgs, &args)
-	st, err := s.openWorkspaceStore(args.WorkspaceID)
+func (s *Server) toolListCollections() (any, error) {
+	st, err := s.openStore()
 	if err != nil {
 		return nil, err
 	}
@@ -361,12 +295,8 @@ func (s *Server) toolListCollections(rawArgs json.RawMessage) (any, error) {
 	return map[string]any{"collections": out}, nil
 }
 
-func (s *Server) toolListEnvironments(rawArgs json.RawMessage) (any, error) {
-	var args struct {
-		WorkspaceID string `json:"workspaceId"`
-	}
-	_ = unmarshalOptional(rawArgs, &args)
-	st, err := s.openWorkspaceStore(args.WorkspaceID)
+func (s *Server) toolListEnvironments() (any, error) {
+	st, err := s.openStore()
 	if err != nil {
 		return nil, err
 	}
@@ -397,11 +327,10 @@ func (s *Server) toolListEnvironments(rawArgs json.RawMessage) (any, error) {
 
 func (s *Server) toolListRequests(rawArgs json.RawMessage) (any, error) {
 	var args struct {
-		WorkspaceID  string `json:"workspaceId"`
 		CollectionID string `json:"collectionId"`
 	}
 	_ = unmarshalOptional(rawArgs, &args)
-	st, err := s.openWorkspaceStore(args.WorkspaceID)
+	st, err := s.openStore()
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +363,6 @@ func (s *Server) toolListRequests(rawArgs json.RawMessage) (any, error) {
 
 func (s *Server) toolRunRequest(ctx context.Context, rawArgs json.RawMessage) (any, error) {
 	var args struct {
-		WorkspaceID          string            `json:"workspaceId"`
 		CollectionID         string            `json:"collectionId"`
 		RequestID            string            `json:"requestId"`
 		EnvironmentID        string            `json:"environmentId"`
@@ -447,7 +375,7 @@ func (s *Server) toolRunRequest(ctx context.Context, rawArgs json.RawMessage) (a
 	if args.CollectionID == "" || args.RequestID == "" {
 		return nil, errors.New("collectionId and requestId are required")
 	}
-	st, err := s.openWorkspaceStore(args.WorkspaceID)
+	st, err := s.openStore()
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +443,6 @@ func (s *Server) toolRunRequest(ctx context.Context, rawArgs json.RawMessage) (a
 
 func (s *Server) toolRunCollection(ctx context.Context, rawArgs json.RawMessage) (any, error) {
 	var args struct {
-		WorkspaceID          string            `json:"workspaceId"`
 		CollectionID         string            `json:"collectionId"`
 		FolderID             string            `json:"folderId"`
 		EnvironmentID        string            `json:"environmentId"`
@@ -529,7 +456,7 @@ func (s *Server) toolRunCollection(ctx context.Context, rawArgs json.RawMessage)
 	if args.CollectionID == "" {
 		return nil, errors.New("collectionId is required")
 	}
-	st, err := s.openWorkspaceStore(args.WorkspaceID)
+	st, err := s.openStore()
 	if err != nil {
 		return nil, err
 	}

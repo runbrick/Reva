@@ -3,7 +3,6 @@ package gui
 import (
 	"strings"
 
-	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
@@ -54,20 +53,8 @@ func (a *App) statusBarStrip(c ui.C) {
 
 		ui.Spacer(c)
 
-		// Right informational indicators (workspace, mock, cookies, local badge)
+		// Right informational indicators (mock, cookies, local badge)
 		ui.Row(c).Gap(Space3).Items(ui.Center).Shrink(0).Children(func() {
-			wsLabel := s.StatusWorkspace
-			for _, ws := range a.workspace.workspaces {
-				if ws.ID == a.workspace.activeID && ws.Name != "" {
-					wsLabel = ws.Name
-					break
-				}
-			}
-			ui.Row(c).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
-				ui.Icon(c, icons.HardDrive).Size(11, 11).Color(theme.MutedForeground)
-				ui.Text(c, wsLabel).FontSize(fontSize).Muted()
-			})
-
 			mockRunning, _ := a.hasRunningMockServer()
 			if mockRunning || a.hiddenRail.ShowMockServer {
 				mockLabel := s.StatusMockStopped

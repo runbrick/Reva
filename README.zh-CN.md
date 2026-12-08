@@ -48,7 +48,7 @@ Reva 是一个桌面 API 客户端。HTTP、GraphQL、WebSocket、Server-Sent Ev
 
 **键盘优先。**发送请求、保存修改、全局搜索和标签切换都有常用快捷键。**通过 MCP 接入
 AI 客户端：**`reva-mcp` 零第三方依赖提供 STDIO JSON-RPC 2.0 MCP 服务，向 AI 编码
-助手开放工作区、集合、环境及请求执行能力。**对边界说实话：**导入器、gRPC、SOAP 和
+助手开放集合、环境及请求执行能力。**对边界说实话：**导入器、gRPC、SOAP 和
 无头运行器明确说明支持范围，遇到不支持的格式直接报错而不是静默丢数据。**不往外发数
 据：**无账号、无统计上报；更新检查仅访问 GitHub Releases，可在设置中关闭。
 
@@ -116,11 +116,10 @@ environments/<id>.json
 
 ## 功能
 
-### 集合、工作区与环境
+### 集合与环境
 
 使用顶栏的集合选择器可以让 **API** 侧栏聚焦到单个集合，同时保留已打开的标签页和未保
 存草稿。全局搜索（**Command/Control+K**）可跨集合打开任意请求并自动切换对应集合。
-多工作区管理支持在不同的本地数据目录间切换，并集成原生 Git 操作。
 
 在 **集合设置 > 集合环境** 中可以选择该集合的下拉列表和运行器可见的环境。共享环境
 在 **环境** 页面统一维护，导出集合时仅按 ID 引用；集合专属环境则随集合一起存储和导
@@ -243,7 +242,7 @@ go run ./cmd/reva-mcp --data-dir ./reva-data
 ```
 
 标准输出严格只输出 JSON-RPC 帧，诊断信息写入标准错误。已暴露的工具包括
-`list_workspaces`、`list_collections`、`list_environments`、`list_requests`、
+`list_collections`、`list_environments`、`list_requests`、
 `run_request` 和 `run_collection`。
 
 ### 工具箱
@@ -368,7 +367,7 @@ Direct3D 和 Vulkan 绘制界面，没有 Electron 或内嵌浏览器。UI 仅�
 | `internal/importer`、`internal/shareexport`、`internal/responseexample`、`internal/responsejson` | 有界导入器、脱敏分享模板、响应示例、WireMock 导出与 JSON 对比/断言 |
 | `internal/mockserver`、`internal/loadtest`、`internal/capture`、`internal/mcp` | Mock 服务、压测引擎、HTTP 代理抓包与 MCP 服务器 |
 | `internal/syncing`、`internal/cloudsync`、`internal/s3`、`internal/gist` | 加密 `.revabak` 快照与 WebDAV / S3 / Gist / Gitee 同步 |
-| `internal/workspace`、`internal/plugin`、`internal/toolbox`、`internal/update` | 多工作区与 Git、插件加载、离线工具箱与自更新 |
+| `internal/plugin`、`internal/toolbox`、`internal/update` | 插件加载、离线工具箱与自更新 |
 | `internal/i18n`、`internal/gui` | 类型化中英双语字符串表、Viva UI 外壳、主题与图标 |
 | `tools/issuecommands`、`scripts`、`assets`、`docs` | GitHub Issue 命令机器人、打包脚本、品牌图标与文档 |
 

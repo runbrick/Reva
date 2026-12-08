@@ -49,11 +49,7 @@ func (a *App) ensureP1() *p1State {
 	p.initialized = true
 	p.netlog = netlog.New(netlog.DefaultCapacity)
 
-	// Prefer active workspace dir (which falls back to REVA_HOME / storage.Dir()).
-	dir := a.activeWorkspaceDir()
-	if dir == "" {
-		dir = os.Getenv("REVA_HOME")
-	}
+	dir := os.Getenv("REVA_HOME")
 	if dir == "" {
 		if d, err := storage.Dir(); err == nil {
 			dir = d
@@ -90,10 +86,7 @@ func (a *App) ensureP1() *p1State {
 
 // p1ModuleDir returns the sandboxed scripts directory for local require().
 func (a *App) p1ModuleDir() string {
-	dir := a.activeWorkspaceDir()
-	if dir == "" {
-		dir = os.Getenv("REVA_HOME")
-	}
+	dir := os.Getenv("REVA_HOME")
 	if dir == "" {
 		if d, err := storage.Dir(); err == nil {
 			dir = d

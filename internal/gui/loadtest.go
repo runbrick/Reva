@@ -154,7 +154,7 @@ func (a *App) ensureLoadTestPlans() {
 		return
 	}
 	s.loaded = true
-	if plans, err := loadtest.LoadConfig(a.activeWorkspaceDir()); err == nil && len(plans) > 0 {
+	if plans, err := loadtest.LoadConfig(""); err == nil && len(plans) > 0 {
 		s.plans = plans
 	}
 	if len(s.plans) == 0 {
@@ -648,7 +648,7 @@ func (a *App) loadtestPage(c ui.C) {
 					if ui.Button(c, l.LoadTestSavePlan).Icon(icons.Save).Outline().Clicked() {
 						c.After(func() {
 							s.applyFieldsToSelected()
-							if err := loadtest.SaveConfig(a.activeWorkspaceDir(), s.plans); err != nil {
+							if err := loadtest.SaveConfig("", s.plans); err != nil {
 								a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 							} else {
 								a.Toast(l.LoadTestSaved, "", ui.ToastSuccess)

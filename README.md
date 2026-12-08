@@ -52,7 +52,7 @@ Everything is stored locally as indented JSON in `<user config dir>/Reva` (or
 
 **Keyboard first.** Send requests, save edits, jump across collections and
 manage tabs with standard shortcuts. **AI-ready over MCP:** `reva-mcp` exposes
-workspaces, collections, environments and request execution to AI coding
+collections, environments and request execution to AI coding
 clients over STDIO JSON-RPC 2.0 with zero third-party dependencies. **Honest
 about limits:** importers, gRPC, SOAP and the headless runners document their
 boundaries explicitly and reject unsupported shapes instead of silently dropping
@@ -131,13 +131,12 @@ and the `reva-backup-v1` envelope.
 
 ## Features
 
-### Collections, workspaces, and environments
+### Collections and environments
 
 Use the collection picker in the top bar to focus the **APIs** sidebar on one
 collection while keeping open tabs and drafts intact. Global search
 (**Command/Control+K**) opens requests across all collections and brings the
-selected collection into view. Multi-workspace management lets you switch
-between separate local data directories with built-in Git integration.
+selected collection into view.
 
 Open **Collection settings > Collection environments** to choose which
 environments appear in that collection's picker and runner. Shared environments
@@ -295,7 +294,7 @@ go run ./cmd/reva-mcp --data-dir ./reva-data
 ```
 
 Stdout is strictly reserved for JSON-RPC frames; diagnostics write to stderr.
-Available tools: `list_workspaces`, `list_collections`, `list_environments`,
+Available tools: `list_collections`, `list_environments`,
 `list_requests`, `run_request`, and `run_collection`.
 
 ### Toolbox
@@ -431,7 +430,7 @@ cancellation.
 | `internal/importer`, `internal/shareexport`, `internal/responseexample`, `internal/responsejson` | Bounded importers, sanitized share templates, saved examples, WireMock export, JSON diff/assertions |
 | `internal/mockserver`, `internal/loadtest`, `internal/capture`, `internal/mcp` | Mock server, load test engine, HTTP proxy capture, and MCP server |
 | `internal/syncing`, `internal/cloudsync`, `internal/s3`, `internal/gist` | Encrypted `.revabak` snapshots and WebDAV / S3 / Gist / Gitee sync |
-| `internal/workspace`, `internal/plugin`, `internal/toolbox`, `internal/update` | Multi-workspace & Git, plugin loader, offline developer tools, and self-updater |
+| `internal/plugin`, `internal/toolbox`, `internal/update` | Plugin loader, offline developer tools, and self-updater |
 | `internal/i18n`, `internal/gui` | Typed `zh` + `en` string tables, Viva UI shell, themes, and icons |
 | `tools/issuecommands`, `scripts`, `assets`, `docs` | GitHub issue-command bot, packaging scripts, branding, and documentation |
 

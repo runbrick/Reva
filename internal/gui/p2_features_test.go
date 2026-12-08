@@ -16,7 +16,6 @@ func TestP2PagesLayoutClean(t *testing.T) {
 		page MainPage
 	}{
 		{name: "mockserver", page: PageMockServer},
-		{name: "workspace", page: PageWorkspace},
 	}
 	for _, themeName := range []string{"light", "dark"} {
 		for _, tc := range pages {
@@ -42,7 +41,6 @@ func enableAllExperimentalRail(t *testing.T, h *harness) {
 	t.Helper()
 	s := h.Svc.Settings.Get()
 	s.HiddenRail.ShowMockServer = true
-	s.HiddenRail.ShowWorkspace = true
 	s.HiddenRail.ShowLoadTest = true
 	s.HiddenRail.ShowCapture = true
 	s.HiddenRail.ShowPlugins = true
@@ -93,21 +91,9 @@ func TestMockServerGUICreateStartStopAndCopyCLI(t *testing.T) {
 	}
 }
 
-func TestWorkspaceAndMCPQuickCopyGUI(t *testing.T) {
+func TestMCPQuickCopyGUI(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	h := newHarness(t)
-	enableAllExperimentalRail(t, h)
-	h.click(h.App.S.Workspace.Title)
-	if h.App.Main != PageWorkspace {
-		t.Fatal("did not navigate to Workspace page")
-	}
-
-	h.typeInto(h.App.S.Workspace.WorkspaceName, "Staging WS")
-	h.click(h.App.S.Workspace.Create)
-	h.pump()
-	if len(h.App.workspace.workspaces) < 2 {
-		t.Fatalf("expected >= 2 workspaces, got %d", len(h.App.workspace.workspaces))
-	}
 
 	// Verify MCP client config quick-copy from Settings -> Data.
 	h.click(h.App.S.Settings.Title)

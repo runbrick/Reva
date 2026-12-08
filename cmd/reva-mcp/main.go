@@ -26,7 +26,6 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	flags := flag.NewFlagSet("reva-mcp", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	dataDir := flags.String("data-dir", "", "Reva data directory (defaults to REVA_HOME / config dir)")
-	workspaceID := flags.String("workspace", "", "Default workspace ID")
 	help := flags.Bool("help", false, "Show usage")
 	shortHelp := flags.Bool("h", false, "Show usage")
 
@@ -35,7 +34,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return 2
 	}
 	if *help || *shortHelp {
-		fmt.Fprintln(stderr, "Usage: reva-mcp [--data-dir <dir>] [--workspace <id>]")
+		fmt.Fprintln(stderr, "Usage: reva-mcp [--data-dir <dir>]")
 		fmt.Fprintln(stderr, "Serves JSON-RPC 2.0 MCP over STDIO (stdout is strictly JSON-RPC).")
 		return 0
 	}
@@ -51,9 +50,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 
 	srv := mcp.NewServer(mcp.Options{
-		BaseDir:          dir,
-		DefaultWorkspace: *workspaceID,
-		ErrOut:           stderr,
+		BaseDir: dir,
+		ErrOut:  stderr,
 	})
 	if err := srv.Serve(ctx, stdin, stdout); err != nil && ctx.Err() == nil {
 		fmt.Fprintf(stderr, "reva-mcp: serve error: %v\n", err)

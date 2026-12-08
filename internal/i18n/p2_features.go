@@ -48,41 +48,6 @@ type MCP struct {
 	StdioHint   string
 }
 
-// Workspace holds UI copy for multi-workspace & Git collaboration.
-type Workspace struct {
-	Title          string
-	NewLocal       string
-	WorkspaceName  string
-	CustomPath     string
-	Create         string
-	Switch         string
-	Active         string
-	DefaultBadge   string
-	Delete         string
-	GitSection     string
-	GitInit        string
-	GitClone       string
-	RemoteURL      string
-	Branch         string
-	AuthType       string
-	Username       string
-	PasswordOrPAT  string
-	SSHKeyPath     string
-	GitRefresh     string
-	GitCommit      string
-	CommitMessage  string
-	GitPush        string
-	GitPull        string
-	GitClean       string
-	GitNotRepo     string
-	ConflictsTitle string
-	ResolveOurs    string
-	ResolveTheirs  string
-	AbortMerge     string
-	DiffSummary    string
-	SwitchedNotice string
-}
-
 var mockServerZh = MockServer{
 	Title:          "Mock 服务",
 	NewServer:      "新建 Mock 服务",
@@ -162,7 +127,7 @@ var mcpZh = MCP{
 	Description: "通过标准 STDIO JSON-RPC 2.0 接入 Codex、Claude Desktop、Cursor 等本地 AI 客户端，只读发现集合/环境（不暴露变量明文）并受控执行请求。",
 	CopyConfig:  "复制 MCP 客户端配置",
 	Copied:      "已复制 MCP 配置",
-	ToolsLabel:  "内置工具：list_workspaces, list_collections, list_environments, list_requests, run_request, run_collection",
+	ToolsLabel:  "内置工具：list_collections, list_environments, list_requests, run_request, run_collection",
 	StdioHint:   "命令入口：reva-mcp --data-dir <目录>",
 }
 
@@ -171,74 +136,6 @@ var mcpEn = MCP{
 	Description: "Connect Codex, Claude Desktop, or Cursor over standard STDIO JSON-RPC 2.0 to discover collections/environments (without leaking secrets) and run requests.",
 	CopyConfig:  "Copy MCP Client Config",
 	Copied:      "MCP config copied",
-	ToolsLabel:  "Tools: list_workspaces, list_collections, list_environments, list_requests, run_request, run_collection",
+	ToolsLabel:  "Tools: list_collections, list_environments, list_requests, run_request, run_collection",
 	StdioHint:   "Entrypoint: reva-mcp --data-dir <dir>",
-}
-
-var workspaceZh = Workspace{
-	Title:          "工作区与 Git",
-	NewLocal:       "新建本地工作区",
-	WorkspaceName:  "工作区名称",
-	CustomPath:     "自定义目录 (可选)",
-	Create:         "创建工作区",
-	Switch:         "切换",
-	Active:         "当前工作区",
-	DefaultBadge:   "默认",
-	Delete:         "删除",
-	GitSection:     "原生 Git 协作",
-	GitInit:        "初始化 Git 仓库",
-	GitClone:       "克隆远程仓库",
-	RemoteURL:      "远程仓库地址",
-	Branch:         "分支 (可选)",
-	AuthType:       "认证方式",
-	Username:       "用户名",
-	PasswordOrPAT:  "密码 / PAT (仅本次生效)",
-	SSHKeyPath:     "SSH 私钥路径",
-	GitRefresh:     "刷新状态",
-	GitCommit:      "提交 (Commit)",
-	CommitMessage:  "提交说明",
-	GitPush:        "推送 (Push)",
-	GitPull:        "拉取 (Pull)",
-	GitClean:       "工作区干净，无未提交变更。",
-	GitNotRepo:     "当前工作区尚未初始化为 Git 仓库。",
-	ConflictsTitle: "检测到合并冲突",
-	ResolveOurs:    "保留本地 (Ours)",
-	ResolveTheirs:  "采用远程 (Theirs)",
-	AbortMerge:     "中止合并",
-	DiffSummary:    "变更摘要",
-	SwitchedNotice: "已切换工作区，新数据目录已生效",
-}
-
-var workspaceEn = Workspace{
-	Title:          "Workspaces & Git",
-	NewLocal:       "New Local Workspace",
-	WorkspaceName:  "Workspace Name",
-	CustomPath:     "Custom Directory (optional)",
-	Create:         "Create Workspace",
-	Switch:         "Switch",
-	Active:         "Active",
-	DefaultBadge:   "Default",
-	Delete:         "Delete",
-	GitSection:     "Native Git Collaboration",
-	GitInit:        "Init Git Repo",
-	GitClone:       "Clone Remote Repo",
-	RemoteURL:      "Remote URL",
-	Branch:         "Branch (optional)",
-	AuthType:       "Auth Type",
-	Username:       "Username",
-	PasswordOrPAT:  "Password / PAT (ephemeral)",
-	SSHKeyPath:     "SSH Key Path",
-	GitRefresh:     "Refresh Status",
-	GitCommit:      "Commit",
-	CommitMessage:  "Commit Message",
-	GitPush:        "Push",
-	GitPull:        "Pull",
-	GitClean:       "Working tree clean.",
-	GitNotRepo:     "Current workspace is not a Git repository.",
-	ConflictsTitle: "Merge Conflicts Detected",
-	ResolveOurs:    "Keep Ours",
-	ResolveTheirs:  "Take Theirs",
-	AbortMerge:     "Abort Merge",
-	DiffSummary:    "Diff Summary",
-	SwitchedNotice: "Workspace switched",
 }

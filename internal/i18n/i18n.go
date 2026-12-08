@@ -42,7 +42,6 @@ type Strings struct {
 	P1          P1Features
 	MockServer  MockServer
 	MCP         MCP
-	Workspace   Workspace
 	P3          P3Features
 }
 
@@ -76,7 +75,6 @@ var zh = Strings{
 	P1:          p1Zh,
 	MockServer:  mockServerZh,
 	MCP:         mcpZh,
-	Workspace:   workspaceZh,
 	P3:          p3Zh,
 }
 
@@ -102,6 +100,5 @@ var en = Strings{
 	P1:          p1En,
 	MockServer:  mockServerEn,
 	MCP:         mcpEn,
-	Workspace:   workspaceEn,
 	P3:          p3En,
 }

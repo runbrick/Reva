@@ -19,8 +19,8 @@ type Collections struct {
 	RunPassed, RunFailed, RunCancelled, RunSkipped, RunCounts, RunAssertions                              string
 	RunRows, RunOrdinal, RunStatus, RunOutcome, RunAssertionColumn                                        string
 	RunNoStatus, RunEmpty                                                                                 string
-	ShareExport, ShareFormat, ShareNative, SharePostman, ShareHurl, ShareK6                               string
-	SharePrivacy, ShareNativeHelp, SharePostmanHelp, ShareHurlHelp, ShareK6Help                           string
+	ShareExport, ShareFormat, ShareNative, SharePostman, ShareHurl, ShareK6, ShareJMX                     string
+	SharePrivacy, ShareNativeHelp, SharePostmanHelp, ShareHurlHelp, ShareK6Help, ShareJMXHelp             string
 	ShareCounts, ShareRequest, ShareSkipped, ShareNotices, ShareFilePreview, ShareConfirm, ShareSave      string
 	ShareEmpty, ShareLimit, ShareInvalid, ShareSaveFailed                                                 string
 	ShareVariables, ShareEnvironments, ShareCredentials, ShareDescriptions, ShareURL, ShareQuerySyntax    string
@@ -54,12 +54,13 @@ var collectionsZh = Collections{
 	SettingsFor: "%s 的设置", SettingsForTarget: "%s 的设置（%s）", RequestCount: "共 %d 个请求", SidebarCount: "(%d)",
 	APISection: "API", OrganizeSection: "组织", ExportSection: "导出", NativeJSON: "Reva JSON 文件", NativeJSONHelp: "导出已保存的集合，包含变量、共享认证和请求。",
 	DangerSection: "危险操作", DeleteCollection: "删除集合", DeleteCollectionHelp: "删除此集合及其所有内容，此操作无法撤销。",
-	ShareExport: "导出分享模板", ShareFormat: "模板格式", ShareNative: "Reva 分享模板", SharePostman: "Postman Collection v2.1", ShareHurl: "Hurl HTTP 模板", ShareK6: "k6 单流程脚本",
+	ShareExport: "导出分享模板", ShareFormat: "模板格式", ShareNative: "Reva 分享模板", SharePostman: "Postman Collection v2.1", ShareHurl: "Hurl HTTP 模板", ShareK6: "k6 单流程脚本", ShareJMX: "JMeter 测试计划 (.jmx)",
 	SharePrivacy:     "使用已保存的集合。名称和字段键可能含有私密信息，分享前请检查完整预览。",
 	ShareNativeHelp:  "可导回 Reva。填写生成的变量，URL 应包含协议、主机和路径，查询参数单独填写。",
 	SharePostmanHelp: "可导入支持 v2.1 的客户端。填写生成的变量。目标客户端的认证冲突处理、编码及默认设置可能不同。",
 	ShareHurlHelp:    "在 Hurl 中提供 REVA_* 变量。URL 应包含协议、主机和路径。请补充响应断言并检查 Hurl 的默认设置。",
 	ShareK6Help:      "通过环境变量提供 REVA_* 值。按顺序发送 GET/HEAD，默认一个虚拟用户、一次迭代。请检查 k6 的默认设置。",
+	ShareJMXHelp:     "导出标准 Apache JMeter 5.x .jmx 测试计划（脱敏变量为 ${REVA_*}）。可在 JMeter 或 Reva 压测工作台中直接打开。",
 	ShareCounts:      "包含 %d / %d 个请求", ShareRequest: "请求 %d：%s", ShareSkipped: "跳过请求 %d：%s", ShareNotices: "省略项与兼容性", ShareFilePreview: "文件预览", ShareConfirm: "我已检查文件和省略项", ShareSave: "保存模板",
 	ShareEmpty: "没有可导出的请求。", ShareLimit: "集合超出分享模板的大小或结构限制。", ShareInvalid: "无法从该集合结构生成模板。", ShareSaveFailed: "未能保存模板。请检查目标位置后重试。",
 	ShareVariables: "省略变量值。", ShareEnvironments: "省略环境值、当前选择和共享环境引用。仅 Reva 模板保留专用环境的名称和键。", ShareCredentials: "省略已存的认证凭据；需要时提供生成的变量。", ShareDescriptions: "省略字段备注。",
@@ -111,12 +112,13 @@ var collectionsEn = Collections{
 	SettingsFor: "Settings for %s", SettingsForTarget: "Settings for %s (%s)", RequestCount: "%d requests", SidebarCount: "(%d)",
 	APISection: "API", OrganizeSection: "Organize", ExportSection: "Export", NativeJSON: "Reva JSON file", NativeJSONHelp: "Export the saved collection, including variables, shared authentication and requests.",
 	DangerSection: "Danger zone", DeleteCollection: "Delete collection", DeleteCollectionHelp: "Delete this collection and all its contents. This cannot be undone.",
-	ShareExport: "Export share template", ShareFormat: "Template format", ShareNative: "Reva share template", SharePostman: "Postman Collection v2.1", ShareHurl: "Hurl HTTP template", ShareK6: "k6 single-flow script",
+	ShareExport: "Export share template", ShareFormat: "Template format", ShareNative: "Reva share template", SharePostman: "Postman Collection v2.1", ShareHurl: "Hurl HTTP template", ShareK6: "k6 single-flow script", ShareJMX: "JMeter test plan (.jmx)",
 	SharePrivacy:     "Uses the saved collection. Names and keys can contain private information. Review the full file before sharing.",
 	ShareNativeHelp:  "Import into Reva and fill the generated variables. Provide scheme, host and path in the URL variable. Set query values separately.",
 	SharePostmanHelp: "Import into a v2.1-compatible client and fill the generated variables. Auth precedence, encoding and defaults may differ by client.",
 	ShareHurlHelp:    "Supply REVA_* variables in Hurl. Provide scheme, host and path for each URL. Add your own assertions and review Hurl defaults.",
 	ShareK6Help:      "Supply REVA_* environment variables. Runs GET/HEAD steps in order with one VU and one iteration by default. Review k6 defaults.",
+	ShareJMXHelp:     "Exports an Apache JMeter 5.x .jmx test plan with redacted ${REVA_*} variables. Open in JMeter or Reva Load Test.",
 	ShareCounts:      "%d of %d requests included", ShareRequest: "Request %d: %s", ShareSkipped: "Skipped request %d: %s", ShareNotices: "Omissions and compatibility", ShareFilePreview: "File preview", ShareConfirm: "I reviewed the file and omissions", ShareSave: "Save template",
 	ShareEmpty: "There are no compatible requests to export.", ShareLimit: "The collection exceeds the template size or structure limits.", ShareInvalid: "This collection structure cannot be exported as a template.", ShareSaveFailed: "Could not save the template. Check the destination and retry.",
 	ShareVariables: "Saved variable values are omitted.", ShareEnvironments: "Environment values, the active selection and shared links are omitted. Only Reva retains local environment names and keys.", ShareCredentials: "Saved credentials are omitted. Supply the generated variables where needed.", ShareDescriptions: "Field descriptions are omitted.",

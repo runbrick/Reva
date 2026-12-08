@@ -88,6 +88,14 @@ func (a *App) capturePage(c ui.C) {
 			if ui.Button(c, l.CaptureRefresh).Icon(icons.RefreshCw).Outline().Clicked() {
 				// Clicking triggers repaint, refreshing entries from the ring buffer.
 			}
+			if ui.Button(c, l.CaptureSendAllLoadTest).Icon(icons.Activity).Outline().Clicked() {
+				c.After(func() {
+					filtered := proxy.Buffer().Filter(s.filterQuery, s.filterMeth)
+					if len(filtered) > 0 {
+						a.sendCapturedToLoadTest(filtered, true)
+					}
+				})
+			}
 			if ui.Button(c, l.CaptureClear).Icon(icons.Trash2).Outline().Clicked() {
 				c.After(func() {
 					proxy.Buffer().Clear()
@@ -161,6 +169,11 @@ func (a *App) capturePage(c ui.C) {
 						if ui.Button(c, l.CaptureSaveCol).Icon(icons.Save).Small().Outline().Clicked() {
 							c.After(func() {
 								a.saveCapturedToCollection(entry)
+							})
+						}
+						if ui.Button(c, l.CaptureSendLoadTest).Icon(icons.Activity).Small().Outline().Clicked() {
+							c.After(func() {
+								a.sendCapturedToLoadTest([]capture.Entry{entry}, false)
 							})
 						}
 					})

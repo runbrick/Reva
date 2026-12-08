@@ -894,6 +894,8 @@ func (a *App) importReview(c ui.C) {
 		format = text.SwaggerCollection
 	case importer.KindOpenAPI:
 		format = text.OpenAPICollection
+	case importer.KindJMX:
+		format = text.JMXCollection
 	}
 	name := text.NewRequest
 	requests, folders, variables := 0, 0, 0

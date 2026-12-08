@@ -5,9 +5,12 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 
+	"github.com/runbrick/reva/internal/capture"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/loadtest"
 	"github.com/runbrick/reva/internal/model"
@@ -19,12 +22,65 @@ import (
 	"github.com/vivaui/viva/ui/chart"
 )
 
+type loadtestProgressMailbox struct {
+	mu     sync.Mutex
+	ready  chan struct{}
+	latest *loadtest.Report
+	closed bool
+}
+
+func newLoadtestProgressMailbox() *loadtestProgressMailbox {
+	return &loadtestProgressMailbox{ready: make(chan struct{}, 1)}
+}
+
+func (m *loadtestProgressMailbox) push(rep loadtest.Report) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	cp := rep
+	m.latest = &cp
+	select {
+	case m.ready <- struct{}{}:
+	default:
+	}
+}
+
+func (m *loadtestProgressMailbox) drain() *loadtest.Report {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rep := m.latest
+	m.latest = nil
+	select {
+	case <-m.ready:
+	default:
+	}
+	return rep
+}
+
+func (m *loadtestProgressMailbox) close() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
+	select {
+	case m.ready <- struct{}{}:
+	default:
+	}
+}
+
 type loadtestState struct {
 	loaded       bool
 	plans        []loadtest.Plan
 	selected     int
+	configTab    int // 0 = Steps & Assertions, 1 = CSV Data / Defaults / SLA
+	selectedStep int
+	stepDetail   bool
 	concurrency  string
 	durationMs   string
+	iterations   string
+	startupMs    string
+	targetTPS    string
 	rampUpMs     string
 	stairSteps   string
 	stairHoldMs  string
@@ -32,12 +88,27 @@ type loadtestState struct {
 	spikePeak    string
 	spikeAtMs    string
 	spikeDurMs   string
+	timeoutMs    string
+	maxErrPct    string
+	maxAvgMs     string
+	maxP95Ms     string
+	maxP99Ms     string
+	minTPS       string
+	minApdex     string
+	apdexSatMs   string
+	apdexTolMs   string
 	workersInput string
 	syncedPlanID string
 	runJob       *loadtestRunWork
 	runEffect    *ui.EffectState[loadtest.Report, *loadtestRunWork]
+	wakeEffect   *ui.EffectState[struct{}, int]
+	wakeGen      int
 	exportJob    *loadtestExportWork
 	exportEffect *ui.EffectState[struct{}, *loadtestExportWork]
+	importJMXJob *loadtestImportJMXWork
+	importJMXEff *ui.EffectState[loadtestImportJMXResult, *loadtestImportJMXWork]
+	exportJMXJob *loadtestExportJMXWork
+	exportJMXEff *ui.EffectState[struct{}, *loadtestExportJMXWork]
 	report       *loadtest.Report
 	lastErr      string
 	trendChart   chart.BarChartView
@@ -51,15 +122,30 @@ type loadtestState struct {
 }
 
 type loadtestRunWork struct {
-	plan    loadtest.Plan
-	workers []string
-	sender  service.RequestService
+	plan     loadtest.Plan
+	workers  []string
+	sender   service.RequestService
+	progress *loadtestProgressMailbox
 }
 
 type loadtestExportWork struct {
 	path   string
 	format string
 	report loadtest.Report
+}
+
+type loadtestImportJMXWork struct {
+	path string
+}
+
+type loadtestImportJMXResult struct {
+	plan    loadtest.Plan
+	notices []string
+}
+
+type loadtestExportJMXWork struct {
+	path string
+	plan loadtest.Plan
 }
 
 func (a *App) ensureLoadTestPlans() {
@@ -95,9 +181,25 @@ func (s *loadtestState) syncFieldsFromSelected() {
 		return
 	}
 	s.syncedPlanID = p.ID
+	s.selectedStep = 0
 	tg := p.ThreadGroup
 	s.concurrency = strconv.Itoa(tg.Concurrency)
 	s.durationMs = strconv.Itoa(tg.DurationMs)
+	if tg.Iterations > 0 {
+		s.iterations = strconv.Itoa(tg.Iterations)
+	} else {
+		s.iterations = ""
+	}
+	if tg.StartupDelayMs > 0 {
+		s.startupMs = strconv.Itoa(tg.StartupDelayMs)
+	} else {
+		s.startupMs = ""
+	}
+	if tg.TargetTPS > 0 {
+		s.targetTPS = strconv.FormatFloat(tg.TargetTPS, 'f', -1, 64)
+	} else {
+		s.targetTPS = ""
+	}
 	s.rampUpMs = strconv.Itoa(tg.RampUpMs)
 	s.stairSteps = strconv.Itoa(tg.StairSteps)
 	s.stairHoldMs = strconv.Itoa(tg.StairHoldMs)
@@ -105,6 +207,26 @@ func (s *loadtestState) syncFieldsFromSelected() {
 	s.spikePeak = strconv.Itoa(tg.SpikePeak)
 	s.spikeAtMs = strconv.Itoa(tg.SpikeAtMs)
 	s.spikeDurMs = strconv.Itoa(tg.SpikeDurationMs)
+	if p.HTTPDefaults.TimeoutMs > 0 {
+		s.timeoutMs = strconv.Itoa(p.HTTPDefaults.TimeoutMs)
+	} else {
+		s.timeoutMs = ""
+	}
+	fmtOpt := func(v float64) string {
+		if v <= 0 {
+			return ""
+		}
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	}
+	s.maxErrPct = fmtOpt(p.Thresholds.MaxErrorRate * 100)
+	s.maxAvgMs = fmtOpt(p.Thresholds.MaxAvgMs)
+	s.maxP95Ms = fmtOpt(p.Thresholds.MaxP95Ms)
+	s.maxP99Ms = fmtOpt(p.Thresholds.MaxP99Ms)
+	s.minTPS = fmtOpt(p.Thresholds.MinTPS)
+	s.minApdex = fmtOpt(p.Thresholds.MinApdex)
+	sat, tol := p.Thresholds.ApdexBounds()
+	s.apdexSatMs = strconv.FormatFloat(sat, 'f', -1, 64)
+	s.apdexTolMs = strconv.FormatFloat(tol, 'f', -1, 64)
 }
 
 func (s *loadtestState) applyFieldsToSelected() {
@@ -118,8 +240,27 @@ func (s *loadtestState) applyFieldsToSelected() {
 		}
 		return fallback
 	}
+	parseOptFloat := func(val string) float64 {
+		val = strings.TrimSpace(val)
+		if val == "" {
+			return 0
+		}
+		if f, err := strconv.ParseFloat(val, 64); err == nil && f >= 0 {
+			return f
+		}
+		return 0
+	}
 	p.ThreadGroup.Concurrency = max(1, parsePos(s.concurrency, p.ThreadGroup.Concurrency))
 	p.ThreadGroup.DurationMs = parsePos(s.durationMs, p.ThreadGroup.DurationMs)
+	if strings.TrimSpace(s.iterations) != "" {
+		p.ThreadGroup.Iterations = parsePos(s.iterations, p.ThreadGroup.Iterations)
+	}
+	if strings.TrimSpace(s.startupMs) != "" {
+		p.ThreadGroup.StartupDelayMs = parsePos(s.startupMs, p.ThreadGroup.StartupDelayMs)
+	} else {
+		p.ThreadGroup.StartupDelayMs = 0
+	}
+	p.ThreadGroup.TargetTPS = parseOptFloat(s.targetTPS)
 	p.ThreadGroup.RampUpMs = parsePos(s.rampUpMs, p.ThreadGroup.RampUpMs)
 	p.ThreadGroup.StairSteps = max(1, parsePos(s.stairSteps, p.ThreadGroup.StairSteps))
 	p.ThreadGroup.StairHoldMs = parsePos(s.stairHoldMs, p.ThreadGroup.StairHoldMs)
@@ -127,6 +268,52 @@ func (s *loadtestState) applyFieldsToSelected() {
 	p.ThreadGroup.SpikePeak = max(1, parsePos(s.spikePeak, p.ThreadGroup.SpikePeak))
 	p.ThreadGroup.SpikeAtMs = parsePos(s.spikeAtMs, p.ThreadGroup.SpikeAtMs)
 	p.ThreadGroup.SpikeDurationMs = parsePos(s.spikeDurMs, p.ThreadGroup.SpikeDurationMs)
+
+	p.HTTPDefaults.TimeoutMs = parsePos(s.timeoutMs, 0)
+	p.Thresholds.MaxErrorRate = parseOptFloat(s.maxErrPct) / 100.0
+	p.Thresholds.MaxAvgMs = parseOptFloat(s.maxAvgMs)
+	p.Thresholds.MaxP95Ms = parseOptFloat(s.maxP95Ms)
+	p.Thresholds.MaxP99Ms = parseOptFloat(s.maxP99Ms)
+	p.Thresholds.MinTPS = parseOptFloat(s.minTPS)
+	p.Thresholds.MinApdex = parseOptFloat(s.minApdex)
+	p.Thresholds.ApdexSatisfiedMs = parseOptFloat(s.apdexSatMs)
+	p.Thresholds.ApdexToleratedMs = parseOptFloat(s.apdexTolMs)
+}
+
+// sendCapturedToLoadTest converts proxy-captured HTTP entries into load test
+// steps (JMeter HTTP(S) Test Script Recorder workflow).
+func (a *App) sendCapturedToLoadTest(entries []capture.Entry, asNewPlan bool) {
+	a.ensureLoadTestPlans()
+	s := &a.loadtest
+	s.applyFieldsToSelected()
+	var steps []loadtest.Step
+	for i, e := range entries {
+		req := e.ToRequest()
+		name := req.Name
+		if name == "" {
+			name = fmt.Sprintf("Recorded %d", i+1)
+		}
+		steps = append(steps, loadtest.Step{
+			ID:      storage.NewID(),
+			Name:    name,
+			Request: req,
+		})
+	}
+	if len(steps) == 0 {
+		return
+	}
+	if asNewPlan {
+		p := loadtest.DefaultPlan(fmt.Sprintf("%s (%d)", a.S.P3.CaptureTitle, len(steps)))
+		p.Steps = steps
+		s.plans = append(s.plans, p)
+		s.selected = len(s.plans) - 1
+		s.syncedPlanID = ""
+		s.syncFieldsFromSelected()
+	} else if p := s.currentPlan(); p != nil {
+		p.Steps = append(p.Steps, steps...)
+		s.selectedStep = len(p.Steps) - 1
+	}
+	a.Toast(a.S.P3.CaptureSentLoadTest, "", ui.ToastSuccess)
 }
 
 func (a *App) declareLoadTest(c ui.C) {
@@ -136,7 +323,35 @@ func (a *App) declareLoadTest(c ui.C) {
 			s.runEffect = ui.NewEffectKeyed(runLoadTestWork).Sequential()
 		}
 		ui.Effect(c.Key("loadtest-run"), s.runEffect, s.runJob)
+
+		// Live progress wake while run is active (idle when runJob == nil).
+		if s.runJob.progress != nil {
+			if s.wakeEffect == nil {
+				s.wakeEffect = ui.NewEffectKeyed(func(ctx context.Context, _ int) (struct{}, error) {
+					if s.runJob == nil || s.runJob.progress == nil {
+						return struct{}{}, nil
+					}
+					select {
+					case <-ctx.Done():
+						return struct{}{}, ctx.Err()
+					case <-s.runJob.progress.ready:
+						return struct{}{}, nil
+					}
+				})
+			}
+			ui.Effect(c.Key("loadtest-wake"), s.wakeEffect, s.wakeGen)
+			if _, _, ok := s.wakeEffect.Take(); ok {
+				if live := s.runJob.progress.drain(); live != nil {
+					s.report = live
+				}
+				s.wakeGen++
+			}
+		}
+
 		if rep, err, ok := s.runEffect.Take(); ok {
+			if s.runJob.progress != nil {
+				s.runJob.progress.close()
+			}
 			s.runJob = nil
 			if err != nil {
 				s.lastErr = err.Error()
@@ -161,6 +376,43 @@ func (a *App) declareLoadTest(c ui.C) {
 			}
 		}
 	}
+	if s.importJMXJob != nil {
+		if s.importJMXEff == nil {
+			s.importJMXEff = ui.NewEffectKeyed(importJMXWork).Sequential()
+		}
+		ui.Effect(c.Key("loadtest-import-jmx"), s.importJMXEff, s.importJMXJob)
+		if res, err, ok := s.importJMXEff.Take(); ok {
+			s.importJMXJob = nil
+			if err != nil {
+				a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+			} else {
+				s.applyFieldsToSelected()
+				s.plans = append(s.plans, res.plan)
+				s.selected = len(s.plans) - 1
+				s.syncedPlanID = ""
+				s.syncFieldsFromSelected()
+				desc := res.plan.Name
+				if len(res.notices) > 0 {
+					desc = fmt.Sprintf("%s (%d notices)", res.plan.Name, len(res.notices))
+				}
+				a.Toast(a.S.P3.LoadTestJMXImported, desc, ui.ToastSuccess)
+			}
+		}
+	}
+	if s.exportJMXJob != nil {
+		if s.exportJMXEff == nil {
+			s.exportJMXEff = ui.NewEffectKeyed(exportJMXWork).Sequential()
+		}
+		ui.Effect(c.Key("loadtest-export-jmx"), s.exportJMXEff, s.exportJMXJob)
+		if _, err, ok := s.exportJMXEff.Take(); ok {
+			s.exportJMXJob = nil
+			if err != nil {
+				a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+			} else {
+				a.Toast(a.S.P3.LoadTestJMXExported, "", ui.ToastSuccess)
+			}
+		}
+	}
 }
 
 func runLoadTestWork(ctx context.Context, work *loadtestRunWork) (loadtest.Report, error) {
@@ -171,7 +423,11 @@ func runLoadTestWork(ctx context.Context, work *loadtestRunWork) (loadtest.Repor
 		}
 		return master.Execute(ctx, work.plan)
 	}
-	return loadtest.Run(ctx, work.plan, loadtest.RunOptions{Sender: work.sender})
+	opts := loadtest.RunOptions{Sender: work.sender}
+	if work.progress != nil {
+		opts.OnProgress = work.progress.push
+	}
+	return loadtest.Run(ctx, work.plan, opts)
 }
 
 func exportLoadTestWork(ctx context.Context, work *loadtestExportWork) (struct{}, error) {
@@ -180,12 +436,43 @@ func exportLoadTestWork(ctx context.Context, work *loadtestExportWork) (struct{}
 	}
 	var buf bytes.Buffer
 	var err error
-	if work.format == "csv" {
+	switch work.format {
+	case "csv":
 		err = loadtest.ExportCSV(&buf, work.report)
-	} else {
+	case "jtl":
+		err = loadtest.ExportJTL(&buf, work.report)
+	case "html":
+		err = loadtest.ExportHTML(&buf, work.report)
+	default:
 		err = loadtest.ExportJSON(&buf, work.report)
 	}
 	if err != nil {
+		return struct{}{}, err
+	}
+	return struct{}{}, storage.WriteFileAtomic(work.path, buf.Bytes())
+}
+
+func importJMXWork(ctx context.Context, work *loadtestImportJMXWork) (loadtestImportJMXResult, error) {
+	if err := ctx.Err(); err != nil {
+		return loadtestImportJMXResult{}, err
+	}
+	data, err := os.ReadFile(work.path)
+	if err != nil {
+		return loadtestImportJMXResult{}, err
+	}
+	plan, notices, err := loadtest.ImportJMX(data)
+	if err != nil {
+		return loadtestImportJMXResult{}, err
+	}
+	return loadtestImportJMXResult{plan: plan, notices: notices}, nil
+}
+
+func exportJMXWork(ctx context.Context, work *loadtestExportJMXWork) (struct{}, error) {
+	if err := ctx.Err(); err != nil {
+		return struct{}{}, err
+	}
+	var buf bytes.Buffer
+	if err := loadtest.ExportJMX(&buf, work.plan); err != nil {
 		return struct{}{}, err
 	}
 	return struct{}{}, storage.WriteFileAtomic(work.path, buf.Bytes())
@@ -202,6 +489,34 @@ func (a *App) loadtestModeLabel(mode loadtest.LoadMode) string {
 		return l.LoadTestModeSpike
 	default:
 		return l.LoadTestModeFixed
+	}
+}
+
+func (a *App) loadtestOnErrorLabel(act loadtest.SampleErrorAction) string {
+	l := a.S.P3
+	switch act {
+	case loadtest.OnErrorStartNextLoop:
+		return l.LoadTestErrNextLoop
+	case loadtest.OnErrorStopThread:
+		return l.LoadTestErrStopVU
+	case loadtest.OnErrorStopTest:
+		return l.LoadTestErrStopTest
+	default:
+		return l.LoadTestErrContinue
+	}
+}
+
+func (a *App) loadtestTimerLabel(kind loadtest.TimerKind) string {
+	l := a.S.P3
+	switch kind {
+	case loadtest.TimerUniform:
+		return l.LoadTestTimerUnif
+	case loadtest.TimerGaussian:
+		return l.LoadTestTimerGauss
+	case loadtest.TimerPoisson:
+		return l.LoadTestTimerPoiss
+	default:
+		return l.LoadTestTimerConst
 	}
 }
 
@@ -227,6 +542,19 @@ func (a *App) loadtestPage(c ui.C) {
 					})
 				}
 			})
+			ui.Row(c).FillWidth().Gap(Space1).Children(func() {
+				if ui.Button(c, l.LoadTestImportJMX).Icon(icons.Upload).Small().Outline().Grow(1).Disabled(s.importJMXJob != nil).Clicked() {
+					c.After(func() { a.openJMXPlanFile() })
+				}
+				if ui.Button(c, l.LoadTestExportJMX).Icon(icons.CodeXml).Small().Outline().Grow(1).Disabled(s.exportJMXJob != nil || s.currentPlan() == nil).Clicked() {
+					c.After(func() {
+						s.applyFieldsToSelected()
+						if p := s.currentPlan(); p != nil {
+							a.saveJMXPlanFile(p.Clone())
+						}
+					})
+				}
+			})
 			ui.Divider(c)
 			ui.Scroll(c).Grow(1).FillWidth().Scrollbars().Children(func() {
 				ui.Column(c).FillWidth().Gap(Space1).Children(func() {
@@ -239,29 +567,43 @@ func (a *App) loadtestPage(c ui.C) {
 							bg = a.palette.RailActive
 							fg = theme.Primary
 						}
-						item := ui.Row(row).FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Items(ui.Center).
-							Radius(theme.Metrics.RadiusControl).Background(bg).
-							HitWith(ui.ID(row), p.Name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
-							Hover(ui.Look{}.Background(theme.Hover)).Children(func() {
-							ui.Icon(row, icons.Activity).Size(Space4, Space4).Color(fg)
-							ui.Text(row, p.Name).PadLeft(Space2).Grow(1).Ellipsis().Color(fg)
-						})
-						if item.Clicked() {
-							idx := i
-							row.After(func() {
-								s.applyFieldsToSelected()
-								s.selected = idx
-								s.syncedPlanID = ""
-								s.syncFieldsFromSelected()
+						ui.Row(row).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
+							selC := row.Key("sel")
+							item := ui.Row(selC).Grow(1).MinWidth(0).Height(theme.Metrics.ControlHeight).PadX(Space2).Items(ui.Center).
+								Radius(theme.Metrics.RadiusControl).Background(bg).
+								HitWith(ui.ID(selC), p.Name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
+								Hover(ui.Look{}.Background(theme.Hover)).Children(func() {
+								ui.Icon(selC, icons.Activity).Size(Space4, Space4).Color(fg)
+								ui.Text(selC, p.Name).PadLeft(Space2).Grow(1).Ellipsis().Color(fg)
 							})
-						}
+							if item.Clicked() {
+								idx := i
+								row.After(func() {
+									s.applyFieldsToSelected()
+									s.selected = idx
+									s.syncedPlanID = ""
+									s.syncFieldsFromSelected()
+								})
+							}
+							if len(s.plans) > 1 && ui.Button(row.Key("del"), l.LoadTestDeletePlan).Icon(icons.Trash2).IconOnly().Ghost().Small().Clicked() {
+								idx := i
+								row.After(func() {
+									s.plans = append(s.plans[:idx], s.plans[idx+1:]...)
+									if s.selected >= len(s.plans) {
+										s.selected = len(s.plans) - 1
+									}
+									s.syncedPlanID = ""
+									s.syncFieldsFromSelected()
+								})
+							}
+						})
 					}
 				})
 			})
 		})
 		ui.Divider(c).Vertical()
 
-		// Main workbench: config + live/final metrics + trend chart + result tree
+		// Main workbench: config + live/final metrics + aggregate report + trend chart + result tree
 		p := s.currentPlan()
 		if p == nil {
 			return
@@ -284,35 +626,50 @@ func (a *App) loadtestPage(c ui.C) {
 									}
 								}
 								s.lastErr = ""
+								s.wakeGen++
 								s.runJob = &loadtestRunWork{
-									plan:    p.Clone(),
-									workers: workers,
-									sender:  a.Svc.Requests,
+									plan:     p.Clone(),
+									workers:  workers,
+									sender:   a.Svc.Requests,
+									progress: newLoadtestProgressMailbox(),
 								}
 							})
 						}
 					} else {
 						if ui.Button(c, l.LoadTestStop).Destructive().Clicked() {
-							c.After(func() { s.runJob = nil })
+							c.After(func() {
+								if s.runJob != nil && s.runJob.progress != nil {
+									s.runJob.progress.close()
+								}
+								s.runJob = nil
+							})
 						}
 					}
 					if ui.Button(c, l.LoadTestSavePlan).Icon(icons.Save).Outline().Clicked() {
 						c.After(func() {
 							s.applyFieldsToSelected()
-							if err := loadtest.SaveConfig("", s.plans); err != nil {
+							if err := loadtest.SaveConfig(a.activeWorkspaceDir(), s.plans); err != nil {
 								a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 							} else {
 								a.Toast(l.LoadTestSaved, "", ui.ToastSuccess)
 							}
 						})
 					}
-					if ui.Button(c, l.LoadTestExportJSON).Icon(icons.Download).Outline().Disabled(s.report == nil || s.exportJob != nil).Clicked() {
+					if ui.Button(c, l.LoadTestExportJSON).Icon(icons.Download).Outline().Small().Disabled(s.report == nil || s.exportJob != nil).Clicked() {
 						rep := *s.report
 						c.After(func() { a.saveLoadTestReport("json", rep) })
 					}
-					if ui.Button(c, l.LoadTestExportCSV).Icon(icons.Download).Outline().Disabled(s.report == nil || s.exportJob != nil).Clicked() {
+					if ui.Button(c, l.LoadTestExportCSV).Icon(icons.Download).Outline().Small().Disabled(s.report == nil || s.exportJob != nil).Clicked() {
 						rep := *s.report
 						c.After(func() { a.saveLoadTestReport("csv", rep) })
+					}
+					if ui.Button(c, l.LoadTestExportJTL).Icon(icons.Download).Outline().Small().Disabled(s.report == nil || s.exportJob != nil).Clicked() {
+						rep := *s.report
+						c.After(func() { a.saveLoadTestReport("jtl", rep) })
+					}
+					if ui.Button(c, l.LoadTestExportHTML).Icon(icons.Globe).Outline().Small().Disabled(s.report == nil || s.exportJob != nil).Clicked() {
+						rep := *s.report
+						c.After(func() { a.saveLoadTestReport("html", rep) })
 					}
 				})
 
@@ -328,7 +685,14 @@ func (a *App) loadtestPage(c ui.C) {
 
 				// Thread group configuration card
 				studioCard(c, l.LoadTestMode, icons.Timer, func() {
-					ui.Choice(c, &p.ThreadGroup.Mode, loadtest.LoadModes, a.loadtestModeLabel)
+					ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+						ui.Choice(c, &p.ThreadGroup.Mode, loadtest.LoadModes, a.loadtestModeLabel)
+						ui.Spacer(c)
+						ui.Checkbox(c, &p.CookieManager.Enabled, l.LoadTestCookieMgr)
+						if p.CookieManager.Enabled {
+							ui.Checkbox(c, &p.CookieManager.ClearEachIteration, l.LoadTestCookieClear)
+						}
+					})
 					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
 						ui.Column(c).Grow(1).Gap(Space1).Children(func() {
 							ui.Text(c, l.LoadTestConcurrency).FontSize(theme.Metrics.FontSizeS).Muted()
@@ -338,91 +702,84 @@ func (a *App) loadtestPage(c ui.C) {
 							ui.Text(c, l.LoadTestDurationMs).FontSize(theme.Metrics.FontSizeS).Muted()
 							ui.TextField(c, &s.durationMs, l.LoadTestDurationMs, "5000").FillWidth()
 						})
-						switch p.ThreadGroup.Mode {
-						case loadtest.ModeRampUp:
-							ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-								ui.Text(c, l.LoadTestRampUpMs).FontSize(theme.Metrics.FontSizeS).Muted()
-								ui.TextField(c, &s.rampUpMs, l.LoadTestRampUpMs, "2000").FillWidth()
-							})
-						case loadtest.ModeStairs:
-							ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-								ui.Text(c, l.LoadTestStairSteps).FontSize(theme.Metrics.FontSizeS).Muted()
-								ui.TextField(c, &s.stairSteps, l.LoadTestStairSteps, "3").FillWidth()
-							})
-							ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-								ui.Text(c, l.LoadTestStairHoldMs).FontSize(theme.Metrics.FontSizeS).Muted()
-								ui.TextField(c, &s.stairHoldMs, l.LoadTestStairHoldMs, "1500").FillWidth()
-							})
-						case loadtest.ModeSpike:
-							ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-								ui.Text(c, l.LoadTestSpikeBase).FontSize(theme.Metrics.FontSizeS).Muted()
-								ui.TextField(c, &s.spikeBase, l.LoadTestSpikeBase, "2").FillWidth()
-							})
-							ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-								ui.Text(c, l.LoadTestSpikePeak).FontSize(theme.Metrics.FontSizeS).Muted()
-								ui.TextField(c, &s.spikePeak, l.LoadTestSpikePeak, "10").FillWidth()
-							})
-							ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-								ui.Text(c, l.LoadTestSpikeAtMs).FontSize(theme.Metrics.FontSizeS).Muted()
-								ui.TextField(c, &s.spikeAtMs, l.LoadTestSpikeAtMs, "1500").FillWidth()
-							})
-							ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-								ui.Text(c, l.LoadTestSpikeDurMs).FontSize(theme.Metrics.FontSizeS).Muted()
-								ui.TextField(c, &s.spikeDurMs, l.LoadTestSpikeDurMs, "2000").FillWidth()
-							})
-						}
+						ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+							ui.Text(c, l.LoadTestIterations).FontSize(theme.Metrics.FontSizeS).Muted()
+							ui.TextField(c, &s.iterations, l.LoadTestIterations, "0").FillWidth()
+						})
+						ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+							ui.Text(c, l.LoadTestTargetTPS).FontSize(theme.Metrics.FontSizeS).Muted()
+							ui.TextField(c, &s.targetTPS, l.LoadTestTargetTPS, "0").FillWidth()
+						})
+						ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+							ui.Text(c, l.LoadTestOnError).FontSize(theme.Metrics.FontSizeS).Muted()
+							if p.ThreadGroup.OnSampleError == "" {
+								p.ThreadGroup.OnSampleError = loadtest.OnErrorContinue
+							}
+							ui.Select(c, &p.ThreadGroup.OnSampleError, loadtest.SampleErrorActions, a.loadtestOnErrorLabel).FillWidth()
+						})
 					})
-					ui.Text(c, l.LoadTestWorkers).FontSize(theme.Metrics.FontSizeS).Muted()
-					ui.TextField(c, &s.workersInput, l.LoadTestWorkers, l.LoadTestWorkersHint).FillWidth()
-				})
-
-				// Scenario steps card
-				studioCard(c, l.LoadTestSteps, icons.Layers, func() {
-					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						if ui.Button(c, l.LoadTestAddStep).Icon(icons.Plus).Small().Outline().Clicked() {
-							c.After(func() {
-								req := model.NewRequest(storage.NewID())
-								req.Method = model.MethodGet
-								p.Steps = append(p.Steps, loadtest.Step{
-									ID:      storage.NewID(),
-									Name:    fmt.Sprintf("Step %d", len(p.Steps)+1),
-									Request: req,
+					if p.ThreadGroup.Mode != loadtest.ModeFixed {
+						ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+							switch p.ThreadGroup.Mode {
+							case loadtest.ModeRampUp:
+								ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+									ui.Text(c, l.LoadTestRampUpMs).FontSize(theme.Metrics.FontSizeS).Muted()
+									ui.TextField(c, &s.rampUpMs, l.LoadTestRampUpMs, "2000").FillWidth()
 								})
-							})
-						}
-						if ui.Button(c, l.LoadTestImportTab).Icon(icons.Copy).Small().Outline().Clicked() {
-							c.After(func() {
-								if active := a.Active(); active != nil && active.Kind == requestTabKind {
-									req := active.Request.Clone()
-									name := req.Name
-									if name == "" {
-										name = fmt.Sprintf("Step %d", len(p.Steps)+1)
-									}
-									p.Steps = append(p.Steps, loadtest.Step{
-										ID:      storage.NewID(),
-										Name:    name,
-										Request: req,
-									})
-								}
-							})
-						}
-					})
-					for i := range p.Steps {
-						sc := c.KeyInt(i)
-						step := &p.Steps[i]
-						ui.Row(sc).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-							ui.Select(sc, &step.Request.Method, model.Methods, requestMethodLabel).Width(Space6 * 4)
-							ui.TextField(sc, &step.Name, l.LoadTestStepName, l.LoadTestStepName).Width(Space6 * 6)
-							ui.TextField(sc, &step.Request.URL, l.LoadTestStepURL, "http://127.0.0.1:8080/api").Grow(1)
-							if len(p.Steps) > 1 && ui.Button(sc, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Clicked() {
-								idx := i
-								sc.After(func() {
-									p.Steps = append(p.Steps[:idx], p.Steps[idx+1:]...)
+							case loadtest.ModeStairs:
+								ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+									ui.Text(c, l.LoadTestStairSteps).FontSize(theme.Metrics.FontSizeS).Muted()
+									ui.TextField(c, &s.stairSteps, l.LoadTestStairSteps, "3").FillWidth()
+								})
+								ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+									ui.Text(c, l.LoadTestStairHoldMs).FontSize(theme.Metrics.FontSizeS).Muted()
+									ui.TextField(c, &s.stairHoldMs, l.LoadTestStairHoldMs, "1500").FillWidth()
+								})
+							case loadtest.ModeSpike:
+								ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+									ui.Text(c, l.LoadTestSpikeBase).FontSize(theme.Metrics.FontSizeS).Muted()
+									ui.TextField(c, &s.spikeBase, l.LoadTestSpikeBase, "2").FillWidth()
+								})
+								ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+									ui.Text(c, l.LoadTestSpikePeak).FontSize(theme.Metrics.FontSizeS).Muted()
+									ui.TextField(c, &s.spikePeak, l.LoadTestSpikePeak, "10").FillWidth()
+								})
+								ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+									ui.Text(c, l.LoadTestSpikeAtMs).FontSize(theme.Metrics.FontSizeS).Muted()
+									ui.TextField(c, &s.spikeAtMs, l.LoadTestSpikeAtMs, "1500").FillWidth()
+								})
+								ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+									ui.Text(c, l.LoadTestSpikeDurMs).FontSize(theme.Metrics.FontSizeS).Muted()
+									ui.TextField(c, &s.spikeDurMs, l.LoadTestSpikeDurMs, "2000").FillWidth()
 								})
 							}
 						})
 					}
+					ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+						ui.Column(c).Width(Space6 * 6).Gap(Space1).Children(func() {
+							ui.Text(c, l.LoadTestStartupMs).FontSize(theme.Metrics.FontSizeS).Muted()
+							ui.TextField(c, &s.startupMs, l.LoadTestStartupMs, "0").FillWidth()
+						})
+						ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+							ui.Text(c, l.LoadTestWorkers).FontSize(theme.Metrics.FontSizeS).Muted()
+							ui.TextField(c, &s.workersInput, l.LoadTestWorkers, l.LoadTestWorkersHint).FillWidth()
+						})
+					})
 				})
+
+				// Configuration Tabs: Steps & Assertions | CSV Data / Defaults / SLA
+				ui.Tabs(c, &s.configTab, []int{0, 1}, func(tab int) string {
+					if tab == 1 {
+						return l.LoadTestTabData
+					}
+					return l.LoadTestTabSteps
+				})
+
+				if s.configTab == 0 {
+					a.loadtestStepsCard(c, p)
+				} else {
+					a.loadtestDataAndSLACards(c, p)
+				}
 
 				// Report & Trend Visualization
 				if s.report == nil {
@@ -433,6 +790,409 @@ func (a *App) loadtestPage(c ui.C) {
 			})
 		})
 	})
+}
+
+func (a *App) loadtestStepsCard(c ui.C, p *loadtest.Plan) {
+	s, theme, l := &a.loadtest, c.Theme(), a.S.P3
+	studioCard(c, l.LoadTestSteps, icons.Layers, func() {
+		ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+			if ui.Button(c, l.LoadTestAddStep).Icon(icons.Plus).Small().Outline().Clicked() {
+				c.After(func() {
+					req := model.NewRequest(storage.NewID())
+					req.Method = model.MethodGet
+					p.Steps = append(p.Steps, loadtest.Step{
+						ID:      storage.NewID(),
+						Name:    fmt.Sprintf("Step %d", len(p.Steps)+1),
+						Request: req,
+					})
+					s.selectedStep = len(p.Steps) - 1
+				})
+			}
+			if ui.Button(c, l.LoadTestImportTab).Icon(icons.Copy).Small().Outline().Clicked() {
+				c.After(func() {
+					if active := a.Active(); active != nil && active.Kind == requestTabKind {
+						req := active.Request.Clone()
+						name := req.Name
+						if name == "" {
+							name = fmt.Sprintf("Step %d", len(p.Steps)+1)
+						}
+						p.Steps = append(p.Steps, loadtest.Step{
+							ID:      storage.NewID(),
+							Name:    name,
+							Request: req,
+						})
+						s.selectedStep = len(p.Steps) - 1
+					}
+				})
+			}
+			if ui.Button(c, l.LoadTestImportCol).Icon(icons.FolderOpen).Small().Outline().Clicked() {
+				c.After(func() { a.importCollectionIntoLoadPlan(p) })
+			}
+		})
+		for i := range p.Steps {
+			sc := c.KeyInt(i)
+			step := &p.Steps[i]
+			isSel := s.stepDetail && s.selectedStep == i
+			ui.Row(sc).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.Select(sc, &step.Request.Method, model.Methods, requestMethodLabel).Width(Space6 * 4)
+				ui.TextField(sc, &step.Name, l.LoadTestStepName, l.LoadTestStepName).Width(Space6 * 6)
+				ui.TextField(sc, &step.Request.URL, l.LoadTestStepURL, "http://127.0.0.1:8080/api").Grow(1)
+				badgeCount := len(step.Assertions) + len(step.Extractors)
+				cfgLabel := l.LoadTestStepDetail
+				if badgeCount > 0 {
+					cfgLabel = fmt.Sprintf("%s (%d)", l.LoadTestStepDetail, badgeCount)
+				}
+				cfgBtn := ui.Button(sc.Key("cfg"), cfgLabel).Icon(icons.Settings).Small()
+				if !isSel {
+					cfgBtn.Outline()
+				}
+				if cfgBtn.Clicked() {
+					idx := i
+					sc.After(func() {
+						if s.stepDetail && s.selectedStep == idx {
+							s.stepDetail = false
+						} else {
+							s.selectedStep = idx
+							s.stepDetail = true
+						}
+					})
+				}
+				if len(p.Steps) > 1 && ui.Button(sc, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Clicked() {
+					idx := i
+					sc.After(func() {
+						p.Steps = append(p.Steps[:idx], p.Steps[idx+1:]...)
+						if s.selectedStep >= len(p.Steps) {
+							s.selectedStep = max(0, len(p.Steps)-1)
+						}
+					})
+				}
+			})
+		}
+
+		// Expanded detail panel for the selected step (Timers, Flow Control, Assertions, Extractors)
+		if s.stepDetail && s.selectedStep >= 0 && s.selectedStep < len(p.Steps) {
+			step := &p.Steps[s.selectedStep]
+			dc := c.Key(fmt.Sprintf("step-detail-%d", s.selectedStep))
+			ui.Divider(dc)
+			ui.Column(dc).FillWidth().Pad(Space3).Gap(Space3).Background(a.palette.Surface).
+				Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
+				ui.Text(dc, fmt.Sprintf("%s: %s", l.LoadTestStepDetail, step.Name)).Bold()
+
+				// Timers & SyncTimer row
+				if step.Timer.Kind == "" {
+					step.Timer.Kind = loadtest.TimerConstant
+				}
+				delayStr := strconv.Itoa(max(step.Timer.DelayMs, step.ThinkTimeMs))
+				rangeStr := strconv.Itoa(step.Timer.RangeMs)
+				syncUsersStr := strconv.Itoa(step.Timer.RendezvousUsers)
+				syncTimeoutStr := strconv.Itoa(step.Timer.RendezvousTimeoutMs)
+				ui.Row(dc.Key("timers")).FillWidth().Gap(Space2).Children(func() {
+					ui.Column(dc).Grow(1).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestTimerKind).FontSize(theme.Metrics.FontSizeS).Muted()
+						ui.Select(dc, &step.Timer.Kind, loadtest.TimerKinds, a.loadtestTimerLabel).FillWidth()
+					})
+					ui.Column(dc).Grow(1).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestThinkMs).FontSize(theme.Metrics.FontSizeS).Muted()
+						if ui.TextField(dc, &delayStr, l.LoadTestThinkMs, "0").FillWidth().Changed() {
+							if n, err := strconv.Atoi(strings.TrimSpace(delayStr)); err == nil && n >= 0 {
+								step.Timer.DelayMs = n
+								step.ThinkTimeMs = n
+							}
+						}
+					})
+					ui.Column(dc).Grow(1).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestTimerRange).FontSize(theme.Metrics.FontSizeS).Muted()
+						if ui.TextField(dc, &rangeStr, l.LoadTestTimerRange, "0").FillWidth().Changed() {
+							if n, err := strconv.Atoi(strings.TrimSpace(rangeStr)); err == nil && n >= 0 {
+								step.Timer.RangeMs = n
+							}
+						}
+					})
+					ui.Column(dc).Grow(1).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestSyncUsers).FontSize(theme.Metrics.FontSizeS).Muted()
+						if ui.TextField(dc, &syncUsersStr, l.LoadTestSyncUsers, "0").FillWidth().Changed() {
+							if n, err := strconv.Atoi(strings.TrimSpace(syncUsersStr)); err == nil && n >= 0 {
+								step.Timer.RendezvousUsers = n
+							}
+						}
+					})
+					ui.Column(dc).Grow(1).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestSyncTimeout).FontSize(theme.Metrics.FontSizeS).Muted()
+						if ui.TextField(dc, &syncTimeoutStr, l.LoadTestSyncTimeout, "5000").FillWidth().Changed() {
+							if n, err := strconv.Atoi(strings.TrimSpace(syncTimeoutStr)); err == nil && n >= 0 {
+								step.Timer.RendezvousTimeoutMs = n
+							}
+						}
+					})
+				})
+
+				// Logic Controllers row
+				loopStr := strconv.Itoa(step.Flow.LoopCount)
+				weightStr := strconv.FormatFloat(step.Flow.Weight, 'f', -1, 64)
+				ui.Row(dc.Key("flow")).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Checkbox(dc, &step.Flow.Disabled, l.LoadTestStepDisable)
+					ui.Checkbox(dc, &step.Flow.OnceOnly, l.LoadTestOnceOnly)
+					ui.Column(dc).Width(Space6 * 4).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestLoopCount).FontSize(theme.Metrics.FontSizeS).Muted()
+						if ui.TextField(dc, &loopStr, l.LoadTestLoopCount, "1").FillWidth().Changed() {
+							if n, err := strconv.Atoi(strings.TrimSpace(loopStr)); err == nil && n >= 0 {
+								step.Flow.LoopCount = n
+							}
+						}
+					})
+					ui.Column(dc).Width(Space6 * 4).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestWeight).FontSize(theme.Metrics.FontSizeS).Muted()
+						if ui.TextField(dc, &weightStr, l.LoadTestWeight, "100").FillWidth().Changed() {
+							if f, err := strconv.ParseFloat(strings.TrimSpace(weightStr), 64); err == nil && f >= 0 {
+								step.Flow.Weight = f
+							}
+						}
+					})
+					ui.Column(dc).Grow(1).Gap(Space1).Children(func() {
+						ui.Text(dc, l.LoadTestCondition).FontSize(theme.Metrics.FontSizeS).Muted()
+						ui.TextField(dc, &step.Flow.Condition, l.LoadTestCondition, "{{token}} != \"\"").FillWidth()
+					})
+				})
+
+				// Assertions editor
+				ui.Row(dc.Key("assert-hdr")).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+					ui.Text(dc, l.LoadTestAssertions).Bold().FontSize(theme.Metrics.FontSizeS).Grow(1)
+					if ui.Button(dc, l.LoadTestAddAssert).Icon(icons.Plus).Small().Outline().Clicked() {
+						dc.After(func() {
+							step.Assertions = append(step.Assertions, loadtest.Assertion{
+								Kind:     loadtest.AssertStatus,
+								Operator: loadtest.OpEquals,
+								Expected: "200",
+							})
+						})
+					}
+				})
+				for ai := range step.Assertions {
+					ac := dc.Key(fmt.Sprintf("assert-%d", ai))
+					as := &step.Assertions[ai]
+					ui.Row(ac).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+						ui.Select(ac, &as.Kind, loadtest.AssertionKinds, func(k loadtest.AssertionKind) string { return string(k) }).Width(Space6 * 4)
+						ui.Select(ac, &as.Operator, loadtest.AssertionOps, func(op loadtest.AssertionOp) string { return string(op) }).Width(Space6 * 4)
+						ui.TextField(ac, &as.Field, l.LoadTestAssertField, l.LoadTestAssertField).Width(Space6 * 6)
+						ui.TextField(ac, &as.Expected, l.LoadTestAssertVal, l.LoadTestAssertVal).Grow(1)
+						ui.Checkbox(ac, &as.Negate, l.LoadTestAssertNot)
+						ui.Checkbox(ac, &as.AssumeSuccess, l.LoadTestAssumeOK)
+						if ui.Button(ac, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Small().Clicked() {
+							idx := ai
+							ac.After(func() {
+								step.Assertions = append(step.Assertions[:idx], step.Assertions[idx+1:]...)
+							})
+						}
+					})
+				}
+
+				// Extractors editor
+				ui.Row(dc.Key("ext-hdr")).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+					ui.Text(dc, l.LoadTestExtractors).Bold().FontSize(theme.Metrics.FontSizeS).Grow(1)
+					if ui.Button(dc, l.LoadTestAddExtract).Icon(icons.Plus).Small().Outline().Clicked() {
+						dc.After(func() {
+							step.Extractors = append(step.Extractors, loadtest.Extractor{
+								Name:   "token",
+								Kind:   loadtest.ExtractJSON,
+								Source: "$.data.token",
+							})
+						})
+					}
+				})
+				for ei := range step.Extractors {
+					ec := dc.Key(fmt.Sprintf("ext-%d", ei))
+					ext := &step.Extractors[ei]
+					ui.Row(ec).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+						ui.TextField(ec, &ext.Name, l.LoadTestExtName, l.LoadTestExtName).Width(Space6 * 5)
+						ui.Select(ec, &ext.Kind, loadtest.ExtractorKinds, func(k loadtest.ExtractorKind) string { return string(k) }).Width(Space6 * 4)
+						ui.TextField(ec, &ext.Source, l.LoadTestExtSource, l.LoadTestExtSource).Grow(1)
+						if ext.Kind == loadtest.ExtractBoundary {
+							ui.TextField(ec, &ext.RightBoundary, l.LoadTestExtRight, l.LoadTestExtRight).Width(Space6 * 4)
+						}
+						ui.TextField(ec, &ext.DefaultValue, l.LoadTestExtDefault, l.LoadTestExtDefault).Width(Space6 * 4)
+						if ui.Button(ec, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Small().Clicked() {
+							idx := ei
+							ec.After(func() {
+								step.Extractors = append(step.Extractors[:idx], step.Extractors[idx+1:]...)
+							})
+						}
+					})
+				}
+			})
+		}
+	})
+}
+
+func (a *App) loadtestDataAndSLACards(c ui.C, p *loadtest.Plan) {
+	s, theme, l := &a.loadtest, c.Theme(), a.S.P3
+
+	// CSV Data Set Config
+	studioCard(c.Key("csv-card"), l.LoadTestCSVTitle, icons.FilePlus, func() {
+		ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+			ui.Checkbox(c, &p.CSVData.Enabled, l.LoadTestCSVEnable)
+			if p.CSVData.Enabled {
+				ui.Checkbox(c, &p.CSVData.RecycleOnEOF, l.LoadTestCSVRecycle)
+				ui.Checkbox(c, &p.CSVData.StopThreadOnEOF, l.LoadTestCSVStopEOF)
+				if p.CSVData.ShareMode == "" {
+					p.CSVData.ShareMode = loadtest.CSVShareAll
+				}
+				ui.Choice(c, &p.CSVData.ShareMode, []loadtest.CSVShareMode{loadtest.CSVShareAll, loadtest.CSVShareThread}, func(m loadtest.CSVShareMode) string {
+					if m == loadtest.CSVShareThread {
+						return l.LoadTestCSVShareVU
+					}
+					return l.LoadTestCSVShareAll
+				})
+			}
+		})
+		if p.CSVData.Enabled {
+			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.TextField(c, &p.CSVData.Path, l.LoadTestCSVPath, l.LoadTestCSVPath).Grow(1)
+				if ui.Button(c, l.LoadTestCSVPick).Icon(icons.FolderOpen).Small().Outline().Clicked() {
+					c.After(func() {
+						paths, err := app.OpenFiles(app.OpenFileOptions{
+							Title:   l.LoadTestCSVPick,
+							Filters: []app.FileFilter{{Name: "CSV", Pattern: "*.csv"}, {Name: "All", Pattern: "*"}},
+						})
+						if err == nil && len(paths) > 0 {
+							p.CSVData.Path = paths[0]
+						}
+					})
+				}
+				ui.TextField(c, &p.CSVData.Variables, l.LoadTestCSVVars, l.LoadTestCSVVars).Width(Space6 * 10)
+				ui.TextField(c, &p.CSVData.Delimiter, l.LoadTestCSVDelim, ",").Width(Space6 * 3)
+			})
+			ui.TextArea(c, &p.CSVData.Inline, l.LoadTestCSVInline, "user,pass\nalice,123\nbob,456").Mono().FillWidth().Height(Space6 * 3)
+		}
+	})
+
+	// HTTP Request Defaults, Global Headers & Variables
+	studioCard(c.Key("defaults-card"), l.LoadTestHTTPDef, icons.Globe, func() {
+		ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestBaseURL).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &p.HTTPDefaults.BaseURL, l.LoadTestBaseURL, "https://api.example.com").FillWidth()
+			})
+			ui.Column(c).Width(Space6 * 6).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestTimeoutMs).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.timeoutMs, l.LoadTestTimeoutMs, "30000").FillWidth()
+			})
+		})
+		ui.Row(c.Key("hdr-bar")).FillWidth().Items(ui.Center).Children(func() {
+			ui.Text(c, l.LoadTestDefHeaders).Bold().FontSize(theme.Metrics.FontSizeS).Grow(1)
+			if ui.Button(c, l.LoadTestAddHeader).Icon(icons.Plus).Small().Outline().Clicked() {
+				c.After(func() { p.DefaultHeaders = append(p.DefaultHeaders, model.KV{}) })
+			}
+		})
+		for i := range p.DefaultHeaders {
+			hc := c.Key(fmt.Sprintf("dh-%d", i))
+			ui.Row(hc).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.TextField(hc, &p.DefaultHeaders[i].Key, a.S.Common.Key, "Header").Width(Space6 * 8)
+				ui.TextField(hc, &p.DefaultHeaders[i].Value, a.S.Common.Value, "Value").Grow(1)
+				if ui.Button(hc, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Small().Clicked() {
+					idx := i
+					hc.After(func() { p.DefaultHeaders = append(p.DefaultHeaders[:idx], p.DefaultHeaders[idx+1:]...) })
+				}
+			})
+		}
+		ui.Row(c.Key("var-bar")).FillWidth().Items(ui.Center).Children(func() {
+			ui.Text(c, l.LoadTestVariables).Bold().FontSize(theme.Metrics.FontSizeS).Grow(1)
+			if ui.Button(c, l.LoadTestAddVar).Icon(icons.Plus).Small().Outline().Clicked() {
+				c.After(func() { p.Variables = append(p.Variables, model.KV{}) })
+			}
+		})
+		for i := range p.Variables {
+			vc := c.Key(fmt.Sprintf("pv-%d", i))
+			ui.Row(vc).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.TextField(vc, &p.Variables[i].Key, a.S.Common.Key, "name").Width(Space6 * 8)
+				ui.TextField(vc, &p.Variables[i].Value, a.S.Common.Value, "value").Grow(1)
+				if ui.Button(vc, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Small().Clicked() {
+					idx := i
+					vc.After(func() { p.Variables = append(p.Variables[:idx], p.Variables[idx+1:]...) })
+				}
+			})
+		}
+	})
+
+	// SLA Thresholds & Apdex card
+	studioCard(c.Key("sla-card"), l.LoadTestThresholds, icons.CircleCheck, func() {
+		ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestMaxErrPct).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.maxErrPct, l.LoadTestMaxErrPct, "5").FillWidth()
+			})
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestMaxAvgMs).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.maxAvgMs, l.LoadTestMaxAvgMs, "300").FillWidth()
+			})
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestMaxP95Ms).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.maxP95Ms, l.LoadTestMaxP95Ms, "500").FillWidth()
+			})
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestMaxP99Ms).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.maxP99Ms, l.LoadTestMaxP99Ms, "1000").FillWidth()
+			})
+		})
+		ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestMinTPS).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.minTPS, l.LoadTestMinTPS, "10").FillWidth()
+			})
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestMinApdex).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.minApdex, l.LoadTestMinApdex, "0.85").FillWidth()
+			})
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestApdexSat).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.apdexSatMs, l.LoadTestApdexSat, "500").FillWidth()
+			})
+			ui.Column(c).Grow(1).Gap(Space1).Children(func() {
+				ui.Text(c, l.LoadTestApdexTol).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.TextField(c, &s.apdexTolMs, l.LoadTestApdexTol, "1500").FillWidth()
+			})
+		})
+	})
+}
+
+func (a *App) importCollectionIntoLoadPlan(p *loadtest.Plan) {
+	cols := a.Svc.Collections.List()
+	if len(cols) == 0 {
+		return
+	}
+	col := cols[0]
+	if active := a.Active(); active != nil && active.CollectionID != "" {
+		if found, ok := a.Svc.Collections.Get(active.CollectionID); ok {
+			col = found
+		}
+	}
+	var walk func(items []model.Item)
+	added := 0
+	walk = func(items []model.Item) {
+		for _, item := range items {
+			if item.Type == model.ItemFolder {
+				walk(item.Items)
+				continue
+			}
+			if item.Request == nil || item.Request.Method == model.MethodGRPC || item.Request.Method == "WS" {
+				continue
+			}
+			req := item.Request.Clone()
+			name := item.Name
+			if name == "" {
+				name = req.Name
+			}
+			p.Steps = append(p.Steps, loadtest.Step{
+				ID:      storage.NewID(),
+				Name:    name,
+				Request: req,
+			})
+			added++
+		}
+	}
+	walk(col.Items)
+	if added > 0 {
+		a.Toast(a.S.P3.LoadTestColImported, fmt.Sprintf("%s (+%d)", col.Name, added), ui.ToastSuccess)
+	}
 }
 
 func (s *loadtestState) syncTrendChart(rep *loadtest.Report) {
@@ -472,7 +1232,7 @@ func (a *App) loadtestReportView(c ui.C, rep *loadtest.Report) {
 	theme, l := c.Theme(), a.S.P3
 	m := rep.Metrics
 
-	// Metrics summary strip
+	// Metrics summary strip (including Apdex & Bandwidth)
 	ui.Row(c).FillWidth().Gap(Space2).Children(func() {
 		a.loadtestMetricCard(c.Key("total"), l.LoadTestTotalReqs, strconv.FormatInt(m.TotalRequests, 10), theme.Foreground)
 		a.loadtestMetricCard(c.Key("tps"), l.LoadTestTPS, fmt.Sprintf("%.1f/s", m.TPS), theme.Primary)
@@ -481,11 +1241,42 @@ func (a *App) loadtestReportView(c ui.C, rep *loadtest.Report) {
 			errColor = theme.Danger
 		}
 		a.loadtestMetricCard(c.Key("err"), l.LoadTestErrorRate, fmt.Sprintf("%.1f%% (%d)", m.ErrorRate*100, m.ErrorCount), errColor)
+		apdexColor := theme.Success
+		if m.Apdex < 0.7 {
+			apdexColor = theme.Danger
+		} else if m.Apdex < 0.85 {
+			apdexColor = a.palette.Warning
+		}
+		a.loadtestMetricCard(c.Key("apdex"), l.LoadTestApdex, fmt.Sprintf("%.3f", m.Apdex), apdexColor)
 		a.loadtestMetricCard(c.Key("avg"), l.LoadTestAvgMs, fmt.Sprintf("%.1f ms", m.AvgMs), theme.Foreground)
 		a.loadtestMetricCard(c.Key("p50"), l.LoadTestP50, fmt.Sprintf("%.1f ms", m.P50Ms), theme.Foreground)
 		a.loadtestMetricCard(c.Key("p95"), l.LoadTestP95, fmt.Sprintf("%.1f ms", m.P95Ms), theme.Foreground)
 		a.loadtestMetricCard(c.Key("p99"), l.LoadTestP99, fmt.Sprintf("%.1f ms", m.P99Ms), theme.Foreground)
 	})
+
+	// SLA Thresholds status strip
+	if len(rep.Thresholds) > 0 {
+		studioCard(c.Key("sla-res"), l.LoadTestThresholds, icons.CircleCheck, func() {
+			ui.Row(c).FillWidth().Gap(Space2).Children(func() {
+				for i, tr := range rep.Thresholds {
+					tc := c.KeyInt(i)
+					col := theme.Success
+					icon := icons.CircleCheck
+					status := l.LoadTestSLAPass
+					if !tr.Passed {
+						col = theme.Danger
+						icon = icons.CircleX
+						status = l.LoadTestSLAFail
+					}
+					ui.Row(tc).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
+						Background(a.palette.Surface).Border(1, col).Radius(theme.Metrics.RadiusControl).Children(func() {
+						ui.Icon(tc, icon).Size(Space4, Space4).Color(col)
+						ui.Text(tc, fmt.Sprintf("%s %s (%s / %s)", status, tr.Metric, tr.Actual, tr.Expected)).FontSize(theme.Metrics.FontSizeS).Color(col).Bold()
+					})
+				}
+			})
+		})
+	}
 
 	// Trend bar chart using Viva ui/chart
 	if len(rep.Trend) > 0 {
@@ -512,6 +1303,57 @@ func (a *App) loadtestReportView(c ui.C, rep *loadtest.Report) {
 				chart.Bar(c, l.LoadTestTrend, &s.trendChart).FillWidth().Height(Space6 * 5)
 				ui.Divider(c)
 			})
+		})
+	}
+
+	// JMeter Aggregate Report (Per-Step breakdown)
+	if len(rep.StepStats) > 0 {
+		studioCard(c.Key("agg-card"), l.LoadTestAggregate, icons.Layers, func() {
+			ui.Row(c.Key("agg-hdr")).FillWidth().PadY(Space1).Gap(Space2).Background(a.palette.TableHeader).Children(func() {
+				ui.Text(c, l.LoadTestStepName).Grow(1).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, "#").Width(Space6 * 2).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestErrorRate).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestAvgMs).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestP90).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestP95).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestP99).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestTPS).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestRecvKB).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(c, l.LoadTestApdex).Width(Space6 * 3).Bold().FontSize(theme.Metrics.FontSizeS)
+			})
+			for i, sm := range rep.StepStats {
+				rc := c.Key(fmt.Sprintf("agg-%d", i))
+				errCol := theme.Foreground
+				if sm.ErrorCount > 0 {
+					errCol = theme.Danger
+				}
+				ui.Row(rc).FillWidth().PadY(Space1).Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Text(rc, sm.StepName).Grow(1).Ellipsis().FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, strconv.FormatInt(sm.TotalRequests, 10)).Width(Space6 * 2).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.1f%%", sm.ErrorRate*100)).Width(Space6 * 3).Color(errCol).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.1fms", sm.AvgMs)).Width(Space6 * 3).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.1fms", sm.P90Ms)).Width(Space6 * 3).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.1fms", sm.P95Ms)).Width(Space6 * 3).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.1fms", sm.P99Ms)).Width(Space6 * 3).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.1f/s", sm.TPS)).Width(Space6 * 3).Color(theme.Primary).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.1fKB/s", sm.RecvKBPerSec)).Width(Space6 * 3).Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Text(rc, fmt.Sprintf("%.2f", sm.Apdex)).Width(Space6 * 3).FontSize(theme.Metrics.FontSizeS)
+				})
+			}
+		})
+	}
+
+	// Top Errors summary
+	if len(rep.TopErrors) > 0 {
+		studioCard(c.Key("top-err"), l.LoadTestTopErrors, icons.TriangleAlert, func() {
+			for i, er := range rep.TopErrors {
+				ec := c.Key(fmt.Sprintf("err-%d", i))
+				ui.Row(ec).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Text(ec, strconv.FormatInt(er.Count, 10)).Width(Space6 * 2).Bold().Color(theme.Danger).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(ec, fmt.Sprintf("%.1f%%", er.Percent)).Width(Space6 * 3).Color(theme.Danger).FontSize(theme.Metrics.FontSizeS)
+					ui.Text(ec, er.Reason).Grow(1).Ellipsis().Color(theme.Danger).FontSize(theme.Metrics.FontSizeS)
+				})
+			}
 		})
 	}
 
@@ -553,9 +1395,16 @@ func (a *App) loadtestMetricCard(c ui.C, label, value string, color ui.Color) {
 func (a *App) saveLoadTestReport(format string, rep loadtest.Report) {
 	ext := "json"
 	filter := app.FileFilter{Name: "JSON", Pattern: "*.json"}
-	if format == "csv" {
+	switch format {
+	case "csv":
 		ext = "csv"
 		filter = app.FileFilter{Name: "CSV", Pattern: "*.csv"}
+	case "jtl":
+		ext = "jtl"
+		filter = app.FileFilter{Name: "JMeter JTL", Pattern: "*.jtl"}
+	case "html":
+		ext = "html"
+		filter = app.FileFilter{Name: "HTML Report", Pattern: "*.html"}
 	}
 	path, err := app.SaveFile(app.SaveFileOptions{
 		Title:            a.S.P3.LoadTestTitle,
@@ -567,4 +1416,32 @@ func (a *App) saveLoadTestReport(format string, rep loadtest.Report) {
 		return
 	}
 	a.loadtest.exportJob = &loadtestExportWork{path: path, format: format, report: rep}
+}
+
+func (a *App) openJMXPlanFile() {
+	paths, err := app.OpenFiles(app.OpenFileOptions{
+		Title: a.S.P3.LoadTestImportJMX,
+		Filters: []app.FileFilter{
+			{Name: "JMeter Test Plan", Pattern: "*.jmx"},
+			{Name: "XML", Pattern: "*.xml"},
+			{Name: "All", Pattern: "*"},
+		},
+	})
+	if err != nil || len(paths) == 0 {
+		return
+	}
+	a.loadtest.importJMXJob = &loadtestImportJMXWork{path: paths[0]}
+}
+
+func (a *App) saveJMXPlanFile(plan loadtest.Plan) {
+	path, err := app.SaveFile(app.SaveFileOptions{
+		Title:            a.S.P3.LoadTestExportJMX,
+		SuggestedName:    "test-plan.jmx",
+		DefaultExtension: "jmx",
+		Filters:          []app.FileFilter{{Name: "JMeter Test Plan", Pattern: "*.jmx"}},
+	})
+	if err != nil || path == "" {
+		return
+	}
+	a.loadtest.exportJMXJob = &loadtestExportJMXWork{path: path, plan: plan}
 }

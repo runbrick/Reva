@@ -19,18 +19,18 @@ type Import struct {
 	HandoffSelectionHelp, HandoffAdvisory, HandoffActiveScope, HandoffCandidateScope                           string
 	HandoffNoMissing, HandoffOmitted                                                                           string
 
-	Title, Description, Input, Placeholder                                                        string
-	LoadFile, JSONFiles, HARFiles, AllFiles, Submit, Cancel                                       string
-	Unknown, InvalidCurl, InvalidPostman                                                          string
-	FileError, SingleFileOnly, SaveError, Success, EnvironmentSuccess, RequestSuccess, Loading    string
-	Review, Back, Parsing, Acknowledge, Warnings, NoWarnings                                      string
-	Help, Destination, Counts, Format, NewRequest, NewEntity                                      string
-	NativeCollection, NativeEnvironment, PostmanCollection, PostmanEnvironment, HAR, Curl         string
-	InvalidJSON, UnsupportedFormat, UnsupportedVersion, AmbiguousFormat                           string
-	InputTooLarge, LimitExceeded, InvalidStructure, InvalidAuth, UnsupportedAuth, UnsupportedBody string
-	ScriptsOmitted, MetadataOmitted, ExamplesOmitted, PathVariablesUnresolved                     string
-	DynamicVariablesUnsupported, LocalFileReferences, FormMetadataOmitted                         string
-	TransportFlagsIgnored, HARResponseOmitted, HARCookiesOmitted                                  string
+	Title, Description, Input, Placeholder                                                               string
+	LoadFile, JSONFiles, HARFiles, AllFiles, Submit, Cancel                                              string
+	Unknown, InvalidCurl, InvalidPostman                                                                 string
+	FileError, SingleFileOnly, SaveError, Success, EnvironmentSuccess, RequestSuccess, Loading           string
+	Review, Back, Parsing, Acknowledge, Warnings, NoWarnings                                             string
+	Help, Destination, Counts, Format, NewRequest, NewEntity                                             string
+	NativeCollection, NativeEnvironment, PostmanCollection, PostmanEnvironment, HAR, Curl, JMXCollection string
+	InvalidJSON, UnsupportedFormat, UnsupportedVersion, AmbiguousFormat                                  string
+	InputTooLarge, LimitExceeded, InvalidStructure, InvalidAuth, UnsupportedAuth, UnsupportedBody        string
+	ScriptsOmitted, MetadataOmitted, ExamplesOmitted, PathVariablesUnresolved                            string
+	DynamicVariablesUnsupported, LocalFileReferences, FormMetadataOmitted                                string
+	TransportFlagsIgnored, HARResponseOmitted, HARCookiesOmitted                                         string
 }
 
 var importZh = Import{
@@ -81,7 +81,7 @@ var importZh = Import{
 	Format: "识别格式：%s", Destination: "目标：%s", Counts: "请求 %d · 文件夹 %d · 变量 %d",
 	NewRequest: "新的未保存请求", NewEntity: "创建新项目，不覆盖已有内容；环境需手动启用。",
 	NativeCollection: "Reva v1 集合", NativeEnvironment: "Reva v1 环境", PostmanCollection: "Postman 集合 v2.0/v2.1",
-	PostmanEnvironment: "Postman 环境", HAR: "HAR 1.2 请求集合", Curl: "curl 请求",
+	PostmanEnvironment: "Postman 环境", HAR: "HAR 1.2 请求集合", Curl: "curl 请求", JMXCollection: "JMeter 测试计划 (.jmx)",
 	Unknown: "无法识别内容，请选择支持的格式。", InvalidCurl: "curl 命令无效或含不支持的选项，请检查引号、URL 和参数。",
 	InvalidPostman: "Postman 集合无效，请检查 JSON 和请求结构。", FileError: "无法读取文件，请选择可读取的文件。",
 	SingleFileOnly: "一次只能导入一个文件，请拖入单个文件。",
@@ -145,7 +145,7 @@ var importEn = Import{
 	Format: "Detected format: %s", Destination: "Destination: %s", Counts: "Requests %d · Folders %d · Variables %d",
 	NewRequest: "New unsaved request", NewEntity: "Creates a new entity without overwriting existing data. Activate environments manually.",
 	NativeCollection: "Reva v1 collection", NativeEnvironment: "Reva v1 environment", PostmanCollection: "Postman collection v2.0/v2.1",
-	PostmanEnvironment: "Postman environment", HAR: "HAR 1.2 request collection", Curl: "curl request",
+	PostmanEnvironment: "Postman environment", HAR: "HAR 1.2 request collection", Curl: "curl request", JMXCollection: "JMeter test plan (.jmx)",
 	Unknown: "Unrecognized content. Choose a supported format.", InvalidCurl: "Invalid curl command or unsupported option. Check quoting, URL, and arguments.",
 	InvalidPostman: "Invalid Postman collection. Check the JSON and request structure.", FileError: "Cannot read this file. Choose a readable file.",
 	SingleFileOnly: "Import accepts one file at a time. Drop a single file.",

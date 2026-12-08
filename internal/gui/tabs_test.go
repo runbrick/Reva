@@ -983,6 +983,41 @@ func TestTabsLanguagesAndThemesRender(t *testing.T) {
 	}
 }
 
+func TestTabsFlatTopAccentStyle(t *testing.T) {
+	h := newHarness(t)
+	first := h.App.Active()
+	first.Request.Name = "TabOne"
+	second := h.App.NewTab()
+	second.Request.Name = "TabTwo"
+	second.Dirty = true
+	h.App.active = 0
+	repaintTabs(t, h)
+
+	tab1 := tabsHit(t, h, "TabOne").Bounds
+	tab2 := tabsHit(t, h, "TabTwo").Bounds
+	if tab1.Height != TabBarHeight {
+		t.Fatalf("active tab height = %.1f, want full TabBarHeight %.1f", tab1.Height, TabBarHeight)
+	}
+	if diff := tab2.X - (tab1.X + tab1.Width); diff < -0.5 || diff > 0.5 {
+		t.Fatalf("adjacent tabs should sit flush with zero gap: tab1=%+v tab2=%+v", tab1, tab2)
+	}
+
+	foundAccent := false
+	for _, p := range h.D.Snapshot().Primitives {
+		if p.Color == h.App.theme.Primary &&
+			p.Bounds.Height == 2 &&
+			p.Bounds.X >= tab1.X-0.5 && p.Bounds.X <= tab1.X+0.5 &&
+			p.Bounds.Y >= tab1.Y-0.5 && p.Bounds.Y <= tab1.Y+0.5 &&
+			p.Bounds.Width >= tab1.Width-1 {
+			foundAccent = true
+			break
+		}
+	}
+	if !foundAccent {
+		t.Fatalf("active tab missing 2px top accent bar over %+v", tab1)
+	}
+}
+
 func BenchmarkTabsPaint(b *testing.B) {
 	a := New(fake.New())
 	for range 7 {

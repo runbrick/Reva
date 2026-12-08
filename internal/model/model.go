@@ -375,16 +375,33 @@ func (r RailHidden) AnyHidden() bool {
 	return r != (RailHidden{})
 }
 
+const (
+	// WorkbenchLayoutHorizontal places the request editor and response viewer side by side (default).
+	WorkbenchLayoutHorizontal = "horizontal"
+	// WorkbenchLayoutVertical stacks the request editor above the response viewer.
+	WorkbenchLayoutVertical = "vertical"
+)
+
+// NormalizedWorkbenchLayout returns WorkbenchLayoutVertical when value is
+// "vertical" and WorkbenchLayoutHorizontal otherwise.
+func NormalizedWorkbenchLayout(value string) string {
+	if value == WorkbenchLayoutVertical {
+		return WorkbenchLayoutVertical
+	}
+	return WorkbenchLayoutHorizontal
+}
+
 // Settings are the user's preferences.
 type Settings struct {
-	Version      int    `json:"version"`
-	Theme        string `json:"theme"`                // "light", "dark" or "system"
-	LightTheme   string `json:"lightTheme,omitempty"` // preferred light preset ("light", "latte")
-	DarkTheme    string `json:"darkTheme,omitempty"`  // preferred dark preset ("dark", "nord", "tokyo", "emerald")
-	FontSize     string `json:"fontSize,omitempty"`   // "small", "medium" or "large"
-	Language     string `json:"language"`             // "zh" or "en"
-	ActiveEnvID  string `json:"activeEnvId,omitempty"`
-	HistoryLimit int    `json:"historyLimit"`
+	Version         int    `json:"version"`
+	Theme           string `json:"theme"`                     // "light", "dark" or "system"
+	LightTheme      string `json:"lightTheme,omitempty"`      // preferred light preset ("light", "latte")
+	DarkTheme       string `json:"darkTheme,omitempty"`       // preferred dark preset ("dark", "nord", "tokyo", "emerald")
+	FontSize        string `json:"fontSize,omitempty"`        // "small", "medium" or "large"
+	WorkbenchLayout string `json:"workbenchLayout,omitempty"` // "horizontal" (default) or "vertical"
+	Language        string `json:"language"`                  // "zh" or "en"
+	ActiveEnvID     string `json:"activeEnvId,omitempty"`
+	HistoryLimit    int    `json:"historyLimit"`
 	// RequestTimeoutSec is the default send timeout; 0 means 60, NoTimeout disables it.
 	RequestTimeoutSec int `json:"requestTimeoutSec,omitempty"`
 	// NoFollowRedirects and InsecureTLS are the global transport defaults;

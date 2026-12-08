@@ -236,7 +236,19 @@ func TestGraphQLSchemaBoundsResponseAndHandlesErrors(t *testing.T) {
 	} {
 		requestType(h, labels.URL, server.URL+example.path, true)
 		h.click(labels.GraphQLSchemaLoad)
-		h.waitFor(example.path, func() bool { return h.shows(example.message) })
+		h.waitFor(example.path, func() bool {
+			if h.shows(example.message) {
+				return true
+			}
+			var joined strings.Builder
+			for _, l := range h.D.Snapshot().Labels {
+				if joined.Len() > 0 {
+					joined.WriteByte(' ')
+				}
+				joined.WriteString(strings.TrimSpace(l.Value))
+			}
+			return strings.Contains(joined.String(), example.message)
+		})
 		if h.shows("sensitive server details") || h.shows(labels.GraphQLSchemaFilter) {
 			t.Fatalf("unexpected schema output for %s", example.path)
 		}

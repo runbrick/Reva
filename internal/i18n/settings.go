@@ -17,6 +17,8 @@ type Settings struct {
 	Theme, ThemeDescription, Light, Dark, System                        string
 	FontSize, FontSizeDescription                                       string
 	FontSizeSmall, FontSizeMedium, FontSizeLarge                        string
+	WorkbenchLayout, WorkbenchLayoutDescription                         string
+	LayoutHorizontal, LayoutVertical                                    string
 	Language, LanguageDescription, Chinese, English                     string
 	ShowRequestInspector, ShowRequestInspectorDescription               string
 	AllowMultipleInstances, AllowMultipleInstancesDescription           string
@@ -74,6 +76,7 @@ var settingsZh = Settings{
 	Title: "设置", Appearance: "外观", Requests: "请求", History: "历史记录", Data: "数据",
 	Theme: "主题", ThemeDescription: "跟随系统时自动使用右侧已选浅色与深色主题。", Light: "浅色", Dark: "深色", System: "跟随系统",
 	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
+	WorkbenchLayout: "工作台布局", WorkbenchLayoutDescription: "选择请求参数区与响应区的排列方式。", LayoutHorizontal: "左右排列", LayoutVertical: "上下排列",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
 	ShowRequestInspector: "显示接口信息面板", ShowRequestInspectorDescription: "在宽屏工作台右侧显示接口信息与响应摘要面板。",
 	AllowMultipleInstances: "允许多开", AllowMultipleInstancesDescription: "允许同时运行多个 Reva 窗口实例；关闭时再次启动将唤起已打开的窗口。",
@@ -138,6 +141,7 @@ var settingsEn = Settings{
 	Title: "Settings", Appearance: "Appearance", Requests: "Requests", History: "History", Data: "Data",
 	Theme: "Theme", ThemeDescription: "Follow system uses your light & dark presets.", Light: "Light", Dark: "Dark", System: "Follow system",
 	FontSize: "Font size", FontSizeDescription: "Choose the interface text size.", FontSizeSmall: "Small", FontSizeMedium: "Medium", FontSizeLarge: "Large",
+	WorkbenchLayout: "Workbench layout", WorkbenchLayoutDescription: "Choose how the request editor and response viewer are arranged.", LayoutHorizontal: "Side by side", LayoutVertical: "Stacked",
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
 	ShowRequestInspector: "Show request details panel", ShowRequestInspectorDescription: "Show the request details and response summary panel on the right side of a wide workbench.",
 	AllowMultipleInstances: "Allow multiple instances", AllowMultipleInstancesDescription: "Allow running multiple Reva windows at the same time; when off, launching again focuses the existing window.",

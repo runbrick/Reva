@@ -206,9 +206,9 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 		ui.Column(c).FillWidth().Children(func() {
 			ui.Row(c).FillWidth().Height(28).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
 				ui.Row(c).Width(checkColW).Shrink(0)
-				ui.Text(c, key).Basis(0).Grow(1).PadX(Space2).FontSize(11).Muted().Bold()
-				ui.Text(c, value).Basis(0).Grow(1).PadX(Space2).FontSize(11).Muted().Bold()
-				ui.Text(c, description).Basis(0).Grow(1).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
+				ui.Text(c, key).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
+				ui.Text(c, value).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
+				ui.Text(c, description).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
 				ui.Row(c).Width(28).Shrink(0)
 			})
 			ui.Row(c).FillWidth().Height(1).Background(theme.Border)

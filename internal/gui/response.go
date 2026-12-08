@@ -273,6 +273,20 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 	})
 }
 
+func (a *App) responsePaneWidth(c ui.C) float32 {
+	avail := c.Bounds().Width - a.sideSplit.Pos - RailWidth
+	if !a.hideRequestInspector && a.studioInspectorFits(c) {
+		avail -= studioInspectorWidth
+	}
+	if a.workbenchLayout != model.WorkbenchLayoutVertical {
+		if a.mainSplitH.Pos > 0 && a.mainSplitH.Pos < avail {
+			return avail - a.mainSplitH.Pos
+		}
+		return avail / 2
+	}
+	return avail
+}
+
 func (a *App) responseResult(c ui.C, t *Tab) {
 	if a.response.views == nil {
 		a.response.views = make(map[int]*responseView)
@@ -305,9 +319,8 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	theme := c.Theme()
 	statusColor := a.palette.StatusColor(theme, t.Response.StatusCode)
 	labels := &a.S.Response
-	ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space3).Gap(Space2).Items(ui.Center).
-		Background(a.palette.Subtle).Children(func() {
-		a.responseTabs(c, v, sections)
+	paneWidth := a.responsePaneWidth(c)
+	renderMeta := func() {
 		ui.Row(c).MaxWidth(Space6 * 9).Shrink(0).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
 			Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.14)).Children(func() {
 			statusDot(c, statusColor)
@@ -315,9 +328,28 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 		})
 		ui.Text(c, v.duration).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		ui.Text(c, v.size).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
-		ui.Divider(c).Vertical().Height(Space4)
+		if paneWidth < 680 {
+			ui.Spacer(c)
+		} else {
+			ui.Divider(c).Vertical().Height(Space4)
+		}
 		a.responseCopyButton(c, t.Response)
-	})
+	}
+	if paneWidth < 680 {
+		ui.Column(c).FillWidth().Shrink(0).Background(a.palette.Subtle).Children(func() {
+			ui.Row(c).FillWidth().Height(32).PadX(Space3).Gap(Space2).Items(ui.Center).Children(renderMeta)
+			ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
+			ui.Row(c).FillWidth().Height(TabBarHeight - 4).PadX(Space2).Items(ui.Center).Children(func() {
+				a.responseTabs(c, v, sections)
+			})
+		})
+	} else {
+		ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space3).Gap(Space2).Items(ui.Center).
+			Background(a.palette.Subtle).Children(func() {
+			a.responseTabs(c, v, sections)
+			renderMeta()
+		})
+	}
 	ui.Divider(c)
 	if t.Response.Truncated {
 		ui.Paragraph(c, labels.Truncated, 0).Pad(Space2).Color(a.palette.Warning)
@@ -345,7 +377,7 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 func (a *App) responseTabs(c ui.C, v *responseView, sections []responseSection) {
 	theme, labels := c.Theme(), &a.S.Response
 	ui.Scroll(c).FillHeight().Basis(0).Grow(1).MinWidth(0).Sideways().Children(func() {
-		ui.Row(c).Height(TabBarHeight).Gap(Space1).FocusGroup(ui.FocusHorizontal).Children(func() {
+		ui.Row(c).FillHeight().Gap(2).FocusGroup(ui.FocusHorizontal).Children(func() {
 			for _, section := range sections {
 				label := labels.Body
 				switch section {
@@ -363,7 +395,7 @@ func (a *App) responseTabs(c ui.C, v *responseView, sections []responseSection) 
 						label = v.testsLabel
 					}
 				}
-				ui.TabBase(c.KeyInt(int(section)), &v.section, section, label).FillHeight().PadX(Space2).
+				ui.TabBase(c.KeyInt(int(section)), &v.section, section, label).FillHeight().PadX(Space1 + 2).
 					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
 					text := ui.Text(c, label).FontSize(theme.Metrics.FontSizeS)
 					if v.section == section {
@@ -442,15 +474,26 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 	if v.mode != responsePreview {
 		v.syncCodeView()
 	}
-	ui.Row(c).FillWidth().Height(36).Shrink(0).PadX(Space3).Gap(Space2).Items(ui.Center).
+	paneWidth := a.responsePaneWidth(c)
+	compactTools := paneWidth < 540
+	ultraCompact := paneWidth < 360
+	barPadX, barGap := Space3, Space2
+	pillPadX, btnSize := float32(8), float32(26)
+	if compactTools {
+		barPadX, barGap = Space2, Space1
+	}
+	if ultraCompact {
+		pillPadX, btnSize = 6, 22
+	}
+	ui.Row(c).FillWidth().Height(36).Shrink(0).PadX(barPadX).Gap(barGap).Items(ui.Center).
 		Background(theme.Card).Children(func() {
 		// Prototype .segmented control for Pretty / Raw / Preview
-		ui.Row(c).Pad(2).Gap(2).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+		ui.Row(c).Pad(2).Gap(2).Shrink(0).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
 			FocusGroup(ui.FocusHorizontal).Children(func() {
 			for _, mode := range responseModes {
 				label := a.responseModeLabel(mode)
 				pill := ui.RadioBase(c.KeyInt(int(mode)), &v.mode, mode, label).
-					PadX(10).Height(22).Radius(Space1).
+					PadX(pillPadX).Height(22).Radius(Space1).Shrink(0).
 					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 				fg := theme.MutedForeground
 				if v.mode == mode {
@@ -465,34 +508,51 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 				})
 			}
 		})
-		if v.json {
-			ui.Text(c, "JSON").FontSize(10).Mono().Bold().Muted().PadX(6).
-				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
-		} else if v.xml {
-			ui.Text(c, "XML").FontSize(10).Mono().Bold().Muted().PadX(6).
-				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+		if !ultraCompact {
+			if v.json {
+				ui.Text(c, "JSON").FontSize(10).Mono().Bold().Muted().PadX(6).
+					Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+			} else if v.xml {
+				ui.Text(c, "XML").FontSize(10).Mono().Bold().Muted().PadX(6).
+					Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+			}
 		}
-		if ui.Button(c, a.S.Response.Wrap).Icon(icons.WrapText).IconOnly().Ghost().Size(26, 26).Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Clicked() {
+		if ui.Button(c, a.S.Response.Wrap).Icon(icons.WrapText).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Shrink(0).Clicked() {
 			v.wrap = !v.wrap
 		}
 		if v.mode == responsePretty && v.json && v.code.hasFolds() {
-			if ui.Button(c, a.S.Response.CollapseAll).Icon(icons.ChevronsDownUp).IconOnly().Ghost().Size(26, 26).
-				Tooltip(a.S.Response.CollapseAll).Disabled(v.code.allCollapsed()).Clicked() {
+			if ui.Button(c, a.S.Response.CollapseAll).Icon(icons.ChevronsDownUp).IconOnly().Ghost().Size(btnSize, btnSize).
+				Tooltip(a.S.Response.CollapseAll).Disabled(v.code.allCollapsed()).Shrink(0).Clicked() {
 				v.code.collapseAll()
 			}
-			if ui.Button(c, a.S.Response.ExpandAll).Icon(icons.ChevronsUpDown).IconOnly().Ghost().Size(26, 26).
-				Tooltip(a.S.Response.ExpandAll).Disabled(!v.code.anyCollapsed()).Clicked() {
+			if ui.Button(c, a.S.Response.ExpandAll).Icon(icons.ChevronsUpDown).IconOnly().Ghost().Size(btnSize, btnSize).
+				Tooltip(a.S.Response.ExpandAll).Disabled(!v.code.anyCollapsed()).Shrink(0).Clicked() {
 				v.code.expandAll()
 			}
 		}
 		ui.Spacer(c)
-		if t.sse == nil && ui.Button(c, a.S.Response.Tools.Title).Small().Outline().Clicked() {
-			c.After(func() { v.tools.show(t.Response) })
+		if t.sse == nil {
+			toolsBtn := ui.Button(c, a.S.Response.Tools.Title).Shrink(0).Tooltip(a.S.Response.Tools.Title)
+			if compactTools {
+				toolsBtn.Icon(icons.Layers).IconOnly().Ghost().Size(btnSize, btnSize)
+			} else {
+				toolsBtn.Small().Outline()
+			}
+			if toolsBtn.Clicked() {
+				c.After(func() { v.tools.show(t.Response) })
+			}
 		}
-		if ui.Button(c, i18n.ResponseFilterFor(a.S.Lang).Open).Small().Outline().Clicked() {
+		filterLabel := i18n.ResponseFilterFor(a.S.Lang).Open
+		filterBtn := ui.Button(c, filterLabel).Shrink(0).Tooltip(filterLabel)
+		if compactTools {
+			filterBtn.Icon(icons.ListFilter).IconOnly().Ghost().Size(btnSize, btnSize)
+		} else {
+			filterBtn.Small().Outline()
+		}
+		if filterBtn.Clicked() {
 			v.filter.open = true
 		}
-		if ui.Button(c, a.S.Response.Search).Icon(icons.Search).IconOnly().Ghost().Size(26, 26).Tooltip(a.S.Response.Search).Disabled(v.mode == responsePreview).Clicked() {
+		if ui.Button(c, a.S.Response.Search).Icon(icons.Search).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(a.S.Response.Search).Disabled(v.mode == responsePreview).Shrink(0).Clicked() {
 			v.find = !v.find
 		}
 	})
@@ -643,7 +703,37 @@ func (a *App) responseCookieTable(c ui.C, v *responseView) {
 		a.responseEmpty(c, icons.Cookie, a.S.Response.NoCookies)
 		return
 	}
-	ui.Scroll(c).FillWidth().Grow(1).Scrollbars().Children(func() {
+	theme := c.Theme()
+	if a.responsePaneWidth(c) < 640 {
+		ui.Scroll(c).FillWidth().Grow(1).Scrollbars().Children(func() {
+			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+				for i, cookie := range v.source.Cookies {
+					expires := v.cookieExpires[i]
+					if expires == "" {
+						expires = a.S.Response.SessionCookie
+					}
+					ui.Column(c.KeyInt(i)).FillWidth().Pad(Space2).Gap(Space1).
+						Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
+						ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+							ui.Text(c, cookie.Name).FontSize(theme.Metrics.FontSizeS).Mono().Bold().Shrink(0)
+							ui.Text(c, cookie.Value).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Grow(1).MinWidth(0).Ellipsis()
+						})
+						ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+							ui.Text(c, cookie.Domain).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
+							ui.Text(c, cookie.Path).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
+							ui.Text(c, expires).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Grow(1).MinWidth(0).Ellipsis()
+						})
+						ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+							ui.Text(c, a.S.Response.CookieHTTPOnly+": "+a.responseBool(cookie.HTTPOnly)).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+							ui.Text(c, a.S.Response.CookieSecure+": "+a.responseBool(cookie.Secure)).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+						})
+					})
+				}
+			})
+		})
+		return
+	}
+	ui.Scroll(c).FillWidth().Grow(1).Sideways().Scrollbars().Children(func() {
 		ui.Column(c).FillWidth().MinWidth(Space6 * 43).Gap(Space2).Children(func() {
 			ui.Row(c).FillWidth().Pad(Space2).Gap(Space3).Background(a.palette.TableHeader).Children(func() {
 				for i, label := range []string{a.S.Response.HeaderName, a.S.Response.HeaderValue, a.S.Response.CookieDomain, a.S.Response.CookiePath, a.S.Response.CookieExpires, a.S.Response.CookieHTTPOnly, a.S.Response.CookieSecure} {

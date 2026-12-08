@@ -133,6 +133,7 @@ type App struct {
 	darkTheme            string
 	activeThemeID        string
 	fontSize             string
+	workbenchLayout      string
 	hideRequestInspector bool
 	hiddenRail           model.RailHidden
 	themeSynced          bool
@@ -150,9 +151,10 @@ type App struct {
 	Section Section
 	Main    MainPage
 
-	sideSplit ui.SplitterState
-	mainSplit ui.SplitterState
-	toaster   ui.Toaster
+	sideSplit  ui.SplitterState
+	mainSplit  ui.SplitterState
+	mainSplitH ui.SplitterState
+	toaster    ui.Toaster
 
 	// Feature state, one struct per feature file.
 	request     requestState
@@ -163,6 +165,7 @@ type App struct {
 	importer    importerState
 	settings    settingsState
 	tabBarState tabsState
+	breadcrumb  breadcrumbState
 	scripts     scriptsState
 	titlebar    titlebarState
 	search      searchState
@@ -184,6 +187,7 @@ func New(svc service.Services) *App {
 	a := &App{Svc: svc, Platform: runtime.GOOS}
 	a.sideSplit = ui.SplitterState{Pos: SidebarWidth}
 	a.mainSplit = ui.SplitterState{Ratio: 0.5}
+	a.mainSplitH = ui.SplitterState{Ratio: 0.5}
 	a.ApplySettings(svc.Settings.Get())
 	a.NewTab()
 	return a
@@ -197,6 +201,7 @@ func (a *App) ApplySettings(s model.Settings) {
 	a.lightTheme = themes.LightPreset(s.LightTheme, s.Theme)
 	a.darkTheme = themes.DarkPreset(s.DarkTheme, s.Theme)
 	a.fontSize = themes.FontSize(s.FontSize)
+	a.workbenchLayout = model.NormalizedWorkbenchLayout(s.WorkbenchLayout)
 	a.hideRequestInspector = s.HideRequestInspector
 	a.hiddenRail = s.HiddenRail
 	a.ensureVisibleMain()
@@ -520,6 +525,7 @@ func (a *App) workbench(c ui.C) {
 	ui.Column(c).Grow(1).FillHeight().Background(a.palette.Surface).Children(func() {
 		a.tabBar(c)
 		t := a.Active()
+		a.breadcrumbBar(c, t)
 		if t.Kind == collectionSettingsTabKind {
 			a.collectionSettingsPane(c.KeyInt(t.ID), t)
 			return
@@ -542,23 +548,54 @@ func (a *App) workbench(c ui.C) {
 }
 
 func (a *App) httpWorkbench(c ui.C, t *Tab) {
-	a.workbenchPanel(c, ui.Column(c).FillWidth().Height(a.mainSplit.Pos), func() {
-		a.requestPane(c.KeyInt(t.ID), t)
+	s, pastedCurl := a.prepareRequestTab(t)
+	theme := c.Theme()
+	ui.Column(c).FillWidth().MarginX(10).MarginTop(6).MarginBottom(4).
+		PadX(Space3).PadY(Space2).Background(theme.Card).
+		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Shrink(0).Children(func() {
+		a.requestURLBar(c.KeyInt(t.ID), t, s, pastedCurl)
 	})
-	ui.Splitter(c, &a.mainSplit).Mins(180, 180).Label(a.S.Shell.SplitLabel)
-	a.workbenchPanel(c, ui.Column(c).FillWidth().Grow(1), func() {
-		if t.Response == nil && !t.Sending && (len(t.Tests) > 0 || len(a.scriptTab(t).logs) > 0) {
-			a.scriptFailurePane(c.KeyInt(t.ID), t)
-		} else {
-			a.responsePane(c.KeyInt(t.ID), t)
-		}
-		a.responseArtifactBar(c, t)
-	})
+	if a.workbenchLayout == model.WorkbenchLayoutVertical {
+		ui.Column(c.Key("workbench-vertical")).FillWidth().Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
+			a.workbenchCard(c, ui.Column(c).FillWidth().Height(a.mainSplit.Pos).MinHeight(0), func() {
+				a.requestBodyPane(c.KeyInt(t.ID), t, s)
+			})
+			ui.Splitter(c, &a.mainSplit).Mins(160, 160).Label(a.S.Shell.SplitLabel)
+			a.workbenchCard(c, ui.Column(c).FillWidth().Grow(1).MinHeight(0), func() {
+				a.responseContentPane(c, t)
+			})
+		})
+	} else {
+		ui.Row(c.Key("workbench-horizontal")).FillWidth().Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
+			a.workbenchCard(c, ui.Column(c).Width(a.mainSplitH.Pos).FillHeight().MinWidth(0), func() {
+				a.requestBodyPane(c.KeyInt(t.ID), t, s)
+			})
+			ui.Splitter(c, &a.mainSplitH).Mins(240, 240).Label(a.S.Shell.SplitLabel)
+			a.workbenchCard(c, ui.Column(c).Grow(1).FillHeight().MinWidth(0), func() {
+				a.responseContentPane(c, t)
+			})
+		})
+	}
+	if ui.Shortcut(c, ui.Primary, "enter") && !t.Sending && !s.graphQLError {
+		a.Send(t)
+	}
+	if ui.Shortcut(c, ui.Primary, "s") {
+		c.After(func() { a.RequestSave(t) })
+	}
 }
 
-func (a *App) workbenchPanel(c ui.C, panel ui.Box, content func()) {
+func (a *App) responseContentPane(c ui.C, t *Tab) {
+	if t.Response == nil && !t.Sending && (len(t.Tests) > 0 || len(a.scriptTab(t).logs) > 0) {
+		a.scriptFailurePane(c.KeyInt(t.ID), t)
+	} else {
+		a.responsePane(c.KeyInt(t.ID), t)
+	}
+	a.responseArtifactBar(c, t)
+}
+
+func (a *App) workbenchCard(c ui.C, panel ui.Box, content func()) {
 	theme := c.Theme()
-	panel.MarginX(10).MarginY(5).Background(theme.Card).
+	panel.Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip()
 	panel.Children(content)
 }

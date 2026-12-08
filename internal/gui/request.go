@@ -129,7 +129,7 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 	return s
 }
 
-func (a *App) requestPane(c ui.C, t *Tab) {
+func (a *App) prepareRequestTab(t *Tab) (*requestTabState, bool) {
 	s := a.requestTab(t)
 	pastedCurl := false
 	if s.url != t.Request.URL {
@@ -146,13 +146,13 @@ func (a *App) requestPane(c ui.C, t *Tab) {
 		requestURLFromParams(&t.Request)
 		s.url = t.Request.URL
 	}
+	return s, pastedCurl
+}
+
+func (a *App) requestBodyPane(c ui.C, t *Tab, s *requestTabState) {
 	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().PadX(Space3).PadY(Space2).Background(c.Theme().Card).Children(func() {
-			a.requestURLBar(c, t, s, pastedCurl)
-		})
-		ui.Divider(c)
 		a.requestSectionTabs(c, t, s)
-		ui.Scroll(c).FillWidth().Grow(1).Children(func() {
+		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Children(func() {
 				switch s.section {
 				case requestParams:
@@ -182,6 +182,17 @@ func (a *App) requestPane(c ui.C, t *Tab) {
 				}
 			})
 		})
+	})
+}
+
+func (a *App) requestPane(c ui.C, t *Tab) {
+	s, pastedCurl := a.prepareRequestTab(t)
+	ui.Column(c).Fill().Children(func() {
+		ui.Column(c).FillWidth().PadX(Space3).PadY(Space2).Background(c.Theme().Card).Children(func() {
+			a.requestURLBar(c, t, s, pastedCurl)
+		})
+		ui.Divider(c)
+		a.requestBodyPane(c, t, s)
 	})
 	if ui.Shortcut(c, ui.Primary, "enter") && !t.Sending && !s.graphQLError {
 		a.Send(t)
@@ -264,15 +275,14 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 			return
 		}
 		bodyBox := ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-			if ui.Button(c, a.S.Request.Format).Icon(icons.Braces).Ghost().Small().Clicked() {
+			a.editorEnhanceToolbar(c.Key("json-enhance"), &s.editorEnhance, &b.Text, "JSON", true, func() {
 				var out bytes.Buffer
 				if err := json.Indent(&out, []byte(b.Text), "", "  "); err != nil {
 					a.Toast(a.S.Request.InvalidJSON, err.Error(), ui.ToastError)
 				} else if text := out.String(); text != b.Text {
 					b.Text, t.Dirty = text, true
 				}
-			}
-			a.editorEnhanceToolbar(c.Key("json-enhance"), &s.editorEnhance, &b.Text, true, func() { t.Dirty = true })
+			}, func() { t.Dirty = true })
 			if s.jsonBody.declare(c, a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
 				t.Dirty = true
 			}
@@ -294,17 +304,20 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 				if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").Grow(1).Changed() {
 					t.Dirty = true
 				}
-				if isXML {
-					if ui.Button(c, a.S.Request.Format).Icon(icons.Braces).Ghost().Small().Clicked() {
-						if pretty, err := format.PrettyXML([]byte(b.Text)); err != nil {
-							a.Toast(a.S.Request.InvalidXML, err.Error(), ui.ToastError)
-						} else if pretty != b.Text {
-							b.Text, t.Dirty = pretty, true
-						}
+			})
+			var badge string
+			var onFormat func()
+			if isXML {
+				badge = "XML"
+				onFormat = func() {
+					if pretty, err := format.PrettyXML([]byte(b.Text)); err != nil {
+						a.Toast(a.S.Request.InvalidXML, err.Error(), ui.ToastError)
+					} else if pretty != b.Text {
+						b.Text, t.Dirty = pretty, true
 					}
 				}
-			})
-			a.editorEnhanceToolbar(c.Key("raw-enhance"), &s.editorEnhance, &b.Text, isXML, func() { t.Dirty = true })
+			}
+			a.editorEnhanceToolbar(c.Key("raw-enhance"), &s.editorEnhance, &b.Text, badge, isXML, onFormat, func() { t.Dirty = true })
 			if isXML {
 				if s.xmlBody.declareXML(c, a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
 					t.Dirty = true
@@ -619,9 +632,31 @@ func (a *App) requestSectionTabs(c ui.C, t *Tab, s *requestTabState) {
 	ui.Divider(c)
 }
 
+func requestHasBody(b model.Body) bool {
+	switch b.Mode {
+	case model.BodyJSON, model.BodyRaw:
+		return strings.TrimSpace(b.Text) != ""
+	case model.BodyBinary:
+		return strings.TrimSpace(b.FilePath) != ""
+	case model.BodyURLEncoded:
+		for _, row := range b.URLEncoded {
+			if !row.Disabled && row.Key != "" {
+				return true
+			}
+		}
+	case model.BodyFormData:
+		for _, row := range b.Form {
+			if !row.Disabled && row.Key != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 	theme := c.Theme()
-	ui.Row(c).Gap(Space1).Items(ui.Center).FocusGroup(ui.FocusHorizontal).Children(func() {
+	ui.Row(c).Gap(2).Items(ui.Center).FocusGroup(ui.FocusHorizontal).Children(func() {
 		for _, section := range requestSections {
 			count := 0
 			var rows []model.KV
@@ -630,23 +665,13 @@ func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 				rows = t.Request.Params
 			case requestHeaders:
 				rows = t.Request.Headers
-			case requestBody:
-				if t.Request.Body.Mode == model.BodyURLEncoded {
-					rows = t.Request.Body.URLEncoded
-				}
-				if t.Request.Body.Mode == model.BodyFormData {
-					for _, row := range t.Request.Body.Form {
-						if !row.Disabled && row.Key != "" {
-							count++
-						}
-					}
-				}
 			}
 			for _, row := range rows {
 				if !row.Disabled && row.Key != "" {
 					count++
 				}
 			}
+			hasBody := section == requestBody && requestHasBody(t.Request.Body)
 			label := a.requestSectionLabel(section)
 			caption := &s.captions[section]
 			if caption.label != label || caption.count != count {
@@ -657,7 +682,7 @@ func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 				}
 			}
 			tab := ui.TabBase(c.KeyInt(int(section)), &s.section, section, caption.accessible).
-				Height(TabBarHeight).PadX(Space2).Gap(Space1).
+				Height(TabBarHeight).PadX(Space1 + 2).Gap(Space1).
 				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 			fg := theme.MutedForeground
 			if s.section == section {
@@ -668,7 +693,9 @@ func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 				if s.section == section {
 					title.Bold()
 				}
-				if count > 0 {
+				if hasBody {
+					statusDot(c, a.palette.Warning)
+				} else if count > 0 {
 					ui.Text(c, caption.countLabel).Color(theme.Primary).Background(a.palette.RailActive).FontSize(10).Mono().
 						PadX(Space1).Radius(theme.Metrics.RadiusControl)
 				}

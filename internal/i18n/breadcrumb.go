@@ -1,0 +1,56 @@
+package i18n
+
+// Breadcrumb holds the strings for the workbench breadcrumb bar.
+type Breadcrumb struct {
+	Region         string
+	Unsaved        string
+	UnsavedTooltip string
+	MoreSegments   string
+	Save           string
+	More           string
+	Rename         string
+	RenameTooltip  string
+	ConfirmRename  string
+	CancelRename   string
+	Locate         string
+	CopyPath       string
+	PathCopied     string
+	OpenCollection string
+	OpenFolder     string
+}
+
+var breadcrumbZh = Breadcrumb{
+	Region:         "面包屑导航",
+	Unsaved:        "未保存",
+	UnsavedTooltip: "点击保存到集合",
+	MoreSegments:   "展开折叠路径",
+	Save:           "保存当前请求",
+	More:           "更多操作",
+	Rename:         "重命名",
+	RenameTooltip:  "点击重命名请求",
+	ConfirmRename:  "确认重命名",
+	CancelRename:   "取消重命名",
+	Locate:         "在侧边栏中定位",
+	CopyPath:       "复制路径",
+	PathCopied:     "已复制路径",
+	OpenCollection: "打开集合概览",
+	OpenFolder:     "打开文件夹概览",
+}
+
+var breadcrumbEn = Breadcrumb{
+	Region:         "Breadcrumb navigation",
+	Unsaved:        "Unsaved",
+	UnsavedTooltip: "Click to save to a collection",
+	MoreSegments:   "Show hidden path segments",
+	Save:           "Save active request",
+	More:           "More actions",
+	Rename:         "Rename",
+	RenameTooltip:  "Click to rename request",
+	ConfirmRename:  "Confirm rename",
+	CancelRename:   "Cancel rename",
+	Locate:         "Locate in sidebar",
+	CopyPath:       "Copy path",
+	PathCopied:     "Path copied",
+	OpenCollection: "Open collection overview",
+	OpenFolder:     "Open folder overview",
+}

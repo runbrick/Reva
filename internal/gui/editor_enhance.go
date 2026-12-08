@@ -11,6 +11,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -266,58 +267,95 @@ func runesEqualFold(a, b []rune) bool {
 	return true
 }
 
-// editorEnhanceToolbar renders collapsible Find/Replace and non-destructive Fold/Unfold controls
-// above a text/code body editor.
-func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *string, canFold bool, onChange func()) {
+func (a *App) editorActionChip(c ui.C, label string, icon gfx.Icon, active bool) ui.Box {
+	theme := c.Theme()
+	fg := theme.MutedForeground
+	btn := ui.ButtonBase(c, label).Height(24).PadX(Space2).Gap(Space1).Shrink(0).
+		Radius(theme.Metrics.RadiusControl).
+		Hover(ui.Look{}.Background(theme.Hover)).
+		Pressed(ui.Look{}.Background(theme.Muted)).
+		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+	if active {
+		fg = theme.Primary
+		btn.Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28))
+	}
+	btn.Children(func() {
+		ic := ui.Icon(c, icon).Size(13, 13).Color(fg).Shrink(0)
+		txt := ui.Text(c, label).FontSize(theme.Metrics.FontSizeS).Color(fg)
+		if active {
+			txt.Weight(gfx.WeightMedium)
+		} else {
+			ic.StateFrom(btn).Hover(ui.Look{}.Color(theme.Foreground))
+			txt.StateFrom(btn).Hover(ui.Look{}.Color(theme.Foreground))
+		}
+	})
+	return btn
+}
+
+// editorEnhanceToolbar renders a unified compact toolbar for Format, non-destructive
+// Fold/Unfold, and collapsible Find/Replace controls above a text/code body editor.
+func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *string, badge string, canFold bool, onFormat, onChange func()) {
 	theme, l := c.Theme(), a.S.P3
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		if ui.Button(c, l.EditorFind).Icon(icons.Search).Ghost().Small().Clicked() {
-			state.FindOpen = !state.FindOpen
+	ui.Row(c).FillWidth().Height(32).PadX(Space2).Gap(Space1).Items(ui.Center).
+		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
+		if badge != "" {
+			ui.Text(c, badge).FontSize(10).Mono().Bold().Muted().PadX(6).
+				Background(theme.Card).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+		}
+		ui.Spacer(c)
+		if onFormat != nil {
+			if a.editorActionChip(c.Key("format"), a.S.Request.Format, icons.Braces, false).Clicked() {
+				onFormat()
+			}
+			ui.Slot(c).Size(1, 14).Background(theme.Border).Shrink(0)
 		}
 		if canFold {
-			if !state.Folded {
-				if ui.Button(c, l.EditorFoldAll).Ghost().Small().Clicked() {
-					c.After(func() {
-						state.Folded = true
-					})
-				}
-			} else {
-				if ui.Button(c, l.EditorUnfoldAll).Ghost().Small().Clicked() {
-					c.After(func() {
-						state.Folded = false
-					})
-				}
+			foldLabel, foldIcon := l.EditorFoldAll, icons.ChevronsDownUp
+			if state.Folded {
+				foldLabel, foldIcon = l.EditorUnfoldAll, icons.ChevronsUpDown
 			}
+			if a.editorActionChip(c.Key("fold"), foldLabel, foldIcon, state.Folded).Clicked() {
+				next := !state.Folded
+				c.After(func() { state.Folded = next })
+			}
+		}
+		if a.editorActionChip(c.Key("find"), l.EditorFind, icons.Search, state.FindOpen).Clicked() {
+			state.FindOpen = !state.FindOpen
 		}
 	})
 	if !state.FindOpen {
 		return
 	}
 	matches := CountEditorMatches(*source, state.FindQuery, state.CaseSensitive)
-	ui.Row(c).FillWidth().Gap(Space2).Pad(Space2).Items(ui.Center).Background(theme.Muted).
-		Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.TextField(c, &state.FindQuery, l.EditorFind, l.EditorFind).Grow(1)
-		ui.TextField(c, &state.ReplaceText, l.EditorReplace, l.EditorReplace).Grow(1)
-		ui.Checkbox(c, &state.CaseSensitive, l.EditorCase)
-		ui.Text(c, fmt.Sprintf("%s: %d", l.EditorMatches, matches)).FontSize(theme.Metrics.FontSizeS).Muted()
-		if ui.Button(c, l.EditorReplaceOne).Small().Outline().Disabled(matches == 0).Clicked() {
-			c.After(func() {
-				next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, false)
-				if n > 0 {
-					*source = next
-					onChange()
-				}
-			})
-		}
-		if ui.Button(c, l.EditorReplaceAll).Small().Outline().Disabled(matches == 0).Clicked() {
-			c.After(func() {
-				next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, true)
-				if n > 0 {
-					*source = next
-					onChange()
-				}
-			})
-		}
+	ui.Column(c).FillWidth().Gap(Space1+2).Pad(Space2).
+		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
+		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.TextField(c, &state.FindQuery, l.EditorFind, l.EditorFind).Height(28).Grow(1).MinWidth(0)
+			ui.TextField(c, &state.ReplaceText, l.EditorReplace, l.EditorReplace).Height(28).Grow(1).MinWidth(0)
+		})
+		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Checkbox(c, &state.CaseSensitive, l.EditorCase)
+			ui.Text(c, fmt.Sprintf("%s: %d", l.EditorMatches, matches)).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+			ui.Spacer(c)
+			if ui.Button(c, l.EditorReplaceOne).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
+				c.After(func() {
+					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, false)
+					if n > 0 {
+						*source = next
+						onChange()
+					}
+				})
+			}
+			if ui.Button(c, l.EditorReplaceAll).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
+				c.After(func() {
+					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, true)
+					if n > 0 {
+						*source = next
+						onChange()
+					}
+				})
+			}
+		})
 	})
 }
 

@@ -31,6 +31,7 @@ type Strings struct {
 	Import      Import
 	Settings    Settings
 	Tabs        Tabs
+	Breadcrumb  Breadcrumb
 	Scripts     Scripts
 	Shell       Shell
 	Titlebar    Titlebar
@@ -64,6 +65,7 @@ var zh = Strings{
 	Import:      importZh,
 	Settings:    settingsZh,
 	Tabs:        tabsZh,
+	Breadcrumb:  breadcrumbZh,
 	Scripts:     scriptsZh,
 	Shell:       shellZh,
 	Titlebar:    titlebarZh,
@@ -89,6 +91,7 @@ var en = Strings{
 	Import:      importEn,
 	Settings:    settingsEn,
 	Tabs:        tabsEn,
+	Breadcrumb:  breadcrumbEn,
 	Scripts:     scriptsEn,
 	Shell:       shellEn,
 	Titlebar:    titlebarEn,

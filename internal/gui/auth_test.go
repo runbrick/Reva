@@ -115,7 +115,14 @@ func TestAuthLegacyViewAndLiveSourcePreview(t *testing.T) {
 	f.Auth = model.Auth{Type: model.AuthNone}
 	authMust(t, h.Svc.Collections.Save(col))
 	requestRepaint(h)
-	if !h.shows(h.App.S.Request.AuthParentNone) {
+	var authLines strings.Builder
+	for _, l := range h.D.Snapshot().Labels {
+		if authLines.Len() > 0 {
+			authLines.WriteByte(' ')
+		}
+		authLines.WriteString(strings.TrimSpace(l.Value))
+	}
+	if !strings.Contains(authLines.String(), h.App.S.Request.AuthParentNone) {
 		t.Fatal("folder None barrier not explained")
 	}
 	collectionsContext(h, f.Name, h.App.S.Collections.Authentication)

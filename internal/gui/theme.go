@@ -16,11 +16,12 @@ const (
 )
 
 const (
-	TitlebarHeight  float32 = 44
-	RailWidth       float32 = 56
-	SidebarWidth    float32 = 280
-	TabBarHeight    float32 = 38
-	StatusBarHeight float32 = 22
+	TitlebarHeight      float32 = 44
+	RailWidth           float32 = 56
+	SidebarWidth        float32 = 280
+	TabBarHeight        float32 = 38
+	BreadcrumbBarHeight float32 = 36
+	StatusBarHeight     float32 = 22
 )
 
 type Palette = themes.Palette
@@ -30,7 +31,11 @@ func (a *App) Palette() *Palette { return &a.palette }
 const studioInspectorWidth float32 = 280
 
 func (a *App) studioInspectorFits(c ui.C) bool {
-	return c.Bounds().Width-a.sideSplit.Pos-RailWidth >= studioInspectorWidth+Space6*29
+	minWorkbench := Space6 * 29
+	if a.workbenchLayout != model.WorkbenchLayoutVertical {
+		minWorkbench = Space6 * 38
+	}
+	return c.Bounds().Width-a.sideSplit.Pos-RailWidth >= studioInspectorWidth+minWorkbench
 }
 
 func (a *App) MethodBadge(c ui.C, method model.Method) ui.Box {

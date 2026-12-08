@@ -163,7 +163,8 @@ func TestResponseXMLPrettyRawBadgeAndColorsInBothThemes(t *testing.T) {
 		}
 	}
 	h.click("Raw")
-	if !h.shows(`<!-- greeting --><response id="1"><message>你好 &amp; Reva</message></response>`) {
+	v := h.App.response.views[h.App.Active().ID]
+	if v.mode != responseRaw || v.code.snapshot.Value != body || !h.shows(`<!-- greeting --><response id="1">`) {
 		t.Fatal("Raw did not show original compact XML")
 	}
 }

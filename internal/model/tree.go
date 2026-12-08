@@ -52,3 +52,32 @@ func WalkRequests(items []Item, fn func(*Request)) {
 		WalkRequests(items[i].Items, fn)
 	}
 }
+
+// ItemPath returns the ancestor chain from top-level item down to the item with
+// id (inclusive), or nil when id is empty or not found.
+func ItemPath(items []Item, id string) []Item {
+	if id == "" {
+		return nil
+	}
+	path, ok := appendItemPath(items, id, nil)
+	if !ok {
+		return nil
+	}
+	return path
+}
+
+func appendItemPath(items []Item, id string, dst []Item) ([]Item, bool) {
+	for i := range items {
+		item := items[i]
+		next := append(dst, item)
+		if item.ID == id {
+			return next, true
+		}
+		if len(item.Items) > 0 {
+			if found, ok := appendItemPath(item.Items, id, next); ok {
+				return found, true
+			}
+		}
+	}
+	return dst, false
+}

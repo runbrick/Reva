@@ -163,6 +163,7 @@ func (a *App) openUpdateDialog() {
 
 var settingsThemes = []string{"light", "dark", "system"}
 var settingsFontSizes = []string{themes.FontSizeSmall, themes.FontSizeMedium, themes.FontSizeLarge}
+var settingsWorkbenchLayouts = []string{model.WorkbenchLayoutHorizontal, model.WorkbenchLayoutVertical}
 var settingsHistoryLimits = []int{50, 100, 200, 500, 1000}
 var settingsTimeouts = []int{10, 30, 60, 120, 300, model.NoTimeout}
 
@@ -362,6 +363,7 @@ func (a *App) settingsPage(c ui.C) {
 	state.current = a.Svc.Settings.Get()
 	mode := themes.Appearance(state.current.Theme)
 	fontSize := themes.FontSize(state.current.FontSize)
+	workbenchLayout := model.NormalizedWorkbenchLayout(state.current.WorkbenchLayout)
 	state.language = i18n.Lang(state.current.Language)
 	state.showRequestInspector = !state.current.HideRequestInspector
 	state.allowMultipleInstances = state.current.AllowMultipleInstances
@@ -396,6 +398,13 @@ func (a *App) settingsPage(c ui.C) {
 			settingsRow(c, s.FontSize, s.FontSizeDescription, func() {
 				if ui.Choice(c, &fontSize, settingsFontSizes, a.settingsFontSizeLabel).Changed() {
 					state.current.FontSize = fontSize
+					a.saveSettingsAfter(c, state.current)
+				}
+			})
+			ui.Divider(c)
+			settingsRow(c, s.WorkbenchLayout, s.WorkbenchLayoutDescription, func() {
+				if ui.Choice(c, &workbenchLayout, settingsWorkbenchLayouts, a.settingsWorkbenchLayoutLabel).Changed() {
+					state.current.WorkbenchLayout = workbenchLayout
 					a.saveSettingsAfter(c, state.current)
 				}
 			})
@@ -546,15 +555,15 @@ func (a *App) experimentalBadge(c ui.C) {
 // settingsCard and settingsRow adapt Viva's settings-row recipe to grouped controls.
 func settingsCard(c ui.C, title string, body func()) {
 	theme := c.Theme()
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).
+	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2+2).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Text(c, title).FontSize(theme.Metrics.FontSizeM).Bold().MarginBottom(Space2)
+		ui.Text(c, title).FontSize(theme.Metrics.FontSizeM).Bold().MarginBottom(Space1)
 		body()
 	})
 }
 
 func settingsRow(c ui.C, title, description string, control func()) {
-	ui.Row(c).FillWidth().Gap(Space4).PadY(Space2).Items(ui.Center).Children(func() {
+	ui.Row(c).FillWidth().Gap(Space4).PadY(Space1 + 2).Items(ui.Center).Children(func() {
 		ui.Column(c).Grow(1).Gap(Space1).Children(func() {
 			ui.Text(c, title)
 			if description != "" {
@@ -619,6 +628,13 @@ func (a *App) settingsHistoryLabel(limit int) string {
 		return "1000"
 	}
 	return ""
+}
+
+func (a *App) settingsWorkbenchLayoutLabel(layout string) string {
+	if layout == model.WorkbenchLayoutVertical {
+		return a.S.Settings.LayoutVertical
+	}
+	return a.S.Settings.LayoutHorizontal
 }
 
 func (a *App) settingsTimeoutLabel(seconds int) string {

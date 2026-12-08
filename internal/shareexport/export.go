@@ -19,6 +19,7 @@ const (
 	Postman
 	Hurl
 	K6
+	JMX
 )
 
 func (format Format) Extension() string {
@@ -27,13 +28,15 @@ func (format Format) Extension() string {
 		return "hurl"
 	case K6:
 		return "js"
+	case JMX:
+		return "jmx"
 	default:
 		return "json"
 	}
 }
 
 func (format Format) Filename() string {
-	return [...]string{"collection.share.json", "collection.postman_collection.json", "collection.hurl", "collection.k6.js"}[format]
+	return [...]string{"collection.share.json", "collection.postman_collection.json", "collection.hurl", "collection.k6.js", "collection.jmx"}[format]
 }
 
 type Issue string
@@ -100,7 +103,7 @@ type builder struct {
 }
 
 func Build(col model.Collection, format Format) (Preview, error) {
-	if format > K6 {
+	if format > JMX {
 		return Preview{}, ErrInvalid
 	}
 	if err := checkBounds(col); err != nil {
@@ -146,12 +149,15 @@ func Build(col model.Collection, format Format) (Preview, error) {
 		data, err = json.MarshalIndent(clean, "", "  ")
 	case Postman:
 		data, err = renderPostman(clean)
-	case Hurl, K6:
+	case Hurl, K6, JMX:
 		if len(build.flow) > 0 {
-			if format == Hurl {
+			switch format {
+			case Hurl:
 				data = renderHurl(build.flow)
-			} else {
+			case K6:
 				data = renderK6(build.flow)
+			case JMX:
+				data = renderJMX(clean.Name, build.flow)
 			}
 		}
 	}

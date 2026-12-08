@@ -48,72 +48,6 @@ type MCP struct {
 	StdioHint   string
 }
 
-// Workspace holds UI copy for multi-workspace & Git collaboration.
-type Workspace struct {
-	Title          string
-	NewLocal       string
-	WorkspaceName  string
-	CustomPath     string
-	Create         string
-	Switch         string
-	Active         string
-	DefaultBadge   string
-	Delete         string
-	GitSection     string
-	GitInit        string
-	GitClone       string
-	RemoteURL      string
-	Branch         string
-	AuthType       string
-	Username       string
-	PasswordOrPAT  string
-	SSHKeyPath     string
-	GitRefresh     string
-	GitCommit      string
-	CommitMessage  string
-	GitPush        string
-	GitPull        string
-	GitClean       string
-	GitNotRepo     string
-	ConflictsTitle string
-	ResolveOurs    string
-	ResolveTheirs  string
-	AbortMerge     string
-	DiffSummary    string
-	SwitchedNotice string
-}
-
-// Functional holds UI copy for cross-collection functional test suites.
-type Functional struct {
-	Title          string
-	NewSuite       string
-	SuiteName      string
-	Description    string
-	Environment    string
-	NoEnvironment  string
-	Bail           string
-	CookieSession  string
-	Save           string
-	Delete         string
-	Run            string
-	Running        string
-	CopyCLI        string
-	Copied         string
-	Steps          string
-	AddStep        string
-	PickCollection string
-	PickRequest    string
-	RemoveStep     string
-	Results        string
-	Assertions     string
-	Passed         string
-	Failed         string
-	Skipped        string
-	NoSuites       string
-	NoSteps        string
-	NoResults      string
-}
-
 var mockServerZh = MockServer{
 	Title:          "Mock 服务",
 	NewServer:      "新建 Mock 服务",
@@ -193,7 +127,7 @@ var mcpZh = MCP{
 	Description: "通过标准 STDIO JSON-RPC 2.0 接入 Codex、Claude Desktop、Cursor 等本地 AI 客户端，只读发现集合/环境（不暴露变量明文）并受控执行请求。",
 	CopyConfig:  "复制 MCP 客户端配置",
 	Copied:      "已复制 MCP 配置",
-	ToolsLabel:  "内置工具：list_workspaces, list_collections, list_environments, list_requests, run_request, run_collection",
+	ToolsLabel:  "内置工具：list_collections, list_environments, list_requests, run_request, run_collection",
 	StdioHint:   "命令入口：reva-mcp --data-dir <目录>",
 }
 
@@ -202,134 +136,6 @@ var mcpEn = MCP{
 	Description: "Connect Codex, Claude Desktop, or Cursor over standard STDIO JSON-RPC 2.0 to discover collections/environments (without leaking secrets) and run requests.",
 	CopyConfig:  "Copy MCP Client Config",
 	Copied:      "MCP config copied",
-	ToolsLabel:  "Tools: list_workspaces, list_collections, list_environments, list_requests, run_request, run_collection",
+	ToolsLabel:  "Tools: list_collections, list_environments, list_requests, run_request, run_collection",
 	StdioHint:   "Entrypoint: reva-mcp --data-dir <dir>",
-}
-
-var workspaceZh = Workspace{
-	Title:          "工作区与 Git",
-	NewLocal:       "新建本地工作区",
-	WorkspaceName:  "工作区名称",
-	CustomPath:     "自定义目录 (可选)",
-	Create:         "创建工作区",
-	Switch:         "切换",
-	Active:         "当前工作区",
-	DefaultBadge:   "默认",
-	Delete:         "删除",
-	GitSection:     "原生 Git 协作",
-	GitInit:        "初始化 Git 仓库",
-	GitClone:       "克隆远程仓库",
-	RemoteURL:      "远程仓库地址",
-	Branch:         "分支 (可选)",
-	AuthType:       "认证方式",
-	Username:       "用户名",
-	PasswordOrPAT:  "密码 / PAT (仅本次生效)",
-	SSHKeyPath:     "SSH 私钥路径",
-	GitRefresh:     "刷新状态",
-	GitCommit:      "提交 (Commit)",
-	CommitMessage:  "提交说明",
-	GitPush:        "推送 (Push)",
-	GitPull:        "拉取 (Pull)",
-	GitClean:       "工作区干净，无未提交变更。",
-	GitNotRepo:     "当前工作区尚未初始化为 Git 仓库。",
-	ConflictsTitle: "检测到合并冲突",
-	ResolveOurs:    "保留本地 (Ours)",
-	ResolveTheirs:  "采用远程 (Theirs)",
-	AbortMerge:     "中止合并",
-	DiffSummary:    "变更摘要",
-	SwitchedNotice: "已切换工作区，新数据目录已生效",
-}
-
-var workspaceEn = Workspace{
-	Title:          "Workspaces & Git",
-	NewLocal:       "New Local Workspace",
-	WorkspaceName:  "Workspace Name",
-	CustomPath:     "Custom Directory (optional)",
-	Create:         "Create Workspace",
-	Switch:         "Switch",
-	Active:         "Active",
-	DefaultBadge:   "Default",
-	Delete:         "Delete",
-	GitSection:     "Native Git Collaboration",
-	GitInit:        "Init Git Repo",
-	GitClone:       "Clone Remote Repo",
-	RemoteURL:      "Remote URL",
-	Branch:         "Branch (optional)",
-	AuthType:       "Auth Type",
-	Username:       "Username",
-	PasswordOrPAT:  "Password / PAT (ephemeral)",
-	SSHKeyPath:     "SSH Key Path",
-	GitRefresh:     "Refresh Status",
-	GitCommit:      "Commit",
-	CommitMessage:  "Commit Message",
-	GitPush:        "Push",
-	GitPull:        "Pull",
-	GitClean:       "Working tree clean.",
-	GitNotRepo:     "Current workspace is not a Git repository.",
-	ConflictsTitle: "Merge Conflicts Detected",
-	ResolveOurs:    "Keep Ours",
-	ResolveTheirs:  "Take Theirs",
-	AbortMerge:     "Abort Merge",
-	DiffSummary:    "Diff Summary",
-	SwitchedNotice: "Workspace switched",
-}
-
-var functionalZh = Functional{
-	Title:          "功能测试",
-	NewSuite:       "新建测试套件",
-	SuiteName:      "套件名称",
-	Description:    "描述",
-	Environment:    "运行环境",
-	NoEnvironment:  "不使用环境",
-	Bail:           "失败即停 (--bail)",
-	CookieSession:  "共享 Cookie 会话",
-	Save:           "保存套件",
-	Delete:         "删除套件",
-	Run:            "运行套件",
-	Running:        "运行中...",
-	CopyCLI:        "复制无头 CLI 命令",
-	Copied:         "已复制",
-	Steps:          "跨集合测试步骤",
-	AddStep:        "添加步骤",
-	PickCollection: "选择集合",
-	PickRequest:    "选择请求",
-	RemoveStep:     "移除",
-	Results:        "执行结果与断言汇总",
-	Assertions:     "断言",
-	Passed:         "通过",
-	Failed:         "失败",
-	Skipped:        "跳过",
-	NoSuites:       "暂无功能测试套件，点击上方按钮新建。",
-	NoSteps:        "请从下方选择集合与请求添加测试步骤。",
-	NoResults:      "尚未运行此套件。",
-}
-
-var functionalEn = Functional{
-	Title:          "Functional Tests",
-	NewSuite:       "New Test Suite",
-	SuiteName:      "Suite Name",
-	Description:    "Description",
-	Environment:    "Environment",
-	NoEnvironment:  "No Environment",
-	Bail:           "Stop on Failure (--bail)",
-	CookieSession:  "Share Cookie Session",
-	Save:           "Save Suite",
-	Delete:         "Delete Suite",
-	Run:            "Run Suite",
-	Running:        "Running...",
-	CopyCLI:        "Copy Headless CLI",
-	Copied:         "Copied",
-	Steps:          "Cross-Collection Steps",
-	AddStep:        "Add Step",
-	PickCollection: "Select Collection",
-	PickRequest:    "Select Request",
-	RemoveStep:     "Remove",
-	Results:        "Results & Assertions Summary",
-	Assertions:     "Assertions",
-	Passed:         "Passed",
-	Failed:         "Failed",
-	Skipped:        "Skipped",
-	NoSuites:       "No functional test suites yet. Click New Test Suite to create one.",
-	NoSteps:        "Select a collection and request below to add steps.",
-	NoResults:      "Suite has not been run yet.",
 }

@@ -113,15 +113,13 @@ const (
 	PageSettings                   // full-width settings
 	PageToolbox                    // local developer tools
 	PageMockServer                 // built-in self-hosted mock server
-	PageFunctional                 // cross-collection functional tests
-	PageWorkspace                  // multi-workspace and native git
 	PageLoadTest                   // JMeter-style load test workbench
 	PageCapture                    // local HTTP proxy capture
 	PagePlugins                    // plugin extension manager
 )
 
 // Pages lists the titlebar navigation items in display order.
-var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageFunctional, PageWorkspace, PageLoadTest, PageCapture, PagePlugins}
+var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageLoadTest, PageCapture, PagePlugins}
 
 // App is the whole application's UI state.
 type App struct {
@@ -173,8 +171,6 @@ type App struct {
 	toolbox     toolboxState
 	p1          p1State
 	mockserver  mockserverState
-	workspace   workspaceState
-	functional  functionalState
 	loadtest    loadtestState
 	capture     captureState
 	plugins     pluginsState
@@ -438,8 +434,6 @@ func (a *App) Page(c ui.C) {
 	a.declareCollectionRunner(c)
 	a.declareToolbox(c)
 	a.declareMockServer(c)
-	a.declareWorkspace(c)
-	a.declareFunctional(c)
 	a.declareLoadTest(c)
 	a.declarePlugins(c)
 	if a.collections.runner.open {
@@ -460,10 +454,6 @@ func (a *App) Page(c ui.C) {
 				a.toolboxPage(c)
 			case PageMockServer:
 				a.mockServerPage(c)
-			case PageFunctional:
-				a.functionalPage(c)
-			case PageWorkspace:
-				a.workspacePage(c)
 			case PageLoadTest:
 				a.loadtestPage(c)
 			case PageCapture:

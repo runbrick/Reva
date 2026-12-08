@@ -1,7 +1,10 @@
-// reva-load executes a Reva load test plan headlessly or starts a distributed worker node.
+// reva-load executes a Reva load test plan or Apache JMeter .jmx test plan
+// headlessly, exports JSON/CSV/JTL/HTML reports, enforces SLA thresholds,
+// converts plans to JMX, or starts a distributed worker node.
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,17 +40,21 @@ func main() {
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("reva-load", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	planPath := flags.String("plan", "", "path to load plan JSON file")
+	planPath := flags.String("plan", "", "path to load plan JSON or JMeter .jmx file")
 	dataDir := flags.String("data-dir", "", "Reva data directory containing performance_config.json")
 	planID := flags.String("plan-id", "", "plan ID inside performance_config.json")
 	mode := flags.String("mode", "", "override load mode (fixed|ramp-up|stairs|spike)")
 	concurrency := flags.Int("concurrency", 0, "override virtual user concurrency")
 	durationMs := flags.Int("duration-ms", 0, "override duration in milliseconds")
 	iterations := flags.Int("iterations", 0, "override iterations per virtual user")
+	targetTPS := flags.Float64("target-tps", 0, "override constant throughput limit (req/s)")
+	csvData := flags.String("csv-data", "", "override CSV Data Set file path")
+	exportJMX := flags.String("export-jmx", "", "export resolved plan to Apache JMeter .jmx file and exit")
+	ignoreThresholds := flags.Bool("ignore-thresholds", false, "do not exit non-zero when SLA thresholds fail")
 	workers := flags.String("workers", "", "comma-separated distributed worker URLs")
 	workerListen := flags.String("worker-listen", "", "start as distributed worker listening on addr (e.g. :9091)")
 	workerID := flags.String("worker-id", "", "worker identifier")
-	format := flags.String("format", "json", "report output format (json|csv)")
+	format := flags.String("format", "json", "report output format (json|csv|jtl|html)")
 	outFile := flags.String("out", "", "optional output file path")
 	help := flags.Bool("help", false, "show help")
 	shortHelp := flags.Bool("h", false, "show help")
@@ -85,7 +92,34 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			plan.ThreadGroup.DurationMs = 0
 		}
 	}
-	if *format != "json" && *format != "csv" {
+	if *targetTPS > 0 {
+		plan.ThreadGroup.TargetTPS = *targetTPS
+	}
+	if strings.TrimSpace(*csvData) != "" {
+		plan.CSVData.Enabled = true
+		plan.CSVData.Path = strings.TrimSpace(*csvData)
+		if plan.CSVData.Delimiter == "" {
+			plan.CSVData.Delimiter = ","
+		}
+	}
+
+	if strings.TrimSpace(*exportJMX) != "" {
+		var buf bytes.Buffer
+		if err := loadtest.ExportJMX(&buf, plan); err != nil {
+			fmt.Fprintf(stderr, "export JMX failed: %v\n", err)
+			return exitFailed
+		}
+		if err := storage.WriteFileAtomic(strings.TrimSpace(*exportJMX), buf.Bytes()); err != nil {
+			fmt.Fprintf(stderr, "write JMX file: %v\n", err)
+			return exitFailed
+		}
+		fmt.Fprintf(stdout, "exported JMX plan to %s\n", strings.TrimSpace(*exportJMX))
+		return exitOK
+	}
+
+	switch *format {
+	case "json", "csv", "jtl", "html":
+	default:
 		fmt.Fprintf(stderr, "unsupported format: %s\n", *format)
 		return exitInput
 	}
@@ -121,9 +155,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		defer f.Close()
 		writer = f
 	}
-	if *format == "csv" {
+	switch *format {
+	case "csv":
 		err = loadtest.ExportCSV(writer, rep)
-	} else {
+	case "jtl":
+		err = loadtest.ExportJTL(writer, rep)
+	case "html":
+		err = loadtest.ExportHTML(writer, rep)
+	default:
 		err = loadtest.ExportJSON(writer, rep)
 	}
 	if err != nil {
@@ -133,6 +172,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if ctx.Err() != nil {
 		return exitCancelled
 	}
+	if !*ignoreThresholds && !rep.ThresholdsPassed() {
+		fmt.Fprintf(stderr, "SLA thresholds failed\n")
+		return exitFailed
+	}
 	return exitOK
 }
 
@@ -141,6 +184,11 @@ func resolvePlan(planPath, dataDir, planID string) (loadtest.Plan, error) {
 		data, err := os.ReadFile(planPath)
 		if err != nil {
 			return loadtest.Plan{}, err
+		}
+		trimmed := bytes.TrimSpace(data)
+		if strings.HasSuffix(strings.ToLower(planPath), ".jmx") || bytes.HasPrefix(trimmed, []byte("<")) {
+			plan, _, err := loadtest.ImportJMX(data)
+			return plan, err
 		}
 		var plan loadtest.Plan
 		if err := json.Unmarshal(data, &plan); err == nil && len(plan.Steps) > 0 {
@@ -195,16 +243,20 @@ func runWorker(ctx context.Context, addr, id string, stdout, stderr io.Writer) i
 }
 
 const usageText = `Usage: reva-load [flags]
-  --plan <file>           Path to a load plan JSON file or performance_config.json
+  --plan <file>           Path to a load plan JSON, performance_config.json, or JMeter .jmx file
   --data-dir <dir>        Data directory containing performance_config.json
   --plan-id <id>          Select a specific plan ID or name
   --mode <mode>           Override mode: fixed, ramp-up, stairs, spike
   --concurrency <n>       Override virtual user count
   --duration-ms <ms>      Override duration in milliseconds
   --iterations <n>        Override iterations per virtual user
+  --target-tps <n>        Override constant throughput limit (requests/sec)
+  --csv-data <file>       Attach or override CSV Data Set file
+  --export-jmx <file>     Convert resolved plan to Apache JMeter .jmx and exit
+  --ignore-thresholds     Return exit code 0 even if SLA thresholds fail
   --workers <urls>        Comma-separated worker base URLs for distributed execution
   --worker-listen <addr>  Run as a distributed worker node (e.g. :9091)
   --worker-id <id>        Optional worker identifier
-  --format <json|csv>     Output format (default: json)
+  --format <fmt>          Output format: json, csv, jtl, html (default: json)
   --out <file>            Write report to file instead of stdout
 `

@@ -13,7 +13,6 @@ import (
 	"github.com/runbrick/reva/internal/singleinstance"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/update"
-	"github.com/runbrick/reva/internal/workspace"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -53,19 +52,12 @@ func main() {
 	}
 	defer func() { _ = lock.Close() }()
 
-	activeDir := dir
-	if reg, rerr := workspace.OpenRegistry(dir); rerr == nil {
-		if wsPath := reg.Active().Path; wsPath != "" {
-			activeDir = wsPath
-		}
-	}
-	svc, err := servicesForDir(activeDir)
+	svc, err := servicesForDir(dir)
 	if err != nil {
 		log.Fatal(err)
 	}
 	newApp := func() *gui.App {
 		a := gui.New(svc)
-		a.InitWorkspaceDir(dir, activeDir)
 		a.EnableStartupUpdateCheck()
 		if err := a.InitializeCollectionWorkspace(a.S.Collections.WorkspaceDefaultName); err != nil {
 			a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)

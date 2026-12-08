@@ -40,13 +40,9 @@ func (a *App) ensureMockServerLoaded() {
 		return
 	}
 	st.loaded = true
-	dir := a.activeWorkspaceDir()
-	if dir == "" {
-		var err error
-		dir, err = storage.Dir()
-		if err != nil {
-			return
-		}
+	dir, err := storage.Dir()
+	if err != nil {
+		return
 	}
 	st.dir = dir
 	s, err := mockserver.OpenStore(dir)

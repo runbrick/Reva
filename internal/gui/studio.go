@@ -19,8 +19,6 @@ const (
 	railItemEnvironments railItemID = iota
 	railItemHistory
 	railItemMockServer
-	railItemFunctional
-	railItemWorkspace
 	railItemToolbox
 	railItemLoadTest
 	railItemCapture
@@ -36,10 +34,6 @@ func (id railItemID) key() string {
 		return "history"
 	case railItemMockServer:
 		return "mockserver"
-	case railItemFunctional:
-		return "functional"
-	case railItemWorkspace:
-		return "workspace"
 	case railItemToolbox:
 		return "toolbox"
 	case railItemLoadTest:
@@ -61,10 +55,6 @@ func (id railItemID) label(s *i18n.Strings) string {
 		return s.Shell.History
 	case railItemMockServer:
 		return s.MockServer.Title
-	case railItemFunctional:
-		return s.Functional.Title
-	case railItemWorkspace:
-		return s.Workspace.Title
 	case railItemToolbox:
 		return s.Toolbox.Title
 	case railItemLoadTest:
@@ -86,10 +76,6 @@ func (id railItemID) icon() gfx.Icon {
 		return icons.History
 	case railItemMockServer:
 		return icons.Radio
-	case railItemFunctional:
-		return icons.Activity
-	case railItemWorkspace:
-		return icons.HardDrive
 	case railItemToolbox:
 		return icons.Package
 	case railItemLoadTest:
@@ -105,7 +91,7 @@ func (id railItemID) icon() gfx.Icon {
 
 func (id railItemID) experimental() bool {
 	switch id {
-	case railItemMockServer, railItemFunctional, railItemWorkspace,
+	case railItemMockServer,
 		railItemLoadTest, railItemCapture, railItemPlugins:
 		return true
 	default:
@@ -121,10 +107,6 @@ func (id railItemID) hidden(h model.RailHidden) bool {
 		return h.History
 	case railItemMockServer:
 		return !h.ShowMockServer
-	case railItemFunctional:
-		return !h.ShowFunctional
-	case railItemWorkspace:
-		return !h.ShowWorkspace
 	case railItemToolbox:
 		return h.Toolbox
 	case railItemLoadTest:
@@ -146,10 +128,6 @@ func (id railItemID) setHidden(h *model.RailHidden, hidden bool) {
 		h.History = hidden
 	case railItemMockServer:
 		h.ShowMockServer = !hidden
-	case railItemFunctional:
-		h.ShowFunctional = !hidden
-	case railItemWorkspace:
-		h.ShowWorkspace = !hidden
 	case railItemToolbox:
 		h.Toolbox = hidden
 	case railItemLoadTest:
@@ -169,10 +147,6 @@ func (id railItemID) selected(a *App) bool {
 		return a.Main == PageHistory
 	case railItemMockServer:
 		return a.Main == PageMockServer
-	case railItemFunctional:
-		return a.Main == PageFunctional
-	case railItemWorkspace:
-		return a.Main == PageWorkspace
 	case railItemToolbox:
 		return a.Main == PageToolbox
 	case railItemLoadTest:
@@ -194,10 +168,6 @@ func (id railItemID) open(a *App) {
 		a.Main = PageHistory
 	case railItemMockServer:
 		a.Main = PageMockServer
-	case railItemFunctional:
-		a.Main = PageFunctional
-	case railItemWorkspace:
-		a.Main = PageWorkspace
 	case railItemToolbox:
 		a.Main = PageToolbox
 	case railItemLoadTest:
@@ -254,7 +224,7 @@ func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
 }
 
 var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemToolbox}
-var railLabItems = [...]railItemID{railItemMockServer, railItemFunctional, railItemLoadTest, railItemCapture, railItemWorkspace, railItemPlugins}
+var railLabItems = [...]railItemID{railItemMockServer, railItemLoadTest, railItemCapture, railItemPlugins}
 
 func (a *App) studioRail(c ui.C) {
 	theme := c.Theme()

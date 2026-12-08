@@ -10,6 +10,7 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
+	"github.com/runbrick/reva/internal/mcp"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/update"
@@ -647,4 +648,30 @@ func revealSettingsFolder(ctx context.Context, dir string) (struct{}, error) {
 		err = app.RevealPath(path)
 	}
 	return struct{}{}, err
+}
+
+// mcpSettingsCard renders the MCP Server client configuration card in Settings -> Data.
+func (a *App) mcpSettingsCard(c ui.C) {
+	theme, labels := c.Theme(), a.S.MCP
+	dir := a.settings.dir
+	cfgJSON := mcp.ClientConfigJSON("reva-mcp", dir)
+	studioCard(c, labels.Title, icons.SquareTerminal, func() {
+		ui.Wrap(c, labels.Description).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Text(c, labels.ToolsLabel).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()
+		ui.Paragraph(c, cfgJSON, 8).Mono().FillWidth().Pad(Space2).
+			FontSize(theme.Metrics.FontSizeS).Background(theme.Muted).Radius(theme.Metrics.RadiusControl)
+		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(c, labels.StdioHint).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
+			if ui.Button(c, labels.CopyConfig).Icon(icons.Copy).Outline().Clicked() {
+				snippet := cfgJSON
+				c.After(func() {
+					if err := app.SetClipboardText(snippet); err != nil {
+						a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+						return
+					}
+					a.Toast(labels.Copied, labels.Title, ui.ToastSuccess)
+				})
+			}
+		})
+	})
 }

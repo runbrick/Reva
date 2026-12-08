@@ -36,10 +36,10 @@ Everything is stored locally as indented JSON in `<user config dir>/Reva` (or
   <tr>
     <td width="50%" valign="top">
       <p><strong>Desktop and CI automation.</strong> Run collections,
-      cross-collection functional suites, mock servers and distributed load tests
+      mock servers and distributed load tests
       from the window or headlessly via <code>reva-run</code>,
-      <code>reva-functional</code>, <code>reva-mock</code> and
-      <code>reva-load</code> with JSON, CSV and JUnit XML reports.</p>
+      <code>reva-mock</code> and
+      <code>reva-load</code> with JSON, CSV, JTL, HTML and JUnit XML reports.</p>
     </td>
     <td width="50%" valign="top">
       <p><strong>Clean imports, safe sharing.</strong> Review Swagger/OpenAPI
@@ -52,7 +52,7 @@ Everything is stored locally as indented JSON in `<user config dir>/Reva` (or
 
 **Keyboard first.** Send requests, save edits, jump across collections and
 manage tabs with standard shortcuts. **AI-ready over MCP:** `reva-mcp` exposes
-workspaces, collections, environments and request execution to AI coding
+collections, environments and request execution to AI coding
 clients over STDIO JSON-RPC 2.0 with zero third-party dependencies. **Honest
 about limits:** importers, gRPC, SOAP and the headless runners document their
 boundaries explicitly and reject unsupported shapes instead of silently dropping
@@ -131,13 +131,12 @@ and the `reva-backup-v1` envelope.
 
 ## Features
 
-### Collections, workspaces, and environments
+### Collections and environments
 
 Use the collection picker in the top bar to focus the **APIs** sidebar on one
 collection while keeping open tabs and drafts intact. Global search
 (**Command/Control+K**) opens requests across all collections and brings the
-selected collection into view. Multi-workspace management lets you switch
-between separate local data directories with built-in Git integration.
+selected collection into view.
 
 Open **Collection settings > Collection environments** to choose which
 environments appear in that collection's picker and runner. Shared environments
@@ -275,9 +274,6 @@ Reva ships companion headless CLIs for automation and CI:
   | `2` | Invalid arguments, unavailable data directory, or invalid/missing selected data |
   | `130` | Parent context cancelled (`Ctrl+C` or `SIGTERM`) |
 
-- **Functional test suites (`cmd/reva-functional`):** Runs cross-collection
-  functional suites with `--suite`, `--config`, `--environment`, `--bail`, and
-  `--report-format json|junit`.
 - **Mock server (`cmd/reva-mock`):** Serves configured mock endpoints locally
   or headlessly (`--server`, `--host`, `--port`, `REVA_MOCK_API_KEY`).
 - **Load testing (`cmd/reva-load`):** JMeter-style load test workbench and CLI
@@ -298,7 +294,7 @@ go run ./cmd/reva-mcp --data-dir ./reva-data
 ```
 
 Stdout is strictly reserved for JSON-RPC frames; diagnostics write to stderr.
-Available tools: `list_workspaces`, `list_collections`, `list_environments`,
+Available tools: `list_collections`, `list_environments`,
 `list_requests`, `run_request`, and `run_collection`.
 
 ### Toolbox
@@ -343,7 +339,6 @@ Headless CLIs can be built directly:
 
 ```sh
 go build -o bin/reva-run ./cmd/reva-run
-go build -o bin/reva-functional ./cmd/reva-functional
 go build -o bin/reva-mock ./cmd/reva-mock
 go build -o bin/reva-load ./cmd/reva-load
 go build -o bin/reva-mcp ./cmd/reva-mcp
@@ -425,7 +420,7 @@ cancellation.
 | Path | Contents |
 | --- | --- |
 | `cmd/reva` | Desktop application entry point, single-instance lock, updater helper |
-| `cmd/reva-run`, `cmd/reva-functional` | Headless collection runner and cross-collection functional test CLI |
+| `cmd/reva-run` | Headless collection runner CLI |
 | `cmd/reva-mock`, `cmd/reva-load`, `cmd/reva-mcp` | Headless mock server, load test runner/worker, and STDIO MCP server |
 | `internal/model`, `internal/storage`, `internal/vars` | Plain data models, atomic JSON storage, and `{{variable}}` expansion |
 | `internal/service` | Service interfaces plus `fake`, `request` (HTTP/SSE), and `store` implementations |
@@ -433,9 +428,9 @@ cancellation.
 | `internal/auth`, `internal/cookies`, `internal/mtls` | Auth inheritance, cookie sessions/jar, and mTLS client certificates |
 | `internal/websocket`, `internal/grpcclient` | WebSocket and unary HTTP/2 gRPC clients |
 | `internal/importer`, `internal/shareexport`, `internal/responseexample`, `internal/responsejson` | Bounded importers, sanitized share templates, saved examples, WireMock export, JSON diff/assertions |
-| `internal/mockserver`, `internal/functional`, `internal/loadtest`, `internal/capture`, `internal/mcp` | Mock server, functional suites, load test engine, HTTP proxy capture, and MCP server |
+| `internal/mockserver`, `internal/loadtest`, `internal/capture`, `internal/mcp` | Mock server, load test engine, HTTP proxy capture, and MCP server |
 | `internal/syncing`, `internal/cloudsync`, `internal/s3`, `internal/gist` | Encrypted `.revabak` snapshots and WebDAV / S3 / Gist / Gitee sync |
-| `internal/workspace`, `internal/plugin`, `internal/toolbox`, `internal/update` | Multi-workspace & Git, plugin loader, offline developer tools, and self-updater |
+| `internal/plugin`, `internal/toolbox`, `internal/update` | Plugin loader, offline developer tools, and self-updater |
 | `internal/i18n`, `internal/gui` | Typed `zh` + `en` string tables, Viva UI shell, themes, and icons |
 | `tools/issuecommands`, `scripts`, `assets`, `docs` | GitHub issue-command bot, packaging scripts, branding, and documentation |
 

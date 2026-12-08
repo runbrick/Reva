@@ -20,8 +20,6 @@ func TestMainPagesLayoutClean(t *testing.T) {
 		{name: "settings", setup: func(h *harness) { h.App.Main = PageSettings }},
 		{name: "toolbox", setup: func(h *harness) { h.App.Main = PageToolbox }},
 		{name: "mockserver", setup: func(h *harness) { h.App.Main = PageMockServer }},
-		{name: "workspace", setup: func(h *harness) { h.App.Main = PageWorkspace }},
-		{name: "functional", setup: func(h *harness) { h.App.Main = PageFunctional }},
 		{name: "loadtest", setup: func(h *harness) { h.App.Main = PageLoadTest }},
 		{name: "capture", setup: func(h *harness) { h.App.Main = PageCapture }},
 		{name: "plugins", setup: func(h *harness) { h.App.Main = PagePlugins }},

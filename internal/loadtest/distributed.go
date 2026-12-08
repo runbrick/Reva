@@ -120,6 +120,9 @@ func SlicePlan(plan Plan, shardIndex, shardCount int) Plan {
 		return base
 	}
 	sliced.ThreadGroup.Concurrency = max(1, splitInt(plan.ThreadGroup.Concurrency))
+	if plan.ThreadGroup.TargetTPS > 0 {
+		sliced.ThreadGroup.TargetTPS = plan.ThreadGroup.TargetTPS / float64(shardCount)
+	}
 	if plan.ThreadGroup.Mode == ModeSpike {
 		sliced.ThreadGroup.SpikeBase = max(1, splitInt(plan.ThreadGroup.SpikeBase))
 		sliced.ThreadGroup.SpikePeak = max(1, splitInt(plan.ThreadGroup.SpikePeak))
@@ -197,10 +200,13 @@ func (m *MasterCoordinator) dispatchOne(ctx context.Context, baseURL string, tas
 
 // AggregateReports merges multiple worker Reports into a single combined Report.
 func AggregateReports(plan Plan, reports []Report) Report {
+	satMs, tolMs := plan.Thresholds.ApdexBounds()
 	out := Report{
-		PlanID:   plan.ID,
-		PlanName: plan.Name,
-		Mode:     plan.ThreadGroup.Mode,
+		PlanID:           plan.ID,
+		PlanName:         plan.Name,
+		Mode:             plan.ThreadGroup.Mode,
+		ApdexSatisfiedMs: satMs,
+		ApdexToleratedMs: tolMs,
 	}
 	if len(reports) == 0 {
 		return out
@@ -209,6 +215,9 @@ func AggregateReports(plan Plan, reports []Report) Report {
 	var sumWeightedLat float64
 	hasMin := false
 	trendMap := make(map[int]*trendBucket)
+	var stepOrder []string
+	stepMap := make(map[string]*stepBucket)
+	errReasons := make(map[string]int64)
 
 	for i, r := range reports {
 		if i == 0 || (!r.StartedAt.IsZero() && (out.StartedAt.IsZero() || r.StartedAt.Before(out.StartedAt))) {
@@ -221,6 +230,9 @@ func AggregateReports(plan Plan, reports []Report) Report {
 		out.Metrics.SuccessCount += r.Metrics.SuccessCount
 		out.Metrics.ErrorCount += r.Metrics.ErrorCount
 		out.Metrics.TotalBytes += r.Metrics.TotalBytes
+		out.Metrics.SatisfiedCount += r.Metrics.SatisfiedCount
+		out.Metrics.ToleratedCount += r.Metrics.ToleratedCount
+		out.Metrics.FrustratedCount += r.Metrics.FrustratedCount
 		sumWeightedLat += r.Metrics.AvgMs * float64(r.Metrics.TotalRequests)
 		if r.Metrics.TotalRequests > 0 {
 			if !hasMin || r.Metrics.MinMs < out.Metrics.MinMs {
@@ -235,6 +247,38 @@ func AggregateReports(plan Plan, reports []Report) Report {
 			if len(latencies) < MaxLatencySamples {
 				latencies = append(latencies, lat)
 			}
+		}
+		for _, sm := range r.StepStats {
+			sb := stepMap[sm.StepName]
+			if sb == nil {
+				sb = &stepBucket{}
+				stepMap[sm.StepName] = sb
+				stepOrder = append(stepOrder, sm.StepName)
+			}
+			if sm.TotalRequests > 0 {
+				if sb.total == 0 || sm.MinMs < sb.minLatency {
+					sb.minLatency = sm.MinMs
+				}
+				if sm.MaxMs > sb.maxLatency {
+					sb.maxLatency = sm.MaxMs
+				}
+			}
+			sb.total += sm.TotalRequests
+			sb.success += sm.SuccessCount
+			sb.errors += sm.ErrorCount
+			sb.bytes += sm.TotalBytes
+			sb.sumLatency += sm.AvgMs * float64(sm.TotalRequests)
+			sb.satisfied += sm.SatisfiedCount
+			sb.tolerated += sm.ToleratedCount
+			sb.frustrated += sm.FrustratedCount
+			for _, lat := range sm.RawLatencies {
+				if len(sb.latencies) < MaxStepLatencySamples {
+					sb.latencies = append(sb.latencies, lat)
+				}
+			}
+		}
+		for _, er := range r.TopErrors {
+			errReasons[er.Reason] += er.Count
 		}
 		for _, tp := range r.Trend {
 			b := trendMap[tp.Second]
@@ -258,11 +302,14 @@ func AggregateReports(plan Plan, reports []Report) Report {
 	if dur < time.Millisecond {
 		dur = time.Millisecond
 	}
+	durSec := dur.Seconds()
 	out.Metrics.DurationMs = dur.Milliseconds()
 	if out.Metrics.TotalRequests > 0 {
 		out.Metrics.ErrorRate = float64(out.Metrics.ErrorCount) / float64(out.Metrics.TotalRequests)
 		out.Metrics.AvgMs = sumWeightedLat / float64(out.Metrics.TotalRequests)
-		out.Metrics.TPS = float64(out.Metrics.TotalRequests) / dur.Seconds()
+		out.Metrics.TPS = float64(out.Metrics.TotalRequests) / durSec
+		out.Metrics.RecvKBPerSec = (float64(out.Metrics.TotalBytes) / 1024.0) / durSec
+		out.Metrics.Apdex = computeApdex(out.Metrics.SatisfiedCount, out.Metrics.ToleratedCount, out.Metrics.TotalRequests)
 	}
 	if len(latencies) > 0 {
 		slices.Sort(latencies)
@@ -271,6 +318,40 @@ func AggregateReports(plan Plan, reports []Report) Report {
 		out.Metrics.P95Ms = percentile(latencies, 95)
 		out.Metrics.P99Ms = percentile(latencies, 99)
 	}
+
+	for _, name := range stepOrder {
+		sb := stepMap[name]
+		sm := StepMetrics{
+			StepName:        name,
+			TotalRequests:   sb.total,
+			SuccessCount:    sb.success,
+			ErrorCount:      sb.errors,
+			TotalBytes:      sb.bytes,
+			MinMs:           sb.minLatency,
+			MaxMs:           sb.maxLatency,
+			SatisfiedCount:  sb.satisfied,
+			ToleratedCount:  sb.tolerated,
+			FrustratedCount: sb.frustrated,
+		}
+		if sb.total > 0 {
+			sm.ErrorRate = float64(sb.errors) / float64(sb.total)
+			sm.AvgMs = sb.sumLatency / float64(sb.total)
+			sm.TPS = float64(sb.total) / durSec
+			sm.RecvKBPerSec = (float64(sb.bytes) / 1024.0) / durSec
+			sm.Apdex = computeApdex(sb.satisfied, sb.tolerated, sb.total)
+		}
+		if len(sb.latencies) > 0 {
+			slices.Sort(sb.latencies)
+			sm.P50Ms = percentile(sb.latencies, 50)
+			sm.P90Ms = percentile(sb.latencies, 90)
+			sm.P95Ms = percentile(sb.latencies, 95)
+			sm.P99Ms = percentile(sb.latencies, 99)
+		}
+		out.StepStats = append(out.StepStats, sm)
+	}
+
+	out.TopErrors = buildTopErrors(errReasons, out.Metrics.TotalRequests, 10)
+	out.Thresholds = EvaluateThresholds(plan.Thresholds, out.Metrics)
 
 	var secs []int
 	for s := range trendMap {

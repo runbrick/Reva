@@ -31,7 +31,7 @@ type collectionShareWrite struct {
 	data []byte
 }
 
-var collectionShareFormats = [...]shareexport.Format{shareexport.Native, shareexport.Postman, shareexport.Hurl, shareexport.K6}
+var collectionShareFormats = [...]shareexport.Format{shareexport.Native, shareexport.Postman, shareexport.Hurl, shareexport.K6, shareexport.JMX}
 
 func (a *App) collectionShareExportEntry(c ui.C, tab *Tab, exists bool) {
 	labels := &a.S.Collections
@@ -171,11 +171,11 @@ func (a *App) saveCollectionShareExport(state *collectionShareExportState) {
 }
 
 func shareFormatLabel(labels *i18n.Collections, format shareexport.Format) string {
-	return [...]string{labels.ShareNative, labels.SharePostman, labels.ShareHurl, labels.ShareK6}[format]
+	return [...]string{labels.ShareNative, labels.SharePostman, labels.ShareHurl, labels.ShareK6, labels.ShareJMX}[format]
 }
 
 func shareFormatHelp(labels *i18n.Collections, format shareexport.Format) string {
-	return [...]string{labels.ShareNativeHelp, labels.SharePostmanHelp, labels.ShareHurlHelp, labels.ShareK6Help}[format]
+	return [...]string{labels.ShareNativeHelp, labels.SharePostmanHelp, labels.ShareHurlHelp, labels.ShareK6Help, labels.ShareJMXHelp}[format]
 }
 
 func shareIssueLabel(strings *i18n.Strings, issue shareexport.Issue) string {

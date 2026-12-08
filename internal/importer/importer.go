@@ -28,6 +28,9 @@ func Detect(input string) (kind Kind) {
 	if curlCandidate(input) {
 		return KindCurl
 	}
+	if jmxCandidate(input) {
+		return KindJMX
+	}
 	defer func() {
 		if p := recover(); p != nil {
 			if _, ok := p.(*ParseError); ok {

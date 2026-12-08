@@ -14,6 +14,7 @@ const (
 	KindHAR                Kind = "har"
 	KindSwagger            Kind = "swagger"
 	KindOpenAPI            Kind = "openapi"
+	KindJMX                Kind = "jmx"
 	MaxInputBytes               = 32 << 20
 )
 
@@ -81,6 +82,16 @@ func ParseWithOptions(input string, options Options) (result Result, err error) 
 		c.checkRequest(&r, "$")
 		c.nativeDynamics(&r, "$")
 		return Result{Kind: KindCurl, Request: &r, Warnings: c.warnings}, nil
+	}
+	if jmxCandidate(input) {
+		col := c.jmx(input)
+		sort.Slice(c.warnings, func(i, j int) bool {
+			if c.warnings[i].Path == c.warnings[j].Path {
+				return c.warnings[i].Code < c.warnings[j].Code
+			}
+			return c.warnings[i].Path < c.warnings[j].Path
+		})
+		return Result{Kind: KindJMX, Collection: col, Warnings: c.warnings}, nil
 	}
 	root := readJSON(input)
 	kind := identify(root)

@@ -53,6 +53,35 @@ func TestDynamicVariables(t *testing.T) {
 		t.Fatalf("unexpected randomAlphaNumeric: %q", an)
 	}
 
+	// JMeter-inspired dynamic variables
+	rs := Expand("{{$randomString}}", nil)
+	if len(rs) != 12 {
+		t.Fatalf("unexpected randomString: %q", rs)
+	}
+	email := Expand("{{$randomEmail}}", nil)
+	if !strings.HasPrefix(email, "user_") || !strings.HasSuffix(email, "@example.com") {
+		t.Fatalf("unexpected randomEmail: %q", email)
+	}
+	portStr := Expand("{{$randomPort}}", nil)
+	if port, err := strconv.Atoi(portStr); err != nil || port < 1024 || port > 65535 {
+		t.Fatalf("unexpected randomPort: %q", portStr)
+	}
+	if d := Expand("{{$date}}", nil); len(d) != 10 {
+		t.Fatalf("unexpected date: %q", d)
+	}
+	if tm := Expand("{{$time}}", nil); len(tm) != 8 {
+		t.Fatalf("unexpected time: %q", tm)
+	}
+	if host := Expand("{{$machineName}}", nil); host == "" {
+		t.Fatalf("unexpected empty machineName")
+	}
+	if phone := Expand("{{$randomPhone}}", nil); len(phone) != 11 {
+		t.Fatalf("unexpected randomPhone: %q", phone)
+	}
+	if rf := Expand("{{$randomFloat}}", nil); !strings.Contains(rf, ".") {
+		t.Fatalf("unexpected randomFloat: %q", rf)
+	}
+
 	// Explicit user variable overrides dynamic variable if defined.
 	override := Expand("{{$uuid}}", []model.KV{{Key: "$uuid", Value: "custom-uuid"}})
 	if override != "custom-uuid" {

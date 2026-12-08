@@ -58,12 +58,11 @@ func TestMCPStdioServerToolsAndRedaction(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_workspaces","arguments":{}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_environments","arguments":{}}}`,
-		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_collections","arguments":{}}}`,
-		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_requests","arguments":{"collectionId":"col-1"}}}`,
-		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"run_request","arguments":{"collectionId":"col-1","requestId":"req-greet","environmentId":"env-1","environmentOverrides":{"who":"ephemeral"},"maxBodyBytes":120}}}`,
-		`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"run_collection","arguments":{"collectionId":"col-1","environmentId":"env-1"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_environments","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_collections","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_requests","arguments":{"collectionId":"col-1"}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"run_request","arguments":{"collectionId":"col-1","requestId":"req-greet","environmentId":"env-1","environmentOverrides":{"who":"ephemeral"},"maxBodyBytes":120}}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"run_collection","arguments":{"collectionId":"col-1","environmentId":"env-1"}}}`,
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -73,24 +72,24 @@ func TestMCPStdioServerToolsAndRedaction(t *testing.T) {
 	}
 
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
-	// 8 responses (notification produces no response).
-	if len(lines) != 8 {
-		t.Fatalf("expected 8 JSON-RPC responses, got %d:\n%s", len(lines), stdout.String())
+	// 7 responses (notification produces no response).
+	if len(lines) != 7 {
+		t.Fatalf("expected 7 JSON-RPC responses, got %d:\n%s", len(lines), stdout.String())
 	}
 
 	// Verify list_environments never leaks variable values.
-	if strings.Contains(lines[3], "DO_NOT_LEAK_ME") {
-		t.Fatalf("list_environments leaked secret value: %s", lines[3])
+	if strings.Contains(lines[2], "DO_NOT_LEAK_ME") {
+		t.Fatalf("list_environments leaked secret value: %s", lines[2])
 	}
-	if !strings.Contains(lines[3], "apiSecret") {
-		t.Fatalf("list_environments missing variable key: %s", lines[3])
+	if !strings.Contains(lines[2], "apiSecret") {
+		t.Fatalf("list_environments missing variable key: %s", lines[2])
 	}
 
 	// Verify run_request applied ephemeral override, bounded body, and redacted secrets.
 	var runResp struct {
 		Result toolCallResult `json:"result"`
 	}
-	if err := json.Unmarshal([]byte(lines[6]), &runResp); err != nil {
+	if err := json.Unmarshal([]byte(lines[5]), &runResp); err != nil {
 		t.Fatal(err)
 	}
 	if runResp.Result.IsError {
@@ -123,7 +122,7 @@ func TestMCPStdioServerToolsAndRedaction(t *testing.T) {
 	var colResp struct {
 		Result toolCallResult `json:"result"`
 	}
-	if err := json.Unmarshal([]byte(lines[7]), &colResp); err != nil {
+	if err := json.Unmarshal([]byte(lines[6]), &colResp); err != nil {
 		t.Fatal(err)
 	}
 	if colResp.Result.IsError || !strings.Contains(colResp.Result.Content[0].Text, `"outcome": "passed"`) {

@@ -233,15 +233,6 @@ func TestStudioPagesInputLabelsAndLayout(t *testing.T) {
 	)
 	assertLayoutClean(t, h, "plugins")
 
-	// Workspaces page
-	h.App.Main = PageWorkspace
-	requestRepaint(h)
-	wl := &h.App.S.Workspace
-	assertShowsAll(t, h, "workspaces",
-		wl.WorkspaceName, wl.CustomPath, wl.RemoteURL, wl.Branch, wl.AuthType, wl.Username, wl.PasswordOrPAT,
-	)
-	assertLayoutClean(t, h, "workspaces")
-
 	// Capture page
 	h.App.Main = PageCapture
 	requestRepaint(h)

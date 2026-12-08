@@ -158,7 +158,7 @@ func (build *builder) auth(source model.Auth, prefix string) model.Auth {
 }
 
 func supportsFlowBody(format Format, mode model.BodyMode) bool {
-	return mode == "" || mode == model.BodyNone || format == Hurl && (mode == model.BodyJSON || mode == model.BodyRaw)
+	return mode == "" || mode == model.BodyNone || (format == Hurl || format == JMX) && (mode == model.BodyJSON || mode == model.BodyRaw)
 }
 
 func (build *builder) body(source model.Body, prefix string) model.Body {

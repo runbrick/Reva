@@ -106,9 +106,9 @@ func TestImportCopyCoversDiagnosticsAndCompatibilityRoutes(t *testing.T) {
 					t.Error("format name implies proprietary native vendor support")
 				}
 			}
-			unsupported := "proprietary project formats are unsupported"
+			unsupported := "proprietary project format is unsupported"
 			if lang == Zh {
-				unsupported = "不支持这两者的专有项目格式"
+				unsupported = "不支持专有项目格式"
 			}
 			if !strings.Contains(copy.Help, unsupported) {
 				t.Error("help does not distinguish native support from the Postman export route")

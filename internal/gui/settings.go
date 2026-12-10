@@ -29,6 +29,7 @@ type settingsState struct {
 	language                   i18n.Lang
 	showRequestInspector       bool
 	allowMultipleInstances     bool
+	closeToTray                bool
 	followRedirects, verifyTLS bool
 	timeout                    int
 	dir                        string
@@ -367,6 +368,7 @@ func (a *App) settingsPage(c ui.C) {
 	state.language = i18n.Lang(state.current.Language)
 	state.showRequestInspector = !state.current.HideRequestInspector
 	state.allowMultipleInstances = state.current.AllowMultipleInstances
+	state.closeToTray = !state.current.DisableCloseToTray
 	for id := range railItemCount {
 		state.railVisible[id] = !id.hidden(state.current.HiddenRail)
 	}
@@ -487,6 +489,18 @@ func (a *App) settingsPage(c ui.C) {
 		a.aboutSection(c)
 	}
 	a.studioSettingsPage(c, mode, appearance, requests, data, about)
+}
+
+func (a *App) traySettingsCard(c ui.C) {
+	state, s := &a.settings, &a.S.Settings
+	settingsCard(c, s.SystemTray, func() {
+		settingsRow(c, s.CloseToTray, s.CloseToTrayDescription, func() {
+			if ui.Switch(c, &state.closeToTray, "").Label(s.CloseToTray).Changed() {
+				state.current.DisableCloseToTray = !state.closeToTray
+				a.saveSettingsAfter(c, state.current)
+			}
+		})
+	})
 }
 
 func (a *App) railVisibilitySettingsCard(c ui.C) {

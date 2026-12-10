@@ -22,6 +22,7 @@ type Settings struct {
 	Language, LanguageDescription, Chinese, English                     string
 	ShowRequestInspector, ShowRequestInspectorDescription               string
 	AllowMultipleInstances, AllowMultipleInstancesDescription           string
+	SystemTray, CloseToTray, CloseToTrayDescription                     string
 	NavigationRail, NavigationRailDescription                           string
 	ShowRailItem, ResetRail, CustomizeRail, Experimental                string
 	Timeout, TimeoutDescription, NoTimeout                              string
@@ -80,6 +81,7 @@ var settingsZh = Settings{
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
 	ShowRequestInspector: "显示接口信息面板", ShowRequestInspectorDescription: "在宽屏工作台右侧显示接口信息与响应摘要面板。",
 	AllowMultipleInstances: "允许多开", AllowMultipleInstancesDescription: "允许同时运行多个 Reva 窗口实例；关闭时再次启动将唤起已打开的窗口。",
+	SystemTray: "系统托盘", CloseToTray: "关闭时最小化到托盘", CloseToTrayDescription: "关闭主窗口时隐藏到系统托盘并在后台运行；关闭后点击关闭按钮将直接退出应用。",
 	NavigationRail: "左侧导航栏", NavigationRailDescription: "自定义左侧导航栏显示的功能图标。接口与设置始终显示，也可在导航栏右键快捷配置。",
 	ShowRailItem: "显示%s", ResetRail: "恢复默认", CustomizeRail: "在设置中管理…", Experimental: "实验性",
 	Timeout: "默认超时（秒）", TimeoutDescription: "未单独设置时，请求等待响应的最长时间。", NoTimeout: "不超时",
@@ -145,6 +147,7 @@ var settingsEn = Settings{
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
 	ShowRequestInspector: "Show request details panel", ShowRequestInspectorDescription: "Show the request details and response summary panel on the right side of a wide workbench.",
 	AllowMultipleInstances: "Allow multiple instances", AllowMultipleInstancesDescription: "Allow running multiple Reva windows at the same time; when off, launching again focuses the existing window.",
+	SystemTray: "System tray", CloseToTray: "Close to tray", CloseToTrayDescription: "Hide to the system tray instead of quitting when closing the main window; when off, closing exits Reva.",
 	NavigationRail: "Navigation rail", NavigationRailDescription: "Choose which feature icons appear in the left navigation rail. APIs and Settings are always shown; you can also right-click the rail.",
 	ShowRailItem: "Show %s", ResetRail: "Reset to defaults", CustomizeRail: "Customize in Settings…", Experimental: "Experimental",
 	Timeout: "Default timeout (seconds)", TimeoutDescription: "Maximum wait for requests without their own timeout.", NoTimeout: "No timeout",

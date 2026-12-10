@@ -427,6 +427,9 @@ type Settings struct {
 	// instance at a time; when false (the default), a second launch activates
 	// the existing window and exits.
 	AllowMultipleInstances bool `json:"allowMultipleInstances,omitempty"`
+	// DisableCloseToTray makes closing the main window exit Reva immediately
+	// instead of hiding the window to the system tray.
+	DisableCloseToTray bool `json:"disableCloseToTray,omitempty"`
 
 	CollectionWorkspaceInitialized bool   `json:"collectionWorkspaceInitialized,omitempty"`
 	WorkspaceCollectionID          string `json:"workspaceCollectionId,omitempty"`

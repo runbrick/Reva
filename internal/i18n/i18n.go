@@ -35,6 +35,7 @@ type Strings struct {
 	Scripts     Scripts
 	Shell       Shell
 	Titlebar    Titlebar
+	Tray        Tray
 	Search      Search
 	WebSocket   WebSocket
 	GRPC        GRPC
@@ -69,6 +70,7 @@ var zh = Strings{
 	Scripts:     scriptsZh,
 	Shell:       shellZh,
 	Titlebar:    titlebarZh,
+	Tray:        trayZh,
 	Search:      searchZh,
 	WebSocket:   websocketZh,
 	GRPC:        grpcZh,
@@ -95,6 +97,7 @@ var en = Strings{
 	Scripts:     scriptsEn,
 	Shell:       shellEn,
 	Titlebar:    titlebarEn,
+	Tray:        trayEn,
 	Search:      searchEn,
 	WebSocket:   websocketEn,
 	GRPC:        grpcEn,

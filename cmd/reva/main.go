@@ -18,12 +18,37 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+func init() {
+	// AppKit requires the process main thread when running app.RunApplication on macOS.
+	runtime.LockOSThread()
+}
+
 func allowMultipleInstances(dir string) bool {
 	var settings model.Settings
 	if err := storage.ReadJSON(filepath.Join(dir, "settings.json"), &settings); err != nil {
 		return false
 	}
 	return settings.AllowMultipleInstances
+}
+
+func startDesktopApp(application *app.Application, newApp func() *gui.App, lock *singleinstance.Lock, updateFailed bool) error {
+	a := newApp()
+	a.ConfigureUpdates(application.Quit, updateFailed)
+	win, err := application.OpenWindow(a.Config(), &gfx.Canvas{})
+	if err != nil {
+		return err
+	}
+	if err := a.AttachTray(application, win); err != nil {
+		log.Printf("system tray unavailable: %v", err)
+	}
+	lock.OnActivate(func() {
+		application.Post(func() {
+			if !win.Closed() {
+				win.Show()
+			}
+		})
+	})
+	return nil
 }
 
 func main() {
@@ -64,27 +89,14 @@ func main() {
 		}
 		return a
 	}
-	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 		if err := app.RunCanvas(newApp().Config(), &gfx.Canvas{}); err != nil {
 			log.Fatal(err)
 		}
 		return
 	}
 	if err := app.RunApplication(func(application *app.Application) error {
-		a := newApp()
-		a.ConfigureUpdates(application.Quit, updateFailed)
-		win, err := application.OpenWindow(a.Config(), &gfx.Canvas{})
-		if err != nil {
-			return err
-		}
-		lock.OnActivate(func() {
-			application.Post(func() {
-				if !win.Closed() {
-					win.Show()
-				}
-			})
-		})
-		return nil
+		return startDesktopApp(application, newApp, lock, updateFailed)
 	}); err != nil {
 		log.Fatal(err)
 	}

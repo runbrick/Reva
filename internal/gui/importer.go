@@ -75,10 +75,7 @@ const (
 
 const maxImportFileSize = importer.MaxInputBytes
 
-var (
-	readClipboardText     = app.ClipboardText
-	seedClipboardOnConfig = true
-)
+var readClipboardText = app.ClipboardText
 
 func readImportFile(ctx context.Context, file *importFile) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -197,7 +194,12 @@ func (a *App) ignoreClipboardCurl(text string) {
 	a.importer.clipLastSeen = normalizeClipboardCurl(text)
 }
 
-func (a *App) seedClipboardWatcher() {
+// SeedClipboardWatcher records any cURL command already in the system
+// clipboard at startup so the first window activation does not prompt for old
+// clipboard content. Call this on the native event-loop thread during real app
+// startup; Config() leaves it off so headless and off-main-thread tests never
+// touch the native pasteboard (which deadlocks via dispatch_sync on macOS).
+func (a *App) SeedClipboardWatcher() {
 	if text, err := readClipboardText(); err == nil && len(text) <= importer.MaxInputBytes {
 		normalized := normalizeClipboardCurl(text)
 		if normalized != "" && importer.Detect(normalized) == importer.KindCurl {
@@ -209,9 +211,6 @@ func (a *App) seedClipboardWatcher() {
 func (a *App) configureClipboardWatch(cfg app.Config) app.Config {
 	if cfg.Invalidator == nil {
 		cfg.Invalidator = new(app.Invalidator)
-	}
-	if seedClipboardOnConfig {
-		a.seedClipboardWatcher()
 	}
 	inv := cfg.Invalidator
 	prevActivate := cfg.OnActivate

@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/runbrick/reva/internal/gui"
@@ -80,13 +79,6 @@ func (h *testDesktopHost) Post(fn func()) {
 }
 
 func TestStartDesktopAppAttachesTrayAndHandlesFallback(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		// gui.App.Config seeds the clipboard watcher, and viva reads the pasteboard with a
-		// synchronous dispatch to the AppKit main queue. This test runs off the main
-		// thread (the real app calls Config on it), so the read deadlocks on macOS.
-		t.Skip("macOS pasteboard reads require the AppKit main thread")
-	}
-
 	t.Run("attaches tray and hides on close", func(t *testing.T) {
 		host := &testDesktopHost{}
 		app.UseApplicationRunner(func(start func(app.Host) error) error { return start(host) })

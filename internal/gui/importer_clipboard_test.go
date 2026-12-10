@@ -374,7 +374,6 @@ func TestClipboardMonitorIgnoresOwnCopyCurlAndInvalidText(t *testing.T) {
 
 func TestConfigDoesNotReadClipboardBeforeWindowActivates(t *testing.T) {
 	origRead := readClipboardText
-	origSeed := seedClipboardOnConfig
 	reads := 0
 	readClipboardText = func() (string, error) {
 		reads++
@@ -382,13 +381,12 @@ func TestConfigDoesNotReadClipboardBeforeWindowActivates(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		readClipboardText = origRead
-		seedClipboardOnConfig = origSeed
 	})
 
 	a := New(fake.New())
 	cfg := a.Config()
 	if reads != 0 {
-		t.Fatalf("headless Config() read clipboard %d times before driver registered", reads)
+		t.Fatalf("Config() read clipboard %d times before window activated", reads)
 	}
 	d, err := app.NewDriver(cfg, nil)
 	if err != nil {
@@ -412,10 +410,23 @@ func TestConfigDoesNotReadClipboardBeforeWindowActivates(t *testing.T) {
 		t.Fatalf("ActivateWindow() read clipboard %d times (promptOpen=%t), want 1 and open", reads, a.importer.clipPromptOpen)
 	}
 
-	seedClipboardOnConfig = true
 	b := New(fake.New())
-	_ = b.Config()
+	b.SeedClipboardWatcher()
 	if reads != 2 || b.importer.clipLastSeen != "curl https://example.test/seeded" {
-		t.Fatalf("production Config() seeding = reads:%d lastSeen:%q", reads, b.importer.clipLastSeen)
+		t.Fatalf("SeedClipboardWatcher() = reads:%d lastSeen:%q", reads, b.importer.clipLastSeen)
+	}
+	bd, err := app.NewDriver(b.Config(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(bd.Close)
+	if reads != 2 {
+		t.Fatalf("Config()/NewDriver after SeedClipboardWatcher read clipboard %d times, want 2", reads)
+	}
+	if err := bd.ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	if reads != 3 || b.importer.clipPromptOpen {
+		t.Fatalf("ActivateWindow() after SeedClipboardWatcher = reads:%d promptOpen:%t, want 3 and false", reads, b.importer.clipPromptOpen)
 	}
 }

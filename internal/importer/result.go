@@ -14,6 +14,7 @@ const (
 	KindHAR                Kind = "har"
 	KindSwagger            Kind = "swagger"
 	KindOpenAPI            Kind = "openapi"
+	KindApiPost            Kind = "apipost"
 	KindJMX                Kind = "jmx"
 	MaxInputBytes               = 32 << 20
 )
@@ -109,6 +110,8 @@ func ParseWithOptions(input string, options Options) (result Result, err error) 
 		result.Collection = c.har(root)
 	case KindSwagger, KindOpenAPI:
 		result.Collection = c.openapi(root, kind, options)
+	case KindApiPost:
+		result.Collection = c.apipost(root)
 	default:
 		fail("unknown_format", "$")
 	}

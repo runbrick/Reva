@@ -159,11 +159,18 @@ func identify(m object) Kind {
 	_, log := m["log"]
 	_, swagger := m["swagger"]
 	_, openapi := m["openapi"]
+	_, apis := m["apis"]
+	_, projectID := m["project_id"]
+	_, global := m["global"]
+	_, hasName := m["name"]
 	if swagger {
 		candidates = append(candidates, KindSwagger)
 	}
 	if openapi {
 		candidates = append(candidates, KindOpenAPI)
+	}
+	if apis && (projectID || global || hasName) {
+		candidates = append(candidates, KindApiPost)
 	}
 	if item || info && !swagger && !openapi {
 		candidates = append(candidates, KindPostman)

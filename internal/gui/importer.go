@@ -492,8 +492,10 @@ func (s *importerState) accepts(kind importer.Kind) bool {
 	switch s.source {
 	case importNative:
 		return kind == importer.KindNativeCollection || kind == importer.KindNativeEnvironment
-	case importPostman, importApifox, importApiPost:
+	case importPostman, importApifox:
 		return kind == importer.KindPostman || kind == importer.KindPostmanEnvironment
+	case importApiPost:
+		return kind == importer.KindApiPost || kind == importer.KindSwagger || kind == importer.KindOpenAPI || kind == importer.KindPostman || kind == importer.KindPostmanEnvironment
 	case importCurl:
 		return kind == importer.KindCurl
 	case importHAR:
@@ -560,7 +562,7 @@ func (a *App) importSetup(c ui.C, busy bool) {
 	ui.Divider(c)
 	ui.Flow(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
 		ui.Text(c, text.PathHandling).Width(Space6 * 4).Shrink(0)
-		pathDisabled := busy || s.source != importSwagger && s.source != importSwaggerURL && s.source != importAuto
+		pathDisabled := busy || s.source != importSwagger && s.source != importSwaggerURL && s.source != importApiPost && s.source != importAuto
 		ui.Row(c).Gap(Space2).Items(ui.Center).Children(func() {
 			ui.Text(c, text.AddBasePath).Muted()
 			if ui.Switch(c, &s.basePath, "").Label(text.AddBasePath).Disabled(pathDisabled).Changed() {
@@ -782,7 +784,11 @@ func (a *App) importSources(c ui.C, busy, compact bool) {
 func (a *App) importError(err error, fallback string) string {
 	var failure *importer.ParseError
 	if errors.As(err, &failure) {
-		return a.S.Import.ErrorMessage(failure.Code) + "\n" + failure.Path
+		msg := a.S.Import.ErrorMessage(failure.Code)
+		if failure.Path == "" || failure.Path == "$" {
+			return msg
+		}
+		return msg + "\n" + failure.Path
 	}
 	return fallback
 }
@@ -894,6 +900,8 @@ func (a *App) importReview(c ui.C) {
 		format = text.SwaggerCollection
 	case importer.KindOpenAPI:
 		format = text.OpenAPICollection
+	case importer.KindApiPost:
+		format = text.ApiPostCollection
 	case importer.KindJMX:
 		format = text.JMXCollection
 	}

@@ -14,6 +14,13 @@ type Settings struct {
 	ThemeTokyo, ThemeTokyoTag                                           string
 	ThemeLatte, ThemeLatteTag                                           string
 	ThemeEmerald, ThemeEmeraldTag                                       string
+	ThemeSolarized, ThemeSolarizedTag                                   string
+	ThemeGitHub, ThemeGitHubTag                                         string
+	ThemeRosePine, ThemeRosePineTag                                     string
+	ThemeDracula, ThemeDraculaTag                                       string
+	ThemeOneDark, ThemeOneDarkTag                                       string
+	ThemeGruvbox, ThemeGruvboxTag                                       string
+	ThemeMonokai, ThemeMonokaiTag                                       string
 	Theme, ThemeDescription, Light, Dark, System                        string
 	FontSize, FontSizeDescription                                       string
 	FontSizeSmall, FontSizeMedium, FontSizeLarge                        string
@@ -74,6 +81,13 @@ var settingsZh = Settings{
 	ThemeTokyo: "Tokyo Night", ThemeTokyoTag: "靛蓝霓虹",
 	ThemeLatte: "Catppuccin Latte", ThemeLatteTag: "暖纸浅色",
 	ThemeEmerald: "Emerald Terminal", ThemeEmeraldTag: "森炭薄荷",
+	ThemeSolarized: "Solarized Light", ThemeSolarizedTag: "暖纸青蓝",
+	ThemeGitHub: "GitHub Light", ThemeGitHubTag: "简洁白昼",
+	ThemeRosePine: "Rosé Pine Dawn", ThemeRosePineTag: "晨雾玫瑰",
+	ThemeDracula: "Dracula", ThemeDraculaTag: "暗夜紫魅",
+	ThemeOneDark: "One Dark", ThemeOneDarkTag: "石墨蓝调",
+	ThemeGruvbox: "Gruvbox Dark", ThemeGruvboxTag: "复古暖棕",
+	ThemeMonokai: "Monokai", ThemeMonokaiTag: "霓虹青柠",
 	Title: "设置", Appearance: "外观", Requests: "请求", History: "历史记录", Data: "数据",
 	Theme: "主题", ThemeDescription: "跟随系统时自动使用右侧已选浅色与深色主题。", Light: "浅色", Dark: "深色", System: "跟随系统",
 	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
@@ -140,6 +154,13 @@ var settingsEn = Settings{
 	ThemeTokyo: "Tokyo Night", ThemeTokyoTag: "Twilight Indigo",
 	ThemeLatte: "Catppuccin Latte", ThemeLatteTag: "Warm Paper",
 	ThemeEmerald: "Emerald Terminal", ThemeEmeraldTag: "Forest Mint",
+	ThemeSolarized: "Solarized Light", ThemeSolarizedTag: "Warm Paper",
+	ThemeGitHub: "GitHub Light", ThemeGitHubTag: "Crisp Daylight",
+	ThemeRosePine: "Rosé Pine Dawn", ThemeRosePineTag: "Misty Rose",
+	ThemeDracula: "Dracula", ThemeDraculaTag: "Midnight Purple",
+	ThemeOneDark: "One Dark", ThemeOneDarkTag: "Graphite Blue",
+	ThemeGruvbox: "Gruvbox Dark", ThemeGruvboxTag: "Retro Warm",
+	ThemeMonokai: "Monokai", ThemeMonokaiTag: "Neon Lime",
 	Title: "Settings", Appearance: "Appearance", Requests: "Requests", History: "History", Data: "Data",
 	Theme: "Theme", ThemeDescription: "Follow system uses your light & dark presets.", Light: "Light", Dark: "Dark", System: "Follow system",
 	FontSize: "Font size", FontSizeDescription: "Choose the interface text size.", FontSizeSmall: "Small", FontSizeMedium: "Medium", FontSizeLarge: "Large",

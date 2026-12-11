@@ -395,8 +395,8 @@ func NormalizedWorkbenchLayout(value string) string {
 type Settings struct {
 	Version         int    `json:"version"`
 	Theme           string `json:"theme"`                     // "light", "dark" or "system"
-	LightTheme      string `json:"lightTheme,omitempty"`      // preferred light preset ("light", "latte")
-	DarkTheme       string `json:"darkTheme,omitempty"`       // preferred dark preset ("dark", "nord", "tokyo", "emerald")
+	LightTheme      string `json:"lightTheme,omitempty"`      // preferred light preset ID (see themes.Presets)
+	DarkTheme       string `json:"darkTheme,omitempty"`       // preferred dark preset ID (see themes.Presets)
 	FontSize        string `json:"fontSize,omitempty"`        // "small", "medium" or "large"
 	WorkbenchLayout string `json:"workbenchLayout,omitempty"` // "horizontal" (default) or "vertical"
 	Language        string `json:"language"`                  // "zh" or "en"

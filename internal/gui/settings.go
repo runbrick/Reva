@@ -57,7 +57,7 @@ type settingsState struct {
 	sync                       syncState
 	previewFormat              string
 	previewLang                i18n.Lang
-	previewLabels              [6]string
+	previewLabels              []string
 	railSwitchFormat           string
 	railSwitchLang             i18n.Lang
 	railSwitchLabels           [railItemCount]string
@@ -162,7 +162,6 @@ func (a *App) openUpdateDialog() {
 	a.settings.installError = nil
 }
 
-var settingsThemes = []string{"light", "dark", "system"}
 var settingsFontSizes = []string{themes.FontSizeSmall, themes.FontSizeMedium, themes.FontSizeLarge}
 var settingsWorkbenchLayouts = []string{model.WorkbenchLayoutHorizontal, model.WorkbenchLayoutVertical}
 var settingsHistoryLimits = []int{50, 100, 200, 500, 1000}
@@ -389,12 +388,7 @@ func (a *App) settingsPage(c ui.C) {
 	appearance := func() {
 		settingsCard(c, s.Appearance, func() {
 			settingsRow(c, s.Theme, s.ThemeDescription, func() {
-				if ui.Choice(c, &mode, settingsThemes, a.settingsThemeLabel).Width(Space6 * 15).Changed() {
-					state.current.LightTheme = themes.LightPreset(state.current.LightTheme, state.current.Theme)
-					state.current.DarkTheme = themes.DarkPreset(state.current.DarkTheme, state.current.Theme)
-					state.current.Theme = mode
-					a.saveSettingsAfter(c, state.current)
-				}
+				a.themeModeControl(c, mode)
 			})
 			ui.Divider(c)
 			settingsRow(c, s.FontSize, s.FontSizeDescription, func() {
@@ -597,17 +591,6 @@ func (a *App) saveSettingsAfter(c ui.C, s model.Settings) {
 		}
 		a.ApplySettings(s)
 	})
-}
-
-func (a *App) settingsThemeLabel(theme string) string {
-	switch theme {
-	case "dark":
-		return a.S.Settings.Dark
-	case "system":
-		return a.S.Settings.System
-	default:
-		return a.S.Settings.Light
-	}
 }
 
 func (a *App) settingsFontSizeLabel(size string) string {

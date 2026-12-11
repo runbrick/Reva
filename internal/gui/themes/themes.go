@@ -15,13 +15,20 @@ const (
 )
 
 const (
-	ThemeLight   = "light"   // Linear Light (porcelain)
-	ThemeDark    = "dark"    // Obsidian Dark
-	ThemeNord    = "nord"    // Nord Frost
-	ThemeTokyo   = "tokyo"   // Tokyo Night
-	ThemeLatte   = "latte"   // Catppuccin Latte
-	ThemeEmerald = "emerald" // Emerald Terminal
-	ThemeSystem  = "system"  // Follow OS appearance
+	ThemeLight     = "light"     // Linear Light (porcelain)
+	ThemeDark      = "dark"      // Obsidian Dark
+	ThemeNord      = "nord"      // Nord Frost
+	ThemeTokyo     = "tokyo"     // Tokyo Night
+	ThemeLatte     = "latte"     // Catppuccin Latte
+	ThemeEmerald   = "emerald"   // Emerald Terminal
+	ThemeSolarized = "solarized" // Solarized Light
+	ThemeGitHub    = "github"    // GitHub Light
+	ThemeRosePine  = "rosepine"  // Rosé Pine Dawn
+	ThemeDracula   = "dracula"   // Dracula
+	ThemeOneDark   = "onedark"   // One Dark
+	ThemeGruvbox   = "gruvbox"   // Gruvbox Dark
+	ThemeMonokai   = "monokai"   // Monokai
+	ThemeSystem    = "system"    // Follow OS appearance
 )
 
 // Preset describes one of Reva's curated visual themes.
@@ -31,61 +38,72 @@ type Preset struct {
 	Swatch ui.Color
 }
 
-// Presets lists the 6 curated themes in display order.
+// Presets lists every curated theme in display order: light presets first,
+// then dark ones.
 var Presets = []Preset{
-	{ID: ThemeDark, Dark: true, Swatch: ui.RGB(94, 158, 255)},
 	{ID: ThemeLight, Dark: false, Swatch: ui.RGB(37, 99, 235)},
+	{ID: ThemeLatte, Dark: false, Swatch: ui.RGB(114, 69, 232)},
+	{ID: ThemeSolarized, Dark: false, Swatch: ui.RGB(38, 139, 210)},
+	{ID: ThemeGitHub, Dark: false, Swatch: ui.RGB(9, 105, 218)},
+	{ID: ThemeRosePine, Dark: false, Swatch: ui.RGB(215, 130, 126)},
+	{ID: ThemeDark, Dark: true, Swatch: ui.RGB(94, 158, 255)},
 	{ID: ThemeNord, Dark: true, Swatch: ui.RGB(136, 192, 208)},
 	{ID: ThemeTokyo, Dark: true, Swatch: ui.RGB(122, 162, 247)},
-	{ID: ThemeLatte, Dark: false, Swatch: ui.RGB(114, 69, 232)},
 	{ID: ThemeEmerald, Dark: true, Swatch: ui.RGB(16, 185, 129)},
+	{ID: ThemeDracula, Dark: true, Swatch: ui.RGB(189, 147, 249)},
+	{ID: ThemeOneDark, Dark: true, Swatch: ui.RGB(97, 175, 239)},
+	{ID: ThemeGruvbox, Dark: true, Swatch: ui.RGB(250, 189, 47)},
+	{ID: ThemeMonokai, Dark: true, Swatch: ui.RGB(166, 226, 46)},
 }
 
 // LightPresets lists the curated light themes in display order.
-var LightPresets = []Preset{
-	Presets[1], // Linear Light
-	Presets[4], // Catppuccin Latte
-}
+var LightPresets = presetsOf(false)
 
 // DarkPresets lists the curated dark themes in display order.
-var DarkPresets = []Preset{
-	Presets[0], // Obsidian Dark
-	Presets[2], // Nord Frost
-	Presets[3], // Tokyo Night
-	Presets[5], // Emerald Terminal
+var DarkPresets = presetsOf(true)
+
+// presetIDs indexes Presets by ID for the normalizers below.
+var presetIDs = func() map[string]Preset {
+	byID := make(map[string]Preset, len(Presets))
+	for _, preset := range Presets {
+		byID[preset.ID] = preset
+	}
+	return byID
+}()
+
+func presetsOf(dark bool) []Preset {
+	var out []Preset
+	for _, preset := range Presets {
+		if preset.Dark == dark {
+			out = append(out, preset)
+		}
+	}
+	return out
 }
 
 // Appearance normalizes a stored theme setting to its appearance mode:
 // "light", "dark", or "system".
 func Appearance(value string) string {
-	switch Mode(value) {
-	case ThemeSystem:
+	mode := Mode(value)
+	if mode == ThemeSystem {
 		return ThemeSystem
-	case ThemeDark, ThemeNord, ThemeTokyo, ThemeEmerald:
-		return ThemeDark
-	default:
-		return ThemeLight
 	}
+	if preset, ok := presetIDs[mode]; ok && preset.Dark {
+		return ThemeDark
+	}
+	return ThemeLight
 }
 
 // IsLightPreset reports whether id names a valid light theme preset.
 func IsLightPreset(id string) bool {
-	switch Mode(id) {
-	case ThemeLight, ThemeLatte:
-		return true
-	default:
-		return false
-	}
+	preset, ok := presetIDs[Mode(id)]
+	return ok && !preset.Dark
 }
 
 // IsDarkPreset reports whether id names a valid dark theme preset.
 func IsDarkPreset(id string) bool {
-	switch Mode(id) {
-	case ThemeDark, ThemeNord, ThemeTokyo, ThemeEmerald:
-		return true
-	default:
-		return false
-	}
+	preset, ok := presetIDs[Mode(id)]
+	return ok && preset.Dark
 }
 
 // LightPreset returns the effective light theme preset, falling back to a
@@ -94,8 +112,8 @@ func LightPreset(lightField, themeField string) string {
 	if lightField != "" && IsLightPreset(lightField) {
 		return Mode(lightField)
 	}
-	if themeField != "" && Mode(themeField) == ThemeLatte {
-		return ThemeLatte
+	if legacy := Mode(themeField); IsLightPreset(legacy) {
+		return legacy
 	}
 	return ThemeLight
 }
@@ -106,12 +124,10 @@ func DarkPreset(darkField, themeField string) string {
 	if darkField != "" && IsDarkPreset(darkField) {
 		return Mode(darkField)
 	}
-	switch Mode(themeField) {
-	case ThemeNord, ThemeTokyo, ThemeEmerald:
-		return Mode(themeField)
-	default:
-		return ThemeDark
+	if legacy := Mode(themeField); IsDarkPreset(legacy) {
+		return legacy
 	}
+	return ThemeDark
 }
 
 // PresetIndex returns the index of presetID in Presets, or -1 if not found.
@@ -132,35 +148,27 @@ func Mode(value string) string {
 		value = mode
 	}
 	switch value {
-	case ThemeDark, "obsidian":
+	case "obsidian":
 		return ThemeDark
+	case "porcelain":
+		return ThemeLight
 	case ThemeSystem:
 		return ThemeSystem
-	case ThemeNord:
-		return ThemeNord
-	case ThemeTokyo:
-		return ThemeTokyo
-	case ThemeLatte:
-		return ThemeLatte
-	case ThemeEmerald:
-		return ThemeEmerald
-	case ThemeLight, "porcelain":
-		return ThemeLight
-	default:
-		return ThemeLight
 	}
+	if _, ok := presetIDs[value]; ok {
+		return value
+	}
+	return ThemeLight
 }
 
 // IsDark reports whether mode resolves to a dark appearance given systemDark.
 func IsDark(mode string, systemDark bool) bool {
-	switch Mode(mode) {
-	case ThemeDark, ThemeNord, ThemeTokyo, ThemeEmerald:
-		return true
-	case ThemeSystem:
+	resolved := Mode(mode)
+	if resolved == ThemeSystem {
 		return systemDark
-	default:
-		return false
 	}
+	preset, ok := presetIDs[resolved]
+	return ok && preset.Dark
 }
 
 // FontSize normalizes a stored font-size preference to small, medium, or large.

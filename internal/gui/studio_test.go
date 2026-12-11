@@ -230,6 +230,7 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 
 			// Open Settings -> Appearance: verify defaults, experimental tooltips, and toggle persistence.
 			h.click(h.App.S.Settings.Title)
+			settingsScrollBy(t, h, 700)
 			historySwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.Shell.History)
 			mockSwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.MockServer.Title)
 			pluginsSwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.P3.PluginsTitle)
@@ -307,6 +308,7 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 
 			// Reset to defaults in Settings -> Appearance and verify defaults return (core ON, experimental OFF).
 			h2.click(h2.App.S.Settings.Title)
+			settingsScrollBy(t, h2, 700)
 			h2.click(h2.App.S.Settings.ResetRail)
 			if railShowsItem(h2, h2.App.S.MockServer.Title) || railShowsItem(h2, h2.App.S.P3.PluginsTitle) {
 				t.Fatal("resetting rail visibility did not hide experimental items")

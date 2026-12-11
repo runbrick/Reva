@@ -82,6 +82,9 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 						return
 					}
 					if c.Bounds().Width >= Space6*55 {
+						// The theme gallery spans the page: with a dozen presets it needs
+						// the width, and the cards below stay in sight.
+						a.studioThemePreview(c, mode)
 						ui.Row(c).FillWidth().Items(ui.Start).Gap(Space3).Children(func() {
 							ui.Column(c.Key("preferences")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
 								appearance()
@@ -89,8 +92,7 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 								a.traySettingsCard(c)
 								requests()
 							})
-							ui.Column(c.Key("preview")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
-								a.studioThemePreview(c, mode)
+							ui.Column(c.Key("details")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
 								about()
 								data()
 							})
@@ -109,11 +111,13 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 
 func (a *App) ensureThemePreviewLabels() {
 	labels := &a.S.Settings
-	if a.settings.previewFormat == labels.PreviewTheme && a.settings.previewLang == a.S.Lang {
+	if a.settings.previewFormat == labels.PreviewTheme && a.settings.previewLang == a.S.Lang &&
+		len(a.settings.previewLabels) == len(themes.Presets) {
 		return
 	}
 	a.settings.previewFormat = labels.PreviewTheme
 	a.settings.previewLang = a.S.Lang
+	previewLabels := make([]string, len(themes.Presets))
 	for i, preset := range themes.Presets {
 		name := a.themePresetName(preset.ID)
 		switch preset.ID {
@@ -122,8 +126,9 @@ func (a *App) ensureThemePreviewLabels() {
 		case themes.ThemeDark:
 			name = labels.Dark
 		}
-		a.settings.previewLabels[i] = fmt.Sprintf(labels.PreviewTheme, name)
+		previewLabels[i] = fmt.Sprintf(labels.PreviewTheme, name)
 	}
+	a.settings.previewLabels = previewLabels
 }
 
 func (a *App) studioThemePreview(c ui.C, mode string) {
@@ -144,13 +149,20 @@ func (a *App) studioThemePreview(c ui.C, mode string) {
 				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2)
 		}
 	}, func() {
-		a.studioThemePresetGroup(c.Key("light-group"), labels.ThemeLightGroup, icons.Sun, themes.LightPresets, activeLight, !isDarkNow, labels.ThemeActiveBadge, labels.ThemeLightSlotBadge)
+		cols := 3
+		switch width := c.Bounds().Width; {
+		case width >= 1000:
+			cols = 5
+		case width >= 760:
+			cols = 4
+		}
+		a.studioThemePresetGroup(c.Key("light-group"), labels.ThemeLightGroup, icons.Sun, themes.LightPresets, activeLight, !isDarkNow, labels.ThemeActiveBadge, labels.ThemeLightSlotBadge, cols)
 		ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
-		a.studioThemePresetGroup(c.Key("dark-group"), labels.ThemeDarkGroup, icons.Moon, themes.DarkPresets, activeDark, isDarkNow, labels.ThemeActiveBadge, labels.ThemeDarkSlotBadge)
+		a.studioThemePresetGroup(c.Key("dark-group"), labels.ThemeDarkGroup, icons.Moon, themes.DarkPresets, activeDark, isDarkNow, labels.ThemeActiveBadge, labels.ThemeDarkSlotBadge, cols)
 	})
 }
 
-func (a *App) studioThemePresetGroup(c ui.C, title string, icon gfx.Icon, presets []themes.Preset, chosenID string, activeNow bool, activeBadge, slotBadge string) {
+func (a *App) studioThemePresetGroup(c ui.C, title string, icon gfx.Icon, presets []themes.Preset, chosenID string, activeNow bool, activeBadge, slotBadge string, cols int) {
 	theme := c.Theme()
 	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1 + 2).Children(func() {
@@ -168,7 +180,6 @@ func (a *App) studioThemePresetGroup(c ui.C, title string, icon gfx.Icon, preset
 					Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 			}
 		})
-		const cols = 2
 		for rowStart := 0; rowStart < len(presets); rowStart += cols {
 			ui.Row(c.KeyInt(rowStart)).FillWidth().Gap(Space2).FocusGroup(ui.FocusHorizontal).Children(func() {
 				for col := 0; col < cols; col++ {
@@ -183,7 +194,7 @@ func (a *App) studioThemePresetGroup(c ui.C, title string, icon gfx.Icon, preset
 					chosen := chosenID == presetID
 					kc := c.Key(presetID)
 					hitLabel := a.themePresetName(presetID)
-					if idx := themes.PresetIndex(presetID); idx >= 0 {
+					if idx := themes.PresetIndex(presetID); idx >= 0 && idx < len(a.settings.previewLabels) {
 						hitLabel = a.settings.previewLabels[idx]
 					}
 					tile := ui.Column(kc).Basis(0).Grow(1).MinWidth(0).Pad(Space1+2).Gap(Space1+2).
@@ -198,15 +209,20 @@ func (a *App) studioThemePresetGroup(c ui.C, title string, icon gfx.Icon, preset
 						tile.Border(1.5, theme.Primary.WithAlpha(0.55)).Background(a.palette.RailActive.WithAlpha(0.4))
 					}
 					tile.Children(func() {
-						ui.Slot(c).FillWidth().Height(46).Radius(theme.Metrics.RadiusControl).Border(1, previewTheme.Border).Clip().
+						ui.Slot(c).FillWidth().Height(56).Radius(theme.Metrics.RadiusControl).Border(1, previewTheme.Border).Clip().
 							Draw(func(context *ui.DrawContext) { drawStudioThemePreview(context, previewTheme, palette) })
 						ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
 							ui.Slot(c).Size(7, 7).Radius(gfx.RadiusFull).Background(preset.Swatch).Shrink(0)
 							ui.Text(c, a.themePresetName(presetID)).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
 							if chosen {
 								ui.Icon(c, icons.Check).Size(12, 12).Color(theme.Primary).Shrink(0)
-							} else {
-								ui.Text(c, a.themePresetTag(presetID)).FontSize(10).Muted().Shrink(0)
+							}
+						})
+						ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
+							ui.Text(c, a.themePresetTag(presetID)).FontSize(10).Muted().Grow(1).MinWidth(0).Ellipsis()
+							swatches := []ui.Color{previewTheme.Primary, previewTheme.Success, palette.Warning, previewTheme.Danger, palette.CodeKey, palette.CodeString}
+							for i, swatch := range swatches {
+								ui.Slot(c.KeyInt(i)).Size(6, 6).Radius(gfx.RadiusFull).Background(swatch).Shrink(0)
 							}
 						})
 					})

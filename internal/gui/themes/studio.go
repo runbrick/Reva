@@ -45,18 +45,9 @@ func ResolvePreset(mode string, systemDark bool) (ui.Theme, Palette, bool) {
 	theme.Metrics.RadiusControl = 6
 
 	var palette Palette
-	switch resolved {
-	case ThemeDark:
-		applyObsidian(&theme, &palette)
-	case ThemeNord:
-		applyNord(&theme, &palette)
-	case ThemeTokyo:
-		applyTokyo(&theme, &palette)
-	case ThemeLatte:
-		applyLatte(&theme, &palette)
-	case ThemeEmerald:
-		applyEmerald(&theme, &palette)
-	default:
+	if apply, ok := painters[resolved]; ok {
+		apply(&theme, &palette)
+	} else {
 		applyPorcelain(&theme, &palette)
 	}
 
@@ -353,4 +344,351 @@ func applyEmerald(theme *ui.Theme, p *Palette) {
 	p.CodeLiteral = ui.RGB(216, 180, 254)
 	p.CodePunct = ui.RGB(130, 169, 152)
 	p.CodeLineNo = ui.RGB(107, 145, 129)
+}
+
+// painters maps a resolved preset ID to the function that paints its theme
+// and extended palette.
+var painters = map[string]func(*ui.Theme, *Palette){
+	ThemeLight:     applyPorcelain,
+	ThemeDark:      applyObsidian,
+	ThemeNord:      applyNord,
+	ThemeTokyo:     applyTokyo,
+	ThemeLatte:     applyLatte,
+	ThemeEmerald:   applyEmerald,
+	ThemeSolarized: applySolarized,
+	ThemeGitHub:    applyGitHub,
+	ThemeRosePine:  applyRosePine,
+	ThemeDracula:   applyDracula,
+	ThemeOneDark:   applyOneDark,
+	ThemeGruvbox:   applyGruvbox,
+	ThemeMonokai:   applyMonokai,
+}
+
+// Solarized Light — Warm Paper & Cyan-Blue Accents
+func applySolarized(theme *ui.Theme, p *Palette) {
+	theme.Background = ui.RGB(238, 232, 213)
+	theme.Card = ui.RGB(253, 246, 227)
+	theme.Foreground = ui.RGB(7, 54, 66)
+	theme.Primary = ui.RGB(20, 101, 155)
+	theme.PrimaryForeground = ui.RGB(253, 246, 227)
+	theme.MutedForeground = ui.RGB(74, 95, 102)
+	theme.Accent = ui.RGB(222, 214, 190)
+	theme.AccentForeground = ui.RGB(7, 54, 66)
+	theme.Border = ui.RGB(214, 206, 182)
+	theme.Input = ui.RGB(196, 188, 163)
+	theme.Muted = ui.RGB(232, 225, 205)
+	theme.Hover = ui.RGB(226, 219, 197)
+	theme.Secondary = ui.RGB(224, 216, 194)
+	theme.Selection = theme.Primary.WithAlpha(0.18)
+	theme.Success = ui.RGB(55, 116, 19)
+	theme.Danger = ui.RGB(190, 40, 40)
+	theme.DangerForeground = ui.RGB(253, 246, 227)
+
+	p.Rail = ui.RGB(228, 221, 198)
+	p.Sidebar = ui.RGB(246, 241, 226)
+	p.RailActive = ui.RGB(208, 226, 236)
+	p.TableHeader = ui.RGB(232, 226, 206)
+	p.Elevated = ui.RGB(255, 252, 240)
+	p.InputBg = ui.RGB(243, 238, 222)
+	p.Subtle = ui.RGB(248, 243, 229)
+	p.BorderSubtle = ui.RGB(224, 216, 196)
+	p.BorderStrong = ui.RGB(196, 188, 163)
+
+	p.Post = ui.RGB(150, 90, 0)
+	p.Put = ui.RGB(20, 101, 155)
+	p.Patch = ui.RGB(16, 110, 116)
+	p.Delete = ui.RGB(190, 40, 40)
+	p.Head = ui.RGB(108, 60, 160)
+	p.GRPC = ui.RGB(55, 116, 19)
+	p.Warning = ui.RGB(147, 88, 0)
+	p.Info = ui.RGB(20, 104, 160)
+
+	p.CodeKey = ui.RGB(20, 104, 160)
+	p.CodeString = ui.RGB(54, 115, 19)
+	p.CodeNumber = ui.RGB(168, 74, 10)
+	p.CodeLiteral = ui.RGB(108, 60, 160)
+	p.CodePunct = ui.RGB(82, 104, 111)
+	p.CodeLineNo = ui.RGB(101, 123, 131)
+}
+
+// GitHub Light — Crisp Primer Daylight
+func applyGitHub(theme *ui.Theme, p *Palette) {
+	theme.Background = ui.RGB(246, 248, 250)
+	theme.Card = ui.RGB(255, 255, 255)
+	theme.Foreground = ui.RGB(31, 35, 40)
+	theme.Primary = ui.RGB(9, 95, 198)
+	theme.PrimaryForeground = ui.RGB(255, 255, 255)
+	theme.MutedForeground = ui.RGB(89, 99, 110)
+	theme.Accent = ui.RGB(218, 236, 255)
+	theme.AccentForeground = ui.RGB(9, 79, 160)
+	theme.Border = ui.RGB(216, 222, 228)
+	theme.Input = ui.RGB(208, 215, 222)
+	theme.Muted = ui.RGB(240, 243, 246)
+	theme.Hover = ui.RGB(233, 238, 243)
+	theme.Secondary = ui.RGB(232, 237, 242)
+	theme.Selection = theme.Primary.WithAlpha(0.18)
+	theme.Success = ui.RGB(25, 123, 53)
+	theme.Danger = ui.RGB(203, 33, 45)
+	theme.DangerForeground = ui.RGB(255, 255, 255)
+
+	p.Rail = ui.RGB(228, 233, 238)
+	p.Sidebar = ui.RGB(240, 243, 246)
+	p.RailActive = ui.RGB(208, 228, 250)
+	p.TableHeader = ui.RGB(233, 238, 244)
+	p.Elevated = ui.RGB(255, 255, 255)
+	p.InputBg = ui.RGB(246, 248, 250)
+	p.Subtle = ui.RGB(250, 251, 252)
+	p.BorderSubtle = ui.RGB(226, 231, 236)
+	p.BorderStrong = ui.RGB(208, 215, 222)
+
+	p.Post = ui.RGB(154, 103, 0)
+	p.Put = ui.RGB(9, 95, 198)
+	p.Patch = ui.RGB(20, 110, 120)
+	p.Delete = ui.RGB(203, 33, 45)
+	p.Head = ui.RGB(130, 80, 223)
+	p.GRPC = ui.RGB(25, 123, 53)
+	p.Warning = ui.RGB(146, 98, 0)
+	p.Info = ui.RGB(9, 105, 218)
+
+	p.CodeKey = ui.RGB(9, 105, 218)
+	p.CodeString = ui.RGB(10, 122, 60)
+	p.CodeNumber = ui.RGB(175, 87, 0)
+	p.CodeLiteral = ui.RGB(130, 80, 223)
+	p.CodePunct = ui.RGB(89, 99, 110)
+	p.CodeLineNo = ui.RGB(110, 119, 129)
+}
+
+// Rose Pine Dawn — Soft Rose & Pine
+func applyRosePine(theme *ui.Theme, p *Palette) {
+	theme.Background = ui.RGB(250, 244, 237)
+	theme.Card = ui.RGB(255, 250, 243)
+	theme.Foreground = ui.RGB(87, 82, 121)
+	theme.Primary = ui.RGB(40, 105, 131)
+	theme.PrimaryForeground = ui.RGB(255, 250, 243)
+	theme.MutedForeground = ui.RGB(93, 89, 117)
+	theme.Accent = ui.RGB(243, 234, 226)
+	theme.AccentForeground = ui.RGB(87, 82, 121)
+	theme.Border = ui.RGB(224, 214, 205)
+	theme.Input = ui.RGB(214, 202, 192)
+	theme.Muted = ui.RGB(244, 236, 228)
+	theme.Hover = ui.RGB(238, 229, 220)
+	theme.Secondary = ui.RGB(240, 231, 223)
+	theme.Selection = theme.Primary.WithAlpha(0.18)
+	theme.Success = ui.RGB(80, 108, 56)
+	theme.Danger = ui.RGB(180, 60, 90)
+	theme.DangerForeground = ui.RGB(255, 250, 243)
+
+	p.Rail = ui.RGB(238, 229, 220)
+	p.Sidebar = ui.RGB(246, 238, 230)
+	p.RailActive = ui.RGB(214, 232, 236)
+	p.TableHeader = ui.RGB(243, 235, 226)
+	p.Elevated = ui.RGB(255, 252, 247)
+	p.InputBg = ui.RGB(247, 240, 233)
+	p.Subtle = ui.RGB(249, 243, 236)
+	p.BorderSubtle = ui.RGB(232, 223, 214)
+	p.BorderStrong = ui.RGB(214, 202, 192)
+
+	p.Post = ui.RGB(154, 88, 28)
+	p.Put = ui.RGB(40, 105, 131)
+	p.Patch = ui.RGB(16, 110, 116)
+	p.Delete = ui.RGB(180, 60, 90)
+	p.Head = ui.RGB(144, 90, 170)
+	p.GRPC = ui.RGB(80, 108, 56)
+	p.Warning = ui.RGB(154, 88, 28)
+	p.Info = ui.RGB(40, 105, 131)
+
+	p.CodeKey = ui.RGB(40, 105, 131)
+	p.CodeString = ui.RGB(86, 115, 60)
+	p.CodeNumber = ui.RGB(169, 84, 38)
+	p.CodeLiteral = ui.RGB(144, 90, 170)
+	p.CodePunct = ui.RGB(105, 100, 132)
+	p.CodeLineNo = ui.RGB(140, 135, 160)
+}
+
+// Dracula — Midnight Purple & Neon Pink
+func applyDracula(theme *ui.Theme, p *Palette) {
+	theme.Background = ui.RGB(40, 42, 54)
+	theme.Card = ui.RGB(52, 54, 70)
+	theme.Foreground = ui.RGB(248, 248, 242)
+	theme.Primary = ui.RGB(189, 147, 249)
+	theme.PrimaryForeground = ui.RGB(27, 24, 38)
+	theme.MutedForeground = ui.RGB(170, 178, 214)
+	theme.Accent = ui.RGB(61, 64, 90)
+	theme.AccentForeground = theme.Foreground
+	theme.Border = ui.RGB(68, 71, 90)
+	theme.Input = ui.RGB(78, 82, 110)
+	theme.Muted = ui.RGB(48, 50, 65)
+	theme.Hover = ui.RGB(58, 60, 78)
+	theme.Secondary = ui.RGB(62, 64, 84)
+	theme.Selection = theme.Primary.WithAlpha(0.28)
+	theme.Success = ui.RGB(80, 250, 123)
+	theme.Danger = ui.RGB(255, 147, 147)
+	theme.DangerForeground = ui.RGB(27, 24, 38)
+
+	p.Rail = ui.RGB(28, 30, 40)
+	p.Sidebar = ui.RGB(33, 35, 47)
+	p.RailActive = ui.RGB(56, 48, 84)
+	p.TableHeader = ui.RGB(48, 50, 66)
+	p.Elevated = ui.RGB(58, 60, 80)
+	p.InputBg = ui.RGB(34, 36, 48)
+	p.Subtle = ui.RGB(36, 38, 51)
+	p.BorderSubtle = ui.RGB(54, 56, 74)
+	p.BorderStrong = ui.RGB(86, 90, 120)
+
+	p.Post = ui.RGB(241, 250, 140)
+	p.Put = ui.RGB(189, 147, 249)
+	p.Patch = ui.RGB(139, 233, 253)
+	p.Delete = ui.RGB(255, 147, 147)
+	p.Head = ui.RGB(255, 121, 198)
+	p.GRPC = ui.RGB(80, 250, 123)
+	p.Warning = ui.RGB(241, 250, 140)
+	p.Info = ui.RGB(139, 233, 253)
+
+	p.CodeKey = ui.RGB(139, 233, 253)
+	p.CodeString = ui.RGB(80, 250, 123)
+	p.CodeNumber = ui.RGB(255, 184, 108)
+	p.CodeLiteral = ui.RGB(255, 121, 198)
+	p.CodePunct = ui.RGB(150, 160, 200)
+	p.CodeLineNo = ui.RGB(120, 130, 170)
+}
+
+// One Dark — Graphite Blue & Balanced Accents
+func applyOneDark(theme *ui.Theme, p *Palette) {
+	theme.Background = ui.RGB(40, 44, 52)
+	theme.Card = ui.RGB(50, 55, 66)
+	theme.Foreground = ui.RGB(171, 178, 191)
+	theme.Primary = ui.RGB(97, 175, 239)
+	theme.PrimaryForeground = ui.RGB(20, 24, 31)
+	theme.MutedForeground = ui.RGB(173, 179, 192)
+	theme.Accent = ui.RGB(45, 58, 78)
+	theme.AccentForeground = ui.RGB(220, 226, 238)
+	theme.Border = ui.RGB(62, 68, 82)
+	theme.Input = ui.RGB(70, 78, 94)
+	theme.Muted = ui.RGB(46, 51, 61)
+	theme.Hover = ui.RGB(54, 60, 72)
+	theme.Secondary = ui.RGB(58, 64, 78)
+	theme.Selection = theme.Primary.WithAlpha(0.28)
+	theme.Success = ui.RGB(152, 195, 121)
+	theme.Danger = ui.RGB(235, 158, 163)
+	theme.DangerForeground = ui.RGB(20, 24, 31)
+
+	p.Rail = ui.RGB(30, 33, 40)
+	p.Sidebar = ui.RGB(35, 39, 47)
+	p.RailActive = ui.RGB(38, 56, 80)
+	p.TableHeader = ui.RGB(45, 49, 59)
+	p.Elevated = ui.RGB(56, 62, 75)
+	p.InputBg = ui.RGB(34, 38, 46)
+	p.Subtle = ui.RGB(37, 41, 50)
+	p.BorderSubtle = ui.RGB(52, 57, 68)
+	p.BorderStrong = ui.RGB(84, 92, 108)
+
+	p.Post = ui.RGB(229, 192, 123)
+	p.Put = ui.RGB(97, 175, 239)
+	p.Patch = ui.RGB(86, 182, 194)
+	p.Delete = ui.RGB(235, 158, 163)
+	p.Head = ui.RGB(198, 120, 221)
+	p.GRPC = ui.RGB(152, 195, 121)
+	p.Warning = ui.RGB(229, 192, 123)
+	p.Info = ui.RGB(97, 175, 239)
+
+	p.CodeKey = ui.RGB(97, 175, 239)
+	p.CodeString = ui.RGB(152, 195, 121)
+	p.CodeNumber = ui.RGB(209, 154, 102)
+	p.CodeLiteral = ui.RGB(213, 154, 230)
+	p.CodePunct = ui.RGB(168, 175, 188)
+	p.CodeLineNo = ui.RGB(138, 144, 158)
+}
+
+// Gruvbox Dark — Retro Warm Earth
+func applyGruvbox(theme *ui.Theme, p *Palette) {
+	theme.Background = ui.RGB(40, 40, 40)
+	theme.Card = ui.RGB(52, 50, 47)
+	theme.Foreground = ui.RGB(235, 219, 178)
+	theme.Primary = ui.RGB(138, 171, 158)
+	theme.PrimaryForeground = ui.RGB(24, 26, 24)
+	theme.MutedForeground = ui.RGB(189, 174, 147)
+	theme.Accent = ui.RGB(58, 56, 50)
+	theme.AccentForeground = theme.Foreground
+	theme.Border = ui.RGB(72, 68, 62)
+	theme.Input = ui.RGB(80, 73, 69)
+	theme.Muted = ui.RGB(48, 46, 43)
+	theme.Hover = ui.RGB(60, 57, 52)
+	theme.Secondary = ui.RGB(66, 62, 56)
+	theme.Selection = theme.Primary.WithAlpha(0.28)
+	theme.Success = ui.RGB(184, 187, 38)
+	theme.Danger = ui.RGB(252, 139, 125)
+	theme.DangerForeground = ui.RGB(24, 26, 24)
+
+	p.Rail = ui.RGB(29, 29, 29)
+	p.Sidebar = ui.RGB(34, 34, 33)
+	p.RailActive = ui.RGB(45, 58, 52)
+	p.TableHeader = ui.RGB(48, 47, 44)
+	p.Elevated = ui.RGB(60, 57, 52)
+	p.InputBg = ui.RGB(33, 33, 32)
+	p.Subtle = ui.RGB(36, 35, 34)
+	p.BorderSubtle = ui.RGB(56, 53, 49)
+	p.BorderStrong = ui.RGB(92, 86, 78)
+
+	p.Post = ui.RGB(250, 189, 47)
+	p.Put = ui.RGB(138, 171, 158)
+	p.Patch = ui.RGB(142, 192, 124)
+	p.Delete = ui.RGB(252, 139, 125)
+	p.Head = ui.RGB(211, 134, 155)
+	p.GRPC = ui.RGB(184, 187, 38)
+	p.Warning = ui.RGB(250, 189, 47)
+	p.Info = ui.RGB(131, 165, 152)
+
+	p.CodeKey = ui.RGB(131, 165, 152)
+	p.CodeString = ui.RGB(184, 187, 38)
+	p.CodeNumber = ui.RGB(211, 134, 155)
+	p.CodeLiteral = ui.RGB(254, 128, 25)
+	p.CodePunct = ui.RGB(168, 153, 132)
+	p.CodeLineNo = ui.RGB(140, 127, 106)
+}
+
+// Monokai — Neon Lime & High-Contrast Dusk
+func applyMonokai(theme *ui.Theme, p *Palette) {
+	theme.Background = ui.RGB(39, 40, 34)
+	theme.Card = ui.RGB(53, 54, 46)
+	theme.Foreground = ui.RGB(248, 248, 242)
+	theme.Primary = ui.RGB(166, 226, 46)
+	theme.PrimaryForeground = ui.RGB(26, 28, 20)
+	theme.MutedForeground = ui.RGB(197, 200, 186)
+	theme.Accent = ui.RGB(62, 64, 52)
+	theme.AccentForeground = theme.Foreground
+	theme.Border = ui.RGB(74, 75, 63)
+	theme.Input = ui.RGB(82, 83, 70)
+	theme.Muted = ui.RGB(49, 50, 42)
+	theme.Hover = ui.RGB(62, 63, 53)
+	theme.Secondary = ui.RGB(68, 69, 57)
+	theme.Selection = theme.Primary.WithAlpha(0.28)
+	theme.Success = ui.RGB(166, 226, 46)
+	theme.Danger = ui.RGB(251, 141, 181)
+	theme.DangerForeground = ui.RGB(26, 28, 20)
+
+	p.Rail = ui.RGB(28, 29, 24)
+	p.Sidebar = ui.RGB(33, 34, 29)
+	p.RailActive = ui.RGB(54, 66, 34)
+	p.TableHeader = ui.RGB(49, 50, 42)
+	p.Elevated = ui.RGB(62, 63, 53)
+	p.InputBg = ui.RGB(32, 33, 28)
+	p.Subtle = ui.RGB(36, 37, 31)
+	p.BorderSubtle = ui.RGB(56, 57, 48)
+	p.BorderStrong = ui.RGB(94, 95, 80)
+
+	p.Post = ui.RGB(253, 151, 31)
+	p.Put = ui.RGB(102, 217, 239)
+	p.Patch = ui.RGB(166, 226, 46)
+	p.Delete = ui.RGB(251, 141, 181)
+	p.Head = ui.RGB(174, 129, 255)
+	p.GRPC = ui.RGB(166, 226, 46)
+	p.Warning = ui.RGB(253, 151, 31)
+	p.Info = ui.RGB(102, 217, 239)
+
+	p.CodeKey = ui.RGB(102, 217, 239)
+	p.CodeString = ui.RGB(230, 219, 116)
+	p.CodeNumber = ui.RGB(190, 154, 255)
+	p.CodeLiteral = ui.RGB(253, 151, 31)
+	p.CodePunct = ui.RGB(166, 162, 140)
+	p.CodeLineNo = ui.RGB(135, 132, 112)
 }

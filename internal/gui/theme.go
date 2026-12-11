@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/gfx"
@@ -67,6 +68,20 @@ func (a *App) themePresetName(id string) string {
 		return s.ThemeLatte
 	case themes.ThemeEmerald:
 		return s.ThemeEmerald
+	case themes.ThemeSolarized:
+		return s.ThemeSolarized
+	case themes.ThemeGitHub:
+		return s.ThemeGitHub
+	case themes.ThemeRosePine:
+		return s.ThemeRosePine
+	case themes.ThemeDracula:
+		return s.ThemeDracula
+	case themes.ThemeOneDark:
+		return s.ThemeOneDark
+	case themes.ThemeGruvbox:
+		return s.ThemeGruvbox
+	case themes.ThemeMonokai:
+		return s.ThemeMonokai
 	case themes.ThemeSystem:
 		return s.System
 	default:
@@ -87,6 +102,20 @@ func (a *App) themePresetTag(id string) string {
 		return s.ThemeLatteTag
 	case themes.ThemeEmerald:
 		return s.ThemeEmeraldTag
+	case themes.ThemeSolarized:
+		return s.ThemeSolarizedTag
+	case themes.ThemeGitHub:
+		return s.ThemeGitHubTag
+	case themes.ThemeRosePine:
+		return s.ThemeRosePineTag
+	case themes.ThemeDracula:
+		return s.ThemeDraculaTag
+	case themes.ThemeOneDark:
+		return s.ThemeOneDarkTag
+	case themes.ThemeGruvbox:
+		return s.ThemeGruvboxTag
+	case themes.ThemeMonokai:
+		return s.ThemeMonokaiTag
 	default:
 		return s.ThemePorcelainTag
 	}
@@ -107,6 +136,54 @@ func (a *App) themePresetSwatch(id string) ui.Color {
 		}
 	}
 	return a.theme.Primary
+}
+
+// themeModeControl paints the appearance switch (light / dark / follow system)
+// as a segmented control with an icon per mode and saves the choice at once.
+func (a *App) themeModeControl(c ui.C, mode string) {
+	theme := c.Theme()
+	options := []struct {
+		mode  string
+		label string
+		icon  gfx.Icon
+	}{
+		{mode: themes.ThemeLight, label: a.S.Settings.Light, icon: icons.Sun},
+		{mode: themes.ThemeDark, label: a.S.Settings.Dark, icon: icons.Moon},
+		{mode: themes.ThemeSystem, label: a.S.Settings.System, icon: icons.Monitor},
+	}
+	ui.Row(c).Shrink(0).Pad(2).Gap(2).Radius(theme.Metrics.RadiusControl).
+		Background(a.palette.Subtle).Border(1, theme.Border).
+		FocusGroup(ui.FocusHorizontal).Children(func() {
+		for _, option := range options {
+			chosen := mode == option.mode
+			kc := c.Key("theme-mode-" + option.mode)
+			button := ui.ButtonBase(kc, option.label).Height(theme.Metrics.ControlHeight-8).
+				PadX(Space3).Gap(Space1+2).Items(ui.Center).Radius(theme.Metrics.RadiusControl-2).
+				HitWith(ui.ID(kc), option.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: chosen}).
+				Hover(ui.Look{}.Background(theme.Hover)).
+				Pressed(ui.Look{}.Background(theme.Muted)).
+				Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+			if chosen {
+				button.Background(theme.Card).Border(1, theme.Border)
+			}
+			button.Children(func() {
+				iconColor := theme.MutedForeground
+				if chosen {
+					iconColor = theme.Primary
+				}
+				ui.Icon(c, option.icon).Size(14, 14).Color(iconColor).Shrink(0)
+				label := ui.Text(c, option.label).FontSize(theme.Metrics.FontSizeS)
+				if chosen {
+					label.Color(theme.Foreground).Bold()
+				} else {
+					label.Color(theme.MutedForeground)
+				}
+			})
+			if button.Clicked() {
+				a.applyThemeMode(c, option.mode)
+			}
+		}
+	})
 }
 
 func (a *App) applyThemeMode(c ui.C, mode string) {

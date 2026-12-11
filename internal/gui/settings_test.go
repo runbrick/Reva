@@ -1089,6 +1089,16 @@ func TestSettingsPageScrollsAtMinimumWindowSize(t *testing.T) {
 	t.Fatal("Open folder is not reachable by scrolling at the minimum window size")
 }
 
+// settingsScrollBy scrolls the settings page by dy logical pixels, so a card
+// below the fold (the theme gallery now takes the top of the page) is on screen.
+func settingsScrollBy(t *testing.T, h *harness, dy float32) {
+	t.Helper()
+	const x, y float32 = 900, 500
+	authMust(t, h.D.Move(x, y))
+	authMust(t, h.D.Scroll(gfx.ScrollEvent{X: x, Y: y, DeltaY: dy}))
+	h.pump()
+}
+
 func settingsAssertLayout(t *testing.T, h *harness) {
 	t.Helper()
 	snapshot := h.D.Snapshot()

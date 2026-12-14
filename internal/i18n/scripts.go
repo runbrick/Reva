@@ -13,7 +13,7 @@ type Scripts struct {
 
 var scriptsZh = Scripts{
 	Title: "脚本", PreRequest: "预请求", Tests: "测试",
-	Help:     "脚本使用 ES5 语法。使用 pm.request、pm.environment、pm.variables 和 console.log；通过 pm.test 与 pm.expect 检查响应。脚本限时 2 秒，变量仅用于本次发送。",
+	Help:     "脚本使用 ES5 语法。使用 pm.request、pm.environment、pm.variables 和 console.log；通过 pm.test 与 pm.expect 检查响应。脚本限时 2 秒；pm.environment.set 默认写回当前环境。",
 	Snippets: "插入片段", StatusSnippetLabel: "状态码为 200", TimeSnippetLabel: "响应时间低于 500 毫秒", VariableSnippetLabel: "从 JSON 字段设置变量",
 	StatusSnippet:   "pm.test(\"状态码为 200\", function() { pm.response.to.have.status(200); });",
 	TimeSnippet:     "pm.test(\"响应时间低于 500 毫秒\", function() { pm.expect(pm.response.responseTime).to.be.below(500); });",
@@ -25,7 +25,7 @@ var scriptsZh = Scripts{
 
 var scriptsEn = Scripts{
 	Title: "Scripts", PreRequest: "Pre-request", Tests: "Tests",
-	Help:     "Scripts use ES5 syntax. Use pm.request, pm.environment, pm.variables and console.log; check responses with pm.test and pm.expect. Scripts have a 2-second limit; variables apply to this send only.",
+	Help:     "Scripts use ES5 syntax. Use pm.request, pm.environment, pm.variables and console.log; check responses with pm.test and pm.expect. Scripts have a 2-second limit; pm.environment.set writes back to the active environment by default.",
 	Snippets: "Insert snippet", StatusSnippetLabel: "Status is 200", TimeSnippetLabel: "Response time below 500 ms", VariableSnippetLabel: "Set a variable from a JSON field",
 	StatusSnippet:   "pm.test(\"Status is 200\", function() { pm.response.to.have.status(200); });",
 	TimeSnippet:     "pm.test(\"Response time below 500 ms\", function() { pm.expect(pm.response.responseTime).to.be.below(500); });",

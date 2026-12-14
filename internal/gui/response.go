@@ -24,8 +24,8 @@ import (
 
 const responseDisplayLimit = 2 * 1024 * 1024
 
-var responseSections = []responseSection{responseBody, responseHeaders, responseCookies, responseTimeline, responseTests}
-var responseStreamSections = []responseSection{responseEvents, responseBody, responseHeaders, responseCookies, responseTimeline, responseTests}
+var responseSections = []responseSection{responseBody, responseHeaders, responseCookies, responseTimeline, responseTrace, responseTests}
+var responseStreamSections = []responseSection{responseEvents, responseBody, responseHeaders, responseCookies, responseTimeline, responseTrace, responseTests}
 var responseModes = []responseMode{responsePretty, responseRaw, responsePreview}
 
 type responseSection int
@@ -35,6 +35,7 @@ const (
 	responseHeaders
 	responseCookies
 	responseTimeline
+	responseTrace
 	responseTests
 	responseEvents
 )
@@ -58,6 +59,8 @@ type responseView struct {
 	json, xml                   bool
 	testsCount                  int
 	testsPattern, testsLabel    string
+	traceCount                  int
+	tracePattern, traceLabel    string
 	rawTokens, prettyTokens     [][]format.Token
 	prettyFolds                 []format.JSONFold
 	code                        responseCodeView
@@ -259,6 +262,8 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 					ui.Paragraph(c, message, 0).Color(c.Theme().Danger)
 					if t.failedRedirects != nil {
 						a.responseRedirects(c.Key("failed-redirects"), t.failedRedirects)
+					} else if t.failedTrace != nil {
+						a.responseTraceContent(c.Key("failed-trace"), nil, t.failedTrace)
 					}
 				})
 			})
@@ -275,9 +280,6 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 
 func (a *App) responsePaneWidth(c ui.C) float32 {
 	avail := c.Bounds().Width - a.sideSplit.Pos - RailWidth
-	if !a.hideRequestInspector && a.studioInspectorFits(c) {
-		avail -= studioInspectorWidth
-	}
 	if a.workbenchLayout != model.WorkbenchLayoutVertical {
 		if a.mainSplitH.Pos > 0 && a.mainSplitH.Pos < avail {
 			return avail - a.mainSplitH.Pos
@@ -315,6 +317,10 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	if v.testsPattern != a.S.Response.TestsCount || v.testsCount != len(t.Tests) {
 		v.testsPattern, v.testsCount = a.S.Response.TestsCount, len(t.Tests)
 		v.testsLabel = fmt.Sprintf(v.testsPattern, v.testsCount)
+	}
+	if hops := responseTraceHopCount(t.Response); v.tracePattern != a.S.Response.TraceCount || v.traceCount != hops {
+		v.tracePattern, v.traceCount = a.S.Response.TraceCount, hops
+		v.traceLabel = fmt.Sprintf(v.tracePattern, v.traceCount)
 	}
 	theme := c.Theme()
 	statusColor := a.palette.StatusColor(theme, t.Response.StatusCode)
@@ -368,6 +374,8 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 			a.responseCookieTable(c, v)
 		case responseTimeline:
 			a.responseTimelineChart(c, v)
+		case responseTrace:
+			a.responseTraceSection(c, t.Response)
 		case responseTests:
 			a.testsSection(c, t)
 		}
@@ -389,6 +397,11 @@ func (a *App) responseTabs(c ui.C, v *responseView, sections []responseSection) 
 					label = labels.Cookies
 				case responseTimeline:
 					label = labels.Timeline
+				case responseTrace:
+					label = labels.Trace
+					if v.traceCount > 1 {
+						label = v.traceLabel
+					}
 				case responseTests:
 					label = labels.Tests
 					if v.testsCount > 0 {

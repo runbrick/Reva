@@ -247,6 +247,7 @@ func (a *App) collectionRunnerPage(c ui.C) {
 	a.declareSettingsEffects(c)
 	ui.Column(c).Fill().Background(a.palette.Surface)
 	a.collectionRunnerDialog(c)
+	a.windowCloseDialog(c)
 }
 
 func (a *App) collectionRunnerDialog(c ui.C) {

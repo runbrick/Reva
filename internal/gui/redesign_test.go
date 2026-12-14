@@ -126,19 +126,6 @@ func TestRedesignTitlebarControlsAndStatusBarThemePicker(t *testing.T) {
 	h := studioFixture(t, "zh", themes.ThemeDark)
 	studioResize(t, h, 1586, 992)
 
-	// Toggle inspector off and back on via titlebar icon button.
-	if !h.shows(h.App.S.Request.Details) {
-		t.Fatal("wide workbench should show inspector initially")
-	}
-	titlebarClick(t, h, h.App.S.Titlebar.ToggleInspector)
-	if h.shows(h.App.S.Request.Details) || !h.Svc.Settings.Get().HideRequestInspector {
-		t.Fatal("titlebar inspector toggle did not hide inspector")
-	}
-	titlebarClick(t, h, h.App.S.Titlebar.ToggleInspector)
-	if !h.shows(h.App.S.Request.Details) || h.Svc.Settings.Get().HideRequestInspector {
-		t.Fatal("titlebar inspector toggle did not restore inspector")
-	}
-
 	// Switch theme via titlebar Palette menu.
 	titlebarClick(t, h, h.App.S.Titlebar.ThemePicker)
 	collectionsOption(h, h.App.S.Settings.ThemeTokyo)
@@ -165,23 +152,9 @@ func TestRedesignTitlebarControlsAndStatusBarThemePicker(t *testing.T) {
 	}
 }
 
-func TestRedesignInspectorShowsVariableResolutionAndEnvPrecedence(t *testing.T) {
+func TestRedesignEnvPrecedenceBar(t *testing.T) {
 	h := studioFixture(t, "en", themes.ThemeDark)
 	studioResize(t, h, 1586, 992)
-
-	// Set a request URL with one resolved variable and check inspector.
-	settings := h.Svc.Settings.Get()
-	settings.ActiveEnvID = "prod"
-	authMust(t, h.Svc.Settings.Save(settings))
-	h.App.Active().Request.URL = "{{baseURL}}/orders/{{missingVar}}"
-	studioResize(t, h, 1586, 992)
-
-	if !h.shows(h.App.S.Shell.InspectorVariables) {
-		t.Fatal("inspector missing active variables card")
-	}
-	if !h.shows("{{baseURL}}") || !h.shows("{{missingVar}}") {
-		t.Fatal("inspector did not list referenced variables")
-	}
 
 	// Open Environments page and verify precedence bar renders cleanly.
 	h.click(h.App.S.Shell.Environments)

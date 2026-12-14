@@ -99,9 +99,9 @@ func (a *App) p1ModuleDir() string {
 }
 
 // applyScriptVarWriteBack persists pm.environment.set/unset and pm.globals.set/unset
-// when Settings.PersistScriptVars is enabled.
+// unless Settings.DisablePersistScriptVars is set.
 func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
-	if !a.Svc.Settings.Get().PersistScriptVars {
+	if !a.Svc.Settings.Get().ScriptVarPersistenceEnabled() {
 		return
 	}
 	p := a.ensureP1()
@@ -116,7 +116,7 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 		p.globalsUI.loaded = false
 	}
 	if len(r.EnvMutations) > 0 {
-		col, _ := a.Svc.Collections.Get(t.CollectionID)
+		col, _ := a.tabCollection(t)
 		env, ok := a.activeEnvironment(col)
 		if !ok || env.ID == "" {
 			return
@@ -142,8 +142,10 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 		}
 		env.Variables = varsList
 		var saveErr error
+		savedLocal := false
 		if col.ID != "" && col.EnvironmentScope != nil {
 			if _, local := col.EnvironmentScope.FindLocal(env.ID); local {
+				col.EnvironmentScope = col.EnvironmentScope.Clone()
 				for i := range col.EnvironmentScope.Local {
 					if col.EnvironmentScope.Local[i].ID == env.ID {
 						col.EnvironmentScope.Local[i] = env
@@ -151,6 +153,7 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 					}
 				}
 				saveErr = a.Svc.Collections.Save(col)
+				savedLocal = true
 			} else {
 				saveErr = a.Svc.Environments.Save(env)
 			}
@@ -158,9 +161,19 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 			saveErr = a.Svc.Environments.Save(env)
 		}
 		if saveErr == nil {
-			for _, d := range a.env.drafts {
-				if d.id == env.ID && !d.dirty() {
-					*d = *newEnvDraft(env)
+			if savedLocal {
+				for _, openTab := range a.tabs {
+					if openTab.Kind == collectionSettingsTabKind && openTab.CollectionID == col.ID && openTab.TargetID == "" {
+						if d := a.collections.settings[openTab.ID]; d != nil && !d.environments.dirty() {
+							d.environments = newCollectionEnvironmentDraft(col.EnvironmentScope)
+						}
+					}
+				}
+			} else {
+				for _, d := range a.env.drafts {
+					if d.id == env.ID && !d.dirty() {
+						*d = *newEnvDraft(env)
+					}
 				}
 			}
 		}

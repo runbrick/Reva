@@ -38,6 +38,10 @@ func TestImportManualSourcesAndInputModes(t *testing.T) {
 			if !h.shows(text.ApiPostHelp) {
 				t.Fatal("ApiPost export instructions are missing")
 			}
+			h.click(text.ReqableSource)
+			if !h.shows(text.ReqableHelp) {
+				t.Fatal("Reqable export instructions are missing")
+			}
 			h.click(text.CurlSource)
 			if !h.App.importer.paste {
 				t.Fatal("cURL did not switch to the command editor")
@@ -62,12 +66,12 @@ func TestImportManualSourcesAndInputModes(t *testing.T) {
 }
 
 func TestImportManualSourceValidation(t *testing.T) {
-	for _, source := range []importSource{importNative, importPostman, importApifox, importApiPost, importCurl, importHAR} {
+	for _, source := range []importSource{importNative, importPostman, importApifox, importApiPost, importReqable, importCurl, importHAR} {
 		t.Run(fmt.Sprint(source), func(t *testing.T) {
 			h := newHarness(t)
 			openImportForTest(h)
 			text := h.App.S.Import
-			labels := map[importSource]string{importNative: text.NativeSource, importPostman: text.PostmanSource, importApifox: text.ApifoxSource, importApiPost: text.ApiPostSource, importCurl: text.CurlSource, importHAR: text.HARSource}
+			labels := map[importSource]string{importNative: text.NativeSource, importPostman: text.PostmanSource, importApifox: text.ApifoxSource, importApiPost: text.ApiPostSource, importReqable: text.ReqableSource, importCurl: text.CurlSource, importHAR: text.HARSource}
 			h.click(labels[source])
 			input := "curl https://example.test/wrong-source"
 			if source == importCurl {
@@ -89,6 +93,8 @@ func TestImportManualSourceValidation(t *testing.T) {
 			switch source {
 			case importNative:
 				valid = `{"version":1,"name":"Native","items":[]}`
+			case importReqable:
+				valid = `{"version":"3.0","info":"Reqable Collection APIs","type":"collection","properties":{"name":"Reqable"},"items":[]}`
 			case importCurl:
 				valid = "curl https://example.test/matching-source"
 			case importHAR:

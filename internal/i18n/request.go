@@ -25,17 +25,21 @@ type Request struct {
 	GraphQLSchemaFilter, GraphQLSchemaNoMatches, GraphQLSchemaEmpty                      string
 	GraphQLSchemaFailed, GraphQLSchemaEndpoint, GraphQLSchemaTooLarge, GraphQLSchemaHTTP string
 	GraphQLSchemaInvalid, GraphQLSchemaRejected                                          string
-	Details, HideDetails, QueryParameters                                                string
+	QueryParameters                                                                      string
 	VarValue, VarRawValue, VarEmptyValue                                                 string
 	VarScopeEnv, VarScopeCollectionEnv, VarScopeGlobalEnv                                string
 	VarScopeCollection, VarScopeGlobal, VarScopeDynamic, VarScopeUnresolved              string
 	VarUnresolvedHint, VarUnresolvedNoEnv                                                string
+	DefaultHeadersHidden, DefaultHeadersShow, DefaultHeadersHide                         string
+	DefaultHeaderBadge, DefaultHeaderEditedBadge, DefaultHeaderReset, DefaultHeaderAuto  string
+	DefaultHeaderDescUA, DefaultHeaderDescHost, DefaultHeaderDescEncoding                string
+	DefaultHeaderDescConnection, DefaultHeaderDescContentType                            string
 }
 
 var requestZh = Request{
 	CookieSessionEnabled: "使用临时 Cookie 会话", CookieSessionClear: "清空手动 Cookie 会话", CookieSessionHistoryError: "请求失败（未保存错误详情）",
-	Details: "接口信息", HideDetails: "隐藏接口信息面板", QueryParameters: "查询参数",
-	Bearer: "Bearer", AuthInherit: "继承父级认证", AuthMissingContext: "无法继承认证：所属集合或请求项已不存在，请重新打开请求或选择独立认证。",
+	QueryParameters: "查询参数",
+	Bearer:          "Bearer", AuthInherit: "继承父级认证", AuthMissingContext: "无法继承认证：所属集合或请求项已不存在，请重新打开请求或选择独立认证。",
 	AuthParentNone: "父级已禁用认证，不会自动添加凭据。", AuthFromCollection: "%s · 来自集合「%s」", AuthFromFolder: "%s · 来自文件夹「%s」",
 	AuthError: "认证错误", AuthInvalid: "认证配置无效，请检查认证类型、密钥位置及请求头名称和值。", CURLFailed: "无法生成 cURL，请检查 URL 查询参数。",
 	AuthUnsupported: "不支持的认证类型",
@@ -61,14 +65,26 @@ var requestZh = Request{
 	VarScopeEnv: "环境 · %s", VarScopeCollectionEnv: "集合环境 · %s", VarScopeGlobalEnv: "全局环境 · %s",
 	VarScopeCollection: "集合 · %s", VarScopeGlobal: "全局变量",
 	VarScopeDynamic: "动态变量", VarScopeUnresolved: "未定义",
-	VarUnresolvedHint:  "当前环境、集合和全局变量中均未定义此变量。",
-	VarUnresolvedNoEnv: "当前未选择环境，请切换环境或在集合/全局变量中定义。",
+	VarUnresolvedHint:            "当前环境、集合和全局变量中均未定义此变量。",
+	VarUnresolvedNoEnv:           "当前未选择环境，请切换环境或在集合/全局变量中定义。",
+	DefaultHeadersHidden:         "%d 个隐藏的默认请求头",
+	DefaultHeadersShow:           "显示默认请求头",
+	DefaultHeadersHide:           "隐藏默认请求头",
+	DefaultHeaderBadge:           "默认",
+	DefaultHeaderEditedBadge:     "已修改",
+	DefaultHeaderReset:           "恢复默认",
+	DefaultHeaderAuto:            "根据 URL 自动计算",
+	DefaultHeaderDescUA:          "Reva 默认 User-Agent",
+	DefaultHeaderDescHost:        "根据请求 URL 自动计算",
+	DefaultHeaderDescEncoding:    "自动支持 gzip 压缩响应",
+	DefaultHeaderDescConnection:  "复用 HTTP 连接",
+	DefaultHeaderDescContentType: "根据请求体类型自动设置",
 }
 
 var requestEn = Request{
 	CookieSessionEnabled: "Use temporary cookie sessions", CookieSessionClear: "Clear manual cookie sessions", CookieSessionHistoryError: "Request failed (details not saved)",
-	Details: "Request details", HideDetails: "Hide request details panel", QueryParameters: "Query parameters",
-	Bearer: "Bearer", AuthInherit: "Inherit", AuthMissingContext: "Cannot inherit authentication: the collection or request item is missing. Reopen the request or select its own authentication.",
+	QueryParameters: "Query parameters",
+	Bearer:          "Bearer", AuthInherit: "Inherit", AuthMissingContext: "Cannot inherit authentication: the collection or request item is missing. Reopen the request or select its own authentication.",
 	AuthParentNone: "Authentication is disabled by the parent; no credentials will be generated.", AuthFromCollection: "%s · From collection “%s”", AuthFromFolder: "%s · From folder “%s”",
 	AuthError: "Authentication error", AuthInvalid: "Invalid authentication configuration. Check the scheme, API key placement, and header name and value.", CURLFailed: "Cannot generate cURL. Check the URL query parameters.",
 	AuthUnsupported: "Unsupported authentication",
@@ -94,6 +110,18 @@ var requestEn = Request{
 	VarScopeEnv: "Env · %s", VarScopeCollectionEnv: "Collection env · %s", VarScopeGlobalEnv: "Global env · %s",
 	VarScopeCollection: "Collection · %s", VarScopeGlobal: "Global",
 	VarScopeDynamic: "Dynamic", VarScopeUnresolved: "Unresolved",
-	VarUnresolvedHint:  "Not defined in the active environment, collection, or global variables.",
-	VarUnresolvedNoEnv: "No active environment selected. Switch environments or define it in collection or global variables.",
+	VarUnresolvedHint:            "Not defined in the active environment, collection, or global variables.",
+	VarUnresolvedNoEnv:           "No active environment selected. Switch environments or define it in collection or global variables.",
+	DefaultHeadersHidden:         "%d hidden default headers",
+	DefaultHeadersShow:           "Show default headers",
+	DefaultHeadersHide:           "Hide default headers",
+	DefaultHeaderBadge:           "Default",
+	DefaultHeaderEditedBadge:     "Modified",
+	DefaultHeaderReset:           "Reset to default",
+	DefaultHeaderAuto:            "Calculated from URL",
+	DefaultHeaderDescUA:          "Reva default User-Agent",
+	DefaultHeaderDescHost:        "Calculated from request URL",
+	DefaultHeaderDescEncoding:    "Automatic gzip decompression",
+	DefaultHeaderDescConnection:  "HTTP persistent connection",
+	DefaultHeaderDescContentType: "Calculated from request body",
 }

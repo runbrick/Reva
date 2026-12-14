@@ -246,6 +246,21 @@ func shellWords(input string) ([]string, error) {
 	}
 	for i := 0; i < len(input); i++ {
 		ch := input[i]
+		if quote == '\'' {
+			if ch == '\'' {
+				quote, ansi = 0, false
+			} else if ansi && ch == '\\' {
+				decoded, _, tail, err := strconv.UnquoteChar(input[i:], '\'')
+				if err != nil {
+					return nil, errors.New("invalid escape in curl ANSI-C string")
+				}
+				word.WriteRune(decoded)
+				i = len(input) - len(tail) - 1
+			} else {
+				word.WriteByte(ch)
+			}
+			continue
+		}
 		// Chrome's cmd export escapes a quote for both cmd and the Windows
 		// argument decoder: ^\^". The resulting argument contains one quote.
 		if cmdMode && ch == '^' && i+3 < len(input) && input[i+1:i+4] == "\\^\"" {
@@ -270,20 +285,16 @@ func shellWords(input string) ([]string, error) {
 			active = true
 			continue
 		}
-		if quote == '\'' {
-			if ch == '\'' {
-				quote, ansi = 0, false
-			} else if ansi && ch == '\\' {
-				decoded, _, tail, err := strconv.UnquoteChar(input[i:], '\'')
-				if err != nil {
-					return nil, errors.New("invalid escape in curl ANSI-C string")
-				}
-				word.WriteRune(decoded)
-				i = len(input) - len(tail) - 1
-			} else {
-				word.WriteByte(ch)
+		// PowerShell backtick line continuation outside quotes.
+		if quote == 0 && ch == '`' {
+			if i+2 < len(input) && input[i+1] == '\r' && input[i+2] == '\n' {
+				i += 2
+				continue
 			}
-			continue
+			if i+1 < len(input) && input[i+1] == '\n' {
+				i++
+				continue
+			}
 		}
 		if !cmdMode && ch == '\\' {
 			if i+1 == len(input) {
@@ -323,7 +334,7 @@ func shellWords(input string) ([]string, error) {
 		if ch == '$' && !cmdMode && i+1 < len(input) && input[i+1] == '\'' {
 			i++
 			quote, ansi, active = '\'', true, true
-		} else if ch == '"' || ch == '\'' && !cmdMode {
+		} else if ch == '"' || ch == '\'' {
 			quote, active = ch, true
 		} else if unicode.IsSpace(rune(ch)) {
 			flush()

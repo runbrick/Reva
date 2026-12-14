@@ -22,7 +22,7 @@ type requestJSONEditor struct {
 	paint      func(*ui.DrawContext)
 	synced     string
 	committed  string
-	dragging   bool
+	selection  codePointerSelection
 	xml        bool
 	folded     bool
 	varScratch []varToken
@@ -166,29 +166,8 @@ func (editor *requestJSONEditor) pointer(event gfx.PointerEvent) gfx.EventResult
 	if result := editor.view.Pointer(event); result.Handled {
 		return result
 	}
-	switch event.Kind {
-	case gfx.PointerUp:
-		editor.dragging = false
-		return gfx.EventResult{}
-	case gfx.PointerDown:
-		if event.Button != gfx.PointerButtonPrimary {
-			return gfx.EventResult{}
-		}
-	case gfx.PointerMove:
-		if !editor.dragging {
-			return gfx.EventResult{}
-		}
-	default:
-		return gfx.EventResult{}
-	}
-	offset, ok := editor.view.OffsetAt(gfx.Point{X: event.X, Y: event.Y})
-	if !ok {
-		return gfx.EventResult{}
-	}
 	doc := editor.native.Editor
-	doc.MoveTo(doc.RuneIndex(offset), editor.dragging || event.Modifiers&gfx.ModifierShift != 0)
-	editor.dragging = true
-	return gfx.EventResult{Handled: true, Repaint: true}
+	return editor.selection.handle(event, doc, &editor.view, doc.String())
 }
 
 func (editor *requestJSONEditor) key(event gfx.KeyEvent) gfx.EventResult {

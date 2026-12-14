@@ -162,14 +162,20 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 			client.Jar = persistentJar
 		}
 	}
-	trace := &sendTrace{base: client.Transport}
+	trace := &sendTrace{
+		base:            client.Transport,
+		body:            summarizeRequestBody(req.Body, contentLength),
+		proxyFor:        resolveHopProxy(client.Transport, req.Options),
+		followRedirects: req.Options.FollowRedirects != model.ToggleOff,
+		verifyTLS:       req.Options.VerifyTLS != model.ToggleOff,
+	}
 	protectRedirects(&client, req.Auth, cookieSessionEnabled, req.Options.FollowRedirects == model.ToggleOff, &trace.redirects)
 	client.Transport = trace
 	start := time.Now()
 	trace.start = start
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return model.Response{Redirects: trace.redirects.hops}, fmt.Errorf("send request: %w", err)
+		return model.Response{Redirects: trace.redirects.hops, Trace: trace.requestTrace()}, fmt.Errorf("send request: %w", err)
 	}
 	defer resp.Body.Close()
 	downloadStart := time.Now()
@@ -208,6 +214,7 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 		Cookies:    responseCookies(resp),
 		Timeline:   trace.timeline(downloadStart, end),
 		Redirects:  trace.redirects.hops,
+		Trace:      trace.requestTrace(),
 	}
 	if err != nil {
 		return result, fmt.Errorf("read response body: %w", err)

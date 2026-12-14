@@ -235,6 +235,44 @@ type Response struct {
 	Timeline []Phase `json:"timeline,omitempty"`
 	// Redirects are redacted diagnostics for this send, held only in memory.
 	Redirects []RedirectHop `json:"-"`
+	// Trace holds in-memory wire-level diagnostics for every hop of this send.
+	// Never persisted to history, examples, or CLI reports.
+	Trace *RequestTrace `json:"-"`
+}
+
+// RequestTrace records the complete in-memory request/response chain for a
+// single send, including variable-expanded wire URLs, headers, connection
+// metadata, and every redirect hop. It is never serialized to disk.
+type RequestTrace struct {
+	Proxy           string     // resolved proxy URL (redacted credentials) or "" for direct
+	FollowRedirects bool       // whether redirects were enabled for this send
+	VerifyTLS       bool       // whether TLS verification was enabled
+	Hops            []TraceHop // chronological wire hops attempted
+}
+
+// TraceHop records one HTTP round trip within a RequestTrace.
+type TraceHop struct {
+	Method          Method
+	URL             string
+	Host            string
+	Proto           string
+	Proxy           string
+	RemoteAddr      string
+	DNSAddrs        []string
+	TLSVersion      string
+	TLSServerName   string
+	ReusedConn      bool
+	RequestHeaders  []KV
+	RequestBodyMode BodyMode
+	RequestBody     string // bounded UTF-8 preview or summary for display
+	RequestBodySize int64
+	RequestBodyCut  bool
+	StatusCode      int
+	Status          string
+	Location        string
+	ResponseHeaders []KV
+	Duration        time.Duration
+	Error           string
 }
 
 // RedirectReason describes the observed outcome of a redirect response.
@@ -411,12 +449,13 @@ type Settings struct {
 	// ProxyURL is the global HTTP/HTTPS/SOCKS5 proxy URL; NoProxy is a comma-separated bypass list.
 	ProxyURL string `json:"proxyUrl,omitempty"`
 	NoProxy  string `json:"noProxy,omitempty"`
-	// PersistScriptVars enables persisting pm.environment.set / pm.globals.set back to their scopes.
-	PersistScriptVars bool `json:"persistScriptVars,omitempty"`
+	// PersistScriptVars is kept for backwards compatibility with older settings
+	// files; script variable persistence is now enabled by default unless
+	// DisablePersistScriptVars is true.
+	PersistScriptVars        bool `json:"persistScriptVars,omitempty"`
+	DisablePersistScriptVars bool `json:"disablePersistScriptVars,omitempty"`
 	// PersistentCookies enables the persistent domain cookie jar across sends.
 	PersistentCookies bool `json:"persistentCookies,omitempty"`
-	// HideRequestInspector hides the right-hand request details panel in the workbench.
-	HideRequestInspector bool `json:"hideRequestInspector,omitempty"`
 	// HiddenRail hides optional icons from the left navigation rail.
 	HiddenRail RailHidden `json:"hiddenRail,omitzero"`
 	// DisableAutoUpdate stops Reva from automatically opening the update
@@ -433,6 +472,12 @@ type Settings struct {
 
 	CollectionWorkspaceInitialized bool   `json:"collectionWorkspaceInitialized,omitempty"`
 	WorkspaceCollectionID          string `json:"workspaceCollectionId,omitempty"`
+}
+
+// ScriptVarPersistenceEnabled reports whether pm.environment.set and
+// pm.globals.set should write back to the active environment / global store.
+func (s Settings) ScriptVarPersistenceEnabled() bool {
+	return !s.DisablePersistScriptVars
 }
 
 // DefaultSettings returns the settings used before the user changes any.

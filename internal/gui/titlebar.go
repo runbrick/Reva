@@ -57,6 +57,7 @@ func (a *App) windowConfig(base app.Config) app.Config {
 			Minimize: s.Minimize, Maximize: s.Maximize, Restore: s.Restore, CloseName: s.Close,
 		}
 	}
+	base.OnCloseRequest = a.handleWindowCloseRequest
 	return base
 }
 
@@ -98,27 +99,6 @@ func (a *App) titlebarRightControls(c ui.C, width float32) {
 	theme, labels := c.Theme(), &a.S.Titlebar
 	const controlH float32 = 30
 	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
-		if width >= 1120 && a.Main == PageWorkbench && a.Section == SectionAPIs {
-			active := !a.hideRequestInspector
-			iconColor := theme.MutedForeground
-			btn := ui.ButtonBase(c.Key("tb-inspector"), labels.ToggleInspector).Size(controlH, controlH).Shrink(0).
-				Radius(theme.Metrics.RadiusControl).Tooltip(labels.ToggleInspector).
-				Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
-				Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
-			if active {
-				iconColor = theme.Primary
-				btn.Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28))
-			}
-			btn.Children(func() {
-				ui.Icon(c, icons.Eye).Size(15, 15).Color(iconColor)
-			})
-			if btn.Clicked() {
-				current := a.Svc.Settings.Get()
-				current.HideRequestInspector = !current.HideRequestInspector
-				a.saveSettingsAfter(c, current)
-			}
-		}
-
 		githubBtn := ui.ButtonBase(c.Key("tb-github"), labels.GitHub).Size(controlH, controlH).Shrink(0).
 			Radius(theme.Metrics.RadiusControl).Tooltip(labels.GitHub).
 			Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).

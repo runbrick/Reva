@@ -186,6 +186,13 @@ func (a *App) envScopeShortLabel(scope envScope) string {
 	return a.S.Env.ScopeGlobalShort
 }
 
+func envScopeIcon(scope envScope) gfx.Icon {
+	if scope == envScopeCollection {
+		return icons.Layers
+	}
+	return icons.Globe
+}
+
 func (a *App) envScopeColors(theme *ui.Theme, scope envScope) (fg, bg, border ui.Color) {
 	if scope == envScopeCollection {
 		return theme.Primary, a.palette.RailActive, theme.Primary.WithAlpha(0.28)
@@ -270,12 +277,8 @@ func (a *App) envSelector(c ui.C) {
 		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
 		if hasActive {
-			icon := icons.Globe
 			fg, _, _ := a.envScopeColors(theme, active.scope)
-			if active.scope == envScopeCollection {
-				icon = icons.Folder
-			}
-			ui.Icon(c, icon).Size(13, 13).Color(fg).Shrink(0)
+			ui.Icon(c, envScopeIcon(active.scope)).Size(13, 13).Color(fg).Shrink(0)
 			a.envScopeBadge(c, active.scope, true)
 		} else {
 			statusDot(c, theme.MutedForeground)
@@ -296,7 +299,7 @@ func (a *App) envSelector(c ui.C) {
 			menu.Separator()
 			menu.Label(a.S.Env.ScopeCollection)
 			for _, env := range localEnvs {
-				if menu.Item(env.Name).Icon(icons.Folder).Chosen(env.ID == s.activeID).Clicked() {
+				if menu.Item(env.Name).Icon(envScopeIcon(envScopeCollection)).Chosen(env.ID == s.activeID).Clicked() {
 					c.After(func() { a.selectEnvironment(col.ID, env.ID) })
 				}
 			}
@@ -305,16 +308,16 @@ func (a *App) envSelector(c ui.C) {
 			menu.Separator()
 			menu.Label(a.S.Env.ScopeGlobal)
 			for _, env := range globalEnvs {
-				if menu.Item(env.Name).Icon(icons.Globe).Chosen(env.ID == s.activeID).Clicked() {
+				if menu.Item(env.Name).Icon(envScopeIcon(envScopeGlobal)).Chosen(env.ID == s.activeID).Clicked() {
 					c.After(func() { a.selectEnvironment(col.ID, env.ID) })
 				}
 			}
 		}
 		menu.Separator()
-		if col.ID != "" && menu.Item(a.S.Collections.Environments).Icon(icons.Folder).Clicked() {
+		if col.ID != "" && menu.Item(a.S.Collections.Environments).Icon(envScopeIcon(envScopeCollection)).Clicked() {
 			c.After(func() { a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments) })
 		}
-		if menu.Item(a.S.Env.Manage).Icon(icons.Globe).Clicked() {
+		if menu.Item(a.S.Env.Manage).Icon(envScopeIcon(envScopeGlobal)).Clicked() {
 			c.After(a.openEnvironments)
 		}
 	})

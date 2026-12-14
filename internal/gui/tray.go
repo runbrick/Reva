@@ -245,9 +245,16 @@ func (a *App) trayToggleCloseToTray() {
 }
 
 func (a *App) trayQuit() {
-	if a.tray.application != nil {
-		a.tray.application.Quit()
+	if a.tray.application == nil {
+		return
 	}
+	quit := a.tray.application.Quit
+	if a.hasUnsavedChanges() {
+		a.showFromTray()
+		a.handleWindowCloseRequest(quit)
+		return
+	}
+	quit()
 }
 
 func (a *App) syncTray() {

@@ -2,14 +2,14 @@ package i18n
 
 // Import holds all copy and diagnostic mappings for the import dialog.
 type Import struct {
-	ManualTitle, Sources, AutoSource, NativeSource, PostmanSource, ApifoxSource, ApiPostSource                 string
+	ManualTitle, Sources, AutoSource, NativeSource, PostmanSource, ApifoxSource, ApiPostSource, ReqableSource  string
 	SwaggerSource, SwaggerURLSource, YAPISource, CurlSource, MarkdownSource, HARSource                         string
 	InsomniaSource, APIDocSource, ApizzaSource, EolinkSource, UnsupportedSource, MoreSources                   string
 	Location, CurrentCollection, NewCollection, SelectCollection, NoCollection, CurrentHelp                    string
 	PathHandling, AddBasePath, AddHost, KeepPaths, SelectFile, PasteContent, Details, UploadHint               string
 	ClipboardCurl, ReadClipboard, ClipboardEmpty, ClipboardNotCurl, ClipboardError                             string
 	ClipboardDetectedTitle, ClipboardDetectedDescription, ClipboardDetectedImport, ClipboardDetectedIgnore     string
-	AutoHelp, NativeHelp, PostmanHelp, ApifoxHelp, ApiPostHelp, CurlHelp, HARHelp, FileLoaded                  string
+	AutoHelp, NativeHelp, PostmanHelp, ApifoxHelp, ApiPostHelp, ReqableHelp, CurlHelp, HARHelp, FileLoaded     string
 	SourceMismatch, EnvironmentDestination, MissingDestination, VariableConflict, AppendDestination            string
 	CollectionEnvironmentDestination                                                                           string
 	SwaggerHelp, SwaggerURLHelp, SchemaURL, SchemaURLPlaceholder, SwaggerCollection, OpenAPICollection         string
@@ -19,18 +19,18 @@ type Import struct {
 	HandoffSelectionHelp, HandoffAdvisory, HandoffActiveScope, HandoffCandidateScope                           string
 	HandoffNoMissing, HandoffOmitted                                                                           string
 
-	Title, Description, Input, Placeholder                                                                                  string
-	LoadFile, JSONFiles, HARFiles, AllFiles, Submit, Cancel                                                                 string
-	Unknown, InvalidCurl, InvalidPostman                                                                                    string
-	FileError, SingleFileOnly, SaveError, Success, EnvironmentSuccess, RequestSuccess, Loading                              string
-	Review, Back, Parsing, Acknowledge, Warnings, NoWarnings                                                                string
-	Help, Destination, Counts, Format, NewRequest, NewEntity                                                                string
-	NativeCollection, NativeEnvironment, PostmanCollection, PostmanEnvironment, HAR, Curl, ApiPostCollection, JMXCollection string
-	InvalidJSON, UnsupportedFormat, UnsupportedVersion, AmbiguousFormat                                                     string
-	InputTooLarge, LimitExceeded, InvalidStructure, InvalidAuth, UnsupportedAuth, UnsupportedBody                           string
-	ScriptsOmitted, MetadataOmitted, ExamplesOmitted, PathVariablesUnresolved                                               string
-	DynamicVariablesUnsupported, LocalFileReferences, FormMetadataOmitted                                                   string
-	TransportFlagsIgnored, HARResponseOmitted, HARCookiesOmitted                                                            string
+	Title, Description, Input, Placeholder                                                                                                     string
+	LoadFile, JSONFiles, HARFiles, AllFiles, Submit, Cancel                                                                                    string
+	Unknown, InvalidCurl, InvalidPostman                                                                                                       string
+	FileError, SingleFileOnly, SaveError, Success, EnvironmentSuccess, RequestSuccess, Loading                                                 string
+	Review, Back, Parsing, Acknowledge, Warnings, NoWarnings                                                                                   string
+	Help, Destination, Counts, Format, NewRequest, NewEntity                                                                                   string
+	NativeCollection, NativeEnvironment, PostmanCollection, PostmanEnvironment, HAR, Curl, ApiPostCollection, ReqableCollection, JMXCollection string
+	InvalidJSON, UnsupportedFormat, UnsupportedVersion, AmbiguousFormat                                                                        string
+	InputTooLarge, LimitExceeded, InvalidStructure, InvalidAuth, UnsupportedAuth, UnsupportedBody                                              string
+	ScriptsOmitted, MetadataOmitted, ExamplesOmitted, PathVariablesUnresolved                                                                  string
+	DynamicVariablesUnsupported, LocalFileReferences, FormMetadataOmitted                                                                      string
+	TransportFlagsIgnored, HARResponseOmitted, HARCookiesOmitted                                                                               string
 }
 
 var importZh = Import{
@@ -42,7 +42,7 @@ var importZh = Import{
 	HandoffActiveScope:   "使用当前环境时缺少", HandoffCandidateScope: "手动选择此环境后缺少",
 	HandoffNoMissing: "未发现缺少的名称", HandoffOmitted: "部分名称未显示",
 	ManualTitle: "导入项目（手动）", Sources: "数据来源", AutoSource: "自动识别", NativeSource: "Reva",
-	PostmanSource: "Postman", ApifoxSource: "Apifox", ApiPostSource: "Apipost", SwaggerSource: "Swagger", SwaggerURLSource: "Swagger URL",
+	PostmanSource: "Postman", ApifoxSource: "Apifox", ApiPostSource: "Apipost", ReqableSource: "Reqable", SwaggerSource: "Swagger", SwaggerURLSource: "Swagger URL",
 	YAPISource: "YApi", CurlSource: "cURL 导入", MarkdownSource: ".md 文件", HARSource: ".har 文件", InsomniaSource: "Insomnia",
 	APIDocSource: "Apidoc", ApizzaSource: "Apizza", EolinkSource: "Eolink", UnsupportedSource: "暂不支持此来源，请使用其他受支持的格式。", MoreSources: "滚动查看更多来源",
 	Location: "导入位置", CurrentCollection: "导入已有集合", NewCollection: "作为新项目", SelectCollection: "目标集合", NoCollection: "请先创建一个集合。",
@@ -53,7 +53,7 @@ var importZh = Import{
 	ClipboardNotCurl: "剪贴板内容不是 cURL 命令。", ClipboardError: "无法读取剪贴板内容，请重试或手动粘贴。",
 	ClipboardDetectedTitle: "检测到剪贴板中的 cURL", ClipboardDetectedDescription: "检测到剪贴板中包含 cURL 命令，是否导入为请求？",
 	ClipboardDetectedImport: "导入请求", ClipboardDetectedIgnore: "忽略",
-	AutoHelp: "自动识别 Swagger / OpenAPI JSON、ApiPost、Reva、Postman、HAR 或 cURL；一次导入一个集合、环境或请求。", NativeHelp: "支持 Reva v1 集合和环境 JSON 文件。",
+	AutoHelp: "自动识别 Swagger / OpenAPI JSON、ApiPost、Reqable、Reva、Postman、HAR 或 cURL；一次导入一个集合、环境或请求。", NativeHelp: "支持 Reva v1 集合和环境 JSON 文件。",
 	SwaggerHelp:    "支持 Swagger 2.0、OpenAPI 3.0 / 3.1 JSON；选择文件或粘贴内容，仅解析文档内的引用。暂不支持 YAML。",
 	SwaggerURLHelp: "输入 Swagger / OpenAPI JSON 文档的 HTTP(S) 地址（不是 Swagger UI 页面）。点击「检查导入」后获取，最长 30 秒、最多 32 MiB；不会获取外部引用。",
 	SchemaURL:      "文档 URL", SchemaURLPlaceholder: "https://api.example.com/openapi.json",
@@ -67,21 +67,22 @@ var importZh = Import{
 	OpenAPIReview: "接口定义已转换为请求模板。请检查生成的示例值、路径变量并补充认证凭据后再发送；响应、文档、Schema 校验约束、回调和扩展不保留。", OpenAPISelection: "存在多个服务器、媒体类型、示例或认证方案，仅使用第一个（请求体优先 application/json）；请检查选择结果。",
 	PostmanHelp: "支持 Postman v2.0 / v2.1 集合与单个环境的 JSON 导出文件。", ApifoxHelp: "请在 Apifox 中选择「设置 → 导出数据 → Postman」，再上传导出的 JSON；不支持专有项目格式。",
 	ApiPostHelp: "支持 ApiPost 专有项目 JSON、OpenAPI 3.0 / Swagger 2.0 JSON 和 Postman 2.1 JSON 导出文件。",
+	ReqableHelp: "支持 Reqable 集合 JSON（.reqable_collection.json）与 Reqable 导出的 Postman 2.1 JSON；<<变量>> 会自动转换为 {{变量}}。",
 	CurlHelp:    "粘贴单条 cURL 命令；仅解析请求，不会执行命令或读取引用的文件。", HARHelp: "支持 HAR 1.2 文件；仅提取请求，响应和耗时不会导入历史记录。",
 	FileLoaded: "已选择：%s · %.1f KiB", SourceMismatch: "内容与所选数据来源不符，请选择对应来源或「自动识别」。",
 	EnvironmentDestination: "环境文件请「作为新项目」导入，导入后可手动启用。", MissingDestination: "目标集合已不存在，请重新选择导入位置。",
 	VariableConflict: "目标集合存在值或启用状态不同的同名变量，请「作为新项目」导入。", AppendDestination: "追加到集合：%s（独立文件夹）",
 	CollectionEnvironmentDestination: "此集合含有专用环境，请「作为新项目」导入以保留环境。",
 	Title:                            "导入", Description: "先检查内容和兼容性提示，确认后再导入。",
-	Input: "导入内容", Placeholder: "粘贴 Swagger / OpenAPI JSON、curl、Reva / Postman JSON 或 HAR…",
+	Input: "导入内容", Placeholder: "粘贴 Swagger / OpenAPI JSON、Reqable / ApiPost / Reva / Postman JSON、HAR 或 curl…",
 	LoadFile: "打开文件", JSONFiles: "JSON 文件", HARFiles: "HAR 文件", AllFiles: "所有文件",
 	Submit: "确认导入", Cancel: "取消", Review: "检查导入", Back: "返回编辑", Parsing: "正在检查内容…",
 	Acknowledge: "我已阅读并接受以上提示", Warnings: "兼容性提示（%d）", NoWarnings: "未发现兼容性提示。",
-	Help:   "支持 Swagger 2.0 / OpenAPI 3.0/3.1 JSON、ApiPost 项目 JSON、Reva v1 集合/环境、Postman v2.0/v2.1 集合/环境、HAR 1.2 和 curl（最多 32 MiB）。Swagger URL 仅获取 JSON 文档，不获取外部引用；暂不支持 YAML。Apifox：设置 → 导出数据 → Postman（不支持专有项目格式）；ApiPost：支持专有项目 JSON、OpenAPI 3.0 / Swagger 2.0 和 Postman 2.1。",
+	Help:   "支持 Swagger 2.0 / OpenAPI 3.0/3.1 JSON、ApiPost 项目 JSON、Reqable 集合 JSON、Reva v1 集合/环境、Postman v2.0/v2.1 集合/环境、HAR 1.2 和 curl（最多 32 MiB）。Swagger URL 仅获取 JSON 文档，不获取外部引用；暂不支持 YAML。Apifox：设置 → 导出数据 → Postman（不支持专有项目格式）；ApiPost：支持专有项目 JSON、OpenAPI 3.0 / Swagger 2.0 和 Postman 2.1；Reqable：支持原生集合 JSON 与 Postman 2.1 导出。",
 	Format: "识别格式：%s", Destination: "目标：%s", Counts: "请求 %d · 文件夹 %d · 变量 %d",
 	NewRequest: "新的未保存请求", NewEntity: "创建新项目，不覆盖已有内容；环境需手动启用。",
 	NativeCollection: "Reva v1 集合", NativeEnvironment: "Reva v1 环境", PostmanCollection: "Postman 集合 v2.0/v2.1",
-	PostmanEnvironment: "Postman 环境", HAR: "HAR 1.2 请求集合", Curl: "curl 请求", ApiPostCollection: "ApiPost 集合", JMXCollection: "JMeter 测试计划 (.jmx)",
+	PostmanEnvironment: "Postman 环境", HAR: "HAR 1.2 请求集合", Curl: "curl 请求", ApiPostCollection: "ApiPost 集合", ReqableCollection: "Reqable 集合", JMXCollection: "JMeter 测试计划 (.jmx)",
 	Unknown: "无法识别内容，请选择支持的格式。", InvalidCurl: "curl 命令无效或含不支持的选项，请检查引号、URL 和参数。",
 	InvalidPostman: "Postman 集合无效，请检查 JSON 和请求结构。", FileError: "无法读取文件，请选择可读取的文件。",
 	SingleFileOnly: "一次只能导入一个文件，请拖入单个文件。",
@@ -106,7 +107,7 @@ var importEn = Import{
 	HandoffActiveScope:   "Missing with current environment", HandoffCandidateScope: "Missing if you select this environment",
 	HandoffNoMissing: "No missing names found", HandoffOmitted: "Some names omitted",
 	ManualTitle: "Import project (manual)", Sources: "Data source", AutoSource: "Auto detect", NativeSource: "Reva",
-	PostmanSource: "Postman", ApifoxSource: "Apifox", ApiPostSource: "Apipost", SwaggerSource: "Swagger", SwaggerURLSource: "Swagger URL",
+	PostmanSource: "Postman", ApifoxSource: "Apifox", ApiPostSource: "Apipost", ReqableSource: "Reqable", SwaggerSource: "Swagger", SwaggerURLSource: "Swagger URL",
 	YAPISource: "YApi", CurlSource: "cURL import", MarkdownSource: ".md file", HARSource: ".har file", InsomniaSource: "Insomnia",
 	APIDocSource: "Apidoc", ApizzaSource: "Apizza", EolinkSource: "Eolink", UnsupportedSource: "This source is not supported yet. Choose a supported format.", MoreSources: "Scroll for more sources",
 	Location: "Import location", CurrentCollection: "Existing collection", NewCollection: "As a new project", SelectCollection: "Destination collection", NoCollection: "Create a collection first.",
@@ -117,7 +118,7 @@ var importEn = Import{
 	ClipboardNotCurl: "Clipboard content is not a cURL command.", ClipboardError: "Cannot read clipboard content. Try again or paste manually.",
 	ClipboardDetectedTitle: "cURL detected in clipboard", ClipboardDetectedDescription: "A cURL command was detected in the clipboard. Import it as a request?",
 	ClipboardDetectedImport: "Import request", ClipboardDetectedIgnore: "Ignore",
-	AutoHelp: "Detect Swagger / OpenAPI JSON, ApiPost, Reva, Postman, HAR or cURL. Import one collection, environment or request at a time.", NativeHelp: "Supports Reva v1 collection and environment JSON files.",
+	AutoHelp: "Detect Swagger / OpenAPI JSON, ApiPost, Reqable, Reva, Postman, HAR or cURL. Import one collection, environment or request at a time.", NativeHelp: "Supports Reva v1 collection and environment JSON files.",
 	SwaggerHelp:    "Supports Swagger 2.0 and OpenAPI 3.0 / 3.1 JSON. Open a file or paste content. Only in-document references are resolved. YAML is not supported yet.",
 	SwaggerURLHelp: "Enter the HTTP(S) URL of a Swagger / OpenAPI JSON document, rather than its Swagger UI page. Review import fetches it with a 30-second timeout and 32 MiB limit. External references are never fetched.",
 	SchemaURL:      "Document URL", SchemaURLPlaceholder: "https://api.example.com/openapi.json",
@@ -131,21 +132,22 @@ var importEn = Import{
 	OpenAPIReview: "API definitions became request templates. Check generated examples and path variables and supply credentials before sending. Responses, documentation, schema validation constraints, callbacks and extensions are omitted.", OpenAPISelection: "Multiple servers, media types, examples or security alternatives exist. Only the first is used (request bodies prefer application/json). Review the selected result.",
 	PostmanHelp: "Supports Postman v2.0 / v2.1 collection and single environment JSON exports.", ApifoxHelp: "In Apifox, choose Settings → Export data → Postman, then upload the JSON export. Proprietary project formats are unsupported.",
 	ApiPostHelp: "Supports ApiPost project JSON, OpenAPI 3.0 / Swagger 2.0 JSON, and Postman 2.1 JSON exports.",
+	ReqableHelp: "Supports Reqable collection JSON (.reqable_collection.json) and Reqable Postman 2.1 JSON exports. <<var>> placeholders are converted to {{var}}.",
 	CurlHelp:    "Paste one cURL command. Import only parses the request; it never executes commands or reads referenced files.", HARHelp: "Supports HAR 1.2 files. Only requests are extracted; responses and timings are not restored as history.",
 	FileLoaded: "Selected: %s · %.1f KiB", SourceMismatch: "Content does not match the selected source. Choose the matching source or Auto detect.",
 	EnvironmentDestination: "Import environment files as a new project, then activate them manually.", MissingDestination: "The destination collection no longer exists. Choose an import location again.",
 	VariableConflict: "The destination has a variable with a different value or enabled state. Import as a new project.", AppendDestination: "Append to collection: %s (separate folder)",
 	CollectionEnvironmentDestination: "This collection has collection-only environments. Import as a new project to keep them.",
 	Title:                            "Import", Description: "Review content and compatibility notices before confirming the import.",
-	Input: "Import content", Placeholder: "Paste Swagger / OpenAPI JSON, curl, Reva / Postman JSON, or HAR…",
+	Input: "Import content", Placeholder: "Paste Swagger / OpenAPI JSON, Reqable / ApiPost / Reva / Postman JSON, HAR, or curl…",
 	LoadFile: "Open file", JSONFiles: "JSON files", HARFiles: "HAR files", AllFiles: "All files",
 	Submit: "Confirm import", Cancel: "Cancel", Review: "Review import", Back: "Back to edit", Parsing: "Checking content…",
 	Acknowledge: "I have read and accept these notices", Warnings: "Compatibility notices (%d)", NoWarnings: "No compatibility notices found.",
-	Help:   "Swagger 2.0 / OpenAPI 3.0/3.1 JSON; ApiPost project JSON; Reva v1; Postman v2.0/v2.1; HAR 1.2; curl. Max 32 MiB. URL: JSON only. No YAML or external refs. Apifox: Settings → Export data → Postman (proprietary project format is unsupported). ApiPost: supports project JSON, OpenAPI 3.0 / Swagger 2.0, and Postman 2.1.",
+	Help:   "Swagger 2.0 / OpenAPI 3.0/3.1 JSON; ApiPost project JSON; Reqable collection JSON; Reva v1; Postman v2.0/v2.1; HAR 1.2; curl. Max 32 MiB. URL: JSON only. No YAML or external refs. Apifox: Settings → Export data → Postman (proprietary project format is unsupported). ApiPost: supports project JSON, OpenAPI 3.0 / Swagger 2.0, and Postman 2.1. Reqable: supports native collection JSON and Postman 2.1 exports.",
 	Format: "Detected format: %s", Destination: "Destination: %s", Counts: "Requests %d · Folders %d · Variables %d",
 	NewRequest: "New unsaved request", NewEntity: "Creates a new entity without overwriting existing data. Activate environments manually.",
 	NativeCollection: "Reva v1 collection", NativeEnvironment: "Reva v1 environment", PostmanCollection: "Postman collection v2.0/v2.1",
-	PostmanEnvironment: "Postman environment", HAR: "HAR 1.2 request collection", Curl: "curl request", ApiPostCollection: "ApiPost collection", JMXCollection: "JMeter test plan (.jmx)",
+	PostmanEnvironment: "Postman environment", HAR: "HAR 1.2 request collection", Curl: "curl request", ApiPostCollection: "ApiPost collection", ReqableCollection: "Reqable collection", JMXCollection: "JMeter test plan (.jmx)",
 	Unknown: "Unrecognized content. Choose a supported format.", InvalidCurl: "Invalid curl command or unsupported option. Check quoting, URL, and arguments.",
 	InvalidPostman: "Invalid Postman collection. Check the JSON and request structure.", FileError: "Cannot read this file. Choose a readable file.",
 	SingleFileOnly: "Import accepts one file at a time. Drop a single file.",

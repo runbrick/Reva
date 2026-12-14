@@ -64,6 +64,7 @@ type Tab struct {
 	send            *ui.EffectState[sendResult, sendKey]
 	sse             *sseState
 	failedRedirects *model.Response
+	failedTrace     *model.RequestTrace
 }
 
 // TestResult is one assertion reported by a test script.
@@ -125,19 +126,18 @@ var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, Pa
 type App struct {
 	Svc service.Services
 	// S is the active string table; replace it to switch language.
-	S                    *i18n.Strings
-	theme                ui.Theme
-	palette              Palette
-	themeMode            string
-	lightTheme           string
-	darkTheme            string
-	activeThemeID        string
-	fontSize             string
-	workbenchLayout      string
-	hideRequestInspector bool
-	hiddenRail           model.RailHidden
-	themeSynced          bool
-	syncedDark           bool
+	S               *i18n.Strings
+	theme           ui.Theme
+	palette         Palette
+	themeMode       string
+	lightTheme      string
+	darkTheme       string
+	activeThemeID   string
+	fontSize        string
+	workbenchLayout string
+	hiddenRail      model.RailHidden
+	themeSynced     bool
+	syncedDark      bool
 	// Platform is the OS the window runs on ("darwin", "windows", "linux");
 	// tests set it to check each platform's titlebar.
 	Platform string
@@ -169,6 +169,7 @@ type App struct {
 	scripts     scriptsState
 	titlebar    titlebarState
 	tray        trayState
+	windowClose windowCloseState
 	search      searchState
 	websocket   websocketState
 	grpc        grpcState
@@ -203,7 +204,6 @@ func (a *App) ApplySettings(s model.Settings) {
 	a.darkTheme = themes.DarkPreset(s.DarkTheme, s.Theme)
 	a.fontSize = themes.FontSize(s.FontSize)
 	a.workbenchLayout = model.NormalizedWorkbenchLayout(s.WorkbenchLayout)
-	a.hideRequestInspector = s.HideRequestInspector
 	a.hiddenRail = s.HiddenRail
 	a.ensureVisibleMain()
 	a.syncTheme()
@@ -323,6 +323,7 @@ func (a *App) Send(t *Tab) {
 	}
 	t.Sending, t.Err, t.Response, t.Tests = true, "", nil, nil
 	t.failedRedirects = nil
+	t.failedTrace = nil
 	a.resetScripts(t)
 }
 
@@ -396,6 +397,8 @@ func (a *App) declareSends(c ui.C) {
 			if len(r.FailedRedirects) != 0 {
 				t.failedRedirects = &model.Response{Redirects: r.FailedRedirects}
 				t.Err = i18n.ResponseRedirectsFor(a.S.Lang).RequestFailed
+			} else if r.FailedTrace != nil && len(r.FailedTrace.Hops) > 0 {
+				t.failedTrace = r.FailedTrace
 			}
 			if r.Stage == execution.StageValidation {
 				a.authFailure(t, false)
@@ -542,9 +545,6 @@ func (a *App) workbench(c ui.C) {
 		}
 		ui.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(c, t) })
-			if !a.hideRequestInspector && a.studioInspectorFits(c) {
-				a.studioRequestInspector(c, t)
-			}
 		})
 	})
 }
@@ -609,4 +609,5 @@ func (a *App) dialogs(c ui.C) {
 	a.importDialog(c)
 	a.settingsDialog(c)
 	a.p1Dialogs(c)
+	a.windowCloseDialog(c)
 }

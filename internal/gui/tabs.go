@@ -14,16 +14,17 @@ type tabsState struct {
 	confirm    bool
 	revealedID int
 	// Tab IDs keep pending closes stable as earlier tabs disappear.
-	pending  []int
-	menu     bool
-	newMenu  bool
-	closed   []closedRequestTab
-	drag     ui.DragState
-	bindings []requestTabBinding
-	stripHit gfx.ID
-	dragAt   gfx.Point
-	accept   func(source, target gfx.ID) bool
-	drop     func(source, target gfx.ID)
+	pending     []int
+	savingTabID int
+	menu        bool
+	newMenu     bool
+	closed      []closedRequestTab
+	drag        ui.DragState
+	bindings    []requestTabBinding
+	stripHit    gfx.ID
+	dragAt      gfx.Point
+	accept      func(source, target gfx.ID) bool
+	drop        func(source, target gfx.ID)
 }
 
 type closedRequestTab struct {
@@ -486,6 +487,17 @@ func (a *App) tabBar(c ui.C) {
 			}
 		}
 	}, func() {
+		canSave := true
+		if len(s.pending) > 0 {
+			if i := a.requestTabIndex(s.pending[0]); i >= 0 {
+				tab := a.Tabs()[i]
+				if tab.Kind == collectionSettingsTabKind {
+					_, _, ok := a.collectionSettingsTarget(tab)
+					d := a.collections.settings[tab.ID]
+					canSave = ok && d != nil && d.valid(tab.TargetID == "")
+				}
+			}
+		}
 		if ui.Button(c, a.S.Tabs.Cancel).Outline().Clicked() {
 			s.confirm = false
 		}
@@ -499,10 +511,50 @@ func (a *App) tabBar(c ui.C) {
 				a.continueClosingTabs()
 			})
 		}
+		if ui.Button(c, a.S.Tabs.Save).Disabled(!canSave).Clicked() {
+			c.After(a.saveAndClosePendingTab)
+		}
 	})
 	if !s.confirm {
-		s.pending = s.pending[:0]
+		if s.savingTabID != 0 {
+			if !a.collections.saveOpen || a.collections.saveTab == nil || a.collections.saveTab.ID != s.savingTabID {
+				s.savingTabID = 0
+				s.pending = s.pending[:0]
+			}
+		} else {
+			s.pending = s.pending[:0]
+		}
 	}
+}
+
+func (a *App) saveAndClosePendingTab() {
+	s := &a.tabBarState
+	s.confirm = false
+	if len(s.pending) == 0 {
+		return
+	}
+	id := s.pending[0]
+	i := a.requestTabIndex(id)
+	if i < 0 {
+		s.pending = s.pending[1:]
+		a.continueClosingTabs()
+		return
+	}
+	tab := a.Tabs()[i]
+	a.RequestSave(tab)
+	// An unsaved request opens the Save Request modal; finish closing once saved.
+	if a.collections.saveOpen && a.collections.saveTab == tab {
+		s.savingTabID = id
+		return
+	}
+	a.syncCollectionSettingsDirty(tab)
+	if tab.Dirty {
+		s.pending = s.pending[:0]
+		return
+	}
+	a.discardRequestTab(id)
+	s.pending = s.pending[1:]
+	a.continueClosingTabs()
 }
 
 func (a *App) requestTabTitle(t *Tab) string {

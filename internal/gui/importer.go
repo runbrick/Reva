@@ -66,6 +66,7 @@ const (
 	importPostman
 	importApifox
 	importApiPost
+	importReqable
 	importCurl
 	importHAR
 	importSwagger
@@ -495,6 +496,8 @@ func (s *importerState) accepts(kind importer.Kind) bool {
 		return kind == importer.KindPostman || kind == importer.KindPostmanEnvironment
 	case importApiPost:
 		return kind == importer.KindApiPost || kind == importer.KindSwagger || kind == importer.KindOpenAPI || kind == importer.KindPostman || kind == importer.KindPostmanEnvironment
+	case importReqable:
+		return kind == importer.KindReqable || kind == importer.KindPostman || kind == importer.KindPostmanEnvironment
 	case importCurl:
 		return kind == importer.KindCurl
 	case importHAR:
@@ -517,6 +520,8 @@ func (a *App) importSourceHelp() string {
 		return text.ApifoxHelp
 	case importApiPost:
 		return text.ApiPostHelp
+	case importReqable:
+		return text.ReqableHelp
 	case importCurl:
 		return text.CurlHelp
 	case importHAR:
@@ -693,17 +698,23 @@ func (a *App) importSources(c ui.C, busy, compact bool) {
 		label  string
 		source importSource
 	}{
-		{text.SwaggerSource, importSwagger}, {text.SwaggerURLSource, importSwaggerURL}, {text.PostmanSource, importPostman}, {text.ApifoxSource, importApifox}, {text.YAPISource, importUnsupported},
-		{text.ApiPostSource, importApiPost}, {text.CurlSource, importCurl}, {text.MarkdownSource, importUnsupported}, {text.HARSource, importHAR}, {text.InsomniaSource, importUnsupported},
-		{text.APIDocSource, importUnsupported}, {text.ApizzaSource, importUnsupported}, {text.EolinkSource, importUnsupported}, {text.NativeSource, importNative}, {text.AutoSource, importAuto},
+		{text.SwaggerSource, importSwagger}, {text.SwaggerURLSource, importSwaggerURL}, {text.PostmanSource, importPostman}, {text.ApifoxSource, importApifox},
+		{text.ApiPostSource, importApiPost}, {text.ReqableSource, importReqable}, {text.CurlSource, importCurl}, {text.HARSource, importHAR},
+		{text.NativeSource, importNative}, {text.AutoSource, importAuto}, {text.YAPISource, importUnsupported}, {text.MarkdownSource, importUnsupported},
+		{text.InsomniaSource, importUnsupported}, {text.APIDocSource, importUnsupported}, {text.ApizzaSource, importUnsupported}, {text.EolinkSource, importUnsupported},
 	}
 	if compact {
 		// Keep the selected default and useful sources in the first viewport.
 		ordered, at := sources, 0
-		ordered[at] = sources[len(sources)-1]
-		at++
-		for _, entry := range sources[:len(sources)-1] {
-			if entry.source != importUnsupported {
+		for _, entry := range sources {
+			if entry.source == importAuto {
+				ordered[at] = entry
+				at++
+				break
+			}
+		}
+		for _, entry := range sources {
+			if entry.source != importAuto && entry.source != importUnsupported {
 				ordered[at] = entry
 				at++
 			}
@@ -717,21 +728,18 @@ func (a *App) importSources(c ui.C, busy, compact bool) {
 		sources = ordered
 	}
 	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-		for row := range 3 {
+		for row := range 4 {
 			rowC := c.KeyInt(row)
 			ui.Row(rowC).FillWidth().Gap(Space3).Children(func() {
-				for col := range 5 {
-					i := row*5 + col
+				for col := range 4 {
+					i := row*4 + col
 					entry, cardC := sources[i], rowC.KeyInt(col)
 					selected := s.source == entry.source
 					border, background := theme.Border, a.palette.Surface
 					if selected {
 						border, background = theme.Primary, theme.Accent
 					}
-					height, pad := theme.Metrics.ControlHeight+Space4, Space3
-					if compact {
-						height, pad = theme.Metrics.ControlHeight+Space2, Space2
-					}
+					height, pad := theme.Metrics.ControlHeight+Space2, Space2
 					card := ui.ButtonBase(cardC, entry.label).Width(0).Grow(1).MinWidth(0).Height(height).Pad(pad).Gap(Space2).
 						Background(background).Border(Space1/4, border).Radius(theme.Metrics.RadiusControl).
 						Hover(ui.Look{}.Border(theme.Primary)).Focus(ui.Look{}.Ring(Space1/2, theme.Ring)).Disabled(busy || entry.source == importUnsupported).
@@ -744,6 +752,8 @@ func (a *App) importSources(c ui.C, busy, compact bool) {
 						switch entry.source {
 						case importPostman, importApifox, importApiPost:
 							icon, color = icons.Send, a.palette.Post
+						case importReqable:
+							icon, color = icons.Reqable, a.palette.Warning
 						case importCurl:
 							icon, color = icons.SquareTerminal, theme.Primary
 						case importHAR:
@@ -901,6 +911,8 @@ func (a *App) importReview(c ui.C) {
 		format = text.OpenAPICollection
 	case importer.KindApiPost:
 		format = text.ApiPostCollection
+	case importer.KindReqable:
+		format = text.ReqableCollection
 	case importer.KindJMX:
 		format = text.JMXCollection
 	}

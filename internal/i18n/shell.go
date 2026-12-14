@@ -15,8 +15,6 @@ type Shell struct {
 	StatusProxyDirect, StatusProxyActive string
 	StatusCookiesOn, StatusCookiesOff    string
 	StatusTheme, StatusLocalBadge        string
-	// Inspector strings.
-	InspectorVariables, InspectorAllResolved, InspectorNoVars string
 }
 
 var shellZh = Shell{
@@ -28,7 +26,6 @@ var shellZh = Shell{
 	StatusProxyDirect: "代理：直连", StatusProxyActive: "代理：已配置",
 	StatusCookiesOn: "Cookie：持久化", StatusCookiesOff: "Cookie：仅内存",
 	StatusTheme: "主题：%s", StatusLocalBadge: "纯本地 · Go + Viva",
-	InspectorVariables: "活动变量解析", InspectorAllResolved: "已解析", InspectorNoVars: "未引用变量",
 }
 
 var shellEn = Shell{
@@ -40,5 +37,4 @@ var shellEn = Shell{
 	StatusProxyDirect: "Proxy: Direct", StatusProxyActive: "Proxy: Active",
 	StatusCookiesOn: "Cookies: Persistent", StatusCookiesOff: "Cookies: Session",
 	StatusTheme: "Theme: %s", StatusLocalBadge: "Local-only · Go + Viva",
-	InspectorVariables: "Active variables", InspectorAllResolved: "Resolved", InspectorNoVars: "No variables referenced",
 }

@@ -33,14 +33,21 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Verify release version
+      - name: Verify release version and notes
         shell: pwsh
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           $manifest = Get-Content viva.toml -Raw
           if ($manifest -notmatch '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"') { throw 'Missing version in viva.toml' }
-          if ($env:RELEASE_TAG -ne "v$($Matches[1])") { throw "Tag $env:RELEASE_TAG does not match viva.toml" }
+          $version = $Matches[1]
+          if ($env:RELEASE_TAG -ne "v$version") { throw "Tag $env:RELEASE_TAG does not match viva.toml ($version)" }
+          $updateSrc = Get-Content internal/update/update.go -Raw
+          if ($updateSrc -notmatch '(?m)^const Current = "(\d+\.\d+\.\d+)"') { throw 'Missing Current in internal/update/update.go' }
+          if ($Matches[1] -ne $version) { throw "internal/update/update.go Current ($($Matches[1])) does not match viva.toml ($version)" }
+          $notesPath = "docs/releases/$version.md"
+          if (-not (Test-Path $notesPath -PathType Leaf)) { throw "Missing release notes file: $notesPath" }
+          if ([string]::IsNullOrWhiteSpace((Get-Content $notesPath -Raw))) { throw "Release notes file is empty: $notesPath" }
       - name: Verify source
         shell: pwsh
         run: |
@@ -88,6 +95,7 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: reva-*
@@ -100,6 +108,11 @@ jobs:
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
+          notes="docs/releases/${version}.md"
+          if [ ! -s "$notes" ]; then
+            echo "Release notes file is missing or empty: $notes" >&2
+            exit 1
+          fi
           cd release
           packages=(
             "reva-${version}-windows-amd64-setup.exe"
@@ -119,13 +132,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          notes="docs/releases/${version}.md"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             if [ "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]; then
               echo "Release already published; refusing to overwrite it" >&2
               exit 1
             fi
             gh release upload "$RELEASE_TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "Reva $RELEASE_TAG" --notes-file "$notes" --draft=false --latest
           else
-            gh release create "$RELEASE_TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Reva $RELEASE_TAG" --generate-notes --latest
+            gh release create "$RELEASE_TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Reva $RELEASE_TAG" --notes-file "$notes" --latest
           fi

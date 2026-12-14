@@ -27,7 +27,6 @@ type settingsState struct {
 	section                    studioSettingsSection
 	current                    model.Settings
 	language                   i18n.Lang
-	showRequestInspector       bool
 	allowMultipleInstances     bool
 	closeToTray                bool
 	followRedirects, verifyTLS bool
@@ -232,23 +231,27 @@ func (a *App) settingsDialog(c ui.C) {
 }
 
 func (a *App) updateDialog(c ui.C) {
-	state, s := &a.settings, &a.S.Settings
+	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
 	busy := state.installing != nil
 	canInstall := a.canInstallUpdate()
-	ui.Modal(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{NoClose: busy}, func() {
+	ui.Modal(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{Width: Space6 * 25, NoClose: busy}, func() {
 		switch {
 		case busy:
 			a.updateInstallProgress(c)
 		case state.installError != nil:
-			ui.Wrap(c, s.InstallFailed+": "+state.installError.Error()).Color(c.Theme().Danger)
+			ui.Wrap(c, s.InstallFailed+": "+state.installError.Error()).Color(theme.Danger)
 		default:
 			if version := state.latest.release.Version; version != "" {
-				ui.Text(c, s.UpdateAvailable+" v"+version).Color(c.Theme().Success)
+				ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+					ui.Text(c, s.UpdateAvailable+" v"+version).Bold().Color(theme.Success).Shrink(0)
+					ui.Text(c, fmt.Sprintf(s.UpdateCurrentVersion, settingsVersion)).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+				})
 			}
+			a.updateNotesBox(c.Key("update-notes"), state.latest.release.Notes)
 			if canInstall {
-				ui.Wrap(c, s.RestartWarning)
+				ui.Wrap(c, s.RestartWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 			} else {
-				ui.Wrap(c, s.UpdateManualOnly)
+				ui.Wrap(c, s.UpdateManualOnly).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 			}
 		}
 	}, func() {
@@ -365,7 +368,6 @@ func (a *App) settingsPage(c ui.C) {
 	fontSize := themes.FontSize(state.current.FontSize)
 	workbenchLayout := model.NormalizedWorkbenchLayout(state.current.WorkbenchLayout)
 	state.language = i18n.Lang(state.current.Language)
-	state.showRequestInspector = !state.current.HideRequestInspector
 	state.allowMultipleInstances = state.current.AllowMultipleInstances
 	state.closeToTray = !state.current.DisableCloseToTray
 	for id := range railItemCount {
@@ -408,13 +410,6 @@ func (a *App) settingsPage(c ui.C) {
 			settingsRow(c, s.Language, s.LanguageDescription, func() {
 				if ui.Choice(c, &state.language, i18n.Langs, a.settingsLanguageLabel).Changed() {
 					state.current.Language = string(state.language)
-					a.saveSettingsAfter(c, state.current)
-				}
-			})
-			ui.Divider(c)
-			settingsRow(c, s.ShowRequestInspector, s.ShowRequestInspectorDescription, func() {
-				if ui.Switch(c, &state.showRequestInspector, "").Label(s.ShowRequestInspector).Changed() {
-					state.current.HideRequestInspector = !state.showRequestInspector
 					a.saveSettingsAfter(c, state.current)
 				}
 			})

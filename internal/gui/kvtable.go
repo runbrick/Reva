@@ -146,6 +146,12 @@ func requestParseBulk(text string, previous []model.KV) []model.KV {
 	return rows
 }
 
+type kvTableHooks struct {
+	toolbarLeft func()
+	prependRows func() bool
+	skipRow     func(i int) bool
+}
+
 // kvTable reports edits, including deferred insertions and deletions. Callers
 // deriving the URL also schedule their update with c.After.
 func (a *App) kvTable(c ui.C, s *kvTableState, rows *[]model.KV) bool {
@@ -158,6 +164,10 @@ func (a *App) kvTable(c ui.C, s *kvTableState, rows *[]model.KV) bool {
 }
 
 func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title, key, value, description, add string) bool {
+	return a.kvTableWithHooks(c, s, rows, title, key, value, description, add, kvTableHooks{})
+}
+
+func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title, key, value, description, add string, hooks kvTableHooks) bool {
 	changed := s.syncBulk(rows)
 	changed = s.sync(*rows) || changed
 	theme, labels := c.Theme(), &a.S.Request
@@ -168,7 +178,10 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 			toggle = labels.TableEdit
 		}
 		ui.Row(c).FillWidth().Gap(6).Items(ui.Center).Children(func() {
-			if title != "" {
+			if hooks.toolbarLeft != nil && !s.bulk {
+				hooks.toolbarLeft()
+				ui.Spacer(c)
+			} else if title != "" {
 				ui.Text(c, title).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
 			} else {
 				ui.Spacer(c)
@@ -212,7 +225,16 @@ func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title
 				ui.Row(c).Width(28).Shrink(0)
 			})
 			ui.Row(c).FillWidth().Height(1).Background(theme.Border)
+			if hooks.prependRows != nil {
+				if hooks.prependRows() {
+					changed = true
+					s.sync(*rows)
+				}
+			}
 			for i := range *rows {
+				if hooks.skipRow != nil && hooks.skipRow(i) {
+					continue
+				}
 				r, state := &(*rows)[i], s.rows[i]
 				state.enabled = !r.Disabled
 				rowContext := c.KeyInt(state.id)

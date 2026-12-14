@@ -45,7 +45,7 @@ type responseCodeView struct {
 	visibleFolds   []visibleFoldHit
 	palette        Palette
 	paint          func(*ui.DrawContext)
-	dragging       bool
+	selection      codePointerSelection
 }
 
 func (v *responseCodeView) set(value string, tokens [][]format.Token) {
@@ -529,24 +529,7 @@ func (v *responseCodeView) pointer(event gfx.PointerEvent) gfx.EventResult {
 			}
 		}
 	}
-	if event.Kind == gfx.PointerUp {
-		v.dragging = false
-		return gfx.EventResult{}
-	}
-	if event.Kind != gfx.PointerDown && (event.Kind != gfx.PointerMove || !v.dragging) {
-		return gfx.EventResult{}
-	}
-	if event.Kind == gfx.PointerDown && event.Button != gfx.PointerButtonPrimary {
-		return gfx.EventResult{}
-	}
-	offset, ok := v.view.OffsetAt(gfx.Point{X: event.X, Y: event.Y})
-	if !ok {
-		return gfx.EventResult{}
-	}
-	extend := v.dragging || event.Modifiers&gfx.ModifierShift != 0
-	v.editor.MoveTo(v.editor.RuneIndex(offset), extend)
-	v.dragging = true
-	return gfx.EventResult{Handled: true, Repaint: true}
+	return v.selection.handle(event, v.editor, &v.view, v.snapshot.Value)
 }
 
 func (v *responseCodeView) key(event gfx.KeyEvent) gfx.EventResult {

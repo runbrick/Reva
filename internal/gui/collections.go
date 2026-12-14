@@ -1142,10 +1142,24 @@ func (a *App) saveCollectionRequest() {
 		a.refreshCollections()
 		return
 	}
+	savedTab := s.saveTab
 	s.saveTab.Request, s.saveTab.CollectionID, s.saveTab.Dirty = r, s.saveCollection, false
 	s.saveOpen = false
 	a.refreshCollections()
 	a.Toast(a.S.Collections.Saved, "", ui.ToastSuccess)
+	if savedTab != nil && a.windowClose.savingTabID == savedTab.ID {
+		a.windowClose.savingTabID = 0
+		a.continueSaveAndExit()
+		return
+	}
+	if savedTab != nil && a.tabBarState.savingTabID == savedTab.ID {
+		a.tabBarState.savingTabID = 0
+		if len(a.tabBarState.pending) > 0 && a.tabBarState.pending[0] == savedTab.ID {
+			a.discardRequestTab(savedTab.ID)
+			a.tabBarState.pending = a.tabBarState.pending[1:]
+			a.continueClosingTabs()
+		}
+	}
 }
 
 func (a *App) collectionNameDialog(dialog collectionDialog, n collectionNode) {
@@ -1227,6 +1241,9 @@ func (a *App) applyCollectionEdit() {
 	if a.collectionError(err) {
 		return
 	}
+	if s.dialog == collectionDelete && n.id == "" {
+		a.closeTabsForCollection(n.collectionID)
+	}
 	if s.dialog == collectionRename && n.id != "" && !n.branch {
 		// Keep an open editor from undoing the rename on its next save.
 		for _, tab := range a.tabs {
@@ -1237,6 +1254,57 @@ func (a *App) applyCollectionEdit() {
 	}
 	s.dialogOpen = false
 	a.refreshCollections()
+}
+
+// closeTabsForCollection closes every open tab belonging to a deleted
+// collection (requests, collection settings, and folder settings), cancels any
+// in-flight send, prunes stale close-confirmation/reopen entries, and dismisses
+// an open runner targeting that collection.
+func (a *App) closeTabsForCollection(collectionID string) {
+	if collectionID == "" {
+		return
+	}
+	removed := make(map[int]bool)
+	for i := len(a.tabs) - 1; i >= 0; i-- {
+		if a.tabs[i].CollectionID != collectionID {
+			continue
+		}
+		removed[a.tabs[i].ID] = true
+		a.Cancel(a.tabs[i])
+		a.CloseTab(i)
+	}
+	if removed[a.windowClose.savingTabID] {
+		a.windowClose.savingTabID = 0
+	}
+	s := &a.tabBarState
+	if removed[s.savingTabID] {
+		s.savingTabID = 0
+	}
+	if len(removed) > 0 && len(s.pending) > 0 {
+		kept := s.pending[:0]
+		for _, id := range s.pending {
+			if !removed[id] {
+				kept = append(kept, id)
+			}
+		}
+		s.pending = kept
+		if len(s.pending) == 0 {
+			s.confirm = false
+		}
+	}
+	if len(s.closed) > 0 {
+		kept := s.closed[:0]
+		for _, entry := range s.closed {
+			if entry.collectionID != collectionID {
+				kept = append(kept, entry)
+			}
+		}
+		clear(s.closed[len(kept):])
+		s.closed = kept
+	}
+	if r := &a.collections.runner; r.open && r.collectionID == collectionID {
+		a.dismissCollectionRunner()
+	}
 }
 
 func (a *App) exportCollection(id string) {

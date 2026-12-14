@@ -2,11 +2,13 @@ package gui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -1016,6 +1018,166 @@ func TestTabsFlatTopAccentStyle(t *testing.T) {
 	if !foundAccent {
 		t.Fatalf("active tab missing 2px top accent bar over %+v", tab1)
 	}
+}
+
+func TestTabsCloseConfirmCanSaveOrDiscard(t *testing.T) {
+	t.Run("saved request saves and closes", func(t *testing.T) {
+		h := newHarness(t)
+		col, err := h.Svc.Collections.Create("API")
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := model.NewRequest("")
+		req.Name, req.URL = "List Users", "https://api.example.test/v1/users"
+		req, err = h.Svc.Collections.SaveRequest(col.ID, "", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keep := h.App.Active()
+		keep.Request.Name, keep.Request.URL = "Keep", "https://keep.test"
+		h.App.OpenRequest(req, col.ID)
+		edited := h.App.Active()
+		edited.Request.URL = "https://api.example.test/v2/users"
+		edited.Dirty = true
+		repaintTabs(t, h)
+
+		h.App.closeRequestTabs(edited.ID, false)
+		repaintTabs(t, h)
+		if !h.shows(h.App.S.Tabs.ConfirmTitle) {
+			t.Fatal("close confirm dialog did not open")
+		}
+		collectionsOption(h, h.App.S.Tabs.Save)
+		h.pump()
+
+		if h.App.requestTabIndex(edited.ID) >= 0 {
+			t.Fatal("saved tab was not closed after choosing Save")
+		}
+		stored, ok := h.Svc.Collections.Get(col.ID)
+		if !ok || len(stored.Items) != 1 || stored.Items[0].Request.URL != "https://api.example.test/v2/users" {
+			t.Fatalf("collection did not persist saved edits: %#v", stored)
+		}
+	})
+
+	t.Run("collection settings saves and closes, disabled when invalid", func(t *testing.T) {
+		h := newHarness(t)
+		col, err := h.Svc.Collections.Create("Old Name")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tab := h.App.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsGeneral)
+		d := h.App.collections.settings[tab.ID]
+		d.name = "   "
+		h.App.syncCollectionSettingsDirty(tab)
+		repaintTabs(t, h)
+
+		h.App.closeRequestTabs(tab.ID, false)
+		repaintTabs(t, h)
+		if !h.shows(h.App.S.Tabs.ConfirmTitle) {
+			t.Fatal("confirm dialog did not open for dirty collection settings")
+		}
+		var saveHit *gfx.Hit
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Label == h.App.S.Tabs.Save && !hit.Container && (saveHit == nil || hit.Layer >= saveHit.Layer) {
+				hit := hit
+				saveHit = &hit
+			}
+		}
+		if saveHit == nil || !saveHit.Disabled {
+			t.Fatalf("Save button should be disabled for invalid settings draft, got %+v", saveHit)
+		}
+		collectionsOption(h, h.App.S.Tabs.Cancel)
+
+		d.name = "Renamed Collection"
+		h.App.syncCollectionSettingsDirty(tab)
+		h.App.closeRequestTabs(tab.ID, false)
+		repaintTabs(t, h)
+		collectionsOption(h, h.App.S.Tabs.Save)
+		h.pump()
+
+		if h.App.requestTabIndex(tab.ID) >= 0 {
+			t.Fatal("collection settings tab was not closed after Save")
+		}
+		stored, ok := h.Svc.Collections.Get(col.ID)
+		if !ok || stored.Name != "Renamed Collection" {
+			t.Fatalf("collection name was not saved: %#v", stored)
+		}
+	})
+
+	t.Run("unsaved request opens Save Request dialog then closes on save", func(t *testing.T) {
+		h := newHarness(t)
+		col, err := h.Svc.Collections.Create("Inbox")
+		if err != nil {
+			t.Fatal(err)
+		}
+		unsaved := h.App.Active()
+		unsaved.Request.Name, unsaved.Request.URL, unsaved.Dirty = "Draft Call", "https://draft.example.test", true
+		other := h.App.NewTab()
+		other.Request.Name = "Other"
+		repaintTabs(t, h)
+
+		// Cancel in Save Request modal keeps the dirty tab open.
+		openTabsContext(t, h, unsaved.Request.Name)
+		clickTabsContextItem(t, h, h.App.S.Tabs.Close)
+		collectionsOption(h, h.App.S.Tabs.Save)
+		h.pump()
+		if !h.App.collections.saveOpen {
+			t.Fatal("Save Request modal did not open for unsaved tab")
+		}
+		collectionsOption(h, h.App.S.Collections.Cancel)
+		h.pump()
+		if h.App.requestTabIndex(unsaved.ID) < 0 || !unsaved.Dirty {
+			t.Fatal("cancelling Save Request closed or cleared the dirty unsaved tab")
+		}
+
+		// Confirming in Save Request modal saves to collection and closes the tab.
+		openTabsContext(t, h, unsaved.Request.Name)
+		clickTabsContextItem(t, h, h.App.S.Tabs.Close)
+		collectionsOption(h, h.App.S.Tabs.Save)
+		h.pump()
+		collectionsOption(h, h.App.S.Collections.Save)
+		h.pump()
+		if h.App.requestTabIndex(unsaved.ID) >= 0 {
+			t.Fatal("unsaved tab was not closed after completing Save Request")
+		}
+		stored, ok := h.Svc.Collections.Get(col.ID)
+		if !ok || len(stored.Items) != 1 || stored.Items[0].Request.URL != "https://draft.example.test" {
+			t.Fatalf("unsaved request was not saved into collection: %#v", stored)
+		}
+	})
+
+	t.Run("save failure keeps dirty tab open", func(t *testing.T) {
+		h := newHarness(t)
+		col, err := h.Svc.Collections.Create("API")
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := model.NewRequest("")
+		req.Name, req.URL = "Fail Save", "https://api.example.test/fail"
+		req, err = h.Svc.Collections.SaveRequest(col.ID, "", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.App.OpenRequest(req, col.ID)
+		edited := h.App.Active()
+		edited.Request.URL = "https://api.example.test/fail-updated"
+		edited.Dirty = true
+		h.App.Svc.Collections = tabFailingSaveRequest{CollectionService: h.Svc.Collections}
+		repaintTabs(t, h)
+
+		h.App.closeRequestTabs(edited.ID, false)
+		repaintTabs(t, h)
+		collectionsOption(h, h.App.S.Tabs.Save)
+		h.pump()
+		if h.App.requestTabIndex(edited.ID) < 0 || !edited.Dirty {
+			t.Fatal("failed save closed the tab or lost dirty state")
+		}
+	})
+}
+
+type tabFailingSaveRequest struct{ service.CollectionService }
+
+func (tabFailingSaveRequest) SaveRequest(string, string, model.Request) (model.Request, error) {
+	return model.Request{}, errors.New("disk full")
 }
 
 func BenchmarkTabsPaint(b *testing.B) {

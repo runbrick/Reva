@@ -28,3 +28,24 @@ var Reva = gfx.Icon{
 		gfx.ClosePath(),
 	},
 }
+
+// Reqable is the filled hummingbird brand mark for the Reqable import source.
+var Reqable = gfx.Icon{
+	ViewBox: 24.0,
+	Stroke:  0,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(2.0, 7.6),
+		gfx.LineTo(5.6, 6.7),
+		gfx.QuadTo(7.4, 5.2, 9.4, 6.4),
+		gfx.LineTo(10.5, 7.4),
+		gfx.LineTo(15.5, 2.2),
+		gfx.QuadTo(16.0, 3.8, 14.6, 6.8),
+		gfx.LineTo(21.6, 3.6),
+		gfx.CubicTo(20.6, 7.0, 18.6, 10.4, 15.2, 12.8),
+		gfx.CubicTo(15.4, 15.4, 16.2, 18.0, 17.2, 20.6),
+		gfx.LineTo(15.0, 21.8),
+		gfx.CubicTo(13.2, 18.8, 11.4, 15.8, 9.2, 13.5),
+		gfx.CubicTo(7.0, 11.6, 6.0, 9.8, 5.4, 8.5),
+		gfx.ClosePath(),
+	},
+}

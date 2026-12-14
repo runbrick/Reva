@@ -74,7 +74,7 @@ func (a *App) collectionEnvironments(c ui.C, d *collectionEnvironmentDraft) {
 	ui.Column(c.Key("local-envs")).FillWidth().Pad(Space4).Gap(Space3).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Icon(c, icons.Folder).Size(15, 15).Color(theme.Primary).Shrink(0)
+			ui.Icon(c, envScopeIcon(envScopeCollection)).Size(15, 15).Color(theme.Primary).Shrink(0)
 			ui.Text(c, s.LocalEnvironments).Bold().FontSize(theme.Metrics.FontSizeM).Shrink(0)
 			a.envScopeBadge(c, envScopeCollection, true)
 			ui.Text(c, strconv.Itoa(len(d.scope.Local))).FontSize(11).Mono().Muted().
@@ -123,7 +123,7 @@ func (a *App) collectionEnvironments(c ui.C, d *collectionEnvironmentDraft) {
 	ui.Column(c.Key("shared-envs")).FillWidth().Pad(Space4).Gap(Space3).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Icon(c, icons.Globe).Size(15, 15).Color(theme.Success).Shrink(0)
+			ui.Icon(c, envScopeIcon(envScopeGlobal)).Size(15, 15).Color(theme.Success).Shrink(0)
 			ui.Text(c, s.SharedEnvironments).Bold().FontSize(theme.Metrics.FontSizeM).Shrink(0)
 			a.envScopeBadge(c, envScopeGlobal, true)
 			ui.Text(c, strconv.Itoa(len(shared))).FontSize(11).Mono().Muted().

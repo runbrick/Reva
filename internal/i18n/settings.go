@@ -27,7 +27,6 @@ type Settings struct {
 	WorkbenchLayout, WorkbenchLayoutDescription                         string
 	LayoutHorizontal, LayoutVertical                                    string
 	Language, LanguageDescription, Chinese, English                     string
-	ShowRequestInspector, ShowRequestInspectorDescription               string
 	AllowMultipleInstances, AllowMultipleInstancesDescription           string
 	SystemTray, CloseToTray, CloseToTrayDescription                     string
 	NavigationRail, NavigationRailDescription                           string
@@ -51,6 +50,8 @@ type Settings struct {
 	UpToDate, NoRelease, UpdateFailed                                   string
 	UpdateRateLimited, UpdateRateLimitedAt                              string
 	DownloadUpdate, InstallUpdate, UpdateConfirm, RestartWarning        string
+	UpdateNotesTitle, UpdateNotesEmpty, UpdateCurrentVersion            string
+	ViewUpdateNotes                                                     string
 	InstallingUpdate, InstallFailed, UpdateRestored, UpdateManualOnly   string
 	UpdateProgress, UpdateConnecting                                    string
 	UpdateDownloading, UpdatePreparing                                  string
@@ -93,7 +94,6 @@ var settingsZh = Settings{
 	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
 	WorkbenchLayout: "工作台布局", WorkbenchLayoutDescription: "选择请求参数区与响应区的排列方式。", LayoutHorizontal: "左右排列", LayoutVertical: "上下排列",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
-	ShowRequestInspector: "显示接口信息面板", ShowRequestInspectorDescription: "在宽屏工作台右侧显示接口信息与响应摘要面板。",
 	AllowMultipleInstances: "允许多开", AllowMultipleInstancesDescription: "允许同时运行多个 Reva 窗口实例；关闭时再次启动将唤起已打开的窗口。",
 	SystemTray: "系统托盘", CloseToTray: "关闭时最小化到托盘", CloseToTrayDescription: "关闭主窗口时隐藏到系统托盘并在后台运行；关闭后点击关闭按钮将直接退出应用。",
 	NavigationRail: "左侧导航栏", NavigationRailDescription: "自定义左侧导航栏显示的功能图标。接口与设置始终显示，也可在导航栏右键快捷配置。",
@@ -120,6 +120,8 @@ var settingsZh = Settings{
 	UpdateRateLimited:   "GitHub API 请求频率受限，请稍后再试",
 	UpdateRateLimitedAt: "GitHub API 请求频率受限，预计 %s 后恢复",
 	DownloadUpdate:      "下载更新", InstallUpdate: "安装并重启", UpdateConfirm: "安装 Reva 更新",
+	UpdateNotesTitle: "更新内容", UpdateNotesEmpty: "此版本未提供更新说明。", UpdateCurrentVersion: "当前版本 v%s",
+	ViewUpdateNotes:  "查看更新内容",
 	RestartWarning:   "下载并校验后，Reva 会关闭、安装更新并重新打开。继续前请保存未保存的修改。",
 	InstallingUpdate: "正在下载并校验更新，完成后将重启 Reva…", InstallFailed: "安装更新失败",
 	UpdateRestored:   "已重新打开更新前的版本。可重试，或从下载页手动安装。",
@@ -166,7 +168,6 @@ var settingsEn = Settings{
 	FontSize: "Font size", FontSizeDescription: "Choose the interface text size.", FontSizeSmall: "Small", FontSizeMedium: "Medium", FontSizeLarge: "Large",
 	WorkbenchLayout: "Workbench layout", WorkbenchLayoutDescription: "Choose how the request editor and response viewer are arranged.", LayoutHorizontal: "Side by side", LayoutVertical: "Stacked",
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
-	ShowRequestInspector: "Show request details panel", ShowRequestInspectorDescription: "Show the request details and response summary panel on the right side of a wide workbench.",
 	AllowMultipleInstances: "Allow multiple instances", AllowMultipleInstancesDescription: "Allow running multiple Reva windows at the same time; when off, launching again focuses the existing window.",
 	SystemTray: "System tray", CloseToTray: "Close to tray", CloseToTrayDescription: "Hide to the system tray instead of quitting when closing the main window; when off, closing exits Reva.",
 	NavigationRail: "Navigation rail", NavigationRailDescription: "Choose which feature icons appear in the left navigation rail. APIs and Settings are always shown; you can also right-click the rail.",
@@ -193,6 +194,8 @@ var settingsEn = Settings{
 	UpdateRateLimited:   "GitHub API rate limit exceeded. Please try again later.",
 	UpdateRateLimitedAt: "GitHub API rate limit exceeded. Try again after %s.",
 	DownloadUpdate:      "Download update", InstallUpdate: "Install and restart", UpdateConfirm: "Install Reva update",
+	UpdateNotesTitle: "What's new", UpdateNotesEmpty: "No release notes were published for this version.", UpdateCurrentVersion: "Current version v%s",
+	ViewUpdateNotes:  "What's new",
 	RestartWarning:   "Reva will download and verify the update, then close, install it, and reopen. Save any unsaved work before continuing.",
 	InstallingUpdate: "Downloading and verifying the update. Reva will restart when ready…", InstallFailed: "Update installation failed",
 	UpdateRestored:   "Reva reopened the previous version. Try again or use the download page to install manually.",

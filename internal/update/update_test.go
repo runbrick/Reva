@@ -52,11 +52,12 @@ func TestLatestReadsReleaseAndHandlesMissingRelease(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Write([]byte(`{"tag_name":"v0.3.0","html_url":"https://github.com/runbrick/Reva/releases/tag/v0.3.0"}`))
+		w.Write([]byte(`{"tag_name":"v0.3.0","html_url":"https://github.com/runbrick/Reva/releases/tag/v0.3.0","body":"## 新功能\n\n- 支持 Reqable 导入。\n"}`))
 	}))
 	defer server.Close()
 	release, err := Latest(context.Background(), server.Client(), server.URL)
-	if err != nil || release.Version != "0.3.0" || release.URL != "https://github.com/runbrick/Reva/releases/tag/v0.3.0" {
+	if err != nil || release.Version != "0.3.0" || release.URL != "https://github.com/runbrick/Reva/releases/tag/v0.3.0" ||
+		!strings.Contains(release.Notes, "支持 Reqable 导入") {
 		t.Fatalf("release %+v, error %v", release, err)
 	}
 	_, err = Latest(context.Background(), server.Client(), server.URL+"/missing")
@@ -177,6 +178,7 @@ func TestCheckSkipsAPIWhenUpToDateOrNoRelease(t *testing.T) {
 				server.URL+"/releases/latest",
 				server.URL+"/api/latest",
 				server.URL+"/",
+				server.URL+"/raw/",
 				nil,
 			)
 			if !errors.Is(err, tc.wantErr) {
@@ -215,6 +217,8 @@ func TestCheckFallsBackToChecksumsWhenAPIRateLimited(t *testing.T) {
 			}
 			w.Header().Set("Content-Length", strconv.Itoa(pkgSize))
 			w.WriteHeader(http.StatusOK)
+		case "/raw/v" + nextVersion + "/docs/releases/" + nextVersion + ".md":
+			_, _ = w.Write([]byte("## 新功能\n\n- 支持请求全链路追踪。\n"))
 		default:
 			http.NotFound(w, r)
 		}
@@ -228,6 +232,7 @@ func TestCheckFallsBackToChecksumsWhenAPIRateLimited(t *testing.T) {
 		server.URL+"/releases/latest",
 		server.URL+"/api/latest",
 		server.URL+"/",
+		server.URL+"/raw/",
 		func(v string) string { return assetName(v, "windows", "amd64", setup) },
 	)
 	if err != nil {
@@ -235,6 +240,9 @@ func TestCheckFallsBackToChecksumsWhenAPIRateLimited(t *testing.T) {
 	}
 	if release.Version != nextVersion || release.URL != releaseRoot+"tag/v"+nextVersion {
 		t.Fatalf("unexpected release: %+v", release)
+	}
+	if !strings.Contains(release.Notes, "支持请求全链路追踪") {
+		t.Fatalf("expected fallback notes from docs/releases, got %q", release.Notes)
 	}
 	offer := release.offerFor("windows", "amd64", "reva.exe", setup)
 	if !offer.Available() {
@@ -269,6 +277,7 @@ func TestCheckFallsBackToManualReleaseWhenAPIAndChecksumsFail(t *testing.T) {
 		server.URL+"/releases/latest",
 		server.URL+"/api/latest",
 		server.URL+"/",
+		server.URL+"/raw/",
 		func(v string) string { return assetName(v, "windows", "amd64", setup) },
 	)
 	if err != nil {
@@ -296,11 +305,11 @@ func TestCheckFallsBackToAPIWhenRedirectFails(t *testing.T) {
 	}))
 	defer server.Close()
 
-	release, err := checkRelease(t.Context(), server.Client(), Current, server.URL+"/releases/latest", server.URL+"/api/ok", server.URL+"/", nil)
+	release, err := checkRelease(t.Context(), server.Client(), Current, server.URL+"/releases/latest", server.URL+"/api/ok", server.URL+"/", server.URL+"/raw/", nil)
 	if err != nil || release.Version != "9.4.0" {
 		t.Fatalf("fallback ok = %+v, %v", release, err)
 	}
-	_, err = checkRelease(t.Context(), server.Client(), Current, server.URL+"/releases/latest", server.URL+"/api/limited", server.URL+"/", nil)
+	_, err = checkRelease(t.Context(), server.Client(), Current, server.URL+"/releases/latest", server.URL+"/api/limited", server.URL+"/", server.URL+"/raw/", nil)
 	if !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("fallback limited err = %v, want ErrRateLimited", err)
 	}
@@ -349,5 +358,31 @@ func TestParseChecksumDigest(t *testing.T) {
 				t.Fatal("invalid checksums input was accepted")
 			}
 		})
+	}
+}
+
+func TestCheckFetchesDocsReleasesNotesWhenAPIBodyEmpty(t *testing.T) {
+	const nextVersion = "9.5.0"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases/latest":
+			w.Header().Set("Location", releaseRoot+"tag/v"+nextVersion)
+			w.WriteHeader(http.StatusFound)
+		case "/api/latest":
+			_, _ = w.Write([]byte(`{"tag_name":"v9.5.0","html_url":"https://github.com/runbrick/Reva/releases/tag/v9.5.0","body":""}`))
+		case "/raw/v9.5.0/docs/releases/9.5.0.md":
+			_, _ = w.Write([]byte("## 新功能\n\n- 升级弹窗展示版本更新说明。\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	release, err := checkRelease(t.Context(), server.Client(), Current, server.URL+"/releases/latest", server.URL+"/api/latest", server.URL+"/", server.URL+"/raw/", nil)
+	if err != nil {
+		t.Fatalf("checkRelease failed: %v", err)
+	}
+	if !strings.Contains(release.Notes, "升级弹窗展示版本更新说明") {
+		t.Fatalf("Notes = %q, want docs/releases fallback", release.Notes)
 	}
 }

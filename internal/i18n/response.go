@@ -25,6 +25,8 @@ type Response struct {
 	NoHeaders          string
 	Cookies            string
 	Timeline           string
+	Trace              string
+	TraceCount         string
 	Preview            string
 	Wrap               string
 	CollapseAll        string
@@ -74,6 +76,19 @@ type Response struct {
 	SSEEventID         string
 	Tools              ResponseTools
 	Artifacts          ResponseArtifacts
+	TraceDetail        ResponseTrace
+}
+
+type ResponseTrace struct {
+	Empty, Title, SummarySingle, SummaryMulti                   string
+	FinalURL, CopyURL, CopyTrace, CopiedURL, CopiedTrace        string
+	CopyError, HopTitle, FinalHop, RedirectHop, FailedHop       string
+	RequestURL, Host, RemoteAddr, DNS, Proxy, Direct            string
+	Protocol, Connection, ConnReused, ConnNew, TLS, TLSInsecure string
+	RedirectTo, RequestHeaders, NoRequestHeaders                string
+	RequestBody, BodyTruncated                                  string
+	ResponseHeaders, ShowResponseHeaders, HideResponseHeaders   string
+	Error                                                       string
 }
 
 type ResponseTools struct {
@@ -135,7 +150,7 @@ var responseZh = Response{
 	Pretty: "美化", Raw: "原生", Copy: "复制正文", CopyError: "无法复制正文",
 	DisplayLimit: "仅显示正文的前 2 MiB；复制按钮可复制完整的已接收正文。",
 	HeaderName:   "名称", HeaderValue: "值", NoHeaders: "没有响应头。",
-	Cookies: "Cookie", Timeline: "时间线", Preview: "预览", Wrap: "自动换行",
+	Cookies: "Cookie", Timeline: "时间线", Trace: "请求链路", TraceCount: "请求链路 (%d)", Preview: "预览", Wrap: "自动换行",
 	CollapseAll: "全部折叠", ExpandAll: "全部展开", CollapseLine: "折叠第 %d 行", ExpandLine: "展开第 %d 行",
 	CodeBody: "响应正文",
 	Search:   "查找正文", SearchHint: "查找…", NextMatch: "下一个匹配", PreviousMatch: "上一个匹配", CloseSearch: "关闭查找", MatchCount: "%d / %d", NoMatches: "没有匹配项",
@@ -144,6 +159,43 @@ var responseZh = Response{
 	PhaseDNS: "DNS 查询", PhaseConnect: "建立连接", PhaseTLS: "TLS 握手", PhaseSend: "发送请求", PhaseWait: "等待响应", PhaseDownload: "下载响应", PhaseOther: "其他",
 	PhaseDuration:      "%.2f ms",
 	PreviewUnavailable: "此响应无法预览。", EmptyPreview: "HTML 中没有可显示的文本。",
+	TraceDetail: ResponseTrace{
+		Empty:               "此响应没有请求链路记录。",
+		Title:               "请求链路",
+		SummarySingle:       "共 1 跳（无重定向）",
+		SummaryMulti:        "共 %d 跳（含 %d 次重定向）",
+		FinalURL:            "最终请求 URL",
+		CopyURL:             "复制 URL",
+		CopyTrace:           "复制完整链路",
+		CopiedURL:           "已复制最终 URL",
+		CopiedTrace:         "已复制完整请求链路",
+		CopyError:           "无法复制到剪贴板",
+		HopTitle:            "第 %d 跳",
+		FinalHop:            "最终响应",
+		RedirectHop:         "重定向",
+		FailedHop:           "请求失败",
+		RequestURL:          "实际请求 URL",
+		Host:                "Host",
+		RemoteAddr:          "远端地址",
+		DNS:                 "DNS 解析",
+		Proxy:               "代理",
+		Direct:              "直连",
+		Protocol:            "协议",
+		Connection:          "连接",
+		ConnReused:          "复用连接",
+		ConnNew:             "新建连接",
+		TLS:                 "TLS",
+		TLSInsecure:         "跳过证书校验",
+		RedirectTo:          "跳转 Location",
+		RequestHeaders:      "实际发送的请求头 (%d)",
+		NoRequestHeaders:    "无请求头",
+		RequestBody:         "实际发送的请求体 (%s，%s)",
+		BodyTruncated:       "仅展示前 8 KiB",
+		ResponseHeaders:     "该跳响应头 (%d)",
+		ShowResponseHeaders: "展开该跳响应头 (%d)",
+		HideResponseHeaders: "收起该跳响应头 (%d)",
+		Error:               "错误",
+	},
 }
 
 var responseEn = Response{
@@ -187,7 +239,7 @@ var responseEn = Response{
 	Pretty: "Pretty", Raw: "Raw", Copy: "Copy body", CopyError: "Could not copy body",
 	DisplayLimit: "Showing only the first 2 MiB of the body; Copy copies the full received body.",
 	HeaderName:   "Name", HeaderValue: "Value", NoHeaders: "No response headers.",
-	Cookies: "Cookies", Timeline: "Timeline", Preview: "Preview", Wrap: "Word wrap",
+	Cookies: "Cookies", Timeline: "Timeline", Trace: "Trace", TraceCount: "Trace (%d)", Preview: "Preview", Wrap: "Word wrap",
 	CollapseAll: "Collapse all", ExpandAll: "Expand all", CollapseLine: "Collapse line %d", ExpandLine: "Expand line %d",
 	CodeBody: "Response body",
 	Search:   "Find in body", SearchHint: "Find…", NextMatch: "Next match", PreviousMatch: "Previous match", CloseSearch: "Close find", MatchCount: "%d / %d", NoMatches: "No matches",
@@ -196,4 +248,41 @@ var responseEn = Response{
 	PhaseDNS: "DNS lookup", PhaseConnect: "Connect", PhaseTLS: "TLS handshake", PhaseSend: "Send request", PhaseWait: "Wait for response", PhaseDownload: "Download", PhaseOther: "Other",
 	PhaseDuration:      "%.2f ms",
 	PreviewUnavailable: "Preview is not available for this response.", EmptyPreview: "This HTML has no visible text.",
+	TraceDetail: ResponseTrace{
+		Empty:               "No request trace is available for this response.",
+		Title:               "Request chain",
+		SummarySingle:       "1 hop (no redirects)",
+		SummaryMulti:        "%d hops (%d redirects)",
+		FinalURL:            "Final URL",
+		CopyURL:             "Copy URL",
+		CopyTrace:           "Copy trace",
+		CopiedURL:           "Final URL copied",
+		CopiedTrace:         "Request trace copied",
+		CopyError:           "Could not copy to clipboard",
+		HopTitle:            "Hop %d",
+		FinalHop:            "Final",
+		RedirectHop:         "Redirect",
+		FailedHop:           "Failed",
+		RequestURL:          "Wire URL",
+		Host:                "Host",
+		RemoteAddr:          "Remote",
+		DNS:                 "DNS",
+		Proxy:               "Proxy",
+		Direct:              "Direct",
+		Protocol:            "Protocol",
+		Connection:          "Connection",
+		ConnReused:          "Reused",
+		ConnNew:             "New",
+		TLS:                 "TLS",
+		TLSInsecure:         "Verify off",
+		RedirectTo:          "Location",
+		RequestHeaders:      "Sent request headers (%d)",
+		NoRequestHeaders:    "No request headers",
+		RequestBody:         "Sent request body (%s, %s)",
+		BodyTruncated:       "Showing first 8 KiB",
+		ResponseHeaders:     "Hop response headers (%d)",
+		ShowResponseHeaders: "Show hop response headers (%d)",
+		HideResponseHeaders: "Hide hop response headers (%d)",
+		Error:               "Error",
+	},
 }

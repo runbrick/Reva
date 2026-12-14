@@ -266,6 +266,9 @@ func TestCurlEscapingEdgeCases(t *testing.T) {
 		{"bash literal caret", `curl https://example.test -H 'X-Name: a^&b'`, "a^&b"},
 		{"bash double quoted caret", `curl https://example.test -H "X-Name: a^b"`, "a^b"},
 		{"bash CRLF continuation", "curl https://example.test \\\r\n -H 'X-Name: hello'", "hello"},
+		{"cmd caret continuation with single quotes", "curl -L -X GET 'http://119.3.193.162:7688/api_check/web/index.php?r=index/get-data-pack-info' ^\n-H 'X-Access-Key: Xg7GUpAbDewwATbQ'", "Xg7GUpAbDewwATbQ"},
+		{"cmd caret continuation keeps caret inside single quotes", "curl 'https://example.test' ^\r\n -H 'X-Name: a^&b'", "a^&b"},
+		{"powershell backtick continuation", "curl -X GET 'https://example.test' `\r\n -H 'X-Name: ps-ok'", "ps-ok"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, err := Curl(tc.command)
@@ -285,6 +288,29 @@ func TestCurlEscapingEdgeCases(t *testing.T) {
 		if _, err := Curl(command); err == nil {
 			t.Errorf("accepted invalid command %q", command)
 		}
+	}
+}
+
+func TestCurlCaretContinuationWithSingleQuotedHeaders(t *testing.T) {
+	cmd := "curl -L -X GET 'http://119.3.193.162:7688/api_check/web/index.php?r=index/get-data-pack-info&platform=red_web&project_name=F3_org&biz_date=2026' ^\n" +
+		"-H 'X-Access-Key: Xg7GUpAbDewwATbQ' ^\n" +
+		"-H 'X-Timestamp: 1797239728' ^\n" +
+		"-H 'X-Sign: 20c2b6736f3b6423e54c85ca8fbf792318a7701f208cdeb51d4caa6966b5822a'"
+	r, err := Curl(cmd)
+	if err != nil {
+		t.Fatalf("Curl failed: %v", err)
+	}
+	if r.Method != model.MethodGet || r.URL != "http://119.3.193.162:7688/api_check/web/index.php" {
+		t.Fatalf("method/url = %s %q", r.Method, r.URL)
+	}
+	if len(r.Params) != 4 || r.Params[0].Key != "r" || r.Params[0].Value != "index/get-data-pack-info" {
+		t.Fatalf("unexpected params: %+v", r.Params)
+	}
+	if len(r.Headers) != 3 ||
+		r.Headers[0].Key != "X-Access-Key" || r.Headers[0].Value != "Xg7GUpAbDewwATbQ" ||
+		r.Headers[1].Key != "X-Timestamp" || r.Headers[1].Value != "1797239728" ||
+		r.Headers[2].Key != "X-Sign" || r.Headers[2].Value != "20c2b6736f3b6423e54c85ca8fbf792318a7701f208cdeb51d4caa6966b5822a" {
+		t.Fatalf("unexpected headers: %+v", r.Headers)
 	}
 }
 

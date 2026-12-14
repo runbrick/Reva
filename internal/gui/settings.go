@@ -27,7 +27,6 @@ type settingsState struct {
 	section                    studioSettingsSection
 	current                    model.Settings
 	language                   i18n.Lang
-	showRequestInspector       bool
 	allowMultipleInstances     bool
 	closeToTray                bool
 	followRedirects, verifyTLS bool
@@ -369,7 +368,6 @@ func (a *App) settingsPage(c ui.C) {
 	fontSize := themes.FontSize(state.current.FontSize)
 	workbenchLayout := model.NormalizedWorkbenchLayout(state.current.WorkbenchLayout)
 	state.language = i18n.Lang(state.current.Language)
-	state.showRequestInspector = !state.current.HideRequestInspector
 	state.allowMultipleInstances = state.current.AllowMultipleInstances
 	state.closeToTray = !state.current.DisableCloseToTray
 	for id := range railItemCount {
@@ -412,13 +410,6 @@ func (a *App) settingsPage(c ui.C) {
 			settingsRow(c, s.Language, s.LanguageDescription, func() {
 				if ui.Choice(c, &state.language, i18n.Langs, a.settingsLanguageLabel).Changed() {
 					state.current.Language = string(state.language)
-					a.saveSettingsAfter(c, state.current)
-				}
-			})
-			ui.Divider(c)
-			settingsRow(c, s.ShowRequestInspector, s.ShowRequestInspectorDescription, func() {
-				if ui.Switch(c, &state.showRequestInspector, "").Label(s.ShowRequestInspector).Changed() {
-					state.current.HideRequestInspector = !state.showRequestInspector
 					a.saveSettingsAfter(c, state.current)
 				}
 			})

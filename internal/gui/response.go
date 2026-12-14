@@ -280,9 +280,6 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 
 func (a *App) responsePaneWidth(c ui.C) float32 {
 	avail := c.Bounds().Width - a.sideSplit.Pos - RailWidth
-	if !a.hideRequestInspector && a.studioInspectorFits(c) {
-		avail -= studioInspectorWidth
-	}
 	if a.workbenchLayout != model.WorkbenchLayoutVertical {
 		if a.mainSplitH.Pos > 0 && a.mainSplitH.Pos < avail {
 			return avail - a.mainSplitH.Pos

@@ -27,7 +27,6 @@ type Settings struct {
 	WorkbenchLayout, WorkbenchLayoutDescription                         string
 	LayoutHorizontal, LayoutVertical                                    string
 	Language, LanguageDescription, Chinese, English                     string
-	ShowRequestInspector, ShowRequestInspectorDescription               string
 	AllowMultipleInstances, AllowMultipleInstancesDescription           string
 	SystemTray, CloseToTray, CloseToTrayDescription                     string
 	NavigationRail, NavigationRailDescription                           string
@@ -95,7 +94,6 @@ var settingsZh = Settings{
 	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
 	WorkbenchLayout: "工作台布局", WorkbenchLayoutDescription: "选择请求参数区与响应区的排列方式。", LayoutHorizontal: "左右排列", LayoutVertical: "上下排列",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
-	ShowRequestInspector: "显示接口信息面板", ShowRequestInspectorDescription: "在宽屏工作台右侧显示接口信息与响应摘要面板。",
 	AllowMultipleInstances: "允许多开", AllowMultipleInstancesDescription: "允许同时运行多个 Reva 窗口实例；关闭时再次启动将唤起已打开的窗口。",
 	SystemTray: "系统托盘", CloseToTray: "关闭时最小化到托盘", CloseToTrayDescription: "关闭主窗口时隐藏到系统托盘并在后台运行；关闭后点击关闭按钮将直接退出应用。",
 	NavigationRail: "左侧导航栏", NavigationRailDescription: "自定义左侧导航栏显示的功能图标。接口与设置始终显示，也可在导航栏右键快捷配置。",
@@ -170,7 +168,6 @@ var settingsEn = Settings{
 	FontSize: "Font size", FontSizeDescription: "Choose the interface text size.", FontSizeSmall: "Small", FontSizeMedium: "Medium", FontSizeLarge: "Large",
 	WorkbenchLayout: "Workbench layout", WorkbenchLayoutDescription: "Choose how the request editor and response viewer are arranged.", LayoutHorizontal: "Side by side", LayoutVertical: "Stacked",
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
-	ShowRequestInspector: "Show request details panel", ShowRequestInspectorDescription: "Show the request details and response summary panel on the right side of a wide workbench.",
 	AllowMultipleInstances: "Allow multiple instances", AllowMultipleInstancesDescription: "Allow running multiple Reva windows at the same time; when off, launching again focuses the existing window.",
 	SystemTray: "System tray", CloseToTray: "Close to tray", CloseToTrayDescription: "Hide to the system tray instead of quitting when closing the main window; when off, closing exits Reva.",
 	NavigationRail: "Navigation rail", NavigationRailDescription: "Choose which feature icons appear in the left navigation rail. APIs and Settings are always shown; you can also right-click the rail.",

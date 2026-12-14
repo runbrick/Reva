@@ -456,8 +456,6 @@ type Settings struct {
 	DisablePersistScriptVars bool `json:"disablePersistScriptVars,omitempty"`
 	// PersistentCookies enables the persistent domain cookie jar across sends.
 	PersistentCookies bool `json:"persistentCookies,omitempty"`
-	// HideRequestInspector hides the right-hand request details panel in the workbench.
-	HideRequestInspector bool `json:"hideRequestInspector,omitempty"`
 	// HiddenRail hides optional icons from the left navigation rail.
 	HiddenRail RailHidden `json:"hiddenRail,omitzero"`
 	// DisableAutoUpdate stops Reva from automatically opening the update

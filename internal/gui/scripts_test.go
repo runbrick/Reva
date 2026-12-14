@@ -76,6 +76,15 @@ func TestPreScriptErrorAndConsoleSurviveSendReset(t *testing.T) {
 	if !h.shows("pre log") || h.shows("test log") || !h.shows("pre failed") || !h.shows("0/1") {
 		t.Fatal("missing pre-script diagnostics or response tests ran after abort")
 	}
+	// Multiple syntax errors must all render cleanly without collapsing or clipping.
+	tab.Request.PreScript = "const a = 1;\nif (!a) {\n  throw new Error(\"missing\");\n}\n"
+	h.click("Send")
+	h.waitFor("multi syntax error", func() bool {
+		return !tab.Sending && len(tab.Tests) > 0 && strings.Contains(tab.Tests[0].Error, "Line 4:1")
+	})
+	if !h.shows("const a = 1;") || !h.shows("Line 2:1") || !h.shows("Line 4:1") || !h.shows("use var") {
+		t.Fatalf("multi-line syntax errors were not rendered in UI: %+v", tab.Tests)
+	}
 	// A later send with no scripts must clear diagnostics from the previous run.
 	tab.Request.PreScript, tab.Request.TestScript = "", ""
 	h.click("Send")

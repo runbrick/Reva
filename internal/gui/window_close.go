@@ -1,0 +1,244 @@
+package gui
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/runbrick/reva/internal/model"
+	"github.com/vivaui/viva/ui"
+)
+
+const maxWindowClosePreviewItems = 5
+
+type windowCloseState struct {
+	open        bool
+	allow       func()
+	savingTabID int
+}
+
+func (s *windowCloseState) reset() {
+	s.open = false
+	s.allow = nil
+	s.savingTabID = 0
+}
+
+type unsavedItem struct {
+	label string
+	tabID int
+	envID string
+}
+
+func (a *App) unsavedItems() []unsavedItem {
+	var items []unsavedItem
+	for _, tab := range a.tabs {
+		a.syncCollectionSettingsDirty(tab)
+		if tab.Dirty {
+			items = append(items, unsavedItem{label: a.requestTabTitle(tab), tabID: tab.ID})
+		}
+	}
+	for _, d := range a.env.drafts {
+		d.table.sync(d.variables)
+		if !d.dirty() {
+			continue
+		}
+		name := strings.TrimSpace(d.name)
+		if name == "" {
+			name = strings.TrimSpace(d.saved.Name)
+		}
+		if name == "" {
+			name = a.S.Env.Title
+		}
+		items = append(items, unsavedItem{
+			label: fmt.Sprintf("%s (%s)", name, a.S.Env.Title),
+			envID: d.id,
+		})
+	}
+	return items
+}
+
+func (a *App) hasUnsavedChanges() bool {
+	return len(a.unsavedItems()) > 0
+}
+
+func (a *App) requestHasSavedTarget(t *Tab) bool {
+	if t == nil || t.Kind != requestTabKind || t.CollectionID == "" {
+		return false
+	}
+	col, ok := a.Svc.Collections.Get(t.CollectionID)
+	if !ok {
+		return false
+	}
+	found := false
+	model.WalkRequests(col.Items, func(r *model.Request) {
+		if r.ID == t.Request.ID {
+			found = true
+		}
+	})
+	return found
+}
+
+// handleWindowCloseRequest intercepts window close / app exit when unsaved
+// changes exist, presenting a Save & Exit / Discard & Exit / Cancel dialog.
+func (a *App) handleWindowCloseRequest(allow func()) {
+	if allow == nil {
+		return
+	}
+	if !a.hasUnsavedChanges() {
+		allow()
+		return
+	}
+	a.tabBarState.confirm = false
+	a.windowClose.open = true
+	a.windowClose.allow = allow
+	a.windowClose.savingTabID = 0
+	a.invalidateTray()
+}
+
+func (a *App) windowCloseDialog(c ui.C) {
+	s := &a.windowClose
+	if !s.open {
+		if s.savingTabID != 0 {
+			if !a.collections.saveOpen || a.collections.saveTab == nil || a.collections.saveTab.ID != s.savingTabID {
+				s.reset()
+			}
+		} else {
+			s.allow = nil
+		}
+		return
+	}
+	items := a.unsavedItems()
+	if len(items) == 0 {
+		allow := s.allow
+		s.reset()
+		if allow != nil {
+			c.After(allow)
+		}
+		return
+	}
+	theme, text := c.Theme(), a.S.Titlebar
+	ui.Modal(c, &s.open, text.CloseConfirmTitle, ui.ModalSpec{Width: Space6 * 22}, func() {
+		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+			ui.Wrap(c, text.CloseConfirmMessage).FillWidth()
+			ui.Column(c).FillWidth().Pad(Space3).Gap(Space1).
+				Radius(theme.Metrics.RadiusControl).Background(theme.Muted).Border(1, theme.Border).Children(func() {
+				shown := min(len(items), maxWindowClosePreviewItems)
+				for i := range shown {
+					ui.Text(c, "• "+items[i].label).FillWidth().Ellipsis().FontSize(theme.Metrics.FontSizeS)
+				}
+				if len(items) > shown {
+					ui.Text(c, fmt.Sprintf(text.CloseConfirmMore, len(items)-shown)).
+						FontSize(theme.Metrics.FontSizeS).Muted()
+				}
+			})
+		})
+	}, func() {
+		if ui.Button(c, text.CloseCancel).Outline().Clicked() {
+			s.reset()
+		}
+		if ui.Button(c, text.CloseDiscardExit).Destructive().Clicked() {
+			c.After(a.discardAndExit)
+		}
+		if ui.Button(c, text.CloseSaveExit).Clicked() {
+			c.After(a.saveAndExit)
+		}
+	})
+	if !s.open && s.savingTabID == 0 {
+		s.reset()
+	}
+}
+
+func (a *App) discardAndExit() {
+	allow := a.windowClose.allow
+	a.windowClose.reset()
+	if allow != nil {
+		allow()
+	}
+}
+
+func (a *App) saveAndExit() {
+	a.windowClose.open = false
+	a.continueSaveAndExit()
+}
+
+func (a *App) continueSaveAndExit() {
+	s := &a.windowClose
+	if s.allow == nil {
+		return
+	}
+	// 1. Save dirty environment drafts.
+	for _, d := range a.env.drafts {
+		d.table.sync(d.variables)
+		if !d.dirty() {
+			continue
+		}
+		if strings.TrimSpace(d.name) == "" {
+			a.env.selected, a.env.err, a.env.rename = d.id, a.S.Env.NameRequired, true
+			a.SelectSection(SectionEnvironments)
+			s.reset()
+			return
+		}
+		env := d.environment()
+		if err := a.Svc.Environments.Save(env); err != nil {
+			a.envError(err)
+			a.env.selected = d.id
+			a.SelectSection(SectionEnvironments)
+			s.reset()
+			return
+		}
+		d.name, d.saved, a.env.err, a.env.rename = env.Name, env, "", false
+	}
+
+	// 2. Save dirty collection/folder settings tabs.
+	for i, tab := range a.tabs {
+		if tab.Kind != collectionSettingsTabKind {
+			continue
+		}
+		a.syncCollectionSettingsDirty(tab)
+		if !tab.Dirty {
+			continue
+		}
+		a.saveCollectionSettings(tab)
+		a.syncCollectionSettingsDirty(tab)
+		if tab.Dirty {
+			a.Main, a.Section, a.active = PageWorkbench, SectionAPIs, i
+			s.reset()
+			return
+		}
+	}
+
+	// 3. Save dirty already-saved request tabs in place.
+	for i, tab := range a.tabs {
+		if tab.Kind != requestTabKind || !tab.Dirty || !a.requestHasSavedTarget(tab) {
+			continue
+		}
+		a.RequestSave(tab)
+		if tab.Dirty {
+			a.Main, a.Section, a.active = PageWorkbench, SectionAPIs, i
+			s.reset()
+			return
+		}
+	}
+
+	// 4. Prompt to save remaining brand-new unsaved request tabs one by one.
+	for i, tab := range a.tabs {
+		if tab.Kind != requestTabKind || !tab.Dirty {
+			continue
+		}
+		a.Main, a.Section, a.active = PageWorkbench, SectionAPIs, i
+		a.RequestSave(tab)
+		if a.collections.saveOpen && a.collections.saveTab == tab {
+			s.savingTabID = tab.ID
+			return
+		}
+		if tab.Dirty {
+			s.reset()
+			return
+		}
+	}
+
+	allow := s.allow
+	s.reset()
+	if allow != nil {
+		allow()
+	}
+}

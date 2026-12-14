@@ -411,8 +411,11 @@ type Settings struct {
 	// ProxyURL is the global HTTP/HTTPS/SOCKS5 proxy URL; NoProxy is a comma-separated bypass list.
 	ProxyURL string `json:"proxyUrl,omitempty"`
 	NoProxy  string `json:"noProxy,omitempty"`
-	// PersistScriptVars enables persisting pm.environment.set / pm.globals.set back to their scopes.
-	PersistScriptVars bool `json:"persistScriptVars,omitempty"`
+	// PersistScriptVars is kept for backwards compatibility with older settings
+	// files; script variable persistence is now enabled by default unless
+	// DisablePersistScriptVars is true.
+	PersistScriptVars        bool `json:"persistScriptVars,omitempty"`
+	DisablePersistScriptVars bool `json:"disablePersistScriptVars,omitempty"`
 	// PersistentCookies enables the persistent domain cookie jar across sends.
 	PersistentCookies bool `json:"persistentCookies,omitempty"`
 	// HideRequestInspector hides the right-hand request details panel in the workbench.
@@ -433,6 +436,12 @@ type Settings struct {
 
 	CollectionWorkspaceInitialized bool   `json:"collectionWorkspaceInitialized,omitempty"`
 	WorkspaceCollectionID          string `json:"workspaceCollectionId,omitempty"`
+}
+
+// ScriptVarPersistenceEnabled reports whether pm.environment.set and
+// pm.globals.set should write back to the active environment / global store.
+func (s Settings) ScriptVarPersistenceEnabled() bool {
+	return !s.DisablePersistScriptVars
 }
 
 // DefaultSettings returns the settings used before the user changes any.

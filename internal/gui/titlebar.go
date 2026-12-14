@@ -57,6 +57,7 @@ func (a *App) windowConfig(base app.Config) app.Config {
 			Minimize: s.Minimize, Maximize: s.Maximize, Restore: s.Restore, CloseName: s.Close,
 		}
 	}
+	base.OnCloseRequest = a.handleWindowCloseRequest
 	return base
 }
 

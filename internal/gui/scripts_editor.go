@@ -25,7 +25,7 @@ type scriptCodeEditor struct {
 	runs        [][]scriptRun
 	synced      string
 	paint       func(*ui.DrawContext)
-	dragging    bool
+	selection   codePointerSelection
 	height      float32
 	resizeLabel string
 	resizing    bool
@@ -143,23 +143,7 @@ func (v *scriptCodeEditor) pointer(event gfx.PointerEvent) gfx.EventResult {
 	if result := v.view.Pointer(event); result.Handled {
 		return result
 	}
-	if event.Kind == gfx.PointerUp {
-		v.dragging = false
-		return gfx.EventResult{}
-	}
-	if event.Kind != gfx.PointerDown && (event.Kind != gfx.PointerMove || !v.dragging) {
-		return gfx.EventResult{}
-	}
-	if event.Kind == gfx.PointerDown && event.Button != gfx.PointerButtonPrimary {
-		return gfx.EventResult{}
-	}
-	offset, ok := v.view.OffsetAt(gfx.Point{X: event.X, Y: event.Y})
-	if !ok {
-		return gfx.EventResult{}
-	}
-	v.editor.MoveTo(v.editor.RuneIndex(offset), v.dragging || event.Modifiers&gfx.ModifierShift != 0)
-	v.dragging = true
-	return gfx.EventResult{Handled: true, Repaint: true}
+	return v.selection.handle(event, v.editor, &v.view, v.editor.String())
 }
 
 func (v *scriptCodeEditor) key(event gfx.KeyEvent) gfx.EventResult {

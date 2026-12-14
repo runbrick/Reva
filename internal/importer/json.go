@@ -163,6 +163,7 @@ func identify(m object) Kind {
 	_, projectID := m["project_id"]
 	_, global := m["global"]
 	_, hasName := m["name"]
+	reqable := isReqableCollection(m)
 	if swagger {
 		candidates = append(candidates, KindSwagger)
 	}
@@ -172,13 +173,20 @@ func identify(m object) Kind {
 	if apis && (projectID || global || hasName) {
 		candidates = append(candidates, KindApiPost)
 	}
-	if item || info && !swagger && !openapi {
+	if reqable {
+		candidates = append(candidates, KindReqable)
+	}
+	if item || info && !swagger && !openapi && !reqable {
 		candidates = append(candidates, KindPostman)
 	}
-	if version || items {
-		if items {
-			candidates = append(candidates, KindNativeCollection)
-		} else {
+	if !reqable {
+		if version || items {
+			if items {
+				candidates = append(candidates, KindNativeCollection)
+			} else {
+				candidates = append(candidates, KindNativeEnvironment)
+			}
+		} else if variables {
 			candidates = append(candidates, KindNativeEnvironment)
 		}
 	} else if variables {

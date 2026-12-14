@@ -169,6 +169,7 @@ type App struct {
 	scripts     scriptsState
 	titlebar    titlebarState
 	tray        trayState
+	windowClose windowCloseState
 	search      searchState
 	websocket   websocketState
 	grpc        grpcState
@@ -609,4 +610,5 @@ func (a *App) dialogs(c ui.C) {
 	a.importDialog(c)
 	a.settingsDialog(c)
 	a.p1Dialogs(c)
+	a.windowCloseDialog(c)
 }

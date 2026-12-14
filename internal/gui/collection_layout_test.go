@@ -251,7 +251,7 @@ func TestCollectionOverviewDeleteCollectionMatchesContextMenu(t *testing.T) {
 		t.Fatal("cancel removed collection or lost draft")
 	}
 
-	// Confirming deletes the collection identically to right-click Delete.
+	// Confirming deletes the collection identically to right-click Delete and closes its open tabs.
 	h.click(s.DeleteCollection)
 	collectionsOption(h, s.Delete)
 	h.pump()
@@ -261,12 +261,100 @@ func TestCollectionOverviewDeleteCollectionMatchesContextMenu(t *testing.T) {
 	if _, ok := h.Svc.Collections.Get(col.ID); ok || len(h.Svc.Collections.List()) != 0 {
 		t.Fatal("confirming overview delete did not remove collection")
 	}
-	if !workspaceSidebarShows(h, s.WorkspaceEmpty) || !h.shows(s.SettingsMissing) {
-		t.Fatal("sidebar or overview did not reflect deleted collection")
+	if !workspaceSidebarShows(h, s.WorkspaceEmpty) {
+		t.Fatal("sidebar did not reflect deleted collection")
 	}
-	deleteHit := collectionLayoutHit(t, h, s.DeleteCollection)
-	if !deleteHit.Disabled {
-		t.Fatal("delete collection button remained enabled after deletion")
+	for _, openTab := range h.App.Tabs() {
+		if openTab.CollectionID == col.ID {
+			t.Fatalf("tab for deleted collection remained open: %+v", openTab)
+		}
+	}
+	if h.shows(s.SettingsMissing) {
+		t.Fatal("deleted collection settings tab was not closed")
+	}
+}
+
+func TestDeleteCollectionClosesAllOpenTabsForCollection(t *testing.T) {
+	h, doomed := collectionLayoutFixture(t)
+	s := h.App.S.Collections
+
+	// Create a second collection that must stay intact.
+	kept, err := h.Svc.Collections.Create("Kept")
+	authMust(t, err)
+	keptReq := model.NewRequest("")
+	keptReq.Name, keptReq.URL = "Keep Me", "https://kept.example.test"
+	keptReq, err = h.Svc.Collections.SaveRequest(kept.ID, "", keptReq)
+	authMust(t, err)
+
+	// Open an unsaved tab, a request from the kept collection, and multiple tabs
+	// from the doomed collection (requests, folder settings, collection settings).
+	unsavedTab := h.App.Active()
+	unsavedTab.Request.Name, unsavedTab.Request.URL = "Scratch", "https://scratch.example.test"
+	unsavedTab.Dirty = true
+	h.App.OpenRequest(keptReq, kept.ID)
+
+	doomedCol, _ := h.Svc.Collections.Get(doomed.ID)
+	folderID := doomedCol.Items[1].ID
+	doomedReq1 := *doomedCol.Items[0].Request
+	doomedReq2 := *doomedCol.Items[1].Items[1].Request
+
+	h.App.OpenRequest(doomedReq1, doomed.ID)
+	h.App.Active().Dirty = true
+	h.App.OpenRequest(doomedReq2, doomed.ID)
+	h.App.openCollectionSettings(collectionNode{collectionID: doomed.ID, id: folderID}, collectionSettingsGeneral)
+	h.App.openCollectionSettings(collectionNode{collectionID: doomed.ID}, collectionSettingsGeneral)
+	h.pump()
+
+	if len(h.App.Tabs()) != 6 {
+		t.Fatalf("open tabs = %d, want 6", len(h.App.Tabs()))
+	}
+
+	// Delete the doomed collection from its overview page.
+	authMust(t, h.D.Resize(1440, 900))
+	h.click(s.DeleteCollection)
+	collectionsOption(h, s.Delete)
+	h.pump()
+
+	if _, ok := h.Svc.Collections.Get(doomed.ID); ok {
+		t.Fatal("doomed collection was not deleted")
+	}
+	if len(h.App.Tabs()) != 2 {
+		t.Fatalf("remaining tabs = %d, want 2 (unsaved + kept collection request)", len(h.App.Tabs()))
+	}
+	for _, tab := range h.App.Tabs() {
+		if tab.CollectionID == doomed.ID {
+			t.Fatalf("deleted collection tab remained open: %+v", tab)
+		}
+	}
+	if h.shows(s.SettingsMissing) {
+		t.Fatal("stale missing-collection banner is still visible")
+	}
+	// Reopen history must not restore deleted collection tabs.
+	h.App.reopenRequestTab()
+	for _, tab := range h.App.Tabs() {
+		if tab.CollectionID == doomed.ID {
+			t.Fatalf("reopen restored deleted collection tab: %+v", tab)
+		}
+	}
+
+	// Deleting the last collection when only its tabs are open leaves one fresh empty tab.
+	for i := len(h.App.Tabs()) - 1; i >= 0; i-- {
+		if h.App.Tabs()[i].CollectionID != kept.ID {
+			h.App.CloseTab(i)
+		}
+	}
+	authMust(t, h.D.Resize(1440, 900))
+	h.click(fmt.Sprintf(s.SettingsFor, kept.Name))
+	h.click(s.DeleteCollection)
+	collectionsOption(h, s.Delete)
+	h.pump()
+
+	if len(h.App.Tabs()) != 1 {
+		t.Fatalf("tabs after deleting all collections = %d, want 1 fresh tab", len(h.App.Tabs()))
+	}
+	fresh := h.App.Active()
+	if fresh.Kind != requestTabKind || fresh.CollectionID != "" || fresh.Dirty {
+		t.Fatalf("expected clean empty request tab, got %+v", fresh)
 	}
 }
 

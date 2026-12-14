@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/robertkrimen/otto"
+	"github.com/robertkrimen/otto/parser"
 	"github.com/runbrick/reva/internal/cookies"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/responsejson"
@@ -902,5 +903,55 @@ func (r *runner) run(src string, timeout time.Duration) (err error) {
 		return err
 	}
 	_, err = r.vm.Run(src)
-	return err
+	return formatScriptError(err, src)
+}
+
+// formatScriptError expands otto's parser.ErrorList so every syntax error (and
+// its source line) is visible instead of collapsing to "(and N more errors)".
+func formatScriptError(err error, src string) error {
+	if err == nil {
+		return nil
+	}
+	var list *parser.ErrorList
+	if !errors.As(err, &list) || list == nil || len(*list) == 0 {
+		return err
+	}
+	errs := *list
+	lines := strings.Split(src, "\n")
+	const maxErrors = 20
+	limit := min(len(errs), maxErrors)
+	var b strings.Builder
+	hasES6Decl := false
+	for i := range limit {
+		item := errs[i]
+		if item == nil {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(item.Error())
+		if lineIdx := item.Position.Line - 1; lineIdx >= 0 && lineIdx < len(lines) {
+			snippet := strings.TrimSpace(lines[lineIdx])
+			if strings.Contains(item.Message, "Unexpected reserved word") &&
+				(strings.HasPrefix(snippet, "const ") || strings.HasPrefix(snippet, "let ") ||
+					strings.Contains(snippet, " const ") || strings.Contains(snippet, " let ")) {
+				hasES6Decl = true
+			}
+			if len(snippet) > 120 {
+				snippet = snippet[:120] + "…"
+			}
+			if snippet != "" {
+				b.WriteString("\n  > ")
+				b.WriteString(snippet)
+			}
+		}
+	}
+	if len(errs) > limit {
+		fmt.Fprintf(&b, "\n... (%d more errors)", len(errs)-limit)
+	}
+	if hasES6Decl {
+		b.WriteString("\nHint: scripts run in ES5; use var instead of const/let.")
+	}
+	return errors.New(b.String())
 }

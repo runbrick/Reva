@@ -15,6 +15,7 @@ const (
 	KindSwagger            Kind = "swagger"
 	KindOpenAPI            Kind = "openapi"
 	KindApiPost            Kind = "apipost"
+	KindReqable            Kind = "reqable"
 	KindJMX                Kind = "jmx"
 	MaxInputBytes               = 32 << 20
 )
@@ -112,6 +113,8 @@ func ParseWithOptions(input string, options Options) (result Result, err error) 
 		result.Collection = c.openapi(root, kind, options)
 	case KindApiPost:
 		result.Collection = c.apipost(root)
+	case KindReqable:
+		result.Collection = c.reqable(root)
 	default:
 		fail("unknown_format", "$")
 	}

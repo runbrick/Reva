@@ -23,6 +23,7 @@ type scriptTabState struct {
 	summary       string
 	summaryFormat string
 	passed, total int
+	selection     ui.TextSelectionState
 }
 
 var scriptEditorChoices = []bool{false, true}
@@ -81,7 +82,7 @@ func (a *App) applyScripts(t *Tab, result execution.Result) {
 func (a *App) scriptFailurePane(c ui.C, t *Tab) {
 	ui.Column(c).Fill().Pad(Space3).Gap(Space2).Children(func() {
 		if t.Err != "" {
-			ui.Wrap(c, t.Err).Color(c.Theme().Danger)
+			ui.Wrap(c, t.Err).FillWidth().Bold().Color(c.Theme().Danger)
 		}
 		a.testsSection(c, t)
 	})
@@ -153,25 +154,32 @@ func (a *App) testsSection(c ui.C, t *Tab) {
 		s.passed, s.total, s.summaryFormat = passed, len(t.Tests), a.S.Scripts.PassedSummary
 		s.summary = fmt.Sprintf(s.summaryFormat, passed, len(t.Tests))
 	}
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+	theme := c.Theme()
+	ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Scrollbars().Children(func() {
+		ui.TextSelectionArea(c, &s.selection).FillWidth().Gap(Space2).Children(func() {
 			ui.Text(c, s.summary).Bold()
 			if len(t.Tests) == 0 {
-				ui.Wrap(c, a.S.Scripts.Empty).Muted()
+				ui.Wrap(c, a.S.Scripts.Empty).FillWidth().Muted()
 			}
 			for i, result := range t.Tests {
 				row := c.KeyInt(i)
 				ui.Column(row).FillWidth().Gap(Space1).Children(func() {
-					ui.Row(row).FillWidth().Gap(Space2).Children(func() {
-						marker, color := a.S.Scripts.FailMarker, c.Theme().Danger
+					ui.Row(row).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+						marker, color := a.S.Scripts.FailMarker, theme.Danger
 						if result.Passed {
-							marker, color = a.S.Scripts.PassMarker, c.Theme().Success
+							marker, color = a.S.Scripts.PassMarker, theme.Success
 						}
-						ui.Text(row, marker).Color(color)
-						ui.Wrap(row, result.Name).Grow(1)
+						ui.Text(row, marker).Color(color).Shrink(0)
+						ui.Wrap(row, result.Name).Grow(1).MinWidth(0)
 					})
 					if result.Error != "" {
-						ui.Wrap(row, result.Error).Color(c.Theme().Danger)
+						ui.Column(row).FillWidth().Pad(Space2).Gap(Space1).
+							Background(theme.Muted).Border(1, theme.Danger.WithAlpha(0.35)).
+							Radius(theme.Metrics.RadiusControl).Children(func() {
+							for _, line := range strings.Split(result.Error, "\n") {
+								ui.Wrap(row, line).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+							}
+						})
 					}
 				})
 			}
@@ -179,7 +187,7 @@ func (a *App) testsSection(c ui.C, t *Tab) {
 				ui.Divider(c)
 				ui.Text(c, a.S.Scripts.Console).Bold()
 				for _, line := range s.logs {
-					ui.Wrap(c, line).Mono()
+					ui.Wrap(c, line).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
 				}
 			}
 		})

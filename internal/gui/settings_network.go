@@ -39,9 +39,10 @@ func (a *App) p1RequestSettings(c ui.C) {
 
 	// Script variable persistence & persistent cookie jar toggles
 	settingsCard(c, a.S.Scripts.Title, func() {
-		persist := current.PersistScriptVars
+		persist := current.ScriptVarPersistenceEnabled()
 		settingsRow(c, s.PersistScriptVars, s.PersistScriptVarsDesc, func() {
 			if ui.Switch(c, &persist, "").Label(s.PersistScriptVars).Changed() {
+				current.DisablePersistScriptVars = !persist
 				current.PersistScriptVars = persist
 				a.saveSettingsAfter(c, current)
 			}

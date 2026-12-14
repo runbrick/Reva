@@ -267,6 +267,10 @@ func (a *App) aboutUpdatesCard(c ui.C) {
 						if canInstall && ui.Button(c, s.DownloadUpdate).Icon(icons.Download).Clicked() {
 							a.openUpdateDialog()
 						}
+						if !canInstall && strings.TrimSpace(state.latest.release.Notes) != "" &&
+							ui.Button(c, s.ViewUpdateNotes).Icon(icons.Info).Outline().Clicked() {
+							a.openUpdateDialog()
+						}
 						if ui.Button(c, s.OpenRelease).Icon(icons.ExternalLink).Outline().Clicked() {
 							releaseURL := state.latest.release.URL
 							c.After(func() { a.openAboutURL(releaseURL) })

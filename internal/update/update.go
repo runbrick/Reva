@@ -15,12 +15,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const Current = "0.21.1"
 const Feed = "https://api.github.com/repos/runbrick/Reva/releases/latest"
 const releaseRoot = "https://github.com/runbrick/Reva/releases/"
 const latestPage = releaseRoot + "latest"
+const rawNotesRoot = "https://raw.githubusercontent.com/runbrick/Reva/"
+const maxNotesBytes = 16 << 10
 
 var (
 	ErrNoRelease   = errors.New("no published release")
@@ -46,7 +49,9 @@ func (e *RateLimitError) Unwrap() error { return ErrRateLimited }
 type Release struct {
 	Version string
 	URL     string
-	assets  []releaseAsset
+	// Notes holds the Markdown release notes published from docs/releases/<version>.md.
+	Notes  string
+	assets []releaseAsset
 }
 
 type releaseAsset struct {
@@ -108,13 +113,13 @@ func storeCachedRelease(feed, etag string, release Release) {
 // Check resolves the latest published Reva release while avoiding unnecessary
 // GitHub REST API calls that share a strict unauthenticated IP rate limit.
 func Check(ctx context.Context) (Release, error) {
-	return checkRelease(ctx, nil, Current, latestPage, Feed, releaseRoot, currentAssetName)
+	return checkRelease(ctx, nil, Current, latestPage, Feed, releaseRoot, rawNotesRoot, currentAssetName)
 }
 
 func checkRelease(
 	ctx context.Context,
 	client *http.Client,
-	current, pageURL, apiFeed, downloadBase string,
+	current, pageURL, apiFeed, downloadBase, notesBase string,
 	assetNameForVersion func(string) string,
 ) (Release, error) {
 	webRelease, webErr := latestFromRedirect(ctx, client, pageURL)
@@ -127,6 +132,11 @@ func checkRelease(
 		}
 		if apiRelease, apiErr := Latest(ctx, client, apiFeed); apiErr == nil &&
 			(apiRelease.Version == webRelease.Version || Newer(webRelease.Version, apiRelease.Version)) {
+			if apiRelease.Notes == "" && notesBase != "" {
+				if notes, ok := fetchReleaseNotes(ctx, client, apiRelease.Version, notesBase); ok {
+					apiRelease.Notes = notes
+				}
+			}
 			return apiRelease, nil
 		}
 		if assetNameForVersion != nil {
@@ -136,12 +146,60 @@ func checkRelease(
 				}
 			}
 		}
+		if notesBase != "" {
+			if notes, ok := fetchReleaseNotes(ctx, client, webRelease.Version, notesBase); ok {
+				webRelease.Notes = notes
+			}
+		}
 		return webRelease, nil
 	}
 	if ctx.Err() != nil {
 		return Release{}, ctx.Err()
 	}
-	return Latest(ctx, client, apiFeed)
+	apiRelease, err := Latest(ctx, client, apiFeed)
+	if err == nil && apiRelease.Notes == "" && notesBase != "" {
+		if notes, ok := fetchReleaseNotes(ctx, client, apiRelease.Version, notesBase); ok {
+			apiRelease.Notes = notes
+		}
+	}
+	return apiRelease, err
+}
+
+func fetchReleaseNotes(ctx context.Context, client *http.Client, version, notesBase string) (string, bool) {
+	if _, valid := parse(version); !valid || strings.TrimSpace(notesBase) == "" {
+		return "", false
+	}
+	base := strings.TrimRight(notesBase, "/") + "/"
+	notesURL := base + "v" + version + "/docs/releases/" + version + ".md"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, notesURL, nil)
+	if err != nil {
+		return "", false
+	}
+	req.Header.Set("User-Agent", "Reva/"+Current)
+	resp, err := noRedirectClient(client).Do(req)
+	if err != nil {
+		return "", false
+	}
+	data, readErr := io.ReadAll(io.LimitReader(resp.Body, maxNotesBytes+1))
+	_ = resp.Body.Close()
+	if readErr != nil || resp.StatusCode != http.StatusOK {
+		return "", false
+	}
+	notes := strings.TrimSpace(cutUTF8(string(data), maxNotesBytes))
+	if notes == "" {
+		return "", false
+	}
+	return notes, true
+}
+
+func cutUTF8(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	for limit > 0 && !utf8.RuneStart(text[limit]) {
+		limit--
+	}
+	return text[:limit]
 }
 
 func latestFromRedirect(ctx context.Context, client *http.Client, pageURL string) (Release, error) {
@@ -337,6 +395,7 @@ func Latest(ctx context.Context, client *http.Client, feed string) (Release, err
 	var body struct {
 		Tag        string         `json:"tag_name"`
 		URL        string         `json:"html_url"`
+		Notes      string         `json:"body"`
 		Draft      bool           `json:"draft"`
 		Prerelease bool           `json:"prerelease"`
 		Assets     []releaseAsset `json:"assets"`
@@ -357,7 +416,12 @@ func Latest(ctx context.Context, client *http.Client, feed string) (Release, err
 		body.Tag != "v"+version || body.URL != releaseRoot+"tag/"+body.Tag {
 		return Release{}, errors.New("GitHub release API: invalid release")
 	}
-	release := Release{Version: version, URL: body.URL, assets: body.Assets}
+	release := Release{
+		Version: version,
+		URL:     body.URL,
+		Notes:   strings.TrimSpace(cutUTF8(body.Notes, maxNotesBytes)),
+		assets:  body.Assets,
+	}
 	if etag := strings.TrimSpace(resp.Header.Get("ETag")); etag != "" {
 		storeCachedRelease(feed, etag, release)
 	}

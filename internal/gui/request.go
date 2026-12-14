@@ -51,6 +51,7 @@ type requestTabState struct {
 	auth                           authEditorState
 	section                        requestSection
 	params, headers, encoded, form kvTableState
+	defaultHeaders                 defaultHeadersState
 	jsonBody                       requestJSONEditor
 	xmlBody                        requestJSONEditor
 	rawXMLContentType, rawXMLText  string
@@ -168,7 +169,7 @@ func (a *App) requestBodyPane(c ui.C, t *Tab, s *requestTabState) {
 						})
 					}
 				case requestHeaders:
-					if a.kvTable(c, &s.headers, &t.Request.Headers) {
+					if a.requestHeadersSection(c, t, s) {
 						t.Dirty = true
 					}
 				case requestBody:

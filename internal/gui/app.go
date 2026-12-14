@@ -64,6 +64,7 @@ type Tab struct {
 	send            *ui.EffectState[sendResult, sendKey]
 	sse             *sseState
 	failedRedirects *model.Response
+	failedTrace     *model.RequestTrace
 }
 
 // TestResult is one assertion reported by a test script.
@@ -324,6 +325,7 @@ func (a *App) Send(t *Tab) {
 	}
 	t.Sending, t.Err, t.Response, t.Tests = true, "", nil, nil
 	t.failedRedirects = nil
+	t.failedTrace = nil
 	a.resetScripts(t)
 }
 
@@ -397,6 +399,8 @@ func (a *App) declareSends(c ui.C) {
 			if len(r.FailedRedirects) != 0 {
 				t.failedRedirects = &model.Response{Redirects: r.FailedRedirects}
 				t.Err = i18n.ResponseRedirectsFor(a.S.Lang).RequestFailed
+			} else if r.FailedTrace != nil && len(r.FailedTrace.Hops) > 0 {
+				t.failedTrace = r.FailedTrace
 			}
 			if r.Stage == execution.StageValidation {
 				a.authFailure(t, false)

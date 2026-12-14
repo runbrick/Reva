@@ -133,6 +133,7 @@ type Result struct {
 	EnvMutations     []script.VarMutation `json:"-"`
 	GlobalMutations  []script.VarMutation `json:"-"`
 	FailedRedirects  []model.RedirectHop  `json:"-"`
+	FailedTrace      *model.RequestTrace  `json:"-"`
 	HistoryRequest   model.Request
 }
 
@@ -207,6 +208,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	}
 	if r.Err != nil {
 		r.FailedRedirects = resp.Redirects
+		r.FailedTrace = resp.Trace
 		return r
 	}
 	r.Response = &resp

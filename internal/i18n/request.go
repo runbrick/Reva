@@ -30,6 +30,10 @@ type Request struct {
 	VarScopeEnv, VarScopeCollectionEnv, VarScopeGlobalEnv                                string
 	VarScopeCollection, VarScopeGlobal, VarScopeDynamic, VarScopeUnresolved              string
 	VarUnresolvedHint, VarUnresolvedNoEnv                                                string
+	DefaultHeadersHidden, DefaultHeadersShow, DefaultHeadersHide                         string
+	DefaultHeaderBadge, DefaultHeaderEditedBadge, DefaultHeaderReset, DefaultHeaderAuto  string
+	DefaultHeaderDescUA, DefaultHeaderDescHost, DefaultHeaderDescEncoding                string
+	DefaultHeaderDescConnection, DefaultHeaderDescContentType                            string
 }
 
 var requestZh = Request{
@@ -61,8 +65,20 @@ var requestZh = Request{
 	VarScopeEnv: "环境 · %s", VarScopeCollectionEnv: "集合环境 · %s", VarScopeGlobalEnv: "全局环境 · %s",
 	VarScopeCollection: "集合 · %s", VarScopeGlobal: "全局变量",
 	VarScopeDynamic: "动态变量", VarScopeUnresolved: "未定义",
-	VarUnresolvedHint:  "当前环境、集合和全局变量中均未定义此变量。",
-	VarUnresolvedNoEnv: "当前未选择环境，请切换环境或在集合/全局变量中定义。",
+	VarUnresolvedHint:            "当前环境、集合和全局变量中均未定义此变量。",
+	VarUnresolvedNoEnv:           "当前未选择环境，请切换环境或在集合/全局变量中定义。",
+	DefaultHeadersHidden:         "%d 个隐藏的默认请求头",
+	DefaultHeadersShow:           "显示默认请求头",
+	DefaultHeadersHide:           "隐藏默认请求头",
+	DefaultHeaderBadge:           "默认",
+	DefaultHeaderEditedBadge:     "已修改",
+	DefaultHeaderReset:           "恢复默认",
+	DefaultHeaderAuto:            "根据 URL 自动计算",
+	DefaultHeaderDescUA:          "Reva 默认 User-Agent",
+	DefaultHeaderDescHost:        "根据请求 URL 自动计算",
+	DefaultHeaderDescEncoding:    "自动支持 gzip 压缩响应",
+	DefaultHeaderDescConnection:  "复用 HTTP 连接",
+	DefaultHeaderDescContentType: "根据请求体类型自动设置",
 }
 
 var requestEn = Request{
@@ -94,6 +110,18 @@ var requestEn = Request{
 	VarScopeEnv: "Env · %s", VarScopeCollectionEnv: "Collection env · %s", VarScopeGlobalEnv: "Global env · %s",
 	VarScopeCollection: "Collection · %s", VarScopeGlobal: "Global",
 	VarScopeDynamic: "Dynamic", VarScopeUnresolved: "Unresolved",
-	VarUnresolvedHint:  "Not defined in the active environment, collection, or global variables.",
-	VarUnresolvedNoEnv: "No active environment selected. Switch environments or define it in collection or global variables.",
+	VarUnresolvedHint:            "Not defined in the active environment, collection, or global variables.",
+	VarUnresolvedNoEnv:           "No active environment selected. Switch environments or define it in collection or global variables.",
+	DefaultHeadersHidden:         "%d hidden default headers",
+	DefaultHeadersShow:           "Show default headers",
+	DefaultHeadersHide:           "Hide default headers",
+	DefaultHeaderBadge:           "Default",
+	DefaultHeaderEditedBadge:     "Modified",
+	DefaultHeaderReset:           "Reset to default",
+	DefaultHeaderAuto:            "Calculated from URL",
+	DefaultHeaderDescUA:          "Reva default User-Agent",
+	DefaultHeaderDescHost:        "Calculated from request URL",
+	DefaultHeaderDescEncoding:    "Automatic gzip decompression",
+	DefaultHeaderDescConnection:  "HTTP persistent connection",
+	DefaultHeaderDescContentType: "Calculated from request body",
 }

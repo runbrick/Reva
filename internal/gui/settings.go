@@ -232,23 +232,27 @@ func (a *App) settingsDialog(c ui.C) {
 }
 
 func (a *App) updateDialog(c ui.C) {
-	state, s := &a.settings, &a.S.Settings
+	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
 	busy := state.installing != nil
 	canInstall := a.canInstallUpdate()
-	ui.Modal(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{NoClose: busy}, func() {
+	ui.Modal(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{Width: Space6 * 25, NoClose: busy}, func() {
 		switch {
 		case busy:
 			a.updateInstallProgress(c)
 		case state.installError != nil:
-			ui.Wrap(c, s.InstallFailed+": "+state.installError.Error()).Color(c.Theme().Danger)
+			ui.Wrap(c, s.InstallFailed+": "+state.installError.Error()).Color(theme.Danger)
 		default:
 			if version := state.latest.release.Version; version != "" {
-				ui.Text(c, s.UpdateAvailable+" v"+version).Color(c.Theme().Success)
+				ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+					ui.Text(c, s.UpdateAvailable+" v"+version).Bold().Color(theme.Success).Shrink(0)
+					ui.Text(c, fmt.Sprintf(s.UpdateCurrentVersion, settingsVersion)).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+				})
 			}
+			a.updateNotesBox(c.Key("update-notes"), state.latest.release.Notes)
 			if canInstall {
-				ui.Wrap(c, s.RestartWarning)
+				ui.Wrap(c, s.RestartWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 			} else {
-				ui.Wrap(c, s.UpdateManualOnly)
+				ui.Wrap(c, s.UpdateManualOnly).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 			}
 		}
 	}, func() {

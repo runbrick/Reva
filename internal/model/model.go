@@ -235,6 +235,44 @@ type Response struct {
 	Timeline []Phase `json:"timeline,omitempty"`
 	// Redirects are redacted diagnostics for this send, held only in memory.
 	Redirects []RedirectHop `json:"-"`
+	// Trace holds in-memory wire-level diagnostics for every hop of this send.
+	// Never persisted to history, examples, or CLI reports.
+	Trace *RequestTrace `json:"-"`
+}
+
+// RequestTrace records the complete in-memory request/response chain for a
+// single send, including variable-expanded wire URLs, headers, connection
+// metadata, and every redirect hop. It is never serialized to disk.
+type RequestTrace struct {
+	Proxy           string     // resolved proxy URL (redacted credentials) or "" for direct
+	FollowRedirects bool       // whether redirects were enabled for this send
+	VerifyTLS       bool       // whether TLS verification was enabled
+	Hops            []TraceHop // chronological wire hops attempted
+}
+
+// TraceHop records one HTTP round trip within a RequestTrace.
+type TraceHop struct {
+	Method          Method
+	URL             string
+	Host            string
+	Proto           string
+	Proxy           string
+	RemoteAddr      string
+	DNSAddrs        []string
+	TLSVersion      string
+	TLSServerName   string
+	ReusedConn      bool
+	RequestHeaders  []KV
+	RequestBodyMode BodyMode
+	RequestBody     string // bounded UTF-8 preview or summary for display
+	RequestBodySize int64
+	RequestBodyCut  bool
+	StatusCode      int
+	Status          string
+	Location        string
+	ResponseHeaders []KV
+	Duration        time.Duration
+	Error           string
 }
 
 // RedirectReason describes the observed outcome of a redirect response.

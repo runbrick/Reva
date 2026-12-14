@@ -51,6 +51,8 @@ type Settings struct {
 	UpToDate, NoRelease, UpdateFailed                                   string
 	UpdateRateLimited, UpdateRateLimitedAt                              string
 	DownloadUpdate, InstallUpdate, UpdateConfirm, RestartWarning        string
+	UpdateNotesTitle, UpdateNotesEmpty, UpdateCurrentVersion            string
+	ViewUpdateNotes                                                     string
 	InstallingUpdate, InstallFailed, UpdateRestored, UpdateManualOnly   string
 	UpdateProgress, UpdateConnecting                                    string
 	UpdateDownloading, UpdatePreparing                                  string
@@ -120,6 +122,8 @@ var settingsZh = Settings{
 	UpdateRateLimited:   "GitHub API 请求频率受限，请稍后再试",
 	UpdateRateLimitedAt: "GitHub API 请求频率受限，预计 %s 后恢复",
 	DownloadUpdate:      "下载更新", InstallUpdate: "安装并重启", UpdateConfirm: "安装 Reva 更新",
+	UpdateNotesTitle: "更新内容", UpdateNotesEmpty: "此版本未提供更新说明。", UpdateCurrentVersion: "当前版本 v%s",
+	ViewUpdateNotes:  "查看更新内容",
 	RestartWarning:   "下载并校验后，Reva 会关闭、安装更新并重新打开。继续前请保存未保存的修改。",
 	InstallingUpdate: "正在下载并校验更新，完成后将重启 Reva…", InstallFailed: "安装更新失败",
 	UpdateRestored:   "已重新打开更新前的版本。可重试，或从下载页手动安装。",
@@ -193,6 +197,8 @@ var settingsEn = Settings{
 	UpdateRateLimited:   "GitHub API rate limit exceeded. Please try again later.",
 	UpdateRateLimitedAt: "GitHub API rate limit exceeded. Try again after %s.",
 	DownloadUpdate:      "Download update", InstallUpdate: "Install and restart", UpdateConfirm: "Install Reva update",
+	UpdateNotesTitle: "What's new", UpdateNotesEmpty: "No release notes were published for this version.", UpdateCurrentVersion: "Current version v%s",
+	ViewUpdateNotes:  "What's new",
 	RestartWarning:   "Reva will download and verify the update, then close, install it, and reopen. Save any unsaved work before continuing.",
 	InstallingUpdate: "Downloading and verifying the update. Reva will restart when ready…", InstallFailed: "Update installation failed",
 	UpdateRestored:   "Reva reopened the previous version. Try again or use the download page to install manually.",

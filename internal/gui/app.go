@@ -412,7 +412,6 @@ func (a *App) declareSends(c ui.C) {
 		}
 		if r.Response != nil && (r.Err == nil || t.sse != nil) {
 			t.Response = r.Response
-			a.captureResponseExampleSource(t, r)
 			entry.StatusCode, entry.Duration = r.Response.StatusCode, r.Response.Duration
 		}
 		if !r.TransportStarted {
@@ -592,7 +591,6 @@ func (a *App) responseContentPane(c ui.C, t *Tab) {
 	} else {
 		a.responsePane(c.KeyInt(t.ID), t)
 	}
-	a.responseArtifactBar(c, t)
 }
 
 func (a *App) workbenchCard(c ui.C, panel ui.Box, content func()) {

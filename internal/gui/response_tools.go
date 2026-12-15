@@ -18,7 +18,6 @@ type responseBaseline struct {
 type responseToolsState struct {
 	open, inspect, hasSelection, moreFields, moreChanges, invalidIgnore bool
 	source                                                              *model.Response
-	artifact                                                            responseArtifactSource
 	doc                                                                 *responsejson.Document
 	compared                                                            *responseBaseline
 	changes                                                             []responsejson.Change
@@ -31,7 +30,7 @@ func (state *responseToolsState) show(response *model.Response) {
 		return
 	}
 	if state.source != response {
-		*state = responseToolsState{source: response, ignored: state.ignored, artifact: state.artifact}
+		*state = responseToolsState{source: response, ignored: state.ignored}
 		if !response.Truncated {
 			state.doc, _ = responsejson.Parse(response.Body)
 		}

@@ -37,7 +37,7 @@ func TestResponseCodeViewReadOnlySelectionAndCopy(t *testing.T) {
 }
 
 func TestResponseCodeViewVirtualizesAndWraps(t *testing.T) {
-	body := "top\n" + strings.Repeat("middle\n", 4998) + "bottom"
+	body := "first-line\n" + strings.Repeat("middle\n", 4998) + "bottom"
 	h := responseHarness(t, model.Response{Body: []byte(body)}, nil)
 	v := h.App.response.views[h.App.Active().ID]
 	if v.code.view.LineCount() != 5000 || h.shows("bottom") {
@@ -53,7 +53,7 @@ func TestResponseCodeViewVirtualizesAndWraps(t *testing.T) {
 	if err := h.D.Scroll(gfx.ScrollEvent{X: bounds.X + bounds.Width/2, Y: bounds.Y + bounds.Height/2, DeltaY: 500, Precise: true}); err != nil {
 		t.Fatal(err)
 	}
-	if v.code.view.ScrollY() <= 0 || h.shows("top") {
+	if v.code.view.ScrollY() <= 0 || h.shows("first-line") {
 		t.Fatal("wheel did not scroll code view")
 	}
 	h.App.Active().Response = &model.Response{Body: []byte(strings.Repeat("word ", 200))}

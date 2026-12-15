@@ -86,8 +86,7 @@ func (id railItemID) icon() gfx.Icon {
 
 func (id railItemID) experimental() bool {
 	switch id {
-	case railItemMockServer,
-		railItemLoadTest, railItemCapture, railItemPlugins:
+	case railItemLoadTest, railItemCapture, railItemPlugins:
 		return true
 	default:
 		return false
@@ -101,7 +100,7 @@ func (id railItemID) hidden(h model.RailHidden) bool {
 	case railItemHistory:
 		return h.History
 	case railItemMockServer:
-		return !h.ShowMockServer
+		return h.MockServer
 	case railItemToolbox:
 		return h.Toolbox
 	case railItemLoadTest:
@@ -122,7 +121,7 @@ func (id railItemID) setHidden(h *model.RailHidden, hidden bool) {
 	case railItemHistory:
 		h.History = hidden
 	case railItemMockServer:
-		h.ShowMockServer = !hidden
+		h.MockServer = hidden
 	case railItemToolbox:
 		h.Toolbox = hidden
 	case railItemLoadTest:
@@ -218,8 +217,8 @@ func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
 	}
 }
 
-var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemToolbox}
-var railLabItems = [...]railItemID{railItemMockServer, railItemLoadTest, railItemCapture, railItemPlugins}
+var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemMockServer, railItemToolbox}
+var railLabItems = [...]railItemID{railItemLoadTest, railItemCapture, railItemPlugins}
 
 func (a *App) studioRail(c ui.C) {
 	theme := c.Theme()
@@ -254,9 +253,12 @@ func (a *App) studioRail(c ui.C) {
 				}
 				itemID := id
 				label := itemID.label(a.S)
-				tooltip := label + " (" + a.S.Settings.Experimental + ")"
+				tooltip := label
+				if itemID.experimental() {
+					tooltip = label + " (" + a.S.Settings.Experimental + ")"
+				}
 				running := itemID == railItemMockServer && mockRunning
-				a.studioRailButton(c.Key(itemID.key()), label, tooltip, itemID.icon(), itemID.selected(a), true, running, func() { itemID.open(a) })
+				a.studioRailButton(c.Key(itemID.key()), label, tooltip, itemID.icon(), itemID.selected(a), itemID.experimental(), running, func() { itemID.open(a) })
 			}
 		}
 		if ui.Shortcut(c, ui.Primary, ",") {

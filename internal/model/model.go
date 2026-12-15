@@ -384,6 +384,9 @@ type Collection struct {
 	Items            []Item                      `json:"items"`
 	Variables        []KV                        `json:"variables,omitempty"`
 	EnvironmentScope *CollectionEnvironmentScope `json:"environmentScope,omitempty"`
+	// PreScript and TestScript run around every HTTP request in the collection.
+	PreScript  string `json:"preScript,omitempty"`
+	TestScript string `json:"testScript,omitempty"`
 }
 
 // Environment is a named set of variables substituted into {{name}} placeholders.

@@ -14,8 +14,8 @@ import (
 )
 
 // Input is a single send's scope. Variables are already ordered by precedence
-// (global followed by collection followed by environment, for example). Collection is needed only
-// for inherited auth; Request.ID must identify an actual item in that tree.
+// (global followed by collection followed by environment, for example). Collection supplies
+// inherited auth and collection-level scripts; Request.ID must identify an actual item in that tree.
 type Input struct {
 	Request        model.Request
 	Collection     model.Collection
@@ -33,16 +33,18 @@ type Input struct {
 // transport options. New must be called before the caller changes its input.
 // A plan may be run more than once, including concurrently.
 type Plan struct {
-	request        model.Request
-	values         []model.KV
-	globals        []model.KV
-	iterationData  []model.KV
-	iteration      int
-	iterationCount int
-	cookieJar      *cookies.Store
-	moduleDir      string
-	settings       model.Settings
-	history        model.Request
+	request              model.Request
+	collectionPreScript  string
+	collectionTestScript string
+	values               []model.KV
+	globals              []model.KV
+	iterationData        []model.KV
+	iteration            int
+	iterationCount       int
+	cookieJar            *cookies.Store
+	moduleDir            string
+	settings             model.Settings
+	history              model.Request
 }
 
 // New clones the input, resolves inherited authentication by Request.ID, and
@@ -59,16 +61,18 @@ func New(in Input) (*Plan, error) {
 	req.Auth = cfg
 	req.Options = req.Options.Resolve(in.Settings)
 	return &Plan{
-		request:        req,
-		values:         append([]model.KV(nil), in.Variables...),
-		globals:        append([]model.KV(nil), in.Globals...),
-		iterationData:  append([]model.KV(nil), in.IterationData...),
-		iteration:      in.Iteration,
-		iterationCount: in.IterationCount,
-		cookieJar:      in.CookieJar,
-		moduleDir:      in.ModuleDir,
-		settings:       in.Settings,
-		history:        history,
+		request:              req,
+		collectionPreScript:  in.Collection.PreScript,
+		collectionTestScript: in.Collection.TestScript,
+		values:               append([]model.KV(nil), in.Variables...),
+		globals:              append([]model.KV(nil), in.Globals...),
+		iterationData:        append([]model.KV(nil), in.IterationData...),
+		iteration:            in.Iteration,
+		iterationCount:       in.IterationCount,
+		cookieJar:            in.CookieJar,
+		moduleDir:            in.ModuleDir,
+		settings:             in.Settings,
+		history:              history,
 	}, nil
 }
 
@@ -86,6 +90,12 @@ func (p *Plan) Request() model.Request { return p.request.Clone() }
 
 // Variables returns a copy of the original variable snapshot.
 func (p *Plan) Variables() []model.KV { return append([]model.KV(nil), p.values...) }
+
+// HasPreScript reports whether the collection or request has a pre-request
+// script that may repair authentication before validation.
+func (p *Plan) HasPreScript() bool {
+	return strings.TrimSpace(p.collectionPreScript) != "" || strings.TrimSpace(p.request.PreScript) != ""
+}
 
 // ValidateAuth supports immediate GUI feedback for script-free sends. Run
 // always validates again after pre-script execution with its runtime variables.
@@ -173,8 +183,14 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			return svc.Send(subCtx, subReq, nil)
 		}
 	}
-	if strings.TrimSpace(r.Prepared.PreScript) != "" {
-		preOut := script.RunPreWithOptions(r.Prepared.PreScript, &r.Prepared, r.Variables, 0, script.RunOptions{
+	for _, src := range []string{p.collectionPreScript, r.Prepared.PreScript} {
+		if strings.TrimSpace(src) == "" {
+			continue
+		}
+		if r.Err = ctx.Err(); r.Err != nil {
+			return r
+		}
+		preOut := script.RunPreWithOptions(src, &r.Prepared, r.Variables, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "prerequest",
 			Globals:        globals,
@@ -185,9 +201,14 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			ModuleDir:      p.moduleDir,
 			SendRequest:    subSender,
 		})
-		r.Variables, globals, r.Pre.Logs, r.Pre.Err = preOut.Vars, preOut.Globals, preOut.Logs, preOut.Err
+		r.Variables, globals = preOut.Vars, preOut.Globals
+		r.Pre.Logs = append(r.Pre.Logs, preOut.Logs...)
 		r.EnvMutations = append(r.EnvMutations, preOut.EnvMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, preOut.GlobalMutations...)
+		r.Pre.Err = preOut.Err
+		if preOut.Err != nil {
+			break
+		}
 	}
 	if r.Err = ctx.Err(); r.Err != nil || r.Pre.Err != nil {
 		return r
@@ -213,11 +234,18 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	}
 	r.Response = &resp
 	r.Stage = StageTests
-	if strings.TrimSpace(r.Prepared.TestScript) != "" {
-		testOut := script.RunTestsWithOptions(r.Prepared.TestScript, expanded, resp, r.Variables, 0, script.RunOptions{
+	testVars, testGlobals := r.Variables, globals
+	for _, src := range []string{r.Prepared.TestScript, p.collectionTestScript} {
+		if strings.TrimSpace(src) == "" {
+			continue
+		}
+		if r.Err = ctx.Err(); r.Err != nil {
+			return r
+		}
+		testOut := script.RunTestsWithOptions(src, expanded, resp, testVars, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "test",
-			Globals:        globals,
+			Globals:        testGlobals,
 			IterationData:  p.iterationData,
 			Iteration:      p.iteration,
 			IterationCount: p.iterationCount,
@@ -225,9 +253,16 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			ModuleDir:      p.moduleDir,
 			SendRequest:    subSender,
 		})
-		r.Tests.Assertions, r.Tests.Logs, r.Captures, r.Tests.Err = testOut.Results, testOut.Logs, testOut.Captures, testOut.Err
+		testVars, testGlobals = testOut.Vars, testOut.Globals
+		r.Tests.Assertions = append(r.Tests.Assertions, testOut.Results...)
+		r.Tests.Logs = append(r.Tests.Logs, testOut.Logs...)
+		r.Captures = append(r.Captures, testOut.Captures...)
 		r.EnvMutations = append(r.EnvMutations, testOut.EnvMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, testOut.GlobalMutations...)
+		r.Tests.Err = testOut.Err
+		if testOut.Err != nil {
+			break
+		}
 	}
 	if r.Err = ctx.Err(); r.Err != nil || r.Tests.Err != nil {
 		return r

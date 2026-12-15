@@ -298,7 +298,7 @@ func (a *App) Send(t *Tab) {
 	}
 	// Preserve immediate feedback and the previous response for script-free
 	// invalid auth. Scripts can change auth variables, so those validate in Run.
-	if t.Request.PreScript == "" && plan.ValidateAuth() != nil {
+	if !plan.HasPreScript() && plan.ValidateAuth() != nil {
 		a.authFailure(t, false)
 		return
 	}

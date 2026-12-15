@@ -62,3 +62,29 @@ func TestMergePreservesEnvironmentScopeAndEditedSubtree(t *testing.T) {
 		t.Fatalf("edited child inside remotely deleted folder was lost: %+v", col.Items)
 	}
 }
+
+func TestMergeAppliesCollectionScriptChanges(t *testing.T) {
+	base := model.Collection{Version: model.SchemaVersion, ID: "c1", Name: "API", PreScript: "old-pre", TestScript: "old-test"}
+	local := base
+	local.PreScript = "local-pre"
+	merged := Merge(
+		Snapshot{Version: model.SchemaVersion, Collections: []model.Collection{base}},
+		Snapshot{Version: model.SchemaVersion, Collections: []model.Collection{local}},
+		Snapshot{Version: model.SchemaVersion, Collections: []model.Collection{base}},
+		time.Now(),
+	)
+	if len(merged.Collections) != 1 || merged.Collections[0].PreScript != "local-pre" || merged.Collections[0].TestScript != "old-test" {
+		t.Fatalf("local collection script edit lost: %+v", merged.Collections)
+	}
+	remote := base
+	remote.TestScript = "remote-test"
+	merged = Merge(
+		Snapshot{Version: model.SchemaVersion, Collections: []model.Collection{base}},
+		Snapshot{Version: model.SchemaVersion, Collections: []model.Collection{base}},
+		Snapshot{Version: model.SchemaVersion, Collections: []model.Collection{remote}},
+		time.Now(),
+	)
+	if len(merged.Collections) != 1 || merged.Collections[0].TestScript != "remote-test" || merged.Collections[0].PreScript != "old-pre" {
+		t.Fatalf("remote collection script edit lost: %+v", merged.Collections)
+	}
+}

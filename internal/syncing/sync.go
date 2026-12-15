@@ -271,9 +271,9 @@ func Merge(base, local, remote Snapshot, now time.Time) Snapshot {
 					}
 					oldMeta, localMeta, remoteMeta := metadata(old), metadata(here), metadata(there)
 					if slices.Equal(remoteMeta, oldMeta) && !slices.Equal(localMeta, oldMeta) {
-						col.Name, col.Variables, col.Auth, col.EnvironmentScope = here.Name, here.Variables, here.Auth, here.EnvironmentScope
+						col.Name, col.Variables, col.Auth, col.EnvironmentScope, col.PreScript, col.TestScript = here.Name, here.Variables, here.Auth, here.EnvironmentScope, here.PreScript, here.TestScript
 					} else if slices.Equal(localMeta, oldMeta) && !slices.Equal(remoteMeta, oldMeta) {
-						col.Name, col.Variables, col.Auth, col.EnvironmentScope = there.Name, there.Variables, there.Auth, there.EnvironmentScope
+						col.Name, col.Variables, col.Auth, col.EnvironmentScope, col.PreScript, col.TestScript = there.Name, there.Variables, there.Auth, there.EnvironmentScope, there.PreScript, there.TestScript
 					}
 				}
 				col.Items = mergeItems("i:"+col.ID+":", old.Items, here.Items, there.Items, result.Deleted, now)

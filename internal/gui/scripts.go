@@ -13,11 +13,15 @@ type scriptsState struct {
 	tabs map[int]*scriptTabState
 }
 
+type scriptEditorsState struct {
+	testsEditor bool
+	menuOpen    bool
+	preEditor   scriptCodeEditor
+	testEditor  scriptCodeEditor
+}
+
 type scriptTabState struct {
-	testsEditor   bool
-	menuOpen      bool
-	preEditor     scriptCodeEditor
-	testEditor    scriptCodeEditor
+	scriptEditorsState
 	preError      string
 	logs          []string
 	summary       string
@@ -92,9 +96,17 @@ func (a *App) scriptFailurePane(c ui.C, t *Tab) {
 // scripts; the request editor shows it as one of its sections.
 func (a *App) scriptsSection(c ui.C, t *Tab) {
 	s := a.scriptTab(t)
-	ui.Column(c).Fill().Gap(Space2).Children(func() {
+	ui.Column(c).Fill().Children(func() {
+		a.scriptEditors(c, &s.scriptEditorsState, &t.Request.PreScript, &t.Request.TestScript, a.S.Scripts.Help, func() { t.Dirty = true })
+	})
+}
+
+// scriptEditors declares the shared pre-request/test editor pair for a request
+// or collection draft.
+func (a *App) scriptEditors(c ui.C, st *scriptEditorsState, pre, test *string, help string, markDirty func()) {
+	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-			ui.Choice(c, &s.testsEditor, scriptEditorChoices, func(tests bool) string {
+			ui.Choice(c, &st.testsEditor, scriptEditorChoices, func(tests bool) string {
 				if tests {
 					return a.S.Scripts.Tests
 				}
@@ -103,40 +115,47 @@ func (a *App) scriptsSection(c ui.C, t *Tab) {
 			ui.Spacer(c)
 			button := ui.Button(c, a.S.Scripts.Snippets).Outline()
 			if button.Clicked() {
-				s.menuOpen = !s.menuOpen
+				st.menuOpen = !st.menuOpen
 			}
-			ui.Menu(c, button, &s.menuOpen, func(menu *ui.MenuItems) {
+			ui.Menu(c, button, &st.menuOpen, func(menu *ui.MenuItems) {
 				if menu.Item(a.S.Scripts.StatusSnippetLabel).Clicked() {
-					a.insertScript(t, s, a.S.Scripts.StatusSnippet)
+					insertScriptInto(st, test, a.S.Scripts.StatusSnippet)
+					markDirty()
 				}
 				if menu.Item(a.S.Scripts.TimeSnippetLabel).Clicked() {
-					a.insertScript(t, s, a.S.Scripts.TimeSnippet)
+					insertScriptInto(st, test, a.S.Scripts.TimeSnippet)
+					markDirty()
 				}
 				if menu.Item(a.S.Scripts.VariableSnippetLabel).Clicked() {
-					a.insertScript(t, s, a.S.Scripts.VariableSnippet)
+					insertScriptInto(st, test, a.S.Scripts.VariableSnippet)
+					markDirty()
 				}
 			})
 		})
-		ui.Wrap(c, a.S.Scripts.Help).Muted()
-		text, label := &t.Request.PreScript, a.S.Scripts.PreRequest
-		editor := &s.preEditor
-		if s.testsEditor {
-			text, label = &t.Request.TestScript, a.S.Scripts.Tests
-			editor = &s.testEditor
+		ui.Wrap(c, help).Muted()
+		text, label := pre, a.S.Scripts.PreRequest
+		editor := &st.preEditor
+		if st.testsEditor {
+			text, label = test, a.S.Scripts.Tests
+			editor = &st.testEditor
 		}
-		if editor.declare(c, text, label, a.S.Scripts.ResizeEditor, a.palette, s.testsEditor) {
-			t.Dirty = true
+		if editor.declare(c, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
+			markDirty()
 		}
 	})
 }
 
+func insertScriptInto(st *scriptEditorsState, test *string, source string) {
+	st.testsEditor = true
+	if *test != "" && !strings.HasSuffix(*test, "\n") {
+		*test += "\n"
+	}
+	*test += source + "\n"
+}
+
 // All offered snippets use the response API, so insert them in the test editor.
 func (a *App) insertScript(t *Tab, s *scriptTabState, source string) {
-	s.testsEditor = true
-	if t.Request.TestScript != "" && !strings.HasSuffix(t.Request.TestScript, "\n") {
-		t.Request.TestScript += "\n"
-	}
-	t.Request.TestScript += source + "\n"
+	insertScriptInto(&s.scriptEditorsState, &t.Request.TestScript, source)
 	t.Dirty = true
 }
 

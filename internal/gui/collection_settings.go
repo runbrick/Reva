@@ -17,20 +17,24 @@ const (
 	collectionSettingsAuthentication
 	collectionSettingsVariables
 	collectionSettingsEnvironments
+	collectionSettingsScripts
 )
 
 // Each open target owns an independent draft. The baseline contains only fields
 // this editor can change, never a stale collection tree to write back on Save.
 type collectionSettingsDraft struct {
-	section                   collectionSettingsSection
-	name, savedName           string
-	auth, savedAuth           model.Auth
-	variables, savedVariables []model.KV
-	environments              collectionEnvironmentDraft
-	editor                    authEditorState
-	table                     kvTableState
-	shareExport               collectionShareExportState
-	missing, saveFailed       bool
+	section                     collectionSettingsSection
+	name, savedName             string
+	auth, savedAuth             model.Auth
+	variables, savedVariables   []model.KV
+	preScript, savedPreScript   string
+	testScript, savedTestScript string
+	environments                collectionEnvironmentDraft
+	scripts                     scriptEditorsState
+	editor                      authEditorState
+	table                       kvTableState
+	shareExport                 collectionShareExportState
+	missing, saveFailed         bool
 }
 
 func (a *App) collectionSettingsTarget(t *Tab) (model.Collection, *model.Item, bool) {
@@ -75,13 +79,16 @@ func (a *App) reloadCollectionSettings(t *Tab) {
 	}
 	d.name, d.auth = col.Name, col.Auth
 	d.variables = slices.Clone(col.Variables)
+	d.preScript, d.testScript = col.PreScript, col.TestScript
 	if item != nil {
 		d.name, d.auth, d.variables = item.Name, item.Auth, nil
+		d.preScript, d.testScript = "", ""
 	}
 	d.savedName, d.savedAuth = d.name, d.auth
 	d.savedVariables = slices.Clone(d.variables)
+	d.savedPreScript, d.savedTestScript = d.preScript, d.testScript
 	d.environments = newCollectionEnvironmentDraft(col.EnvironmentScope)
-	d.editor, d.table = authEditorState{}, kvTableState{}
+	d.editor, d.table, d.scripts = authEditorState{}, kvTableState{}, scriptEditorsState{}
 	d.saveFailed, t.Dirty = false, false
 }
 
@@ -91,6 +98,7 @@ func (a *App) syncCollectionSettingsDirty(t *Tab) {
 	}
 	d := a.collections.settings[t.ID]
 	t.Dirty = d.name != d.savedName || d.auth != d.savedAuth || !slices.Equal(d.variables, d.savedVariables) ||
+		d.preScript != d.savedPreScript || d.testScript != d.savedTestScript ||
 		(t.TargetID == "" && d.environments.dirty())
 }
 
@@ -114,6 +122,12 @@ func (a *App) saveCollectionSettings(t *Tab) {
 		}
 		if !slices.Equal(d.variables, d.savedVariables) {
 			col.Variables = slices.Clone(d.variables)
+		}
+		if d.preScript != d.savedPreScript {
+			col.PreScript = d.preScript
+		}
+		if d.testScript != d.savedTestScript {
+			col.TestScript = d.testScript
 		}
 		if d.environments.dirty() {
 			col = a.applyCollectionEnvironmentDraft(col, &d.environments)
@@ -170,6 +184,8 @@ func (a *App) collectionSettingsSectionLabel(section collectionSettingsSection) 
 		return a.S.Collections.Variables
 	case collectionSettingsEnvironments:
 		return a.S.Collections.Environments
+	case collectionSettingsScripts:
+		return a.S.Scripts.Title
 	default:
 		return a.S.Collections.General
 	}
@@ -211,6 +227,9 @@ func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
 			sections = append(sections, collectionSettingsVariables, collectionSettingsEnvironments)
 		}
 		sections = append(sections, collectionSettingsAuthentication)
+		if t.TargetID == "" {
+			sections = append(sections, collectionSettingsScripts)
+		}
 		ui.Row(c).FillWidth().Gap(Space2).FocusGroup(ui.FocusHorizontal).Children(func() {
 			for _, section := range sections {
 				tab := ui.TabBase(c.KeyInt(int(section)), &d.section, section, a.collectionSettingsSectionLabel(section)).
@@ -249,6 +268,10 @@ func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
 				case collectionSettingsEnvironments:
 					if t.TargetID == "" && !d.missing {
 						a.collectionEnvironments(c, &d.environments)
+					}
+				case collectionSettingsScripts:
+					if t.TargetID == "" && !d.missing {
+						a.scriptEditors(c, &d.scripts, &d.preScript, &d.testScript, a.S.Scripts.CollectionHelp, func() { t.Dirty = true })
 					}
 				}
 			})

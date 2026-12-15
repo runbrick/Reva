@@ -137,19 +137,25 @@ func TestSettingsInstallUpdateConfirmsRetriesAndQuitsOnlyOnSuccess(t *testing.T)
 	}
 	h.click(s.DownloadUpdate)
 	h.click(s.InstallUpdate)
-	h.waitFor(s.InstallingUpdate, func() bool { return settingsShowsWrapped(h, s.InstallingUpdate) })
+	h.waitFor(s.UpdateConnecting, func() bool { return !state.updateConfirm && h.shows(s.UpdateConnecting) })
 	<-started
 	if quit.Load() {
 		t.Fatal("app quit while downloading")
 	}
 	result <- errors.New("checksum mismatch")
 	h.waitFor(s.InstallFailed, func() bool { return settingsShowsWrapped(h, s.InstallFailed) })
+	if !state.updateConfirm {
+		t.Fatal("install failure did not reopen the update modal")
+	}
 	if quit.Load() {
 		t.Fatal("app quit after a failed install")
 	}
 	h.click(s.InstallUpdate)
 	if state.installing == nil {
 		t.Fatalf("retry did not start: confirmation open=%t, hits=%v", state.updateConfirm, h.hitLabels())
+	}
+	if state.updateConfirm {
+		t.Fatal("retry kept the update modal open")
 	}
 	result <- nil
 	h.waitFor("quit after helper launch", quit.Load)
@@ -218,7 +224,7 @@ func TestSettingsInstallUpdateShowsProgressBarAndTransitionsStages(t *testing.T)
 				bar, ok := findProgressBar()
 				return ok && !bar.Range.Set && h.shows(s.UpdateConnecting)
 			})
-			settingsAssertModalLayout(t, h)
+			settingsAssertMinimizedUpdateProgress(t, h)
 
 			// Mid-download: determinate bar at 25% with formatted byte counter.
 			const totalBytes = 2 * 1024 * 1024
@@ -228,7 +234,7 @@ func TestSettingsInstallUpdateShowsProgressBarAndTransitionsStages(t *testing.T)
 				return ok && bar.Range.Set && bar.Range.Now >= 24.9 && bar.Range.Now <= 25.1 &&
 					h.shows(s.UpdateDownloading) && h.shows("512.00 KB / 2.00 MB · 25%")
 			})
-			settingsAssertModalLayout(t, h)
+			settingsAssertMinimizedUpdateProgress(t, h)
 
 			// Preparing / verifying stage: bar reaches 100% with preparing text.
 			progressCh <- update.InstallProgress{Stage: update.StagePreparing, Downloaded: totalBytes, Total: totalBytes}
@@ -236,21 +242,22 @@ func TestSettingsInstallUpdateShowsProgressBarAndTransitionsStages(t *testing.T)
 				bar, ok := findProgressBar()
 				return ok && bar.Range.Set && bar.Range.Now >= 99.9 && h.shows(s.UpdatePreparing) && h.shows("100%")
 			})
-			settingsAssertModalLayout(t, h)
+			settingsAssertMinimizedUpdateProgress(t, h)
 
-			// Failure clears the progress bar and shows the error; retrying resets progress to indeterminate.
+			// Failure clears the progress bar, reopens the modal and shows the error; retrying resets progress to indeterminate.
 			resultCh <- errors.New("network interrupted")
 			h.waitFor(s.InstallFailed, func() bool {
 				_, ok := findProgressBar()
-				return !ok && settingsShowsWrapped(h, s.InstallFailed)
+				return !ok && state.updateConfirm && settingsShowsWrapped(h, s.InstallFailed)
 			})
 
 			h.click(s.InstallUpdate)
 			<-started
 			h.waitFor("reset progress bar on retry", func() bool {
 				bar, ok := findProgressBar()
-				return ok && !bar.Range.Set && h.shows(s.UpdateConnecting)
+				return ok && !bar.Range.Set && h.shows(s.UpdateConnecting) && !state.updateConfirm
 			})
+			settingsAssertMinimizedUpdateProgress(t, h)
 
 			resultCh <- nil
 			h.waitFor("quit after retry succeeds", quit.Load)
@@ -258,13 +265,28 @@ func TestSettingsInstallUpdateShowsProgressBarAndTransitionsStages(t *testing.T)
 	}
 }
 
-func settingsAssertModalLayout(t *testing.T, h *harness) {
+func settingsAssertMinimizedUpdateProgress(t *testing.T, h *harness) {
 	t.Helper()
+	s := h.App.S.Settings
+	if h.App.settings.updateConfirm {
+		t.Fatal("update modal stayed open while downloading")
+	}
+	if settingsShowsWrapped(h, s.InstallingUpdate) {
+		t.Fatal("installing message is still shown in the modal")
+	}
 	snapshot := h.D.Snapshot()
-	for _, problem := range headless.CheckLayout(snapshot) {
-		if problem.Bounds.X >= RailWidth && problem.Bounds.Y >= TitlebarHeight {
-			t.Errorf("update modal layout: %+v", problem)
+	found := false
+	for _, hit := range snapshot.Hits {
+		if hit.Role == gfx.RoleProgressBar && hit.Label == s.UpdateProgress {
+			found = true
+			height := float32(snapshot.Height)
+			if hit.Bounds.Y < height-StatusBarHeight || hit.Bounds.Y+hit.Bounds.Height > height+1 {
+				t.Fatalf("update progress bar %+v is not inside the status bar (height %v)", hit.Bounds, snapshot.Height)
+			}
 		}
+	}
+	if !found {
+		t.Fatal("update progress bar is missing from the status bar")
 	}
 }
 

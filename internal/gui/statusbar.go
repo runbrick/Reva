@@ -49,6 +49,9 @@ func (a *App) statusBarStrip(c ui.C) {
 					a.openSettings()
 				})
 			}
+			if a.settings.installing != nil {
+				a.statusBarUpdateProgress(c)
+			}
 		})
 
 		ui.Spacer(c)

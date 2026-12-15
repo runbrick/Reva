@@ -203,6 +203,9 @@ func (a *App) declareSettingsEffects(c ui.C) {
 				}
 			}
 			state.installing, state.installError = nil, err
+			if err != nil {
+				state.updateConfirm = true
+			}
 			state.installMailbox, state.installWake = nil, nil
 		} else if state.installWake != nil {
 			if _, _, ok := state.installWake.Take(); ok {
@@ -270,6 +273,7 @@ func (a *App) updateDialog(c ui.C) {
 					}
 					quit := state.quit
 					mailbox := newUpdateProgressMailbox()
+					state.updateConfirm = false
 					state.installError = nil
 					state.installProgress = update.InstallProgress{}
 					state.installHasProgress = false
@@ -303,53 +307,76 @@ func (a *App) updateDialog(c ui.C) {
 			}
 		}
 	})
-	if busy {
-		state.updateConfirm = true
+}
+
+type updateInstallDisplay struct {
+	stage       string
+	detail      string
+	fraction    float32
+	determinate bool
+}
+
+func (a *App) updateInstallDisplay() updateInstallDisplay {
+	state, s := &a.settings, &a.S.Settings
+	view := updateInstallDisplay{stage: s.UpdateConnecting}
+	if !state.installHasProgress {
+		return view
 	}
+	progress := state.installProgress
+	switch progress.Stage {
+	case update.StageDownloading:
+		view.stage = s.UpdateDownloading
+		if progress.Total > 0 {
+			view.determinate = true
+			view.fraction = progress.Fraction()
+			pct := int(view.fraction * 100)
+			view.detail = fmt.Sprintf("%s / %s · %d%%", format.ByteSize(progress.Downloaded), format.ByteSize(progress.Total), pct)
+		} else if progress.Downloaded > 0 {
+			view.detail = format.ByteSize(progress.Downloaded)
+		}
+	case update.StagePreparing:
+		view.stage = s.UpdatePreparing
+		view.determinate = true
+		view.fraction = 1
+		view.detail = "100%"
+	}
+	return view
+}
+
+func (a *App) statusBarUpdateProgress(c ui.C) {
+	theme, s := c.Theme(), &a.S.Settings
+	view := a.updateInstallDisplay()
+	fontSize := min(theme.Metrics.FontSizeS, 11)
+	ui.Row(c.Key("sb-update-progress")).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Icon(c, icons.Download).Size(12, 12).Color(theme.Primary).Shrink(0)
+		ui.Text(c, view.stage).FontSize(fontSize).Muted().Shrink(0)
+		bar := ui.Progress(c, view.fraction).Width(Space6 * 3).Height(4).Label(s.UpdateProgress)
+		if !view.determinate {
+			bar.Indeterminate()
+		}
+		if view.detail != "" {
+			ui.Text(c, view.detail).FontSize(fontSize).Muted().Mono().Shrink(0)
+		}
+	})
 }
 
 func (a *App) updateInstallProgress(c ui.C) {
-	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
-	progress := state.installProgress
-	stageLabel := s.UpdateConnecting
-	var detail string
-	determinate := false
-	var fraction float32
-
-	if state.installHasProgress {
-		switch progress.Stage {
-		case update.StageDownloading:
-			stageLabel = s.UpdateDownloading
-			if progress.Total > 0 {
-				determinate = true
-				fraction = progress.Fraction()
-				pct := int(fraction * 100)
-				detail = fmt.Sprintf("%s / %s · %d%%", format.ByteSize(progress.Downloaded), format.ByteSize(progress.Total), pct)
-			} else if progress.Downloaded > 0 {
-				detail = format.ByteSize(progress.Downloaded)
-			}
-		case update.StagePreparing:
-			stageLabel = s.UpdatePreparing
-			determinate = true
-			fraction = 1
-			detail = "100%"
-		}
-	}
-
+	s, theme := &a.S.Settings, c.Theme()
+	view := a.updateInstallDisplay()
 	ui.Column(c).FillWidth().Gap(Space3).Children(func() {
 		ui.Wrap(c, s.InstallingUpdate).FillWidth()
 		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-				if state.installHasProgress && progress.Stage == update.StagePreparing {
+				if a.settings.installHasProgress && a.settings.installProgress.Stage == update.StagePreparing {
 					ui.Spinner(c)
 				}
-				ui.Text(c, stageLabel).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
-				if detail != "" {
-					ui.Text(c, detail).FontSize(theme.Metrics.FontSizeS).Muted().Mono().Shrink(0)
+				ui.Text(c, view.stage).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+				if view.detail != "" {
+					ui.Text(c, view.detail).FontSize(theme.Metrics.FontSizeS).Muted().Mono().Shrink(0)
 				}
 			})
-			bar := ui.Progress(c, fraction).FillWidth().Label(s.UpdateProgress)
-			if !determinate {
+			bar := ui.Progress(c, view.fraction).FillWidth().Label(s.UpdateProgress)
+			if !view.determinate {
 				bar.Indeterminate()
 			}
 		})

@@ -40,7 +40,6 @@ func TestP2PagesLayoutClean(t *testing.T) {
 func enableAllExperimentalRail(t *testing.T, h *harness) {
 	t.Helper()
 	s := h.Svc.Settings.Get()
-	s.HiddenRail.ShowMockServer = true
 	s.HiddenRail.ShowLoadTest = true
 	s.HiddenRail.ShowCapture = true
 	s.HiddenRail.ShowPlugins = true

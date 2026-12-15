@@ -190,14 +190,15 @@ func (l *Lock) handleConn(conn net.Conn) {
 	if subtle.ConstantTimeCompare([]byte(line), []byte(l.token)) != 1 {
 		return
 	}
-	_, _ = io.WriteString(conn, "ok\n")
-
 	l.mu.Lock()
 	fn := l.onActivate
 	if fn == nil {
 		l.pendingActivate = true
 	}
 	l.mu.Unlock()
+
+	// Acknowledge after recording the activation and before calling user code.
+	_, _ = io.WriteString(conn, "ok\n")
 	if fn != nil {
 		fn()
 	}

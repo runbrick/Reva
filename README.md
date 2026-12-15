@@ -153,17 +153,7 @@ without closing open tabs.
 
 - **HTTP / REST:** Full request workbench with query params, headers, raw/JSON,
   URL-encoded, multipart form-data and binary file bodies, collapsible JSON
-  responses, redirect history, download support, and **Response tools**:
-  - **Baseline diff:** Set any manual HTTP response as an in-memory baseline
-    and compare another response across tabs by HTTP status and JSON field path
-    (ignoring object key order, with optional JSON Pointer ignore paths such as
-    `/timestamp` or `/data/requestId`).
-  - **JSON field actions:** Generate editable existence checks, scalar equality
-    checks, or variable capture rules directly into the response test script
-    (for complete JSON responses up to 512 KiB).
-  - **Saved response examples & WireMock export:** Save one local response
-    example per saved HTTP request for offline viewing, or export a static
-    WireMock mapping from a current response or saved example.
+  responses, redirect history, and download support.
 - **GraphQL:** Dedicated GraphQL query/variables editor and **Load schema**
   introspection in the **Body** tab to browse and filter `Query`, `Mutation`,
   and `Subscription` fields using the current endpoint, variables and auth.
@@ -427,7 +417,7 @@ cancellation.
 | `internal/execution`, `internal/runner`, `internal/script` | Request execution pipeline, collection runner, and bounded ES5 JS sandbox |
 | `internal/auth`, `internal/cookies`, `internal/mtls` | Auth inheritance, cookie sessions/jar, and mTLS client certificates |
 | `internal/websocket`, `internal/grpcclient` | WebSocket and unary HTTP/2 gRPC clients |
-| `internal/importer`, `internal/shareexport`, `internal/responseexample`, `internal/responsejson` | Bounded importers, sanitized share templates, saved examples, WireMock export, JSON diff/assertions |
+| `internal/importer`, `internal/shareexport`, `internal/responsejson` | Bounded importers, sanitized share templates, JSON path filtering |
 | `internal/mockserver`, `internal/loadtest`, `internal/capture`, `internal/mcp` | Mock server, load test engine, HTTP proxy capture, and MCP server |
 | `internal/syncing`, `internal/cloudsync`, `internal/s3`, `internal/gist` | Encrypted `.revabak` snapshots and WebDAV / S3 / Gist / Gitee sync |
 | `internal/plugin`, `internal/toolbox`, `internal/update` | Plugin loader, offline developer tools, and self-updater |

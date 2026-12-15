@@ -59,7 +59,7 @@ func (a *App) statusBarStrip(c ui.C) {
 		// Right informational indicators (mock, cookies, local badge)
 		ui.Row(c).Gap(Space3).Items(ui.Center).Shrink(0).Children(func() {
 			mockRunning, _ := a.hasRunningMockServer()
-			if mockRunning || a.hiddenRail.ShowMockServer {
+			if mockRunning || !a.hiddenRail.MockServer {
 				mockLabel := s.StatusMockStopped
 				dotColor := theme.MutedForeground
 				if mockRunning {

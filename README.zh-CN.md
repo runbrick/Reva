@@ -131,15 +131,7 @@ environments/<id>.json
 ### 多协议：HTTP、GraphQL、WebSocket、SSE、gRPC 与 SOAP
 
 - **HTTP / REST：** 完整的请求工作台，支持查询参数、请求头、raw/JSON、URL 编码、
-  multipart 表单和二进制文件体，支持可折叠 JSON 响应、重定向链路、响应下载以及
-  **响应工具**：
-  - **基线对比：** 将任意手动 HTTP 响应设为内存基线，跨标签页对比状态码与按字段路径
-    组织的 JSON 差异（忽略对象键顺序，支持按行填写 `/timestamp`、`/data/requestId`
-    等 JSON Pointer 忽略路径）。
-  - **JSON 字段快捷动作：** 在响应字段上直接生成可编辑的存在性断言、标量相等断言或
-    变量捕获规则到测试脚本（支持 512 KiB 以内的完整 JSON 响应）。
-  - **保存响应示例与 WireMock 导出：** 为已保存的 HTTP 请求保留一份离线响应示例，或
-    将当前响应 / 已保存示例导出为静态 WireMock 映射。
+  multipart 表单和二进制文件体，支持可折叠 JSON 响应、重定向链路和响应下载。
 - **GraphQL：** 专用 Query / Variables 编辑器，可在 **请求体** 标签点击 **加载
   Schema** 通过当前地址、变量与认证自省并筛选 `Query`、`Mutation`、`Subscription`。
 - **WebSocket：** 交互式 WebSocket 标签页，支持连接、发送和查看消息帧。
@@ -364,7 +356,7 @@ Direct3D 和 Vulkan 绘制界面，没有 Electron 或内嵌浏览器。UI 仅�
 | `internal/execution`、`internal/runner`、`internal/script` | 请求执行管线、集合运行器与受限 ES5 JS 沙箱 |
 | `internal/auth`、`internal/cookies`、`internal/mtls` | 认证继承、Cookie 会话/持久化与 mTLS 客户端证书 |
 | `internal/websocket`、`internal/grpcclient` | WebSocket 与一元 HTTP/2 gRPC 客户端 |
-| `internal/importer`、`internal/shareexport`、`internal/responseexample`、`internal/responsejson` | 有界导入器、脱敏分享模板、响应示例、WireMock 导出与 JSON 对比/断言 |
+| `internal/importer`、`internal/shareexport`、`internal/responsejson` | 有界导入器、脱敏分享模板与 JSON 路径筛选 |
 | `internal/mockserver`、`internal/loadtest`、`internal/capture`、`internal/mcp` | Mock 服务、压测引擎、HTTP 代理抓包与 MCP 服务器 |
 | `internal/syncing`、`internal/cloudsync`、`internal/s3`、`internal/gist` | 加密 `.revabak` 快照与 WebDAV / S3 / Gist / Gitee 同步 |
 | `internal/plugin`、`internal/toolbox`、`internal/update` | 插件加载、离线工具箱与自更新 |

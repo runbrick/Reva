@@ -75,8 +75,10 @@ func TestExtendedPMAPIsAndMutations(t *testing.T) {
 		pm.expect(pm.request.url.query.get("page")).to.equal("1");
 		pm.request.url.query.upsert({key: "page", value: "2"});
 		pm.request.url.query.add({key: "sort", value: "asc"});
+		pm.request.url.query.add({key: "r", value: "index/get-data-pack-info"});
 		pm.expect(pm.request.url.includes("page=2")).to.equal(true);
 		pm.expect(pm.request.url.includes("sort=asc")).to.equal(true);
+		pm.expect(pm.request.url.includes("r=index/get-data-pack-info")).to.equal(true);
 
 		// Body mutations
 		pm.expect(pm.request.body.raw).to.equal("old-body");

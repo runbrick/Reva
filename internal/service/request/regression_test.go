@@ -80,3 +80,49 @@ func TestSOCKS5HandshakeHonorsContextCancelWithoutDeadline(t *testing.T) {
 		t.Fatalf("SOCKS5 handshake did not abort on cancel: took %v", time.Since(start))
 	}
 }
+
+func TestSendPreservesRawQuerySlashesAndParameterOrder(t *testing.T) {
+	const wantRawQuery = "r=index/get-data-pack-info&project_name=F3_org&platform=red_web&biz_date=2026"
+	var gotRawQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotRawQuery = r.URL.RawQuery
+		if r.URL.RawQuery != wantRawQuery {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	params := []model.KV{
+		{Key: "r", Value: "index/get-data-pack-info"},
+		{Key: "project_name", Value: "F3_org"},
+		{Key: "platform", Value: "red_web"},
+		{Key: "biz_date", Value: "2026"},
+	}
+
+	for _, tc := range []struct {
+		name string
+		req  model.Request
+	}{
+		{
+			name: "url and synced params",
+			req:  model.Request{Method: model.MethodGet, URL: srv.URL + "/api_check/web/index.php?" + wantRawQuery, Params: params},
+		},
+		{
+			name: "params only",
+			req:  model.Request{Method: model.MethodGet, URL: srv.URL + "/api_check/web/index.php", Params: params},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gotRawQuery = ""
+			resp, err := New().Send(context.Background(), tc.req, nil)
+			if err != nil {
+				t.Fatalf("send failed: %v", err)
+			}
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("status = %d, raw query = %q, want %q", resp.StatusCode, gotRawQuery, wantRawQuery)
+			}
+		})
+	}
+}

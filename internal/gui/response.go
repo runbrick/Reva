@@ -15,6 +15,7 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
@@ -80,6 +81,7 @@ type responseView struct {
 	phaseTimePattern            string
 	phaseShares                 []float32
 	tools                       responseToolsState
+	openLink                    func(string)
 }
 
 // responseState is the response viewer's UI state. Owned by the response PR.
@@ -146,7 +148,7 @@ func (v *responseView) prepare(r *model.Response) {
 		v.rawTokens = nil
 		v.prettyTokens = nil
 	}
-	v.code = responseCodeView{}
+	v.code = responseCodeView{onOpenLink: v.openLink}
 	v.searchBody = ""
 	v.searched = ""
 	v.matches = nil
@@ -297,6 +299,9 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	if v == nil {
 		v = &responseView{}
 		a.response.views[t.ID] = v
+	}
+	if v.openLink == nil {
+		v.openLink = a.openResponseLink
 	}
 	sections := responseSections
 	if t.sse != nil && t.sse.status != 0 {
@@ -478,8 +483,28 @@ func (v *responseView) syncCodeView() (body string, limited bool) {
 	if v.mode == responseRaw {
 		body, tokens, limited, folds = v.raw, v.rawTokens, v.rawLimited, nil
 	}
-	v.code.setWithFolds(body, tokens, folds)
+	if v.code.onOpenLink == nil {
+		v.code.onOpenLink = v.openLink
+	}
+	v.code.setWithOptions(body, tokens, folds, v.json, v.xml)
 	return body, limited
+}
+
+func (a *App) openResponseLink(rawURL string) {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return
+	}
+	req := model.NewRequest(storage.NewID())
+	req.Method = model.MethodGet
+	req.URL = rawURL
+	requestParamsFromURL(&req)
+	t := a.NewTab()
+	t.Request = req
+	a.Main = PageWorkbench
+	if a.Section == SectionEnvironments {
+		a.Section = SectionAPIs
+	}
 }
 
 func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
@@ -575,6 +600,7 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 	}
 	body, limited := v.syncCodeView()
 	v.code.setFoldLabels(a.S.Response.CollapseLine, a.S.Response.ExpandLine)
+	v.code.setLinkLabels(a.S.Response.OpenLink, a.S.Response.OpenLinkHint)
 	if limited {
 		ui.Paragraph(c, a.S.Response.DisplayLimit, 0).Pad(Space2).Muted()
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/importer"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/urlquery"
 	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -491,25 +492,9 @@ func requestParamsFromURL(req *model.Request) {
 }
 
 func requestQueryEscape(value string) string {
-	// Escape literal text, but leave whole variable tokens byte-for-byte intact.
-	var out strings.Builder
-	for {
-		start := strings.Index(value, "{{")
-		if start < 0 {
-			out.WriteString(url.QueryEscape(value))
-			break
-		}
-		end := strings.Index(value[start+2:], "}}")
-		if end < 0 {
-			out.WriteString(url.QueryEscape(value))
-			break
-		}
-		end += start + 4
-		out.WriteString(url.QueryEscape(value[:start]))
-		out.WriteString(value[start:end])
-		value = value[end:]
-	}
-	return out.String()
+	// Escape literal text while keeping RFC 3986 query-safe chars (such as "/")
+	// and whole variable tokens byte-for-byte intact.
+	return urlquery.EscapePreservingVars(value)
 }
 
 func requestURLFromParams(req *model.Request) {
@@ -857,34 +842,12 @@ func (a *App) requestCURLFor(t *Tab) (string, error) {
 
 func requestCURLChecked(req model.Request) (string, error) {
 	base, rawQuery, fragment := requestURLParts(req.URL)
-	query, err := url.ParseQuery(rawQuery)
+	encoded, err := urlquery.Build(rawQuery, req.Params, req.Auth)
 	if err != nil {
 		return "", err
 	}
-	// Match the backend's URL/Params multiset merge before query auth Set.
-	type pair struct{ key, value string }
-	remaining := make(map[pair]int)
-	for key, values := range query {
-		for _, value := range values {
-			remaining[pair{key, value}]++
-		}
-	}
-	for _, row := range req.Params {
-		if row.Disabled {
-			continue
-		}
-		p := pair{row.Key, row.Value}
-		if remaining[p] > 0 {
-			remaining[p]--
-		} else {
-			query.Add(row.Key, row.Value)
-		}
-	}
-	if err := auth.ApplyQuery(query, req.Auth); err != nil {
-		return "", err
-	}
 	req.URL = base
-	if encoded := query.Encode(); encoded != "" {
+	if encoded != "" {
 		req.URL += "?" + encoded
 	}
 	req.URL += fragment

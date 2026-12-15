@@ -43,18 +43,36 @@ type responseCodeView struct {
 	collapseFmt    string
 	expandFmt      string
 	visibleFolds   []visibleFoldHit
+	links          []codeLink
+	linkLabels     []string
+	linkFmt        string
+	linkHint       string
+	linksReady     bool
+	linksJSON      bool
+	linksXML       bool
+	visibleLinks   []visibleLinkHit
+	hasPendingLink bool
+	pendingLink    int
+	pendingLinkX   float32
+	pendingLinkY   float32
+	onOpenLink     func(string)
 	palette        Palette
 	paint          func(*ui.DrawContext)
 	selection      codePointerSelection
 }
 
 func (v *responseCodeView) set(value string, tokens [][]format.Token) {
-	v.setWithFolds(value, tokens, nil)
+	v.setWithOptions(value, tokens, nil, false, false)
 }
 
 func (v *responseCodeView) setWithFolds(value string, tokens [][]format.Token, folds []format.JSONFold) {
+	v.setWithOptions(value, tokens, folds, len(folds) > 0, false)
+}
+
+func (v *responseCodeView) setWithOptions(value string, tokens [][]format.Token, folds []format.JSONFold, isJSON, isXML bool) {
 	sameValue := v.editor != nil && v.snapshot.Value == value
-	if sameValue && len(v.folds) == len(folds) {
+	sameLinks := v.linksReady == (v.onOpenLink != nil) && v.linksJSON == isJSON && v.linksXML == isXML
+	if sameValue && len(v.folds) == len(folds) && sameLinks {
 		return
 	}
 	if !sameValue {
@@ -74,7 +92,15 @@ func (v *responseCodeView) setWithFolds(value string, tokens [][]format.Token, f
 		v.snapshot.LineNumbers = true
 		v.snapshot.ShowIndentGuides = true
 	}
-	v.installFolds(value, folds)
+	if !sameValue || len(v.folds) != len(folds) {
+		v.installFolds(value, folds)
+	}
+	if !sameValue || !sameLinks {
+		v.linksReady = v.onOpenLink != nil
+		v.linksJSON = isJSON
+		v.linksXML = isXML
+		v.installLinks(value, isJSON, isXML)
+	}
 }
 
 func (v *responseCodeView) installFolds(value string, folds []format.JSONFold) {
@@ -252,44 +278,20 @@ func (v *responseCodeView) draw(d *ui.DrawContext) {
 	theme.Input = v.palette.BorderSubtle
 	painted := v.view.Paint(d.Canvas, theme, d.Rect, v.snapshot)
 	v.paintFolds(d, painted)
+	v.paintLinks(d, painted)
 }
 
 func (v *responseCodeView) paintFolds(d *ui.DrawContext, painted gfx.Rect) {
 	v.visibleFolds = v.visibleFolds[:0]
-	if len(v.folds) == 0 || d.Canvas == nil || painted.Width <= 0 {
+	if len(v.folds) == 0 {
+		return
+	}
+	m := v.contentMetrics(d, painted)
+	if !m.ok {
 		return
 	}
 	theme := *d.Theme
-	size := v.snapshot.FontSize
-	if size <= 0 {
-		size = theme.Metrics.FontSizeM
-	}
-	cellWidth, cellHeight := d.Canvas.MonoCellSize(size, v.snapshot.MonoFace)
-	if cellWidth <= 0 || cellHeight <= 0 {
-		return
-	}
-	lineHeight := max(cellHeight, float32(int(size*1.5+0.5)))
-	inset := theme.Metrics.TextInsetX()
-	numberLane := float32(0)
-	if v.snapshot.LineNumbers {
-		numberLane = float32(max(codeDecimalDigits(v.view.LineCount()), 2)+2) * cellWidth
-	}
-	barWidth, barHeight := float32(0), float32(0)
-	if !v.snapshot.ScrollbarID.IsZero() {
-		barWidth = codeViewBarSize
-	}
-	if !v.snapshot.Wrap && !v.snapshot.HorizontalScrollbarID.IsZero() {
-		barHeight = codeViewBarSize
-	}
-	content := gfx.Rect{
-		X:      painted.X + inset + numberLane,
-		Y:      painted.Y + codeViewPadY,
-		Width:  max(0, painted.Width-2*inset-numberLane-barWidth),
-		Height: max(0, painted.Height-2*codeViewPadY-barHeight),
-	}
-	if content.Width <= 0 || content.Height <= 0 {
-		return
-	}
+	size, cellWidth, cellHeight, lineHeight, content := m.size, m.cellWidth, m.cellHeight, m.lineHeight, m.content
 
 	firstLine, lastLine := v.view.VisibleLines()
 	startIdx := sort.Search(len(v.folds), func(i int) bool { return v.folds[i].fold.Header >= firstLine })
@@ -524,7 +526,43 @@ func (v *responseCodeView) pointer(event gfx.PointerEvent) gfx.EventResult {
 	if event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonPrimary {
 		for _, hit := range v.visibleFolds {
 			if event.Target == hit.id {
+				v.hasPendingLink = false
 				v.toggleFold(hit.index)
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
+		}
+		if event.ClickCount == 1 && event.Modifiers&gfx.ModifierShift == 0 {
+			if idx, ok := v.visibleLinkIndex(event.Target); ok {
+				v.hasPendingLink = true
+				v.pendingLink = idx
+				v.pendingLinkX = event.X
+				v.pendingLinkY = event.Y
+			} else {
+				v.hasPendingLink = false
+			}
+		} else {
+			v.hasPendingLink = false
+		}
+	}
+	if event.Kind == gfx.PointerMove && v.hasPendingLink {
+		dx := event.X - v.pendingLinkX
+		dy := event.Y - v.pendingLinkY
+		if dx*dx+dy*dy > 16 {
+			v.hasPendingLink = false
+		}
+	}
+	if event.Kind == gfx.PointerUp {
+		wasPending := v.hasPendingLink
+		pending := v.pendingLink
+		v.hasPendingLink = false
+		if wasPending && pending >= 0 && pending < len(v.links) && event.Button == gfx.PointerButtonPrimary {
+			dx := event.X - v.pendingLinkX
+			dy := event.Y - v.pendingLinkY
+			if dx*dx+dy*dy <= 16 && v.selectedText() == "" {
+				v.selection.handle(event, v.editor, &v.view, v.snapshot.Value)
+				if v.onOpenLink != nil {
+					v.onOpenLink(v.links[pending].url)
+				}
 				return gfx.EventResult{Handled: true, Repaint: true}
 			}
 		}

@@ -16,6 +16,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/service"
+	"github.com/runbrick/reva/internal/urlquery"
 	"github.com/runbrick/reva/internal/vars"
 )
 
@@ -69,34 +70,11 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 	if err != nil {
 		return model.Response{}, err
 	}
-	query, err := url.ParseQuery(u.RawQuery)
+	rawQuery, err := urlquery.Build(u.RawQuery, req.Params, req.Auth)
 	if err != nil {
 		return model.Response{}, fmt.Errorf("invalid URL query: %w", err)
 	}
-	// The editor mirrors URL query entries in Params, while importers may
-	// populate Params alone. Match each row against one original occurrence
-	// so neither shape duplicates entries or loses intentional repetitions.
-	type pair struct{ key, value string }
-	remaining := make(map[pair]int)
-	for key, values := range query {
-		for _, value := range values {
-			remaining[pair{key, value}]++
-		}
-	}
-	for _, row := range req.Params {
-		if row.Disabled || row.Key == "" {
-			continue
-		}
-		if p := (pair{row.Key, row.Value}); remaining[p] > 0 {
-			remaining[p]--
-		} else {
-			query.Add(row.Key, row.Value)
-		}
-	}
-	if err := auth.ApplyQuery(query, req.Auth); err != nil {
-		return model.Response{}, err
-	}
-	u.RawQuery = query.Encode()
+	u.RawQuery = rawQuery
 
 	// Use the same boundary when a 307/308 redirect replays a multipart upload.
 	factory := newBodyFactory(req.Body)

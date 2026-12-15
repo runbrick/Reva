@@ -18,6 +18,7 @@ import (
 	"github.com/runbrick/reva/internal/cookies"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/responsejson"
+	"github.com/runbrick/reva/internal/urlquery"
 	"github.com/runbrick/reva/internal/vars"
 )
 
@@ -805,28 +806,11 @@ func splitURLParts(raw string) (base, query, fragment string) {
 	return base, query, fragment
 }
 
-// encodeQueryPartPreservingVars URL-encodes s while keeping {{...}} variable
-// placeholders intact so later vars.Apply expansion can resolve them.
+// encodeQueryPartPreservingVars URL-encodes s while keeping RFC 3986
+// query-safe characters (such as "/") and {{...}} variable placeholders intact
+// so later vars.Apply expansion can resolve them.
 func encodeQueryPartPreservingVars(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); {
-		open := strings.Index(s[i:], "{{")
-		if open < 0 {
-			b.WriteString(url.QueryEscape(s[i:]))
-			break
-		}
-		open += i
-		closeIdx := strings.Index(s[open+2:], "}}")
-		if closeIdx < 0 {
-			b.WriteString(url.QueryEscape(s[i:]))
-			break
-		}
-		end := open + 2 + closeIdx + 2
-		b.WriteString(url.QueryEscape(s[i:open]))
-		b.WriteString(s[open:end])
-		i = end
-	}
-	return b.String()
+	return urlquery.EscapePreservingVars(s)
 }
 
 func parseJarURL(raw string) (*url.URL, error) {

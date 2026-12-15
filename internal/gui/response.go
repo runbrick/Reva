@@ -80,14 +80,12 @@ type responseView struct {
 	phaseTimes                  []string
 	phaseTimePattern            string
 	phaseShares                 []float32
-	tools                       responseToolsState
 	openLink                    func(string)
 }
 
 // responseState is the response viewer's UI state. Owned by the response PR.
 type responseState struct {
-	views    map[int]*responseView
-	baseline *responseBaseline
+	views map[int]*responseView
 }
 
 // prepare runs only when the shell installs a new response pointer.
@@ -97,7 +95,6 @@ func (v *responseView) prepare(r *model.Response) {
 	}
 	v.source = r
 	v.filter = responseFilterState{query: v.filter.query}
-	v.tools = responseToolsState{ignored: v.tools.ignored}
 	body := r.Body
 	v.rawLimited = len(body) > responseDisplayLimit
 	if v.rawLimited {
@@ -446,7 +443,6 @@ func (a *App) responseWorkbench(c ui.C, t *Tab, v *responseView) {
 	ui.Row(c).FillWidth().Grow(1).Children(func() {
 		ui.Column(c).Grow(1).FillHeight().Children(func() { a.responseBodyView(c, t, v) })
 	})
-	a.responseToolsModal(c, t, &v.tools)
 	a.responseFilterModal(c.Key("json-filter"), v)
 }
 
@@ -569,17 +565,6 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 			}
 		}
 		ui.Spacer(c)
-		if t.sse == nil {
-			toolsBtn := ui.Button(c, a.S.Response.Tools.Title).Shrink(0).Tooltip(a.S.Response.Tools.Title)
-			if compactTools {
-				toolsBtn.Icon(icons.Layers).IconOnly().Ghost().Size(btnSize, btnSize)
-			} else {
-				toolsBtn.Small().Outline()
-			}
-			if toolsBtn.Clicked() {
-				c.After(func() { v.tools.show(t.Response) })
-			}
-		}
 		filterLabel := i18n.ResponseFilterFor(a.S.Lang).Open
 		filterBtn := ui.Button(c, filterLabel).Shrink(0).Tooltip(filterLabel)
 		if compactTools {

@@ -1,7 +1,6 @@
 package responsejson
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -13,34 +12,6 @@ func parseFixture(test *testing.T, body string) *Document {
 		test.Fatal(err)
 	}
 	return doc
-}
-
-func TestCompareResponseJSON(t *testing.T) {
-	before := parseFixture(t, `{"amount":1,"id":9007199254740992,"nested":{"timestamp":"before"},"items":[{"price":5,"state":"ready","valid":true}]}`)
-	after := parseFixture(t, `{"items":[{"valid":"true","state":"ready","count":0}],"nested":{"timestamp":"after"},"id":9007199254740993,"amount":100e-2}`)
-	ignored, err := IgnoredPaths("/nested/timestamp\r\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	type difference struct {
-		path string
-		kind ChangeKind
-	}
-	changes, more := Diff(before, after, ignored, 100)
-	var actual []difference
-	for _, change := range changes {
-		actual = append(actual, difference{change.Pointer, change.Kind})
-	}
-	want := []difference{{"/id", ValueChanged}, {"/items/0/count", Added}, {"/items/0/price", Removed}, {"/items/0/valid", TypeChanged}}
-	if more || !slices.Equal(actual, want) {
-		t.Fatalf("got %v (more %v), want %v", actual, more, want)
-	}
-	if changes, more := Diff(before, after, ignored, 2); len(changes) != 2 || !more {
-		t.Fatal("difference limit was not applied")
-	}
-	if _, err := IgnoredPaths("/invalid~2escape"); err == nil {
-		t.Fatal("invalid ignore path accepted")
-	}
 }
 
 func TestResponseJSONPointersAndBounds(t *testing.T) {

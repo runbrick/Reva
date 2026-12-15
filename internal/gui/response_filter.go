@@ -8,24 +8,25 @@ import (
 )
 
 type responseFilterState struct {
-	open   bool
-	query  string
-	result responsejson.FilterResult
-	err    error
-	code   responseCodeView
+	open     bool
+	query    string
+	result   responsejson.FilterResult
+	err      error
+	code     responseCodeView
+	openLink func(string)
 }
 
 func (state *responseFilterState) clearResult() {
 	state.result = responsejson.FilterResult{}
 	state.err = nil
-	state.code = responseCodeView{}
+	state.code = responseCodeView{onOpenLink: state.openLink}
 }
 
 func (state *responseFilterState) run(body []byte) {
 	state.clearResult()
 	state.result, state.err = responsejson.Filter(body, state.query)
 	if state.result.Matches > 0 {
-		state.code.setWithFolds(state.result.JSON, format.TokenizeJSON(state.result.JSON), format.JSONFolds(state.result.JSON))
+		state.code.setWithOptions(state.result.JSON, format.TokenizeJSON(state.result.JSON), format.JSONFolds(state.result.JSON), true, false)
 	}
 }
 
@@ -33,6 +34,16 @@ func (a *App) responseFilterModal(c ui.C, v *responseView) {
 	state := &v.filter
 	if !state.open {
 		return
+	}
+	if state.openLink == nil {
+		state.openLink = func(rawURL string) {
+			state.open = false
+			a.openResponseLink(rawURL)
+		}
+	}
+	if state.result.Matches > 0 && state.code.onOpenLink == nil {
+		state.code.onOpenLink = state.openLink
+		state.code.setWithOptions(state.result.JSON, format.TokenizeJSON(state.result.JSON), format.JSONFolds(state.result.JSON), true, false)
 	}
 	labels := i18n.ResponseFilterFor(a.S.Lang)
 	truncated := v.source.Truncated
@@ -57,6 +68,7 @@ func (a *App) responseFilterModal(c ui.C, v *responseView) {
 			}
 			if state.result.Matches > 0 {
 				state.code.setFoldLabels(a.S.Response.CollapseLine, a.S.Response.ExpandLine)
+				state.code.setLinkLabels(a.S.Response.OpenLink, a.S.Response.OpenLinkHint)
 				state.code.declare(c, labels.Result, a.palette, true, nil)
 			}
 		})

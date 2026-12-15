@@ -52,8 +52,8 @@ func TestRequestTraceSingleHopCapturesWireDetailsAndStaysInMemory(t *testing.T) 
 	if hop.Method != model.MethodPost {
 		t.Errorf("hop.Method = %q, want POST", hop.Method)
 	}
-	if !strings.HasPrefix(hop.URL, srv.URL+"/api?") || !strings.Contains(hop.URL, "r=index%2Fget-data-pack-info") {
-		t.Errorf("hop.URL = %q, want expanded URL with encoded query", hop.URL)
+	if !strings.HasPrefix(hop.URL, srv.URL+"/api?") || !strings.Contains(hop.URL, "r=index/get-data-pack-info") {
+		t.Errorf("hop.URL = %q, want expanded URL preserving query slash", hop.URL)
 	}
 	if hop.Host != host {
 		t.Errorf("hop.Host = %q, want %q", hop.Host, host)

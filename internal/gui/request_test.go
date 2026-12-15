@@ -141,6 +141,31 @@ func TestRequestParamsSyncBothWays(t *testing.T) {
 	}
 }
 
+func TestRequestParamsAndCURLPreserveSlashAndOrder(t *testing.T) {
+	req := model.Request{
+		Method: model.MethodGet,
+		URL:    "http://example.test/api_check/web/index.php",
+		Params: []model.KV{
+			{Key: "r", Value: "index/get-data-pack-info"},
+			{Key: "project_name", Value: "F3_org"},
+			{Key: "platform", Value: "red_web"},
+			{Key: "biz_date", Value: "2026"},
+		},
+	}
+	wantURL := "http://example.test/api_check/web/index.php?r=index/get-data-pack-info&project_name=F3_org&platform=red_web&biz_date=2026"
+	requestURLFromParams(&req)
+	if req.URL != wantURL {
+		t.Fatalf("requestURLFromParams = %q, want %q", req.URL, wantURL)
+	}
+	cmd, err := requestCURLChecked(req)
+	if err != nil {
+		t.Fatalf("requestCURLChecked failed: %v", err)
+	}
+	if !strings.Contains(cmd, "'"+wantURL+"'") {
+		t.Fatalf("cURL = %q, want URL %q", cmd, wantURL)
+	}
+}
+
 func TestRequestJSONBodyReachesServiceAndFormats(t *testing.T) {
 	h := newHarness(t)
 	requestEnglish(h)

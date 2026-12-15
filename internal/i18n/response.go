@@ -33,6 +33,8 @@ type Response struct {
 	ExpandAll          string
 	CollapseLine       string
 	ExpandLine         string
+	OpenLink           string
+	OpenLinkHint       string
 	CodeBody           string
 	Search             string
 	SearchHint         string
@@ -152,6 +154,7 @@ var responseZh = Response{
 	HeaderName:   "名称", HeaderValue: "值", NoHeaders: "没有响应头。",
 	Cookies: "Cookie", Timeline: "时间线", Trace: "请求链路", TraceCount: "请求链路 (%d)", Preview: "预览", Wrap: "自动换行",
 	CollapseAll: "全部折叠", ExpandAll: "全部展开", CollapseLine: "折叠第 %d 行", ExpandLine: "展开第 %d 行",
+	OpenLink: "点击以新请求打开 %s", OpenLinkHint: "点击生成新请求",
 	CodeBody: "响应正文",
 	Search:   "查找正文", SearchHint: "查找…", NextMatch: "下一个匹配", PreviousMatch: "上一个匹配", CloseSearch: "关闭查找", MatchCount: "%d / %d", NoMatches: "没有匹配项",
 	NoCookies: "没有响应 Cookie。", CookieDomain: "域名", CookiePath: "路径", CookieExpires: "过期时间", CookieHTTPOnly: "HttpOnly", CookieSecure: "Secure",
@@ -241,6 +244,7 @@ var responseEn = Response{
 	HeaderName:   "Name", HeaderValue: "Value", NoHeaders: "No response headers.",
 	Cookies: "Cookies", Timeline: "Timeline", Trace: "Trace", TraceCount: "Trace (%d)", Preview: "Preview", Wrap: "Word wrap",
 	CollapseAll: "Collapse all", ExpandAll: "Expand all", CollapseLine: "Collapse line %d", ExpandLine: "Expand line %d",
+	OpenLink: "Open in new request: %s", OpenLinkHint: "Click to create a new request",
 	CodeBody: "Response body",
 	Search:   "Find in body", SearchHint: "Find…", NextMatch: "Next match", PreviousMatch: "Previous match", CloseSearch: "Close find", MatchCount: "%d / %d", NoMatches: "No matches",
 	NoCookies: "No response cookies.", CookieDomain: "Domain", CookiePath: "Path", CookieExpires: "Expires", CookieHTTPOnly: "HttpOnly", CookieSecure: "Secure",

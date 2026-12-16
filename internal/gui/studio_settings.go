@@ -83,18 +83,15 @@ func (a *App) studioSettingsPage(c ui.C, mode string, appearance, requests, data
 					}
 					if c.Bounds().Width >= Space6*55 {
 						// The theme gallery spans the page: with a dozen presets it needs
-						// the width, and the cards below stay in sight.
+						// the width, and the appearance cards balance cleanly below.
 						a.studioThemePreview(c, mode)
 						ui.Row(c).FillWidth().Items(ui.Start).Gap(Space3).Children(func() {
 							ui.Column(c.Key("preferences")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
 								appearance()
+							})
+							ui.Column(c.Key("workspace")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
 								a.railVisibilitySettingsCard(c)
 								a.traySettingsCard(c)
-								requests()
-							})
-							ui.Column(c.Key("details")).Basis(0).Grow(1).MinWidth(0).Gap(Space3).Children(func() {
-								about()
-								data()
 							})
 						})
 						return

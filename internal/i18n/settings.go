@@ -90,7 +90,7 @@ var settingsZh = Settings{
 	ThemeGruvbox: "Gruvbox Dark", ThemeGruvboxTag: "复古暖棕",
 	ThemeMonokai: "Monokai", ThemeMonokaiTag: "霓虹青柠",
 	Title: "设置", Appearance: "外观", Requests: "请求", History: "历史记录", Data: "数据",
-	Theme: "主题", ThemeDescription: "跟随系统时自动使用右侧已选浅色与深色主题。", Light: "浅色", Dark: "深色", System: "跟随系统",
+	Theme: "主题", ThemeDescription: "跟随系统时自动使用已选的浅色与深色主题。", Light: "浅色", Dark: "深色", System: "跟随系统",
 	FontSize: "字体大小", FontSizeDescription: "选择界面文字大小。", FontSizeSmall: "小", FontSizeMedium: "中", FontSizeLarge: "大",
 	WorkbenchLayout: "工作台布局", WorkbenchLayoutDescription: "选择请求参数区与响应区的排列方式。", LayoutHorizontal: "左右排列", LayoutVertical: "上下排列",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",

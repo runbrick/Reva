@@ -249,12 +249,23 @@ func (s *varFieldState) Text() string {
 	return s.ensureEditor("").String()
 }
 
+func (s *varFieldState) CommittedText() string {
+	return s.ensureEditor("").CommittedString()
+}
+
+func (s *varFieldState) markSynced(value string) {
+	s.synced = value
+	s.committed = value
+}
+
 func (s *varFieldState) SetText(value string) {
 	ed := s.ensureEditor(value)
-	ed.SetSelection(text.Range{Start: 0, End: ed.RuneCount()})
-	ed.Insert(value)
-	s.synced = ed.String()
-	s.committed = ed.CommittedString()
+	if ed.String() != value {
+		ed.SetSelection(text.Range{Start: 0, End: ed.RuneCount()})
+		ed.Insert(value)
+	}
+	s.synced = ed.CommittedString()
+	s.committed = s.synced
 }
 
 func (s *varFieldState) Changed() bool   { return s.changed }
@@ -302,18 +313,21 @@ func rectContains(r gfx.Rect, p gfx.Point) bool {
 
 func (a *App) varTextField(c ui.C, t *Tab, s *varFieldState, source *string, label, placeholder string, st varFieldStyle) *varFieldState {
 	ed := s.ensureEditor(*source)
-	if *source != s.synced {
-		ed.SetSelection(text.Range{Start: 0, End: ed.RuneCount()})
-		ed.Insert(*source)
-		s.synced = *source
-		s.committed = ed.CommittedString()
-	}
 	value := ed.CommittedString()
-	s.changed = value != s.committed
-	if s.changed {
+	s.changed = false
+	switch {
+	case value != s.committed:
 		*source = value
 		s.synced = value
 		s.committed = value
+		s.changed = true
+	case *source != s.synced:
+		if *source != value {
+			ed.SetSelection(text.Range{Start: 0, End: ed.RuneCount()})
+			ed.Insert(*source)
+		}
+		s.synced = *source
+		s.committed = ed.CommittedString()
 	}
 
 	display := ed.String()

@@ -42,8 +42,9 @@ func (s *kvTableState) sync(rows []model.KV) bool {
 				{&state.varKey, &r.Key, &state.syncedKey},
 				{&state.varValue, &r.Value, &state.syncedValue},
 			} {
-				if text := cell.field.Text(); text != *cell.synced {
+				if text := cell.field.CommittedText(); text != *cell.synced {
 					*cell.stored, *cell.synced, changed = text, text, true
+					cell.field.markSynced(text)
 				} else if *cell.stored != *cell.synced {
 					cell.field.SetText(*cell.stored)
 					*cell.synced = *cell.stored

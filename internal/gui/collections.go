@@ -1006,6 +1006,20 @@ func (a *App) duplicateCollectionRequest(n collectionNode) {
 	a.OpenRequest(r, n.collectionID)
 }
 
+func (a *App) defaultRequestName(req model.Request) string {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = strings.TrimSpace(req.URL)
+		if u, err := url.Parse(name); err == nil && u.Host != "" {
+			name = u.Host + u.EscapedPath()
+		}
+		if name == "" {
+			name = a.S.Collections.NewRequest
+		}
+	}
+	return name
+}
+
 // RequestSave asks where to save t, or saves in place when t already
 // belongs to a collection. The request editor's Save button and
 // Ctrl/Cmd+S call it.
@@ -1037,20 +1051,16 @@ func (a *App) RequestSave(t *Tab) {
 	}
 	a.refreshCollections()
 	s := &a.collections
-	s.saveTab, s.saveOpen, s.saveName = t, true, strings.TrimSpace(t.Request.Name)
-	if s.saveName == "" {
-		s.saveName = strings.TrimSpace(t.Request.URL)
-		if u, err := url.Parse(s.saveName); err == nil && u.Host != "" {
-			s.saveName = u.Host + u.EscapedPath()
-		}
-		if s.saveName == "" {
-			s.saveName = a.S.Collections.NewRequest
-		}
-	}
+	s.saveTab, s.saveOpen, s.saveName = t, true, a.defaultRequestName(t.Request)
 	s.saveCollection, s.saveFolder, s.folderCollection, s.newCollectionName = "", "", "", ""
 	s.inlineCollection = len(s.collectionIDs) == 0
 	if len(s.collectionIDs) > 0 {
 		s.saveCollection = s.collectionIDs[0]
+		if current := a.workspaceCollectionID(); current != "" {
+			if _, ok := s.collectionNames[current]; ok {
+				s.saveCollection = current
+			}
+		}
 	}
 }
 

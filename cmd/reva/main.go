@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 
 	"github.com/runbrick/reva/internal/gui"
 	"github.com/runbrick/reva/internal/model"
@@ -31,9 +32,80 @@ func allowMultipleInstances(dir string) bool {
 	return settings.AllowMultipleInstances
 }
 
+type instanceLock struct {
+	mu         sync.Mutex
+	lock       *singleinstance.Lock
+	onActivate func()
+}
+
+func (m *instanceLock) SetOnActivate(fn func()) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.onActivate = fn
+	lock := m.lock
+	m.mu.Unlock()
+	if lock != nil && fn != nil {
+		lock.OnActivate(fn)
+	}
+}
+
+func (m *instanceLock) PrepareSwitch(dir string) (commit func(), rollback func(), err error) {
+	if m == nil {
+		return nil, nil, nil
+	}
+	next, err := singleinstance.Acquire(dir, allowMultipleInstances(dir))
+	if err != nil {
+		if errors.Is(err, singleinstance.ErrAlreadyRunning) {
+			return nil, nil, err
+		}
+		log.Printf("single instance lock unavailable: %v", err)
+		next = nil
+	}
+	commit = func() {
+		m.mu.Lock()
+		prev := m.lock
+		m.lock = next
+		onActivate := m.onActivate
+		m.mu.Unlock()
+		if next != nil && onActivate != nil {
+			next.OnActivate(onActivate)
+		}
+		if prev != nil {
+			_ = prev.Close()
+		}
+	}
+	rollback = func() {
+		if next != nil {
+			_ = next.Close()
+		}
+	}
+	return commit, rollback, nil
+}
+
+func (m *instanceLock) Close() error {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	lock := m.lock
+	m.lock = nil
+	m.mu.Unlock()
+	if lock != nil {
+		return lock.Close()
+	}
+	return nil
+}
+
 func startDesktopApp(application *app.Application, newApp func() *gui.App, lock *singleinstance.Lock, updateFailed bool) error {
+	return startDesktopAppWithLocks(application, newApp, &instanceLock{lock: lock}, updateFailed)
+}
+
+func startDesktopAppWithLocks(application *app.Application, newApp func() *gui.App, locks *instanceLock, updateFailed bool) error {
 	a := newApp()
 	a.ConfigureUpdates(application.Quit, updateFailed)
+	a.ConfigureDataDirLock(locks.PrepareSwitch)
 	win, err := application.OpenWindow(a.Config(), &gfx.Canvas{})
 	if err != nil {
 		return err
@@ -41,7 +113,7 @@ func startDesktopApp(application *app.Application, newApp func() *gui.App, lock 
 	if err := a.AttachTray(application, win); err != nil {
 		log.Printf("system tray unavailable: %v", err)
 	}
-	lock.OnActivate(func() {
+	locks.SetOnActivate(func() {
 		application.Post(func() {
 			if !win.Closed() {
 				win.Show()
@@ -75,7 +147,8 @@ func main() {
 	if err != nil {
 		log.Printf("single instance lock unavailable: %v", err)
 	}
-	defer func() { _ = lock.Close() }()
+	locks := &instanceLock{lock: lock}
+	defer func() { _ = locks.Close() }()
 
 	svc, err := servicesForDir(dir)
 	if err != nil {
@@ -97,7 +170,7 @@ func main() {
 		return
 	}
 	if err := app.RunApplication(func(application *app.Application) error {
-		return startDesktopApp(application, newApp, lock, updateFailed)
+		return startDesktopAppWithLocks(application, newApp, locks, updateFailed)
 	}); err != nil {
 		log.Fatal(err)
 	}

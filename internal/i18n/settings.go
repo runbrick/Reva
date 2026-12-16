@@ -35,7 +35,19 @@ type Settings struct {
 	FollowRedirects, FollowRedirectsDescription                         string
 	VerifyTLS, VerifyTLSDescription, TLSWarning                         string
 	HistoryLimit, HistoryDescription                                    string
-	DataDirectory, OpenFolder, About, Close                             string
+	DataDirectory, OpenFolder, ChangeFolder, About, Close               string
+	DataDirCustomBadge, DataDirEnvOverride                              string
+	DataDirDialogTitle, DataDirCurrent, DataDirTarget                   string
+	DataDirTargetPlaceholder, DataDirBrowse, DataDirUseDefault          string
+	DataDirMode, DataDirModeMigrate, DataDirModeSwitch                  string
+	DataDirModeMigrateDesc, DataDirModeSwitchDesc, DataDirRemoveOld     string
+	DataDirWarnOverwrite, DataDirHintExisting, DataDirHintEmpty         string
+	DataDirApplyMigrate, DataDirApplySwitch                             string
+	DataDirMigrating, DataDirSwitching                                  string
+	DataDirUpdated, DataDirCleanupWarning                               string
+	DataDirErrEmpty, DataDirErrNotAbsolute, DataDirErrSame              string
+	DataDirErrNested, DataDirErrParent, DataDirErrNotDirectory          string
+	DataDirErrInUse                                                     string
 	BuildInfo, Version, Runtime                                         string
 	CopyDiagnostics, DiagnosticsCopied, CopyDiagnosticsError            string
 	AboutTagline, AboutCopied, AboutPlatform, AboutFramework            string
@@ -102,8 +114,38 @@ var settingsZh = Settings{
 	FollowRedirects: "跟随重定向", FollowRedirectsDescription: "自动跟随服务器返回的重定向。",
 	VerifyTLS: "验证 TLS 证书", VerifyTLSDescription: "验证 HTTPS 服务器的证书。", TLSWarning: "证书验证已关闭，HTTPS 连接可能不安全。",
 	HistoryLimit: "历史记录上限", HistoryDescription: "保留的最近请求数量。",
-	DataDirectory: "数据目录", OpenFolder: "打开文件夹", About: "关于", Close: "关闭",
-	BuildInfo: "版本信息", Version: "版本", Runtime: "运行时",
+	DataDirectory: "数据目录", OpenFolder: "打开文件夹", ChangeFolder: "更改目录", About: "关于", Close: "关闭",
+	DataDirCustomBadge:       "自定义",
+	DataDirEnvOverride:       "当前由环境变量 REVA_HOME 指定，无法在应用内修改。",
+	DataDirDialogTitle:       "修改数据目录",
+	DataDirCurrent:           "当前目录",
+	DataDirTarget:            "目标目录",
+	DataDirTargetPlaceholder: "选择或输入新的数据目录绝对路径",
+	DataDirBrowse:            "选择文件夹",
+	DataDirUseDefault:        "恢复默认目录",
+	DataDirMode:              "变更方式",
+	DataDirModeMigrate:       "迁移当前数据",
+	DataDirModeSwitch:        "仅切换目录",
+	DataDirModeMigrateDesc:   "将当前目录中的集合、环境、设置、历史记录等数据复制到新目录并立即切换。",
+	DataDirModeSwitchDesc:    "不复制当前数据，直接切换到目标目录并加载其中的数据。",
+	DataDirRemoveOld:         "迁移完成后删除原目录中的旧数据",
+	DataDirWarnOverwrite:     "目标目录中已存在 Reva 数据，迁移将覆盖其中的同名数据文件。",
+	DataDirHintExisting:      "目标目录中检测到已有 Reva 数据，切换后将直接加载。",
+	DataDirHintEmpty:         "目标目录尚无 Reva 数据，切换后将在该目录创建新数据。",
+	DataDirApplyMigrate:      "迁移并切换",
+	DataDirApplySwitch:       "切换目录",
+	DataDirMigrating:         "正在迁移数据并切换目录…",
+	DataDirSwitching:         "正在切换数据目录…",
+	DataDirUpdated:           "数据目录已更新",
+	DataDirCleanupWarning:    "数据目录已切换，但清理原目录旧数据失败",
+	DataDirErrEmpty:          "请输入或选择目标目录。",
+	DataDirErrNotAbsolute:    "请输入有效的绝对路径。",
+	DataDirErrSame:           "目标目录与当前数据目录相同。",
+	DataDirErrNested:         "目标目录不能位于当前数据目录内部。",
+	DataDirErrParent:         "目标目录不能包含当前数据目录。",
+	DataDirErrNotDirectory:   "目标路径已存在且不是文件夹。",
+	DataDirErrInUse:          "目标目录正在被另一个 Reva 实例使用。",
+	BuildInfo:                "版本信息", Version: "版本", Runtime: "运行时",
 	CopyDiagnostics: "复制", DiagnosticsCopied: "版本信息已复制", CopyDiagnosticsError: "复制版本信息失败",
 	AboutTagline: "HTTP、GraphQL、gRPC、WebSocket 与工具箱，都在一个原生窗口里。", AboutCopied: "已复制",
 	AboutPlatform: "运行平台", AboutFramework: "界面框架",
@@ -176,8 +218,38 @@ var settingsEn = Settings{
 	FollowRedirects: "Follow redirects", FollowRedirectsDescription: "Automatically follow server redirects.",
 	VerifyTLS: "Verify TLS certificates", VerifyTLSDescription: "Validate the HTTPS server certificate.", TLSWarning: "Certificate verification is off. HTTPS connections may be unsafe.",
 	HistoryLimit: "History limit", HistoryDescription: "Number of recent requests to keep.",
-	DataDirectory: "Data directory", OpenFolder: "Open folder", About: "About", Close: "Close",
-	BuildInfo: "Version info", Version: "Version", Runtime: "Runtime",
+	DataDirectory: "Data directory", OpenFolder: "Open folder", ChangeFolder: "Change folder", About: "About", Close: "Close",
+	DataDirCustomBadge:       "Custom",
+	DataDirEnvOverride:       "Controlled by the REVA_HOME environment variable; cannot be changed in the app.",
+	DataDirDialogTitle:       "Change data directory",
+	DataDirCurrent:           "Current directory",
+	DataDirTarget:            "Target directory",
+	DataDirTargetPlaceholder: "Choose or enter an absolute directory path",
+	DataDirBrowse:            "Browse",
+	DataDirUseDefault:        "Use default",
+	DataDirMode:              "Action",
+	DataDirModeMigrate:       "Migrate current data",
+	DataDirModeSwitch:        "Switch directory only",
+	DataDirModeMigrateDesc:   "Copy collections, environments, settings, history and other Reva data to the new directory and switch immediately.",
+	DataDirModeSwitchDesc:    "Do not copy current data; switch directly to the target directory and load its data.",
+	DataDirRemoveOld:         "Remove old Reva data from the previous directory after migration",
+	DataDirWarnOverwrite:     "Existing Reva data found in the target directory. Migrating will overwrite matching data files.",
+	DataDirHintExisting:      "Existing Reva data detected in the target directory. Switching will load it directly.",
+	DataDirHintEmpty:         "No Reva data found in the target directory. Switching will initialize fresh data there.",
+	DataDirApplyMigrate:      "Migrate & switch",
+	DataDirApplySwitch:       "Switch directory",
+	DataDirMigrating:         "Migrating data and switching directory…",
+	DataDirSwitching:         "Switching data directory…",
+	DataDirUpdated:           "Data directory updated",
+	DataDirCleanupWarning:    "Data directory switched, but cleaning up old data failed",
+	DataDirErrEmpty:          "Please enter or choose a target directory.",
+	DataDirErrNotAbsolute:    "Please enter a valid absolute path.",
+	DataDirErrSame:           "Target directory is the same as the current data directory.",
+	DataDirErrNested:         "Target directory cannot be inside the current data directory.",
+	DataDirErrParent:         "Target directory cannot contain the current data directory.",
+	DataDirErrNotDirectory:   "Target path exists and is not a directory.",
+	DataDirErrInUse:          "Target directory is already in use by another Reva instance.",
+	BuildInfo:                "Version info", Version: "Version", Runtime: "Runtime",
 	CopyDiagnostics: "Copy", DiagnosticsCopied: "Version info copied", CopyDiagnosticsError: "Failed to copy version info",
 	AboutTagline: "HTTP, GraphQL, gRPC, WebSocket and developer tools, in one native window.", AboutCopied: "Copied",
 	AboutPlatform: "Platform", AboutFramework: "Framework",

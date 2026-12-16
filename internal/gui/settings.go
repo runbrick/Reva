@@ -54,6 +54,7 @@ type settingsState struct {
 	quit                       func()
 	restartFailed              bool
 	sync                       syncState
+	dataDir                    dataDirState
 	previewFormat              string
 	previewLang                i18n.Lang
 	previewLabels              []string
@@ -223,6 +224,7 @@ func (a *App) declareSettingsEffects(c ui.C) {
 		a.Toast(a.S.Settings.InstallFailed, a.S.Settings.UpdateRestored, ui.ToastError)
 	}
 	a.declareSync(c)
+	a.declareDataDirEffects(c)
 }
 
 func (a *App) openSettings() { a.Main = PageSettings }
@@ -231,6 +233,7 @@ func (a *App) openSettings() { a.Main = PageSettings }
 func (a *App) settingsDialog(c ui.C) {
 	a.syncDialog(c)
 	a.updateDialog(c)
+	a.dataDirDialog(c)
 }
 
 func (a *App) updateDialog(c ui.C) {
@@ -387,6 +390,7 @@ func (a *App) settingsPage(c ui.C) {
 	state := &a.settings
 	if !state.initialized {
 		state.dir, state.dirError = storage.Dir()
+		state.dataDir.defaultDir, _ = storage.DefaultDir()
 		a.loadSyncSettings()
 		state.initialized = true
 	}
@@ -487,17 +491,7 @@ func (a *App) settingsPage(c ui.C) {
 		a.p1RequestSettings(c)
 	}
 	data := func() {
-		settingsCard(c, s.Data, func() {
-			directory := state.dir
-			if state.dirError != nil {
-				directory = state.dirError.Error()
-			}
-			settingsRow(c, s.DataDirectory, directory, func() {
-				if state.dirError == nil && ui.Button(c, s.OpenFolder).Outline().Disabled(state.reveal != nil).Clicked() {
-					c.After(func() { state.reveal = ui.NewEffectKeyed[struct{}, string](revealSettingsFolder) })
-				}
-			})
-		})
+		a.dataDirectoryCard(c)
 		a.mcpSettingsCard(c)
 		a.syncSettings(c)
 	}

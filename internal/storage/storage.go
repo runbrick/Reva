@@ -15,8 +15,9 @@ import (
 // EnvHome overrides the data directory, for tests and portable installs.
 const EnvHome = "REVA_HOME"
 
-// Dir returns the data directory: $REVA_HOME if set, otherwise
-// <os.UserConfigDir>/Reva. It is created if missing.
+// Dir returns the active data directory: $REVA_HOME if set, otherwise the
+// user-configured custom data directory (stored in <os.UserConfigDir>/Reva/data-dir.json),
+// otherwise <os.UserConfigDir>/Reva. It is created if missing.
 //
 // Layout:
 //
@@ -25,13 +26,9 @@ const EnvHome = "REVA_HOME"
 //	collections/<id>.json
 //	environments/<id>.json
 func Dir() (string, error) {
-	dir := os.Getenv(EnvHome)
-	if dir == "" {
-		base, err := os.UserConfigDir()
-		if err != nil {
-			return "", fmt.Errorf("locate config dir: %w", err)
-		}
-		dir = filepath.Join(base, "Reva")
+	dir, err := ResolveDir()
+	if err != nil {
+		return "", err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err

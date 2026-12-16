@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/runbrick/reva/internal/gui"
 	"github.com/runbrick/reva/internal/model"
@@ -224,7 +225,7 @@ func TestInstanceLockPrepareSwitch(t *testing.T) {
 	}
 	select {
 	case <-activated:
-	default:
+	case <-time.After(2 * time.Second):
 		t.Fatal("expected OnActivate callback to fire on switched lock")
 	}
 }

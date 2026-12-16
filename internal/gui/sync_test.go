@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/syncing"
 	"github.com/vivaui/viva/gfx"
 )
@@ -46,6 +47,45 @@ func TestSettingsEncryptedExportAndRestore(t *testing.T) {
 	h.waitFor("restore", func() bool { _, ok := svc.Collections.Get(col.ID); return ok && !h.App.settings.sync.running })
 	if _, err := os.Stat(filepath.Join(h.App.settings.dir, "before-restore.revabak")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSettingsSyncConfigSaveShowsToast(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	h.click(h.App.S.Settings.Title)
+	h.click(h.App.S.Settings.Data)
+	if err := h.D.Scroll(gfx.ScrollEvent{X: 800, Y: 580, DeltaY: 600, Precise: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	h.click(h.App.S.Settings.WebDAV)
+	h.typeInto(h.App.S.Settings.Address, "https://dav.example.com/backup/")
+	h.typeInto(h.App.S.Settings.Username, "alice")
+	h.typeInto(h.App.S.Settings.ServerPassword, "secret")
+	h.typeInto(h.App.S.Settings.BackupPassword, "abcdefgh")
+	h.click(h.App.S.Settings.Save)
+	h.waitFor("sync config saved toast", func() bool { return h.shows(h.App.S.Settings.ConfigSaved) })
+	s := &h.App.settings.sync
+	if s.open {
+		t.Fatal("saving server config did not close the dialog")
+	}
+	if s.config.Provider != "webdav" || s.config.URL != "https://dav.example.com/backup/" || s.config.User != "alice" {
+		t.Fatalf("saved sync config = %+v", s.config)
+	}
+	var saved syncConfig
+	if err := storage.ReadJSON(filepath.Join(h.App.settings.dir, "sync-config.json"), &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.ServerPassword != "secret" || saved.BackupPassword != "abcdefgh" {
+		t.Fatalf("passwords were not saved: %+v", saved)
+	}
+	restarted := newHarness(t)
+	restarted.click(restarted.App.S.Settings.Title)
+	restarted.click(restarted.App.S.Settings.Data)
+	rs := &restarted.App.settings.sync
+	if rs.config.URL != s.config.URL || rs.serverPassword != "secret" || rs.backupPassword != "abcdefgh" {
+		t.Fatalf("sync config not restored after restart: %+v", rs)
 	}
 }
 

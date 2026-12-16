@@ -22,17 +22,19 @@ import (
 )
 
 type syncConfig struct {
-	Provider   string `json:"provider"`
-	URL        string `json:"url,omitempty"`
-	User       string `json:"user,omitempty"`
-	File       string `json:"file,omitempty"`
-	Region     string `json:"region,omitempty"`
-	Bucket     string `json:"bucket,omitempty"`
-	AccessKey  string `json:"accessKey,omitempty"`
-	SnippetID  string `json:"snippetId,omitempty"`
-	APIAddress string `json:"apiAddress,omitempty"`
-	PathStyle  bool   `json:"pathStyle,omitempty"`
-	Auto       bool   `json:"auto,omitempty"`
+	Provider       string `json:"provider"`
+	URL            string `json:"url,omitempty"`
+	User           string `json:"user,omitempty"`
+	File           string `json:"file,omitempty"`
+	Region         string `json:"region,omitempty"`
+	Bucket         string `json:"bucket,omitempty"`
+	AccessKey      string `json:"accessKey,omitempty"`
+	SnippetID      string `json:"snippetId,omitempty"`
+	APIAddress     string `json:"apiAddress,omitempty"`
+	PathStyle      bool   `json:"pathStyle,omitempty"`
+	Auto           bool   `json:"auto,omitempty"`
+	ServerPassword string `json:"serverPassword,omitempty"`
+	BackupPassword string `json:"backupPassword,omitempty"`
 }
 
 type syncState struct {
@@ -77,6 +79,7 @@ func (a *App) loadSyncSettings() {
 		var config syncConfig
 		if err := storage.ReadJSON(filepath.Join(a.settings.dir, "sync-config.json"), &config); err == nil {
 			s.config = config
+			s.serverPassword, s.backupPassword = config.ServerPassword, config.BackupPassword
 		} else if !errors.Is(err, os.ErrNotExist) {
 			s.errorText = err.Error()
 		}
@@ -272,7 +275,11 @@ func (a *App) syncDialog(c ui.C) {
 
 func (a *App) configureSync() {
 	s := &a.settings.sync
-	if len(s.editBackupPassword) < 8 && len(s.backupPassword) < 8 {
+	backup := s.editBackupPassword
+	if backup == "" {
+		backup = s.backupPassword
+	}
+	if len(backup) < 8 {
 		s.errorText = a.S.Settings.ShortPassword
 		return
 	}
@@ -282,7 +289,8 @@ func (a *App) configureSync() {
 	}
 	config := syncConfig{Provider: s.editProvider, URL: s.editURL, User: s.editUser, File: s.editFile,
 		Region: s.editRegion, Bucket: s.editBucket, AccessKey: s.editAccessKey, PathStyle: s.editPathStyle,
-		SnippetID: s.editSnippetID, APIAddress: s.editAPIAddress, Auto: s.config.Auto}
+		SnippetID: s.editSnippetID, APIAddress: s.editAPIAddress, Auto: s.config.Auto,
+		ServerPassword: secret, BackupPassword: backup}
 	if _, _, err := makeRemote(config, secret); err != nil {
 		s.errorText = err.Error()
 		return
@@ -294,13 +302,11 @@ func (a *App) configureSync() {
 			return
 		}
 	}
-	s.config, s.serverPassword = config, secret
-	if s.editBackupPassword != "" {
-		s.backupPassword = s.editBackupPassword
-	}
+	s.config, s.serverPassword, s.backupPassword = config, secret, backup
 	a.saveSyncConfig()
 	if s.errorText == "" {
 		s.open = false
+		a.Toast(a.S.Settings.ConfigSaved, "", ui.ToastSuccess)
 	}
 }
 

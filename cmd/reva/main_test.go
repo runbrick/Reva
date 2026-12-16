@@ -168,3 +168,63 @@ func TestAllowMultipleInstancesSetting(t *testing.T) {
 		t.Fatal("malformed settings.json should fall back to false")
 	}
 }
+
+func TestInstanceLockPrepareSwitch(t *testing.T) {
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+	dirBusy := t.TempDir()
+
+	initial, err := singleinstance.Acquire(dirA, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	locks := &instanceLock{lock: initial}
+	t.Cleanup(func() { _ = locks.Close() })
+
+	activated := make(chan struct{}, 2)
+	locks.SetOnActivate(func() { activated <- struct{}{} })
+
+	// Target held by another instance must be rejected before changing state.
+	other, err := singleinstance.Acquire(dirBusy, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() })
+	if _, _, err := locks.PrepareSwitch(dirBusy); err != singleinstance.ErrAlreadyRunning {
+		t.Fatalf("PrepareSwitch(busy) err = %v, want ErrAlreadyRunning", err)
+	}
+
+	// Rollback releases dirB and keeps dirA locked.
+	_, rollback, err := locks.PrepareSwitch(dirB)
+	if err != nil {
+		t.Fatalf("PrepareSwitch(dirB) err = %v", err)
+	}
+	rollback()
+	probeB, err := singleinstance.Acquire(dirB, false)
+	if err != nil {
+		t.Fatalf("expected dirB unlocked after rollback, got %v", err)
+	}
+	_ = probeB.Close()
+
+	// Commit switches ownership to dirB and releases dirA.
+	commit, _, err := locks.PrepareSwitch(dirB)
+	if err != nil {
+		t.Fatalf("PrepareSwitch(dirB) err = %v", err)
+	}
+	commit()
+
+	probeA, err := singleinstance.Acquire(dirA, false)
+	if err != nil {
+		t.Fatalf("expected dirA unlocked after commit, got %v", err)
+	}
+	_ = probeA.Close()
+
+	if _, err := singleinstance.Acquire(dirB, false); err != singleinstance.ErrAlreadyRunning {
+		t.Fatalf("expected dirB locked after commit, got %v", err)
+	}
+	select {
+	case <-activated:
+	default:
+		t.Fatal("expected OnActivate callback to fire on switched lock")
+	}
+}

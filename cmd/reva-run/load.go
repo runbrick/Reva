@@ -35,19 +35,16 @@ type runInput struct {
 	environment []model.KV
 }
 
-// storage.Dir creates missing directories. Mirror only its selection rules;
-// neither this resolver nor the loader creates any data directories or files.
+// storage.Dir creates missing directories. Use storage.ResolveDir so neither
+// this resolver nor the loader creates any data directories or files.
 func readOnlyDir(explicit string) (string, error) {
 	dir := explicit
 	if dir == "" {
-		dir = os.Getenv(storage.EnvHome)
-	}
-	if dir == "" {
-		base, err := os.UserConfigDir()
+		var err error
+		dir, err = storage.ResolveDir()
 		if err != nil {
 			return "", err
 		}
-		dir = filepath.Join(base, "Reva")
 	}
 	info, err := os.Stat(dir)
 	if err != nil {

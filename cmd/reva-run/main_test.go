@@ -222,6 +222,19 @@ func TestCLIDefaultEnvironmentAndDataDirectorySelection(t *testing.T) {
 	if code := run(context.Background(), []string{"--collection", "collection"}, &out, &stderr); code != exitOK || <-got != "platform-default" {
 		t.Fatal("platform data directory selection failed")
 	}
+
+	// Configured custom data directory overrides platform default without REVA_HOME.
+	customDir := filepath.Join(t.TempDir(), "custom-data")
+	col.Variables[0].Value = "custom-configured"
+	writeCollection(t, customDir, col)
+	if err := storage.SetCustomDir(customDir); err != nil {
+		t.Fatalf("SetCustomDir: %v", err)
+	}
+	out.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), []string{"--collection", "collection"}, &out, &stderr); code != exitOK || <-got != "custom-configured" {
+		t.Fatal("configured custom data directory selection failed")
+	}
 }
 
 func TestCLIFailureContinuationStopAndHTTPStatus(t *testing.T) {

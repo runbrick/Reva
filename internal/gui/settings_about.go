@@ -24,11 +24,8 @@ const (
 	aboutHeroStackMin = float32(340)
 )
 
-func aboutContentWidth(c ui.C, section studioSettingsSection) float32 {
+func aboutContentWidth(c ui.C) float32 {
 	width := c.Bounds().Width - RailWidth - Space6*8 - 1 - Space4*2
-	if section == studioAppearance && c.Bounds().Width >= Space6*55 {
-		width = (width - Space3) / 2
-	}
 	return max(0, width)
 }
 
@@ -90,7 +87,7 @@ func (a *App) ensureDiagnostics() {
 
 func (a *App) aboutSection(c ui.C) {
 	a.ensureDiagnostics()
-	width := aboutContentWidth(c, a.settings.section)
+	width := aboutContentWidth(c)
 	a.aboutHeroCard(c.Key("hero"), width)
 	a.aboutInfoCard(c.Key("info"), width)
 	a.aboutUpdatesCard(c.Key("updates"))

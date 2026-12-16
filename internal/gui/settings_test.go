@@ -1025,17 +1025,24 @@ func TestSettingsBuildInfoLayoutLongValuesAcrossSizesAndFonts(t *testing.T) {
 				h.App.settings.diagnostics = diag
 				h.click(h.App.S.Settings.Title)
 
-				// Wide two-column Appearance view also renders about().
+				// Wide Appearance view keeps only appearance cards (no redundant About).
 				if err := h.D.Resize(1400, 800); err != nil {
 					t.Fatal(err)
 				}
-				if !h.shows(h.App.S.Settings.BuildInfo) {
-					t.Fatalf("wide settings page does not show %q", h.App.S.Settings.BuildInfo)
+				if h.shows(h.App.S.Settings.BuildInfo) {
+					t.Fatalf("wide appearance page unexpectedly showed %q", h.App.S.Settings.BuildInfo)
 				}
 				settingsAssertLayout(t, h)
 
-				// Dedicated About section at default and minimum window sizes.
+				// Dedicated About section at wide, default, and minimum window sizes.
 				h.click(h.App.S.Settings.About)
+				if !h.shows(h.App.S.Settings.BuildInfo) {
+					t.Fatalf("About section does not show %q", h.App.S.Settings.BuildInfo)
+				}
+				settingsAssertLayout(t, h)
+				if err := h.D.Resize(1280, 800); err != nil {
+					t.Fatal(err)
+				}
 				settingsAssertLayout(t, h)
 				if err := h.D.Resize(960, 600); err != nil {
 					t.Fatal(err)
@@ -1043,6 +1050,96 @@ func TestSettingsBuildInfoLayoutLongValuesAcrossSizesAndFonts(t *testing.T) {
 				settingsAssertLayout(t, h)
 			})
 		}
+	}
+}
+
+func TestSettingsAppearanceExcludesOtherSectionsAtWideWidth(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv(storage.EnvHome, t.TempDir())
+			svc := fake.New()
+			s := model.DefaultSettings()
+			s.Language = lang
+			if err := svc.Settings.Save(s); err != nil {
+				t.Fatal(err)
+			}
+			h := newHarness(t, svc)
+			labels := h.App.S.Settings
+			h.click(labels.Title)
+			if err := h.D.Resize(1600, 960); err != nil {
+				t.Fatal(err)
+			}
+
+			// Appearance shows only theme preview, appearance, navigation rail, and system tray.
+			for _, want := range []string{
+				labels.ThemePreview,
+				labels.Theme,
+				labels.NavigationRail,
+			} {
+				if !h.shows(want) {
+					t.Errorf("wide Appearance page missing %q", want)
+				}
+			}
+			assertNoRedundant := func() {
+				t.Helper()
+				for _, redundant := range []string{
+					labels.Timeout,
+					labels.HistoryLimit,
+					labels.DataDirectory,
+					labels.BackupSync,
+					labels.BuildInfo,
+					labels.AboutUpdateTitle,
+					labels.AboutProjectTitle,
+				} {
+					if h.shows(redundant) {
+						t.Errorf("wide Appearance page redundantly shows %q", redundant)
+					}
+				}
+			}
+			assertNoRedundant()
+			settingsAssertLayout(t, h)
+
+			// Scroll down to verify System tray is reachable and no other section sits below the fold.
+			settingsScrollBy(t, h, 400)
+			if !h.shows(labels.SystemTray) {
+				t.Errorf("wide Appearance page missing %q after scrolling", labels.SystemTray)
+			}
+			assertNoRedundant()
+
+			// Each dedicated section owns its own cards and lays out cleanly at wide width.
+			h.click(labels.Requests)
+			for _, want := range []string{labels.Timeout, labels.HistoryLimit} {
+				if !h.shows(want) {
+					t.Errorf("Requests section missing %q", want)
+				}
+			}
+			if h.shows(labels.ThemePreview) || h.shows(labels.BuildInfo) || h.shows(labels.DataDirectory) {
+				t.Error("Requests section leaked cards from another settings section")
+			}
+			settingsAssertLayout(t, h)
+
+			h.click(labels.Data)
+			for _, want := range []string{labels.DataDirectory, labels.BackupSync} {
+				if !h.shows(want) {
+					t.Errorf("Data section missing %q", want)
+				}
+			}
+			if h.shows(labels.ThemePreview) || h.shows(labels.Timeout) || h.shows(labels.BuildInfo) {
+				t.Error("Data section leaked cards from another settings section")
+			}
+			settingsAssertLayout(t, h)
+
+			h.click(labels.About)
+			for _, want := range []string{labels.BuildInfo, labels.AboutUpdateTitle, labels.AboutProjectTitle} {
+				if !h.shows(want) {
+					t.Errorf("About section missing %q", want)
+				}
+			}
+			if h.shows(labels.ThemePreview) || h.shows(labels.Timeout) || h.shows(labels.DataDirectory) {
+				t.Error("About section leaked cards from another settings section")
+			}
+			settingsAssertLayout(t, h)
+		})
 	}
 }
 

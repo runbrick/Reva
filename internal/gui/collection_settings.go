@@ -197,7 +197,7 @@ func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
 	d.missing = !ok
 	a.syncCollectionSettingsDirty(t)
 	width := max(c.Bounds().Width-RailWidth-a.sideSplit.Pos-Space2, 0)
-	ui.Column(c).Width(width).Grow(1).MinHeight(0).PadX(Space4).PadTop(Space2).Gap(Space2).Children(func() {
+	ui.Column(c).Width(width).Basis(0).Grow(1).MinHeight(0).PadX(Space4).PadTop(Space2).Gap(Space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 			ui.Icon(c, icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
 			if d.section == collectionSettingsGeneral {
@@ -252,7 +252,7 @@ func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
 			a.collectionOverview(c, t, col, item, ok)
 			return
 		}
-		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Scrollbars().Label(labels.SettingsContent).Children(func() {
+		ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(labels.SettingsContent).Children(func() {
 			ui.Column(c).FillWidth().Gap(Space3).Children(func() {
 				switch d.section {
 				case collectionSettingsAuthentication:
@@ -309,19 +309,19 @@ func (a *App) collectionOverview(c ui.C, t *Tab, col model.Collection, item *mod
 	// Wide panes have independent scroll areas; narrow panes keep one reading order.
 	width := c.Bounds().Width - RailWidth - a.sideSplit.Pos - Space2 - 2*Space4
 	if width < 30*Space6 {
-		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Scrollbars().Label(a.S.Collections.SettingsContent).Children(func() {
-			ui.Column(c).FillWidth().Gap(Space6).PadBottom(Space4).Children(func() {
+		ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(a.S.Collections.SettingsContent).Children(func() {
+			ui.Column(c).FillWidth().Gap(Space6).PadBottom(Space4).PadRight(Space3).Children(func() {
 				a.collectionOverviewActions(c, t, col, item, exists)
 				a.collectionOverviewGuide(c, t.TargetID != "")
 			})
 		})
 		return
 	}
-	ui.Row(c).FillWidth().Grow(1).MinHeight(0).Gap(2 * Space6).Children(func() {
-		ui.Scroll(c.Key("api")).Basis(0).Grow(1).MinWidth(0).FillHeight().Scrollbars().Label(a.S.Collections.APISection).Children(func() {
+	ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(2 * Space6).Children(func() {
+		ui.Scroll(c.Key("api")).Basis(0).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Scrollbars().Label(a.S.Collections.APISection).Children(func() {
 			a.collectionOverviewActions(c, t, col, item, exists)
 		})
-		ui.Scroll(c.Key("guide")).Basis(0).Grow(1).MinWidth(0).FillHeight().Scrollbars().Label(a.S.Collections.GuideSection).Children(func() {
+		ui.Scroll(c.Key("guide")).Basis(0).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Scrollbars().Label(a.S.Collections.GuideSection).Children(func() {
 			a.collectionOverviewGuide(c, t.TargetID != "")
 		})
 	})
@@ -338,7 +338,7 @@ func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, it
 	if item != nil {
 		n.name = item.Name
 	}
-	ui.Column(c).FillWidth().Gap(Space2).PadBottom(Space4).Children(func() {
+	ui.Column(c).FillWidth().Gap(Space2).PadBottom(Space4).PadRight(Space3).Children(func() {
 		ui.Text(c, s.APISection).Muted().FontSize(theme.Metrics.FontSizeS)
 		ui.Divider(c)
 		if t.TargetID == "" && ui.Button(c, s.RunCollection).Small().Outline().Icon(icons.Play).Self(ui.Start).Disabled(!exists).Clicked() {
@@ -412,7 +412,7 @@ func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, it
 
 func (a *App) collectionOverviewGuide(c ui.C, folder bool) {
 	s, theme := a.S.Collections, c.Theme()
-	ui.Column(c).FillWidth().Gap(Space3).PadBottom(Space4).Children(func() {
+	ui.Column(c).FillWidth().Gap(Space3).PadBottom(Space4).PadRight(Space3).Children(func() {
 		ui.Text(c, s.GuideSection).Muted().FontSize(theme.Metrics.FontSizeS)
 		ui.Divider(c)
 		ui.Wrap(c, s.GuideIntro)

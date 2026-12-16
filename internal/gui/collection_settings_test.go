@@ -468,3 +468,96 @@ func TestCollectionSettingsLanguagesThemesAndMinimumLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionOverviewScrollsOnSmallScreens(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		w, h      int
+		twoColumn bool
+	}{
+		{"small_wide_1200x600", 1200, 600, true},
+		{"small_wide_1150x540", 1150, 540, true},
+		{"small_narrow_960x540", 960, 540, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, col := collectionLayoutFixture(t)
+			settings := h.Svc.Settings.Get()
+			settings.Language = "zh"
+			h.App.ApplySettings(settings)
+			h.App.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsGeneral)
+			authMust(t, h.D.Resize(tc.w, tc.h))
+			h.pump()
+
+			s := h.App.S.Collections
+			viewportBottom := float32(tc.h) - StatusBarHeight
+			api := collectionLayoutText(t, h, s.APISection, true)
+			guide := collectionLayoutText(t, h, s.GuideSection, true)
+			if tc.twoColumn && (api.Y != guide.Y || guide.X <= api.X+Space6) {
+				t.Fatalf("expected two-column overview at %dx%d: api=%+v guide=%+v", tc.w, tc.h, api, guide)
+			}
+
+			// Before scrolling on a short screen, DeleteCollection is clipped below the scroll viewport.
+			hasDelete := func() (gfx.Hit, bool) {
+				for _, hit := range h.D.Snapshot().Hits {
+					if hit.Label == s.DeleteCollection {
+						return hit, true
+					}
+				}
+				return gfx.Hit{}, false
+			}
+			if before, ok := hasDelete(); ok && before.Bounds.Y+before.Bounds.Height <= viewportBottom {
+				t.Fatalf("test fixture did not overflow vertically at %dx%d: delete=%+v viewportBottom=%v", tc.w, tc.h, before.Bounds, viewportBottom)
+			}
+
+			// Scroll down inside the API column (narrow mode stacks Guide below API,
+			// so scroll moderately first to land DeleteCollection in view, then further for Guide).
+			scrollY := min(api.Y+Space6*2, viewportBottom-Space4)
+			delta := float32(2000)
+			if !tc.twoColumn {
+				delta = 320
+			}
+			authMust(t, h.D.Scroll(gfx.ScrollEvent{X: api.X + Space6, Y: scrollY, DeltaY: delta, Precise: true}))
+			h.pump()
+
+			afterDelete, ok := hasDelete()
+			if !ok {
+				t.Fatalf("DeleteCollection still not visible after scrolling API column at %dx%d", tc.w, tc.h)
+			}
+			if afterDelete.Bounds.Y < TitlebarHeight+TabBarHeight || afterDelete.Bounds.Y+afterDelete.Bounds.Height > viewportBottom+1 {
+				t.Fatalf("DeleteCollection still outside visible viewport after scrolling: %+v (viewportBottom=%v)", afterDelete.Bounds, viewportBottom)
+			}
+
+			// Verify guide column also scrolls independently in two-column mode.
+			if tc.twoColumn {
+				authMust(t, h.D.Scroll(gfx.ScrollEvent{X: guide.X + Space6, Y: scrollY, DeltaY: 2000, Precise: true}))
+				h.pump()
+				afterEditing := collectionLayoutText(t, h, s.GuideEditingTitle, true)
+				if afterEditing.Y+afterEditing.Height > viewportBottom+1 {
+					t.Fatalf("guide bottom still below viewport after scrolling: %+v (viewportBottom=%v)", afterEditing, viewportBottom)
+				}
+				// Scrolling the guide column must not reset the API column scroll position.
+				stillDelete, ok := hasDelete()
+				if !ok || stillDelete.Bounds.Y != afterDelete.Bounds.Y {
+					t.Fatalf("scrolling guide column affected API column scroll: before=%+v after=%+v (ok=%t)", afterDelete.Bounds, stillDelete.Bounds, ok)
+				}
+			}
+
+			// Clicking the scrolled-into-view DeleteCollection button works.
+			h.click(s.DeleteCollection)
+			h.pump()
+			if !h.App.collections.dialogOpen || h.App.collections.dialog != collectionDelete {
+				t.Fatal("clicking DeleteCollection after scrolling did not open delete confirmation")
+			}
+			if !tc.twoColumn {
+				h.click(s.Cancel)
+				h.pump()
+				authMust(t, h.D.Scroll(gfx.ScrollEvent{X: api.X + Space6, Y: scrollY, DeltaY: 2000, Precise: true}))
+				h.pump()
+				afterEditing := collectionLayoutText(t, h, s.GuideEditingTitle, true)
+				if afterEditing.Y+afterEditing.Height > viewportBottom+1 {
+					t.Fatalf("stacked guide bottom still below viewport after scrolling: %+v (viewportBottom=%v)", afterEditing, viewportBottom)
+				}
+			}
+		})
+	}
+}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/vivaui/viva/gfx"
 )
 
 func TestParseVarTokens(t *testing.T) {
@@ -251,5 +252,106 @@ func TestVarHighlightInParamsAndJSONBody(t *testing.T) {
 	}
 	if !sawResolved || !sawUnresolved {
 		t.Fatalf("JSON body highlight missing variable colors: sawResolved=%v sawUnresolved=%v", sawResolved, sawUnresolved)
+	}
+}
+
+func TestVarFieldMidStringEditPreservesCaret(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	h.App.S = i18n.For(i18n.En)
+
+	tab := h.App.Active()
+	tab.Request.URL = "http://{{baseUrl}}?biz_date=2026_12_15"
+	tab.Request.Params = []model.KV{{Key: "biz_date", Value: "2026_12_15"}}
+	tab.Request.Headers = []model.KV{{Key: "X-Date", Value: "2026_12_15"}}
+	requestRepaint(h)
+
+	st := h.App.requestTab(tab)
+
+	// 1. Edit in the middle of a Query Param value: 2026_12_15 -> 2026_11_15.
+	paramVal := &st.params.rows[0].varValue
+	valBounds := paramVal.fieldRect
+	if err := h.D.Click(valBounds.X+valBounds.Width-4, valBounds.Y+valBounds.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	// Move caret before "_15" (after "2026_12").
+	for range 3 {
+		if err := h.D.Key(gfx.KeyLeft, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := paramVal.native.Editor.Caret(); got != 7 {
+		t.Fatalf("param caret before backspace = %d, want 7", got)
+	}
+	if err := h.D.Key(gfx.KeyBackspace, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := paramVal.native.Editor.Caret(); got != 6 {
+		t.Fatalf("param caret jumped after backspace: got %d, want 6 (text=%q)", got, paramVal.Text())
+	}
+	if err := h.D.Type("1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := tab.Request.Params[0].Value; got != "2026_11_15" {
+		t.Fatalf("param value = %q, want 2026_11_15", got)
+	}
+	if got := paramVal.native.Editor.Caret(); got != 7 {
+		t.Fatalf("param caret after typing = %d, want 7", got)
+	}
+	if got := tab.Request.URL; got != "http://{{baseUrl}}?biz_date=2026_11_15" {
+		t.Fatalf("synced URL = %q, want http://{{baseUrl}}?biz_date=2026_11_15", got)
+	}
+
+	// 2. Edit in the middle of a Header value: 2026_12_15 -> 2026_11_15.
+	h.click("Headers")
+	h.pump()
+	headerVal := &st.headers.rows[0].varValue
+	hdrBounds := headerVal.fieldRect
+	if err := h.D.Click(hdrBounds.X+hdrBounds.Width-4, hdrBounds.Y+hdrBounds.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if err := h.D.Key(gfx.KeyLeft, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.D.Key(gfx.KeyBackspace, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := headerVal.native.Editor.Caret(); got != 6 {
+		t.Fatalf("header caret jumped after backspace: got %d, want 6 (text=%q)", got, headerVal.Text())
+	}
+	if err := h.D.Type("1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := tab.Request.Headers[0].Value; got != "2026_11_15" {
+		t.Fatalf("header value = %q, want 2026_11_15", got)
+	}
+
+	// 3. Edit in the middle of the URL bar: 2026_11_15 -> 2026_10_15.
+	urlBounds := st.urlField.fieldRect
+	if err := h.D.Click(urlBounds.X+urlBounds.Width-4, urlBounds.Y+urlBounds.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	wantCaret := st.urlField.native.Editor.RuneCount() - 3
+	for range 3 {
+		if err := h.D.Key(gfx.KeyLeft, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.D.Key(gfx.KeyBackspace, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.urlField.native.Editor.Caret(); got != wantCaret-1 {
+		t.Fatalf("URL caret jumped after backspace: got %d, want %d", got, wantCaret-1)
+	}
+	if err := h.D.Type("0"); err != nil {
+		t.Fatal(err)
+	}
+	if got := tab.Request.URL; got != "http://{{baseUrl}}?biz_date=2026_10_15" {
+		t.Fatalf("URL = %q, want http://{{baseUrl}}?biz_date=2026_10_15", got)
+	}
+	if got := tab.Request.Params[0].Value; got != "2026_10_15" {
+		t.Fatalf("param synced from URL = %q, want 2026_10_15", got)
 	}
 }

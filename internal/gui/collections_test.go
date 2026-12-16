@@ -997,3 +997,27 @@ func TestCollectionsExpandAndCollapseAllFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionsSaveModalDefaultsToWorkspaceCollection(t *testing.T) {
+	svc := fake.New()
+	_, err := svc.Collections.Create("Alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.Collections.Create("Zeta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, svc)
+	h.App.focusWorkspaceCollection(second.ID)
+	collectionsPaint(h)
+
+	tab := h.App.Active()
+	tab.Request.URL, tab.Dirty = "https://example.test/orders", true
+	h.App.RequestSave(tab)
+	collectionsPaint(h)
+
+	if !h.App.collections.saveOpen || h.App.collections.saveCollection != second.ID {
+		t.Fatalf("save modal defaulted to open=%t collection=%q, want true/%q", h.App.collections.saveOpen, h.App.collections.saveCollection, second.ID)
+	}
+}

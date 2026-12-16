@@ -74,6 +74,7 @@ type Settings struct {
 	Save, Cancel, Working, SyncDone, BackupDone, RestoreDone            string
 	NotConfigured, PasswordHint, ConfirmRestore, RestoreWarning         string
 	SyncError, FileType, FileError, ShortPassword, LocalChanges         string
+	ConfigSaved                                                         string
 	S3, GitHub, Gitee, Endpoint, Region, Bucket, ObjectKey              string
 	AccessKey, SecretKey, SnippetID, SnippetFile, APIAddress, PathStyle string
 	BucketPlaceholder, AccessKeyPlaceholder, SecretKeyPlaceholder       string
@@ -175,11 +176,12 @@ var settingsZh = Settings{
 	SyncNow: "立即同步", RestoreRemote: "从远端恢复", Configure: "配置服务器", Address: "服务器地址", Username: "用户名",
 	RemoteFile: "远端文件", ServerPassword: "服务器密码", BackupPassword: "备份密码", Save: "保存", Cancel: "取消", Working: "正在处理…",
 	SyncDone: "同步完成", BackupDone: "备份已导出", RestoreDone: "数据已恢复", NotConfigured: "尚未配置服务器",
-	PasswordHint: "密码至少 8 个字符；每次启动应用需重新输入密码。", ConfirmRestore: "确认从远端恢复",
+	PasswordHint: "密码至少 8 个字符；保存在本机，用于自动同步。", ConfirmRestore: "确认从远端恢复",
 	RestoreWarning: "将用远端数据替换本机数据。会先在数据目录保存一份加密安全副本。",
 	SyncError:      "同步失败", FileType: "Reva 加密备份", FileError: "文件操作失败",
 	ShortPassword: "备份密码至少需要 8 个字符", LocalChanges: "操作期间本机数据发生变化，请再次同步",
-	S3: "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "端点", Region: "区域", Bucket: "存储桶", ObjectKey: "对象路径",
+	ConfigSaved: "服务器配置已保存",
+	S3:          "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "端点", Region: "区域", Bucket: "存储桶", ObjectKey: "对象路径",
 	AccessKey: "访问密钥 ID", SecretKey: "访问密钥", SnippetID: "代码片段 ID", SnippetFile: "代码片段文件", APIAddress: "API 地址", PathStyle: "路径式存储桶",
 	BucketPlaceholder: "例如 my-reva-backups", AccessKeyPlaceholder: "输入访问密钥 ID", SecretKeyPlaceholder: "输入访问密钥",
 	SnippetIDPlaceholder: "留空将自动创建新代码片段", APIAddressPlaceholder: "可选，留空使用默认官方地址", UsernamePlaceholder: "输入服务器用户名",
@@ -279,11 +281,12 @@ var settingsEn = Settings{
 	SyncNow: "Sync now", RestoreRemote: "Restore from remote", Configure: "Configure server", Address: "Server address", Username: "Username",
 	RemoteFile: "Remote file", ServerPassword: "Server password", BackupPassword: "Backup password", Save: "Save", Cancel: "Cancel", Working: "Working…",
 	SyncDone: "Sync complete", BackupDone: "Backup exported", RestoreDone: "Data restored", NotConfigured: "Server not configured",
-	PasswordHint: "Use at least 8 characters. Enter passwords again after restarting the app.", ConfirmRestore: "Confirm remote restore",
+	PasswordHint: "Use at least 8 characters. Saved on this device for automatic sync.", ConfirmRestore: "Confirm remote restore",
 	RestoreWarning: "Remote data will replace local data. An encrypted safety copy will be saved in the data directory first.",
 	SyncError:      "Sync failed", FileType: "Reva encrypted backup", FileError: "File operation failed",
 	ShortPassword: "Backup password needs at least 8 characters", LocalChanges: "Local data changed during the operation; sync again",
-	S3: "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "Endpoint", Region: "Region", Bucket: "Bucket", ObjectKey: "Object key",
+	ConfigSaved: "Server configuration saved",
+	S3:          "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "Endpoint", Region: "Region", Bucket: "Bucket", ObjectKey: "Object key",
 	AccessKey: "Access key ID", SecretKey: "Secret key", SnippetID: "Snippet ID", SnippetFile: "Snippet file", APIAddress: "API address", PathStyle: "Path-style bucket",
 	BucketPlaceholder: "e.g. my-reva-backups", AccessKeyPlaceholder: "Enter access key ID", SecretKeyPlaceholder: "Enter secret key",
 	SnippetIDPlaceholder: "Leave blank to create a new snippet", APIAddressPlaceholder: "Optional; leave blank for the default endpoint", UsernamePlaceholder: "Enter server username",

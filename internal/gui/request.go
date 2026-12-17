@@ -155,7 +155,7 @@ func (a *App) requestBodyPane(c ui.C, t *Tab, s *requestTabState) {
 	ui.Column(c).Fill().Children(func() {
 		a.requestSectionTabs(c, t, s)
 		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Children(func() {
+			ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space2).Children(func() {
 				switch s.section {
 				case requestParams:
 					labels := a.S.Request
@@ -533,25 +533,37 @@ func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := c.Theme(), &a.S.Request
 	height := theme.Metrics.ControlHeight + Space1
+	innerHeight := height - 2
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(Space6*8).Height(height).Items(ui.Center).
 			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
 			method := ui.Select(c, &t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
-				Width(Space6*4).Height(height-Space1).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
+				Width(Space6*4).Height(innerHeight).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
 			color := a.palette.MethodColor(t.Request.Method)
-			method.Color(color).Background(color.WithAlpha(0.10)).Bold()
+			method.Color(color).Background(a.palette.InputBg.WithAlpha(0)).Bold()
 			if method.Changed() {
 				t.Dirty = true
 			}
-			ui.Divider(c).Vertical().Height(Space6)
+			ui.Divider(c).Vertical().Height(innerHeight - Space3)
 			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
-				height:   height - Space1,
+				height:   innerHeight,
 				padX:     Space3,
 				radius:   0,
 				bgColor:  a.palette.InputBg,
 				minWidth: Space6 * 4,
 				grow:     1,
 			})
+			proxy := a.S.P1.ProxySection
+			if ui.ButtonBase(c.Key("url-proxy"), proxy).Size(Space6+Space2, innerHeight).Shrink(0).
+				Tooltip(proxy).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).
+				Children(func() {
+					ui.Icon(c, icons.Radio).Size(Space4, Space4).Color(theme.MutedForeground)
+				}).Clicked() {
+				c.After(func() {
+					a.settings.section = studioRequests
+					a.openSettings()
+				})
+			}
 			if field.Changed() && !pastedCurl {
 				if !a.tryImportPastedCurl(t, s) {
 					t.Dirty = true
@@ -568,7 +580,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				if ui.Button(c.Key("cancel"), labels.Cancel).Icon(icons.X).Height(height).Clicked() {
 					a.Cancel(t)
 				}
-			} else if ui.Button(c.Key("send"), labels.Send).Label(labels.SendAccessible).Icon(icons.Send).Height(height).Disabled(s.graphQLError).Clicked() {
+			} else if ui.Button(c.Key("send"), labels.SendCaption).Label(labels.SendAccessible).Icon(icons.Send).MinWidth(Space6*3 + Space2).Height(height).Disabled(s.graphQLError).Clicked() {
 				a.Send(t)
 			}
 			ui.Divider(c).Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.25))
@@ -598,13 +610,6 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				}
 			})
 		})
-		save := ui.Button(c, labels.Save).Icon(icons.Save).Outline().Height(height).Shrink(0).Tooltip(labels.Save)
-		if c.Bounds().Width-a.sideSplit.Pos-RailWidth < Space6*28 {
-			save.IconOnly()
-		}
-		if save.Clicked() {
-			c.After(func() { a.RequestSave(t) })
-		}
 	})
 }
 

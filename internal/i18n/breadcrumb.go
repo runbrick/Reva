@@ -7,6 +7,7 @@ type Breadcrumb struct {
 	UnsavedTooltip string
 	MoreSegments   string
 	Save           string
+	SaveSettings   string
 	More           string
 	Rename         string
 	RenameTooltip  string
@@ -24,7 +25,8 @@ var breadcrumbZh = Breadcrumb{
 	Unsaved:        "未保存",
 	UnsavedTooltip: "点击保存到集合",
 	MoreSegments:   "展开折叠路径",
-	Save:           "保存当前请求",
+	Save:           "保存",
+	SaveSettings:   "保存设置",
 	More:           "更多操作",
 	Rename:         "重命名",
 	RenameTooltip:  "点击重命名请求",
@@ -42,7 +44,8 @@ var breadcrumbEn = Breadcrumb{
 	Unsaved:        "Unsaved",
 	UnsavedTooltip: "Click to save to a collection",
 	MoreSegments:   "Show hidden path segments",
-	Save:           "Save active request",
+	Save:           "Save",
+	SaveSettings:   "Save settings",
 	More:           "More actions",
 	Rename:         "Rename",
 	RenameTooltip:  "Click to rename request",

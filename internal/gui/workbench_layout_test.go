@@ -286,3 +286,71 @@ func TestCompactRailKeepsOptionalTools(t *testing.T) {
 		t.Fatal("last optional tool is unreachable")
 	}
 }
+
+func TestWorkbenchCompactLayout(t *testing.T) {
+	svc := fake.New()
+	authMust(t, svc.Collections.Save(model.Collection{ID: "demo", Name: "Demo", Version: model.SchemaVersion}))
+	h := newHarness(t, svc)
+	h.App.Active().Response = &model.Response{StatusCode: 200, Status: "200 OK", Body: []byte("{}")}
+	s := h.App.S
+	for _, size := range [][2]int{{960, 600}, {1600, 950}} {
+		studioResize(t, h, size[0], size[1])
+		filter := tabsHit(t, h, s.Collections.WorkspaceFilter).Bounds
+		run := tabsHit(t, h, s.Collections.RunCollection).Bounds
+		if filter.Y < run.Y+run.Height || filter.Y+filter.Height > float32(size[1])-StatusBarHeight {
+			t.Fatalf("filter must sit between sidebar actions and status bar: %+v %+v", filter, run)
+		}
+		save := tabsHit(t, h, s.Breadcrumb.Save).Bounds
+		url := tabsHit(t, h, s.Request.URL).Bounds
+		if save.Y+save.Height > url.Y {
+			t.Fatalf("save must sit above URL: %+v %+v", save, url)
+		}
+		left := tabsHit(t, h, s.Request.Params).Bounds
+		right := tabsHit(t, h, s.Response.Body).Bounds
+		if diff := right.Y - left.Y; diff < -1 || diff > 1 {
+			t.Fatalf("pane tabs misaligned: %+v %+v", left, right)
+		}
+	}
+}
+
+func TestURLBarProxyShortcut(t *testing.T) {
+	h := newHarness(t)
+	for _, width := range []int{960, 1600} {
+		studioResize(t, h, width, 700)
+		s := h.App.S
+		method := tabsHit(t, h, s.Request.Method).Bounds
+		url := tabsHit(t, h, s.Request.URL).Bounds
+		proxy := tabsHit(t, h, s.P1.ProxySection).Bounds
+		send := tabsHit(t, h, s.Request.SendAccessible).Bounds
+		if method.X+method.Width > url.X || url.X+url.Width > proxy.X+1 || proxy.X+proxy.Width > send.X || method.Height != url.Height || proxy.Height != url.Height {
+			t.Fatalf("misaligned address bar: method=%v URL=%v proxy=%v send=%v", method, url, proxy, send)
+		}
+	}
+	h.click(h.App.S.P1.ProxySection)
+	if h.App.Main != PageSettings || h.App.settings.section != studioRequests {
+		t.Fatal("proxy shortcut did not open request settings")
+	}
+}
+
+func TestLoginURLBarKeepsRoomForVariables(t *testing.T) {
+	h := newHarness(t)
+	h.App.Active().Request.URL = "{{baseUrl}}/auth/login"
+	h.App.Active().Request.Method = model.MethodPost
+	for _, lang := range []string{"zh", "en"} {
+		settings := h.Svc.Settings.Get()
+		settings.Language = lang
+		h.App.ApplySettings(settings)
+		studioResize(t, h, 960, 600)
+		labels := h.App.S.Request
+		url := tabsHit(t, h, labels.URL).Bounds
+		send := tabsHit(t, h, labels.SendAccessible).Bounds
+		if url.Width < 2*send.Width {
+			t.Fatalf("%s: URL field too narrow: %+v send=%+v", lang, url, send)
+		}
+		h.click(labels.Method)
+		h.click("PUT")
+		if r := h.App.Active().Request; r.Method != "PUT" || r.URL != "{{baseUrl}}/auth/login" {
+			t.Fatalf("method change lost URL: %s %s", r.Method, r.URL)
+		}
+	}
+}

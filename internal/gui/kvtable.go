@@ -189,7 +189,7 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 			ui.Row(c).Gap(Space1).Items(ui.Center).Children(func() {
 				if !s.bulk {
 					addBtn := ui.ButtonBase(c, a.S.Common.Add).Height(rowH - Space1).PadX(Space2).Gap(Space1).
-						Radius(theme.Metrics.RadiusControl).Background(a.palette.RailActive).Shrink(0).
+						Radius(theme.Metrics.RadiusControl).Shrink(0).
 						Hover(ui.Look{}.Background(theme.Accent).Border(theme.Primary)).
 						Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
 						ui.Icon(c, icons.Plus).Size(Space3, Space3).Color(theme.Primary)
@@ -218,7 +218,7 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 		}
 		const checkColW float32 = 44
 		ui.Column(c).FillWidth().Children(func() {
-			ui.Row(c).FillWidth().Height(28).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
+			ui.Row(c).FillWidth().Height(Space6 + Space2).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
 				ui.Row(c).Width(checkColW).Shrink(0)
 				ui.Text(c, key).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
 				ui.Text(c, value).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()

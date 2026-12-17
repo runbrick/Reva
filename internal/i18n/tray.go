@@ -17,7 +17,7 @@ var trayZh = Tray{
 	HideWindow:  "隐藏到托盘",
 	NewRequest:  "新建请求",
 	Settings:    "设置",
-	CloseToTray: "关闭时最小化到托盘",
+	CloseToTray: "允许关闭到托盘",
 	Quit:        "退出 Reva",
 }
 
@@ -27,6 +27,6 @@ var trayEn = Tray{
 	HideWindow:  "Hide to tray",
 	NewRequest:  "New request",
 	Settings:    "Settings",
-	CloseToTray: "Close to tray",
+	CloseToTray: "Allow closing to tray",
 	Quit:        "Quit Reva",
 }

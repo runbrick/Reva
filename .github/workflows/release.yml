@@ -21,15 +21,14 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, platform: windows-amd64, arch: amd64 }
-          - { os: macos-15, platform: darwin-amd64, arch: amd64 }
-          - { os: macos-15, platform: darwin-arm64, arch: arm64 }
+          - { os: macos-15, platform: darwin }
           - { os: ubuntu-latest, platform: linux-amd64, arch: amd64 }
     steps:
       - name: Preserve LF line endings
         shell: pwsh
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -68,9 +67,9 @@ jobs:
         run: ./scripts/build.ps1 -Arch amd64
       - name: Package macOS
         if: runner.os == 'macOS'
-        env:
-          RELEASE_ARCH: ${{ matrix.arch }}
-        run: sh ./scripts/build.sh "$RELEASE_ARCH"
+        run: |
+          sh ./scripts/build.sh arm64
+          sh ./scripts/build.sh amd64
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm
@@ -79,24 +78,43 @@ jobs:
         env:
           RELEASE_ARCH: ${{ matrix.arch }}
         run: sh ./scripts/build-linux.sh "$RELEASE_ARCH"
-      - uses: actions/upload-artifact@v4
+      - name: Upload artifact
+        if: runner.os != 'macOS'
+        uses: actions/upload-artifact@v7
         with:
           name: reva-${{ matrix.platform }}
           path: |
             dist/${{ matrix.platform }}/reva-*.zip
             dist/${{ matrix.platform }}/reva-*-setup.exe
-            dist/${{ matrix.platform }}/reva-*.dmg
             dist/${{ matrix.platform }}/reva-*.deb
             dist/${{ matrix.platform }}/reva-*.rpm
             dist/${{ matrix.platform }}/reva-*.tar.gz
+          if-no-files-found: error
+      - name: Upload macOS arm64 artifact
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: reva-darwin-arm64
+          path: |
+            dist/darwin-arm64/reva-*.dmg
+            dist/darwin-arm64/reva-*.zip
+          if-no-files-found: error
+      - name: Upload macOS amd64 artifact
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: reva-darwin-amd64
+          path: |
+            dist/darwin-amd64/reva-*.dmg
+            dist/darwin-amd64/reva-*.zip
           if-no-files-found: error
 
   publish:
     needs: package
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: reva-*
           path: release

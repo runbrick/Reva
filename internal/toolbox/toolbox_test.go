@@ -1,7 +1,10 @@
 package toolbox
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/base64"
+	"encoding/hex"
 	"regexp"
 	"strings"
 	"testing"
@@ -16,6 +19,7 @@ func TestToolboxCodecRoundTrips(t *testing.T) {
 	}{
 		{"base64", Base64, false}, {"base64url", Base64, true}, {"component", URL, false},
 		{"form", URL, true}, {"json string", JSONEscape, false}, {"unicode", Unicode, false}, {"hex", Hex, false},
+		{"gzip-base64", Gzip, false}, {"gzip-hex", Gzip, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			job := Job{Tool: test.tool, Input: input, Alternate: test.alternate}
@@ -97,6 +101,10 @@ func TestToolboxRejectsInvalidOrOversizedInputs(t *testing.T) {
 		{Job{Tool: Regex, Aux: "[", Input: "test"}, ErrInput},
 		{Job{Tool: Regex, Aux: "x", Input: "test"}, ErrNoMatch},
 		{Job{Tool: Regex, Aux: ".", Input: strings.Repeat("a", 101)}, ErrLimit},
+		{Job{Tool: Gzip, Input: "", Reverse: true}, ErrInput},
+		{Job{Tool: Gzip, Input: "not-valid-gzip", Reverse: true}, ErrInput},
+		{Job{Tool: Gzip, Input: "1f8b", Reverse: true, Alternate: true}, ErrInput},
+		{Job{Tool: Gzip, Input: "zz", Reverse: true, Alternate: true}, ErrInput},
 	} {
 		if result, err := Run(test.job); err != test.want || result.Text != "" {
 			t.Errorf("tool %d: result %q, error %v; want %v", test.job.Tool, result.Text, err, test.want)
@@ -108,5 +116,60 @@ func check(t *testing.T, job Job, want string) {
 	t.Helper()
 	if result, err := Run(job); err != nil || result.Text != want {
 		t.Fatalf("tool %d: result %q, error %v; want %q", job.Tool, result.Text, err, want)
+	}
+}
+
+func TestToolboxGzipInteroperabilityAndLimits(t *testing.T) {
+	gzipBytes := func(raw []byte) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		w := gzip.NewWriter(&buf)
+		if _, err := w.Write(raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+
+	// Empty string round-trip in both Base64 and Hex modes.
+	for _, alt := range []bool{false, true} {
+		compressed, err := Run(Job{Tool: Gzip, Input: "", Alternate: alt})
+		if err != nil || compressed.Text == "" {
+			t.Fatalf("gzip empty (alt=%t) returned %q, %v", alt, compressed.Text, err)
+		}
+		decompressed, err := Run(Job{Tool: Gzip, Input: compressed.Text, Reverse: true, Alternate: alt})
+		if err != nil || decompressed.Text != "" {
+			t.Fatalf("gunzip empty (alt=%t) returned %q, %v", alt, decompressed.Text, err)
+		}
+	}
+
+	// Standard gzip payloads encoded as Base64 (with whitespace), RawURLEncoding,
+	// and Hex (with 0x prefix and spaces) all decompress accurately.
+	sample := gzipBytes([]byte("hello gzip 世界"))
+	b64 := base64.StdEncoding.EncodeToString(sample)
+	check(t, Job{Tool: Gzip, Input: b64[:10] + " \n " + b64[10:], Reverse: true}, "hello gzip 世界")
+	check(t, Job{Tool: Gzip, Input: base64.RawURLEncoding.EncodeToString(sample), Reverse: true}, "hello gzip 世界")
+	hexEncoded := hex.EncodeToString(sample)
+	check(t, Job{Tool: Gzip, Input: "0x" + hexEncoded[:6] + " " + hexEncoded[6:], Reverse: true, Alternate: true}, "hello gzip 世界")
+
+	// Tampered gzip checksum/trailer fails with ErrInput.
+	tampered := append([]byte(nil), sample...)
+	tampered[len(tampered)-1] ^= 0xff
+	if res, err := Run(Job{Tool: Gzip, Input: base64.StdEncoding.EncodeToString(tampered), Reverse: true}); err != ErrInput || res.Text != "" {
+		t.Fatalf("tampered gzip returned %q, %v; want ErrInput", res.Text, err)
+	}
+
+	// Non-UTF-8 decompressed bytes fail with ErrBinary.
+	nonUTF8 := gzipBytes([]byte{0xff, 0xfe, 0x00, 0x01})
+	if res, err := Run(Job{Tool: Gzip, Input: base64.StdEncoding.EncodeToString(nonUTF8), Reverse: true}); err != ErrBinary || res.Text != "" {
+		t.Fatalf("non-UTF-8 gzip returned %q, %v; want ErrBinary", res.Text, err)
+	}
+
+	// Gzip bomb exceeding maxOutput is rejected with ErrLimit.
+	bomb := gzipBytes(bytes.Repeat([]byte("A"), maxOutput+1024))
+	if res, err := Run(Job{Tool: Gzip, Input: base64.StdEncoding.EncodeToString(bomb), Reverse: true}); err != ErrLimit || res.Text != "" {
+		t.Fatalf("gzip bomb returned len=%d, %v; want ErrLimit", len(res.Text), err)
 	}
 }

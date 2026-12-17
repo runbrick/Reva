@@ -151,10 +151,13 @@ type App struct {
 	Section Section
 	Main    MainPage
 
-	sideSplit  ui.SplitterState
-	mainSplit  ui.SplitterState
-	mainSplitH ui.SplitterState
-	toaster    ui.Toaster
+	sideSplit      ui.SplitterState
+	mainSplit      ui.SplitterState
+	mainSplitH     ui.SplitterState
+	sideSplitPane  splitPane
+	mainSplitPane  splitPane
+	mainSplitHPane splitPane
+	toaster        ui.Toaster
 
 	// Feature state, one struct per feature file.
 	request     requestState
@@ -470,11 +473,12 @@ func (a *App) Page(c ui.C) {
 			case PagePlugins:
 				a.pluginsPage(c)
 			default:
-				ui.Row(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
-					ui.Column(c).Width(a.sideSplit.Pos).FillHeight().Background(a.palette.Sidebar).Children(func() {
+				a.sideSplitPane.declare(c.Key("workbench-sidebar-split"), &a.sideSplit, false, 220, 640).
+					Basis(0).Grow(1).MinWidth(0).FillHeight().Children(func() {
+					ui.Column(c).Fill().Background(a.palette.Sidebar).Children(func() {
 						a.sidebar(c)
 					})
-					ui.Splitter(c, &a.sideSplit).Mins(220, 640).Label(a.S.Shell.SidebarLabel)
+					a.sideSplitPane.divider(c, a.S.Shell.SidebarLabel)
 					a.workbench(c)
 				})
 			}
@@ -542,8 +546,8 @@ func (a *App) workbench(c ui.C) {
 			a.grpcPane(c.KeyInt(t.ID), t)
 			return
 		}
-		ui.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(c, t) })
+		ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Children(func() {
+			ui.Column(c).Basis(0).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(c, t) })
 		})
 	})
 }
@@ -553,26 +557,28 @@ func (a *App) httpWorkbench(c ui.C, t *Tab) {
 	theme := c.Theme()
 	ui.Column(c).FillWidth().MarginX(10).MarginTop(6).MarginBottom(4).
 		PadX(Space3).PadY(Space2).Background(theme.Card).
-		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Shrink(0).Children(func() {
+		Border(1, theme.Border).Shrink(0).Children(func() {
 		a.requestURLBar(c.KeyInt(t.ID), t, s, pastedCurl)
 	})
 	if a.workbenchLayout == model.WorkbenchLayoutVertical {
-		ui.Column(c.Key("workbench-vertical")).FillWidth().Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
-			a.workbenchCard(c, ui.Column(c).FillWidth().Height(a.mainSplit.Pos).MinHeight(0), func() {
+		a.mainSplitPane.declare(c.Key("workbench-vertical"), &a.mainSplit, true, 160, 160).
+			FillWidth().Basis(0).Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
+			a.workbenchCard(c, ui.Column(c), func() {
 				a.requestBodyPane(c.KeyInt(t.ID), t, s)
 			})
-			ui.Splitter(c, &a.mainSplit).Mins(160, 160).Label(a.S.Shell.SplitLabel)
-			a.workbenchCard(c, ui.Column(c).FillWidth().Grow(1).MinHeight(0), func() {
+			a.mainSplitPane.divider(c, a.S.Shell.SplitLabel)
+			a.workbenchCard(c, ui.Column(c), func() {
 				a.responseContentPane(c, t)
 			})
 		})
 	} else {
-		ui.Row(c.Key("workbench-horizontal")).FillWidth().Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
-			a.workbenchCard(c, ui.Column(c).Width(a.mainSplitH.Pos).FillHeight().MinWidth(0), func() {
+		a.mainSplitHPane.declare(c.Key("workbench-horizontal"), &a.mainSplitH, false, 240, 240).
+			FillWidth().Basis(0).Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
+			a.workbenchCard(c, ui.Column(c), func() {
 				a.requestBodyPane(c.KeyInt(t.ID), t, s)
 			})
-			ui.Splitter(c, &a.mainSplitH).Mins(240, 240).Label(a.S.Shell.SplitLabel)
-			a.workbenchCard(c, ui.Column(c).Grow(1).FillHeight().MinWidth(0), func() {
+			a.mainSplitHPane.divider(c, a.S.Shell.SplitLabel)
+			a.workbenchCard(c, ui.Column(c), func() {
 				a.responseContentPane(c, t)
 			})
 		})
@@ -596,7 +602,7 @@ func (a *App) responseContentPane(c ui.C, t *Tab) {
 func (a *App) workbenchCard(c ui.C, panel ui.Box, content func()) {
 	theme := c.Theme()
 	panel.Background(theme.Card).
-		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip()
+		Border(1, theme.Border).Clip()
 	panel.Children(content)
 }
 

@@ -1,6 +1,8 @@
 package toolbox
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
@@ -15,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+	"io"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -44,6 +47,7 @@ const (
 	UUID
 	Regex
 	QRCode
+	Gzip
 	Count
 )
 
@@ -142,6 +146,8 @@ func Run(job Job) (Result, error) {
 		value, err = regexFind(job.Aux, job.Input)
 	case QRCode:
 		return generateQR(job.Input, job.QRLevel)
+	case Gzip:
+		value, err = gzipCodec(job)
 	default:
 		err = ErrInput
 	}
@@ -191,6 +197,55 @@ func decodedText(data []byte, err error) (string, error) {
 		return "", ErrBinary
 	}
 	return string(data), nil
+}
+
+func gzipCodec(job Job) (string, error) {
+	if !job.Reverse {
+		var buf bytes.Buffer
+		writer := gzip.NewWriter(&buf)
+		if _, err := writer.Write([]byte(job.Input)); err != nil {
+			return "", ErrInput
+		}
+		if err := writer.Close(); err != nil {
+			return "", ErrInput
+		}
+		if job.Alternate {
+			return hex.EncodeToString(buf.Bytes()), nil
+		}
+		return base64.StdEncoding.EncodeToString(buf.Bytes()), nil
+	}
+	var compressed []byte
+	var err error
+	if job.Alternate {
+		cleaned := strings.Join(strings.Fields(job.Input), "")
+		cleaned = strings.TrimPrefix(strings.TrimPrefix(cleaned, "0x"), "0X")
+		if cleaned == "" {
+			return "", ErrInput
+		}
+		compressed, err = hex.DecodeString(cleaned)
+	} else {
+		compressed, err = decodeBase64(job.Input, false)
+		if err != nil {
+			compressed, err = decodeBase64(job.Input, true)
+		}
+	}
+	if err != nil || len(compressed) == 0 {
+		return "", ErrInput
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		return "", ErrInput
+	}
+	data, readErr := io.ReadAll(io.LimitReader(reader, maxOutput+1))
+	if len(data) > maxOutput {
+		_ = reader.Close()
+		return "", ErrLimit
+	}
+	closeErr := reader.Close()
+	if readErr != nil || closeErr != nil {
+		return "", ErrInput
+	}
+	return decodedText(data, nil)
 }
 
 func urlCodec(job Job) (string, error) {

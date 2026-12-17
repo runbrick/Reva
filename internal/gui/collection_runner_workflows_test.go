@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,10 +19,20 @@ import (
 
 func TestCollectionRunnerFolderAndDataWorkflow(t *testing.T) {
 	seen := make(chan string, 12)
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+	release := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		seen <- req.URL.Path + ":" + req.Header.Get("Authorization")
+		if req.URL.Path == "/alpha/first" {
+			select {
+			case <-release:
+			case <-req.Context().Done():
+				return
+			}
+		}
+		_, _ = io.WriteString(w, req.URL.Path)
 	}))
 	defer server.Close()
+	defer close(release)
 	svc := fake.New()
 	svc.Requests = requestservice.New()
 	first := collectionRunItem("first", server.URL+"/{{row}}/first")
@@ -78,10 +89,30 @@ func TestCollectionRunnerFolderAndDataWorkflow(t *testing.T) {
 	}
 	h.click(labels.BrowseData)
 	h.click(text.RunStart)
+	h.waitFor("scoped request tabs while the first data row is running", func() bool {
+		return len(seen) == 1 && h.App.collections.runner.hasTabs
+	})
+	release <- struct{}{}
 	report := collectionRunReport(h)
 	assertCollectionRunPaths(t, seen, "/alpha/first:Bearer ancestor", "/alpha/second:Bearer ancestor", "/beta/first:Bearer ancestor", "/beta/second:Bearer ancestor")
 	if report.Iterations != 2 || report.Counts != (runner.Counts{Total: 4, Passed: 4}) || report.Requests[2].Iteration != 2 || !h.shows(fmt.Sprintf(labels.Iterations, 2)) || h.shows("alpha") || h.shows("ancestor") {
 		t.Fatalf("unexpected desktop data report: %+v", report)
+	}
+	var requests int
+	for _, tab := range h.App.Tabs() {
+		if tab.Kind != requestTabKind || tab.CollectionID != collection.ID {
+			continue
+		}
+		requests++
+		if tab.Request.ID != first.ID && tab.Request.ID != second.ID {
+			t.Fatalf("opened an out-of-scope request tab %q", tab.Request.ID)
+		}
+		if tab.Response == nil || string(tab.Response.Body) != "/beta/"+tab.Request.ID {
+			t.Fatalf("tab %q did not display its latest data iteration", tab.Request.ID)
+		}
+	}
+	if requests != 2 {
+		t.Fatalf("opened %d request tabs for 2 scoped requests", requests)
 	}
 }
 
@@ -103,7 +134,7 @@ func TestCollectionRunnerStaleFolderRequiresReselection(t *testing.T) {
 	text, labels := h.App.S.Collections, i18n.RunnerFor(h.App.S.Lang)
 	h.click(text.RunCollection)
 	h.click(labels.Scope)
-	h.click("Saved folder")
+	collectionsOption(h, "Saved folder")
 	collection.Items = collection.Items[:1]
 	if err := svc.Collections.Save(collection); err != nil {
 		t.Fatal(err)

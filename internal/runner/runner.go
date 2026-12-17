@@ -19,6 +19,11 @@ import (
 type Options struct {
 	StopOnFailure    bool
 	UseCookieSession bool
+	// OnStart runs after run-level validation and before request execution.
+	OnStart func()
+	// OnResult receives in-process diagnostics in execution order. It must
+	// preserve the result's fields and keep sensitive details out of reports.
+	OnResult func(RequestResult)
 }
 
 // Outcome is the disposition of a run or request, independent of HTTP status.
@@ -112,6 +117,20 @@ func (s Snapshot) WithFolder(folderID string) (Snapshot, error) {
 	return s, nil
 }
 
+// Requests returns editable copies of the saved requests in execution order.
+func (s Snapshot) Requests() []model.Request {
+	requests := make([]model.Request, 0, len(s.requests))
+	for _, item := range s.requests {
+		req := item.Request.Clone()
+		req.ID = item.ID
+		if req.Name == "" {
+			req.Name = item.Name
+		}
+		requests = append(requests, req)
+	}
+	return requests
+}
+
 // WithGlobals returns a copy of s with global variables attached for script execution.
 func (s Snapshot) WithGlobals(globals []model.KV) Snapshot {
 	s.globals = append([]model.KV(nil), globals...)
@@ -172,6 +191,9 @@ func Run(ctx context.Context, sender service.RequestService, collection model.Co
 }
 
 func (s Snapshot) run(ctx context.Context, sender service.RequestService, options Options, data IterationData, record func(RequestResult)) Outcome {
+	if options.OnStart != nil {
+		options.OnStart()
+	}
 	outcome := Passed
 	ordinal := 0
 	stopped := false
@@ -221,6 +243,9 @@ func (s Snapshot) run(ctx context.Context, sender service.RequestService, option
 				}
 			}
 			record(result)
+			if options.OnResult != nil {
+				options.OnResult(result)
+			}
 		}
 	}
 	return outcome

@@ -448,10 +448,6 @@ func (a *App) Page(c ui.C) {
 	a.declareMockServer(c)
 	a.declareLoadTest(c)
 	a.declarePlugins(c)
-	if a.collections.runner.open {
-		a.collectionRunnerPage(c)
-		return
-	}
 	height := c.Bounds().Height - TitlebarHeight - StatusBarHeight
 	ui.Column(c).Fill().Background(a.palette.Surface).Children(func() {
 		a.titlebarStrip(c)
@@ -613,5 +609,6 @@ func (a *App) dialogs(c ui.C) {
 	a.importDialog(c)
 	a.settingsDialog(c)
 	a.p1Dialogs(c)
+	a.collectionRunnerDialog(c)
 	a.windowCloseDialog(c)
 }

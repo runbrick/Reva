@@ -442,14 +442,17 @@ func (a *App) collectionsPane(c ui.C) {
 					}
 				})
 			})
-			if s.workspaceID != "" {
+		})
+		if s.workspaceID != "" {
+			// Declare the bottom filter before the tree so edits affect this frame.
+			ui.Row(c.Key("sidebar-filter")).Absolute().Left(Space2).Right(Space2).Bottom(Space2).Children(func() {
 				filter := ui.TextField(c, &s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).
 					Height(theme.Metrics.ControlHeight).FillWidth().Background(theme.Card).Border(1, theme.Border)
 				if s.filter != "" && filter.Action(icons.X, text.ClearFilter).ActionClicked() {
 					s.filter = ""
 				}
-			}
-		})
+			})
+		}
 		ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
 		if s.workspaceID == "" {
 			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Children(func() {
@@ -581,7 +584,7 @@ func (a *App) collectionsPane(c ui.C) {
 		})
 		ui.Divider(c)
 		folderOverview := a.Active().Kind == collectionSettingsTabKind && a.Active().TargetID != ""
-		ui.Row(c.Key("sidebar-footer")).FillWidth().PadX(Space2).PadY(Space2).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Row(c.Key("sidebar-footer")).MarginBottom(theme.Metrics.ControlHeight + Space2).FillWidth().PadX(Space2).PadY(Space2).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
 			if !folderOverview {
 				if ui.Button(c, text.RunCollection).Icon(icons.Play).Small().Outline().PadX(Space1).Grow(1).Clicked() {
 					colID := s.workspaceID

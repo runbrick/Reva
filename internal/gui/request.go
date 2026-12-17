@@ -568,7 +568,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				if ui.Button(c.Key("cancel"), labels.Cancel).Icon(icons.X).Height(height).Clicked() {
 					a.Cancel(t)
 				}
-			} else if ui.Button(c.Key("send"), labels.Send).Label(labels.SendAccessible).Icon(icons.Send).Height(height).Disabled(s.graphQLError).Clicked() {
+			} else if ui.Button(c.Key("send"), labels.Send).Label(labels.SendAccessible).Icon(icons.Send).MinWidth(Space6 * 4).Height(height).Disabled(s.graphQLError).Clicked() {
 				a.Send(t)
 			}
 			ui.Divider(c).Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.25))
@@ -598,13 +598,6 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				}
 			})
 		})
-		save := ui.Button(c, labels.Save).Icon(icons.Save).Outline().Height(height).Shrink(0).Tooltip(labels.Save)
-		if c.Bounds().Width-a.sideSplit.Pos-RailWidth < Space6*28 {
-			save.IconOnly()
-		}
-		if save.Clicked() {
-			c.After(func() { a.RequestSave(t) })
-		}
 	})
 }
 

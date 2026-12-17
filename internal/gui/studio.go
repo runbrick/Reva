@@ -63,18 +63,6 @@ func (id railItemID) label(s *i18n.Strings) string {
 	}
 }
 
-func (id railItemID) caption(s *i18n.Strings) string {
-	switch id {
-	case railItemEnvironments:
-		return s.Shell.RailEnv
-	case railItemMockServer:
-		return s.Shell.RailMock
-	case railItemCapture:
-		return s.Shell.RailCapture
-	}
-	return id.label(s)
-}
-
 func (id railItemID) icon() gfx.Icon {
 	switch id {
 	case railItemEnvironments:
@@ -235,43 +223,22 @@ var railLabItems = [...]railItemID{railItemLoadTest, railItemCapture, railItemPl
 func (a *App) studioRail(c ui.C) {
 	theme := c.Theme()
 	mockRunning, _ := a.hasRunningMockServer()
-	// Reserve the bottom actions first. In short windows with optional tools
-	// enabled, keep the same targets and tooltips in an icon-only rail.
-	visible := 1 // APIs
 	hasVisibleLabs := false
-	for id := range railItemCount {
-		if !id.hidden(a.hiddenRail) {
-			visible++
-			hasVisibleLabs = hasVisibleLabs || id.experimental()
-		}
+	for _, id := range railLabItems {
+		hasVisibleLabs = hasVisibleLabs || !id.hidden(a.hiddenRail)
 	}
-	reserved := Space6 * 7
-	if hasVisibleLabs {
-		reserved += Space6 * 3
-	}
-	showUpdate := a.showRailUpdateButton()
-	if showUpdate {
-		reserved += Space6 * 2
-	}
-	captions := c.Bounds().Height-TitlebarHeight-StatusBarHeight >= reserved+float32(visible)*(railButtonHeight+Space1)
 	rail := ui.Column(c).Width(RailWidth).FillHeight().Shrink(0).Background(a.palette.Rail).PadY(Space2).
 		Gap(Space1).Items(ui.Center).FocusGroup(ui.FocusVertical).
 		Hit(ui.ID(c.Key("rail")), a.S.Shell.RailLabel)
 	rail.Children(func() {
-		if hasVisibleLabs && captions {
-			ui.Text(c, a.S.Shell.RailCore).FontSize(theme.Metrics.FontSizeS - 1).Bold().Muted()
-		}
 		a.studioRailButton(c.Key("requests"), railButton{
-			label: a.S.Shell.APIs, icon: icons.Send, showCaption: captions,
+			label: a.S.Shell.APIs, icon: icons.Send,
 			selected: a.Main == PageWorkbench && a.Section == SectionAPIs,
 		}, func() { a.SelectSection(SectionAPIs) })
-		a.studioRailItems(c, railCoreItems[:], captions, mockRunning)
+		a.studioRailItems(c, railCoreItems[:], mockRunning)
 		if hasVisibleLabs {
 			ui.Row(c).Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
-			if captions {
-				ui.Text(c, a.S.Shell.RailLabs).FontSize(theme.Metrics.FontSizeS - 1).Bold().Muted()
-			}
-			a.studioRailItems(c, railLabItems[:], captions, mockRunning)
+			a.studioRailItems(c, railLabItems[:], mockRunning)
 		}
 		if ui.Shortcut(c, ui.Primary, ",") {
 			c.After(a.openSettings)
@@ -282,7 +249,7 @@ func (a *App) studioRail(c ui.C) {
 		a.studioRailButton(c.Key("settings"), railButton{
 			label: a.S.Settings.Title, icon: icons.Settings, selected: a.Main == PageSettings,
 		}, a.openSettings)
-		if showUpdate {
+		if a.showRailUpdateButton() {
 			a.studioRailUpdateButton(c.Key("update"))
 		}
 		ui.Row(c).Size(40, 38).Center().Children(func() { a.titlebarThemeButton(c) })
@@ -341,22 +308,20 @@ func (a *App) studioRailUpdateButton(c ui.C) {
 	}
 }
 
-const railButtonHeight = Space6*2 + Space1
-
 type railButton struct {
-	label, caption                               string
-	icon                                         gfx.Icon
-	showCaption, selected, experimental, running bool
+	label                           string
+	icon                            gfx.Icon
+	selected, experimental, running bool
 }
 
-func (a *App) studioRailItems(c ui.C, ids []railItemID, captions, mockRunning bool) {
+func (a *App) studioRailItems(c ui.C, ids []railItemID, mockRunning bool) {
 	for _, id := range ids {
 		if id.hidden(a.hiddenRail) {
 			continue
 		}
 		a.studioRailButton(c.Key(id.key()), railButton{
-			label: id.label(a.S), caption: id.caption(a.S), icon: id.icon(),
-			selected: id.selected(a), showCaption: captions, experimental: id.experimental(),
+			label: id.label(a.S), icon: id.icon(),
+			selected: id.selected(a), experimental: id.experimental(),
 			running: id == railItemMockServer && mockRunning,
 		}, func() { id.open(a) })
 	}
@@ -375,12 +340,9 @@ func (a *App) studioRailButton(c ui.C, item railButton, action func()) {
 		hover = ui.Look{}.Background(theme.Accent)
 	}
 	width, height := Space6+Space4, Space6+Space3
-	if item.showCaption {
-		width, height = RailWidth-Space3, railButtonHeight
-	}
 	ui.Row(c).FillWidth().Height(height).Center().Children(func() {
 		if item.selected {
-			ui.Slot(c).Absolute().Left(0).Top(Space2).Bottom(Space2).Width(3).Radius(2).Background(theme.Primary)
+			ui.Slot(c).Absolute().Left(0).Top(0).Bottom(0).Width(3).Radius(2).Background(theme.Primary)
 		}
 		button := ui.Column(c).Size(width, height).Center().Gap(Space1).Radius(theme.Metrics.RadiusControl).
 			HitWith(ui.ID(c), item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: item.selected}).Tooltip(tooltip).
@@ -390,18 +352,6 @@ func (a *App) studioRailButton(c ui.C, item railButton, action func()) {
 		}
 		button.Children(func() {
 			glyph := ui.Icon(c, item.icon).Size(20, 20).Color(color)
-			if item.showCaption {
-				caption := item.caption
-				if caption == "" {
-					caption = item.label
-				}
-				text := ui.Text(c, caption).FontSize(min(theme.Metrics.FontSizeS, 12)).Color(color)
-				if item.selected {
-					text.Bold()
-				} else {
-					text.StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
-				}
-			}
 			if !item.selected {
 				glyph.StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
 			}

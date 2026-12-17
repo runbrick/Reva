@@ -307,16 +307,18 @@ func (a *App) breadcrumbCurrentSegment(c ui.C, t *Tab, seg breadcrumbSegment) {
 
 func (a *App) breadcrumbActions(c ui.C, t *Tab, segments []breadcrumbSegment, saved bool) {
 	s, labels := &a.breadcrumb, a.S.Breadcrumb
+	saveLabel := labels.Save
 	canSave := t.Dirty || !saved
 	if t.Kind == collectionSettingsTabKind {
 		d := a.collections.settings[t.ID]
+		saveLabel = labels.SaveSettings
 		canSave = d != nil && !d.missing && t.Dirty && d.valid(t.TargetID == "")
 	}
 	ui.Row(c.Key("breadcrumb-actions")).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
-		if ui.Button(c.Key("breadcrumb-save"), labels.Save).
+		if ui.Button(c.Key("breadcrumb-save"), saveLabel).
 			Icon(icons.Save).IconOnly().Ghost().
 			Size(breadcrumbActionSize, breadcrumbActionSize).
-			Tooltip(labels.Save).Disabled(!canSave).Clicked() {
+			Tooltip(saveLabel).Disabled(!canSave).Clicked() {
 			c.After(func() { a.RequestSave(t) })
 		}
 		more := ui.Button(c.Key("breadcrumb-more"), labels.More).

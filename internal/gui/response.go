@@ -301,7 +301,7 @@ func (a *App) responsePaneWidth(c ui.C) float32 {
 	if a.workbenchLayout != model.WorkbenchLayoutVertical {
 		span := a.mainSplitH.Span
 		if span <= 0 {
-			span = max(avail-20, 0)
+			span = avail
 		}
 		if a.mainSplitH.Pos > 0 && a.mainSplitH.Pos < span {
 			return max(span-a.mainSplitH.Pos-splitDividerThickness, 0)
@@ -350,7 +350,7 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	theme := c.Theme()
 	statusColor := a.palette.StatusColor(theme, t.Response.StatusCode)
 	labels := &a.S.Response
-	paneWidth := a.responsePaneWidth(c)
+	stacked := a.responsePaneWidth(c) < 560
 	renderMeta := func() {
 		ui.Row(c).MaxWidth(Space6*9).MinWidth(Space6*2).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
 			Hit(ui.ID(c.Part("response-status")), t.Response.Status).Tooltip(t.Response.Status).
@@ -360,18 +360,18 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 		})
 		ui.Text(c, v.duration).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		ui.Text(c, v.size).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
-		if paneWidth < 680 {
+		if stacked {
 			ui.Spacer(c)
 		} else {
 			ui.Divider(c).Vertical().Height(Space4)
 		}
 		a.responseCopyButton(c, t.Response)
 	}
-	if paneWidth < 680 {
+	if stacked {
 		ui.Column(c).FillWidth().Shrink(0).Background(a.palette.Subtle).Children(func() {
-			ui.Row(c).FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space2).Items(ui.Center).Children(renderMeta)
-			ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
 			a.responseTabs(c, v, sections, true)
+			ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
+			ui.Row(c).FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space2).Items(ui.Center).Children(renderMeta)
 		})
 	} else {
 		ui.Row(c).FillWidth().Shrink(0).PadX(Space2).Gap(Space2).Items(ui.Center).
@@ -388,7 +388,7 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 		a.responseWorkbench(c, t, v)
 		return
 	}
-	ui.Column(c).FillWidth().Grow(1).Pad(Space4).Gap(Space2).Children(func() {
+	ui.Column(c).FillWidth().Grow(1).PadX(Space4).PadY(Space2).Gap(Space2).Children(func() {
 		switch v.section {
 		case responseEvents:
 			a.responseSSE(c, t)

@@ -286,3 +286,29 @@ func TestCompactRailKeepsOptionalTools(t *testing.T) {
 		t.Fatal("last optional tool is unreachable")
 	}
 }
+
+func TestWorkbenchCompactLayout(t *testing.T) {
+	svc := fake.New()
+	authMust(t, svc.Collections.Save(model.Collection{ID: "demo", Name: "Demo", Version: model.SchemaVersion}))
+	h := newHarness(t, svc)
+	h.App.Active().Response = &model.Response{StatusCode: 200, Status: "200 OK", Body: []byte("{}")}
+	s := h.App.S
+	for _, size := range [][2]int{{960, 600}, {1600, 950}} {
+		studioResize(t, h, size[0], size[1])
+		filter := tabsHit(t, h, s.Collections.WorkspaceFilter).Bounds
+		run := tabsHit(t, h, s.Collections.RunCollection).Bounds
+		if filter.Y < run.Y+run.Height || filter.Y+filter.Height > float32(size[1])-StatusBarHeight {
+			t.Fatalf("filter must sit between sidebar actions and status bar: %+v %+v", filter, run)
+		}
+		save := tabsHit(t, h, s.Breadcrumb.Save).Bounds
+		url := tabsHit(t, h, s.Request.URL).Bounds
+		if save.Y+save.Height > url.Y {
+			t.Fatalf("save must sit above URL: %+v %+v", save, url)
+		}
+		left := tabsHit(t, h, s.Request.Params).Bounds
+		right := tabsHit(t, h, s.Response.Body).Bounds
+		if diff := right.Y - left.Y; diff < -1 || diff > 1 {
+			t.Fatalf("pane tabs misaligned: %+v %+v", left, right)
+		}
+	}
+}

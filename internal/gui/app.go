@@ -550,35 +550,24 @@ func (a *App) workbench(c ui.C) {
 
 func (a *App) httpWorkbench(c ui.C, t *Tab) {
 	s, pastedCurl := a.prepareRequestTab(t)
-	theme := c.Theme()
-	ui.Column(c).FillWidth().MarginX(10).MarginTop(6).MarginBottom(4).
-		PadX(Space3).PadY(Space2).Background(theme.Card).
-		Border(1, theme.Border).Shrink(0).Children(func() {
+	ui.Column(c).FillWidth().PadX(Space3).PadTop(Space3).PadBottom(Space1).Background(c.Theme().Card).Shrink(0).Children(func() {
 		a.requestURLBar(c.KeyInt(t.ID), t, s, pastedCurl)
 	})
-	if a.workbenchLayout == model.WorkbenchLayoutVertical {
-		a.mainSplitPane.declare(c.Key("workbench-vertical"), &a.mainSplit, true, 160, 160).
-			FillWidth().Basis(0).Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
-			a.workbenchCard(c, ui.Column(c), func() {
-				a.requestBodyPane(c.KeyInt(t.ID), t, s)
-			})
-			a.mainSplitPane.divider(c, a.S.Shell.SplitLabel)
-			a.workbenchCard(c, ui.Column(c), func() {
-				a.responseContentPane(c, t)
-			})
-		})
-	} else {
-		a.mainSplitHPane.declare(c.Key("workbench-horizontal"), &a.mainSplitH, false, 240, 240).
-			FillWidth().Basis(0).Grow(1).MinHeight(0).MarginX(10).MarginTop(2).MarginBottom(6).Children(func() {
-			a.workbenchCard(c, ui.Column(c), func() {
-				a.requestBodyPane(c.KeyInt(t.ID), t, s)
-			})
-			a.mainSplitHPane.divider(c, a.S.Shell.SplitLabel)
-			a.workbenchCard(c, ui.Column(c), func() {
-				a.responseContentPane(c, t)
-			})
-		})
+	vertical := a.workbenchLayout == model.WorkbenchLayoutVertical
+	pane, state, key, minimum := &a.mainSplitHPane, &a.mainSplitH, "workbench-horizontal", float32(240)
+	if vertical {
+		pane, state, key, minimum = &a.mainSplitPane, &a.mainSplit, "workbench-vertical", 160
 	}
+	pane.declare(c.Key(key), state, vertical, minimum, minimum).
+		FillWidth().Basis(0).Grow(1).MinHeight(0).Background(c.Theme().Card).Children(func() {
+		ui.Column(c).Clip().Children(func() {
+			a.requestBodyPane(c.KeyInt(t.ID), t, s)
+		})
+		pane.divider(c, a.S.Shell.SplitLabel)
+		ui.Column(c).Clip().Children(func() {
+			a.responseContentPane(c, t)
+		})
+	})
 	if ui.Shortcut(c, ui.Primary, "enter") && !t.Sending && !s.graphQLError {
 		a.Send(t)
 	}
@@ -593,13 +582,6 @@ func (a *App) responseContentPane(c ui.C, t *Tab) {
 	} else {
 		a.responsePane(c.KeyInt(t.ID), t)
 	}
-}
-
-func (a *App) workbenchCard(c ui.C, panel ui.Box, content func()) {
-	theme := c.Theme()
-	panel.Background(theme.Card).
-		Border(1, theme.Border).Clip()
-	panel.Children(content)
 }
 
 // dialogs declares every feature's modal dialogs; each returns at once when closed.

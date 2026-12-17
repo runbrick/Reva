@@ -17,8 +17,8 @@ const (
 )
 
 const (
-	TitlebarHeight      float32 = 44
-	RailWidth           float32 = Space6 * 3
+	TitlebarHeight      float32 = 40
+	RailWidth           float32 = Space6 * 2
 	SidebarWidth        float32 = Space6 * 11
 	TabBarHeight        float32 = 38
 	BreadcrumbBarHeight float32 = 36

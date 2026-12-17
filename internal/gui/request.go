@@ -245,11 +245,11 @@ func (a *App) requestBodyModeLabel(mode model.BodyMode) string {
 func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 	b := &t.Request.Body
 	theme := c.Theme()
-	ui.Row(c).Pad(3).Gap(2).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+	ui.Flow(c).FillWidth().Pad(Space1).Gap(Space1).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
 		FocusGroup(ui.FocusHorizontal).Children(func() {
 		for _, mode := range model.BodyModes {
 			pill := ui.RadioBase(c.Key(string(mode)), &b.Mode, mode, a.requestBodyModeLabel(mode)).
-				PadX(Space3).Height(theme.Metrics.ControlHeight - 6).Radius(theme.Metrics.RadiusControl - 2).
+				PadX(Space2).Height(theme.Metrics.ControlHeight - 6).Radius(theme.Metrics.RadiusControl - 2).
 				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 			if pill.Changed() {
 				t.Dirty = true
@@ -532,20 +532,20 @@ func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 
 func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := c.Theme(), &a.S.Request
-	const height float32 = 36
+	height := theme.Metrics.ControlHeight + Space1
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(Space6*8).Height(height).Items(ui.Center).
-			Background(a.palette.InputBg).Border(1, theme.Border).Radius(8).Clip().Children(func() {
+			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
 			method := ui.Select(c, &t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
-				Width(Space6*4).Height(height).Border(0, theme.Border).Radius(0).Shrink(0)
+				Width(Space6*4).Height(height-Space1).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
 			color := a.palette.MethodColor(t.Request.Method)
-			method.Color(color).Background(a.palette.InputBg)
+			method.Color(color).Background(color.WithAlpha(0.10)).Bold()
 			if method.Changed() {
 				t.Dirty = true
 			}
-			ui.Divider(c).Vertical().Height(height)
+			ui.Divider(c).Vertical().Height(Space6)
 			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
-				height:   height,
+				height:   height - Space1,
 				padX:     Space3,
 				radius:   0,
 				bgColor:  a.palette.InputBg,
@@ -563,7 +563,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				a.Send(t)
 			}
 		})
-		ui.Row(c).Height(height).Items(ui.Center).Shrink(0).Radius(8).Background(theme.Primary).Children(func() {
+		ui.Row(c).Height(height).Items(ui.Center).Shrink(0).Radius(theme.Metrics.RadiusControl).Background(theme.Primary).Children(func() {
 			if t.Sending {
 				if ui.Button(c.Key("cancel"), labels.Cancel).Icon(icons.X).Height(height).Clicked() {
 					a.Cancel(t)
@@ -573,7 +573,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 			}
 			ui.Divider(c).Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.25))
 			more := ui.ButtonBase(c.Key("send-menu"), labels.SendMenu).Size(28, height).
-				Radius(8).Hover(ui.Look{}.Background(theme.Primary.WithAlpha(0.85))).
+				Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.PrimaryForeground.WithAlpha(0.14))).
 				Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
 				ui.Icon(c, icons.ChevronDown).Size(12, 12).Color(theme.PrimaryForeground)
 			})
@@ -608,16 +608,6 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 	})
 }
 
-func (a *App) requestSectionTabs(c ui.C, t *Tab, s *requestTabState) {
-	ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space3).Items(ui.Center).
-		Background(a.palette.Subtle).Children(func() {
-		ui.Scroll(c).Basis(0).Grow(1).MinWidth(0).FillHeight().Sideways().Children(func() {
-			a.requestSectionTabList(c, t, s)
-		})
-	})
-	ui.Divider(c)
-}
-
 func requestHasBody(b model.Body) bool {
 	switch b.Mode {
 	case model.BodyJSON, model.BodyRaw:
@@ -640,9 +630,10 @@ func requestHasBody(b model.Body) bool {
 	return false
 }
 
-func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
+func (a *App) requestSectionTabs(c ui.C, t *Tab, s *requestTabState) {
 	theme := c.Theme()
-	ui.Row(c).Gap(2).Items(ui.Center).FocusGroup(ui.FocusHorizontal).Children(func() {
+	ui.Flow(c).FillWidth().Shrink(0).PadX(Space2).Background(a.palette.Subtle).
+		Items(ui.Center).FocusGroup(ui.FocusHorizontal).Children(func() {
 		for _, section := range requestSections {
 			count := 0
 			var rows []model.KV
@@ -667,30 +658,18 @@ func (a *App) requestSectionTabList(c ui.C, t *Tab, s *requestTabState) {
 					caption.accessible += " " + caption.countLabel
 				}
 			}
-			tab := ui.TabBase(c.KeyInt(int(section)), &s.section, section, caption.accessible).
-				Height(TabBarHeight).PadX(Space1 + 2).Gap(Space1).
-				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
-			fg := theme.MutedForeground
-			if s.section == section {
-				fg = theme.Primary
-			}
-			tab.Children(func() {
-				title := ui.Text(c, label).Color(fg).FontSize(theme.Metrics.FontSizeS)
-				if s.section == section {
-					title.Bold()
-				}
+			tab := ui.TabBase(c.KeyInt(int(section)), &s.section, section, caption.accessible)
+			a.workbenchTab(c, tab, label, s.section == section, func() {
 				if hasBody {
 					statusDot(c, a.palette.Warning)
 				} else if count > 0 {
-					ui.Text(c, caption.countLabel).Color(theme.Primary).Background(a.palette.RailActive).FontSize(10).Mono().
+					ui.Text(c, caption.countLabel).Color(theme.Primary).Background(theme.Card).FontSize(theme.Metrics.FontSizeS - 2).Mono().
 						PadX(Space1).Radius(theme.Metrics.RadiusControl)
-				}
-				if s.section == section {
-					ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(2).Background(theme.Primary)
 				}
 			})
 		}
 	})
+	ui.Divider(c)
 }
 
 var requestToggles = []model.Toggle{model.ToggleInherit, model.ToggleOn, model.ToggleOff}
@@ -732,14 +711,14 @@ func (a *App) requestSettingsSection(c ui.C, t *Tab, s *requestTabState) {
 			options.TimeoutMs, s.timeoutValue, t.Dirty = value, value, true
 		}
 	}
-	ui.Text(c, labels.TimeoutHelp).Muted().FontSize(theme.Metrics.FontSizeS)
-	ui.Row(c).FillWidth().Gap(Space4).Items(ui.Center).Children(func() {
+	ui.Paragraph(c, labels.TimeoutHelp, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+	ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		ui.Text(c, labels.FollowRedirects).Grow(1)
 		if ui.Choice(c, &options.FollowRedirects, requestToggles, a.requestToggleLabel).Label(labels.FollowRedirects).Changed() {
 			t.Dirty = true
 		}
 	})
-	ui.Row(c).FillWidth().Gap(Space4).Items(ui.Center).Children(func() {
+	ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		ui.Text(c, labels.VerifyTLS).Grow(1)
 		if ui.Choice(c, &options.VerifyTLS, requestToggles, a.requestToggleLabel).Label(labels.VerifyTLS).Changed() {
 			t.Dirty = true

@@ -41,6 +41,7 @@ type Collections struct {
 	Add, Actions, Filter, NoMatches                                    string
 	WorkspaceDefaultName, WorkspaceFilter                              string
 	WorkspaceEmpty, WorkspaceNoMatches                                 string
+	WorkspaceStart, WorkspaceImport, ClearFilter                       string
 	ExpandAll, CollapseAll                                             string
 	Variables, Export, VariablesSaved, Exported                        string
 }
@@ -97,6 +98,7 @@ var collectionsZh = Collections{
 	NamePlaceholder: "输入名称", RequestNamePlaceholder: "输入请求名称", CollectionNamePlaceholder: "输入集合名称", FolderNamePlaceholder: "输入文件夹名称",
 	Add: "添加集合项", Actions: "%s 的操作", Filter: "筛选集合与请求", NoMatches: "没有匹配的请求",
 	WorkspaceDefaultName: "我的集合", WorkspaceFilter: "筛选当前集合内的请求",
+	WorkspaceStart: "保存的请求会显示在这里", WorkspaceImport: "导入请求", ClearFilter: "清除筛选",
 	WorkspaceEmpty: "当前没有集合。请新建或导入集合。", WorkspaceNoMatches: "当前集合中没有匹配的请求。",
 	ExpandAll: "全部展开", CollapseAll: "全部折叠",
 	Variables: "集合变量", Export: "导出集合",
@@ -154,7 +156,8 @@ var collectionsEn = Collections{
 	InlineCollection: "Create a new collection", CollectionName: "Collection name",
 	NamePlaceholder: "Enter name", RequestNamePlaceholder: "Enter request name", CollectionNamePlaceholder: "Enter collection name", FolderNamePlaceholder: "Enter folder name",
 	Add: "Create collection item", Actions: "Actions for %s", Filter: "Filter collections and requests", NoMatches: "No matching requests",
-	WorkspaceDefaultName: "My collection", WorkspaceFilter: "Filter requests in this collection",
+	WorkspaceDefaultName: "My collection", WorkspaceFilter: "Filter requests",
+	WorkspaceStart: "Saved requests appear here", WorkspaceImport: "Import requests", ClearFilter: "Clear filter",
 	WorkspaceEmpty: "No collections available. Create or import a collection to get started.", WorkspaceNoMatches: "No matching requests in this collection.",
 	ExpandAll: "Expand all", CollapseAll: "Collapse all",
 	Variables: "Collection variables", Export: "Export collection",

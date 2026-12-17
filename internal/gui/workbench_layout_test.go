@@ -200,3 +200,89 @@ func TestRequestBodyTabDotAndJSONToolbar(t *testing.T) {
 		})
 	}
 }
+
+func TestCompactWorkbenchActions(t *testing.T) {
+	for _, variant := range []struct{ lang, mode string }{{"zh", "light"}, {"en", "dark"}} {
+		t.Run(variant.lang, func(t *testing.T) {
+			h := studioFixture(t, variant.lang, variant.mode)
+			studioResize(t, h, 960, 600)
+			s := h.App.S
+			tab := h.App.Active()
+			h.click(s.Request.Headers)
+			h.click(s.Request.BulkEdit)
+			h.typeInto(s.Request.BulkContent, "X-Demo: enabled")
+			h.click(s.Request.TableEdit)
+			h.click(s.Request.Body)
+			h.click(s.Request.Binary)
+			if tab.Request.Body.Mode != model.BodyBinary {
+				t.Fatal("could not select the last body mode")
+			}
+			h.click(s.Request.Settings)
+			if !h.shows(s.Request.Timeout) {
+				t.Fatal("request settings are unreachable")
+			}
+			h.click(s.Request.Params)
+			if !h.shows("12345") || len(tab.Request.Headers) != 1 || tab.Request.Headers[0].Value != "enabled" {
+				t.Fatal("switching sections lost request edits")
+			}
+			response := studioResponseFixture()
+			tab.Response = &response
+			studioResize(t, h, 960, 600)
+			responseClickTab(h, s.Response.Tests)
+			if h.App.response.views[tab.ID].section != responseTests {
+				t.Fatal("last response tab is unreachable")
+			}
+			responseClickTab(h, s.Response.Body)
+			h.click(s.Response.Search)
+			h.typeInto(s.Response.SearchHint, "success")
+			studioResize(t, h, 1440, 900)
+			if !h.shows("1 / 1") {
+				t.Fatal("response search did not survive resize")
+			}
+		})
+	}
+}
+
+func TestCollectionEmptyAndFilteredActions(t *testing.T) {
+	svc := fake.New()
+	authMust(t, svc.Collections.Save(model.Collection{ID: "demo", Name: "Demo", Version: model.SchemaVersion}))
+	h := newHarness(t, svc)
+	s := h.App.S.Collections
+	if !h.shows(s.WorkspaceStart) {
+		t.Fatal("missing guidance for empty collection")
+	}
+	h.typeInto(s.WorkspaceFilter, "absent")
+	if !h.shows(s.WorkspaceNoMatches) || h.shows(s.WorkspaceImport) {
+		t.Fatal("filtered results are indistinguishable from an empty collection")
+	}
+	h.click(s.ClearFilter)
+	h.click(s.WorkspaceImport)
+	if !h.App.importer.open || h.App.importer.collectionID != "demo" {
+		t.Fatal("import did not open for the current collection")
+	}
+}
+
+func TestCompactRailKeepsOptionalTools(t *testing.T) {
+	h := newHarness(t)
+	settings := h.Svc.Settings.Get()
+	settings.Language = "en"
+	settings.HiddenRail = model.RailHidden{ShowLoadTest: true, ShowCapture: true, ShowPlugins: true}
+	h.App.ApplySettings(settings)
+	for _, height := range []int{900, 600} {
+		studioResize(t, h, 960, height)
+		for id := range railItemCount {
+			if !railShowsItem(h, id.label(h.App.S)) {
+				t.Errorf("missing rail control %v at height %d", id, height)
+			}
+		}
+		for _, issue := range headless.CheckLayout(h.D.Snapshot()) {
+			if issue.Bounds.X < RailWidth && issue.Bounds.Y >= TitlebarHeight {
+				t.Errorf("rail layout at height %d: %+v", height, issue)
+			}
+		}
+	}
+	h.click(h.App.S.P3.PluginsTitle)
+	if h.App.Main != PagePlugins {
+		t.Fatal("last optional tool is unreachable")
+	}
+}

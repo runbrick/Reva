@@ -6,6 +6,7 @@ type Shell struct {
 	// Rail items and group labels.
 	APIs, Collections, Environments, Settings string
 	RailCore, RailLabs                        string
+	RailEnv, RailMock, RailCapture            string
 	// Titlebar navigation items.
 	Workbench, History, Ready string
 	// Accessible names of the navigation regions.
@@ -19,9 +20,10 @@ type Shell struct {
 
 var shellZh = Shell{
 	APIs: "接口", Collections: "集合", Environments: "环境", Settings: "设置",
-	RailCore: "CORE", RailLabs: "LABS",
+	RailCore: "常用", RailLabs: "实验",
+	RailEnv: "环境", RailMock: "Mock", RailCapture: "抓包",
 	Workbench: "工作台", History: "历史记录", Ready: "就绪",
-	RailLabel: "主导航", NavLabel: "页面导航", SidebarLabel: "调整侧栏宽度", SplitLabel: "调整请求与响应高度",
+	RailLabel: "主导航", NavLabel: "页面导航", SidebarLabel: "调整侧栏宽度", SplitLabel: "调整请求与响应分栏",
 	StatusMockRunning: "Mock 运行中", StatusMockStopped: "Mock 已停止",
 	StatusProxyDirect: "代理：直连", StatusProxyActive: "代理：已配置",
 	StatusCookiesOn: "Cookie：持久化", StatusCookiesOff: "Cookie：仅内存",
@@ -31,6 +33,7 @@ var shellZh = Shell{
 var shellEn = Shell{
 	APIs: "APIs", Collections: "Collections", Environments: "Environments", Settings: "Settings",
 	RailCore: "CORE", RailLabs: "LABS",
+	RailEnv: "Envs", RailMock: "Mock", RailCapture: "Capture",
 	Workbench: "Workbench", History: "History", Ready: "Ready",
 	RailLabel: "Main navigation", NavLabel: "Page navigation", SidebarLabel: "Resize sidebar", SplitLabel: "Resize request and response",
 	StatusMockRunning: "Mock running", StatusMockStopped: "Mock stopped",

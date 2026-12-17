@@ -178,51 +178,51 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 		if s.bulk {
 			toggle = labels.TableEdit
 		}
-		ui.Row(c).FillWidth().Gap(6).Items(ui.Center).Children(func() {
+		ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Justify(ui.Between).Children(func() {
 			if hooks.toolbarLeft != nil && !s.bulk {
 				hooks.toolbarLeft()
-				ui.Spacer(c)
 			} else if title != "" {
-				ui.Text(c, title).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
+				ui.Text(c, title).FontSize(theme.Metrics.FontSizeS).Bold()
 			} else {
 				ui.Spacer(c)
 			}
-			if !s.bulk {
-				addBtn := ui.ButtonBase(c, a.S.Common.Add).Height(26).PadX(Space2).Gap(Space1).
-					Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).Shrink(0).
-					Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
-					Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-					ui.Icon(c, icons.Plus).Size(12, 12).Color(theme.MutedForeground)
-					ui.Text(c, add).FontSize(theme.Metrics.FontSizeS)
-				})
-				if addBtn.Clicked() {
-					changed = true
-					c.After(func() { *rows = append(*rows, model.KV{}) })
-				}
-			}
-			if ui.Button(c, toggle).Small().Outline().Shrink(0).Clicked() {
+			ui.Row(c).Gap(Space1).Items(ui.Center).Children(func() {
 				if !s.bulk {
-					s.syncedBulk = requestBulkText(*rows)
-					s.bulkText.SetText(s.syncedBulk)
+					addBtn := ui.ButtonBase(c, a.S.Common.Add).Height(rowH - Space1).PadX(Space2).Gap(Space1).
+						Radius(theme.Metrics.RadiusControl).Background(a.palette.RailActive).Shrink(0).
+						Hover(ui.Look{}.Background(theme.Accent).Border(theme.Primary)).
+						Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+						ui.Icon(c, icons.Plus).Size(Space3, Space3).Color(theme.Primary)
+						ui.Text(c, add).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary).Bold()
+					})
+					if addBtn.Clicked() {
+						changed = true
+						c.After(func() { *rows = append(*rows, model.KV{}) })
+					}
 				}
-				s.bulk = !s.bulk
-			}
+				if ui.Button(c, toggle).Small().Ghost().PadX(Space2).Shrink(0).Clicked() {
+					if !s.bulk {
+						s.syncedBulk = requestBulkText(*rows)
+						s.bulkText.SetText(s.syncedBulk)
+					}
+					s.bulk = !s.bulk
+				}
+			})
 		})
 		if s.bulk {
-			ui.Text(c, labels.BulkHelp).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Paragraph(c, labels.BulkHelp, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
 			if ui.TextArea(c, &s.bulkText, labels.BulkContent, labels.BulkPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
 				changed = s.syncBulk(rows) || changed
 			}
 			return
 		}
-		// Prototype .kv-table: clean horizontal-hairline table without heavy vertical grid dividers
 		const checkColW float32 = 44
 		ui.Column(c).FillWidth().Children(func() {
 			ui.Row(c).FillWidth().Height(28).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
 				ui.Row(c).Width(checkColW).Shrink(0)
-				ui.Text(c, key).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
-				ui.Text(c, value).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
-				ui.Text(c, description).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(11).Muted().Bold().Ellipsis()
+				ui.Text(c, key).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+				ui.Text(c, value).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+				ui.Text(c, description).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
 				ui.Row(c).Width(28).Shrink(0)
 			})
 			ui.Row(c).FillWidth().Height(1).Background(theme.Border)

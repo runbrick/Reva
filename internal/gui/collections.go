@@ -308,8 +308,7 @@ func (a *App) collectionsPane(c ui.C) {
 		s.activeRequest = a.Active().TargetID
 	}
 	ui.Column(c).Fill().Children(func() {
-		// Prototype .sidebar-header: collection title + count pill + subtle ghost +/gear icons + filter input
-		ui.Column(c).FillWidth().PadX(10).PadY(8).Gap(Space2).Children(func() {
+		ui.Column(c).FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Children(func() {
 			headerTitle := a.S.Shell.APIs
 			totalCount := ""
 			var rootNode collectionNode
@@ -332,13 +331,13 @@ func (a *App) collectionsPane(c ui.C) {
 						HitWith(ui.ID(hc), rootNode.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: rootSelected}).
 						Hover(ui.Look{}.Background(theme.Hover))
 					headerHit.Children(func() {
-						title := ui.Text(hc, headerTitle).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
+						title := ui.Text(hc, headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
 						if rootSelected {
 							title.Color(theme.Primary)
 						}
 						if totalCount != "" {
-							ui.Text(hc, totalCount).FontSize(10).Mono().Muted().
-								Background(a.palette.Subtle).Border(1, theme.Border).
+							ui.Text(hc, totalCount).FontSize(theme.Metrics.FontSizeS).Mono().Color(theme.Primary).
+								Background(a.palette.RailActive).
 								Radius(gfx.RadiusFull).PadX(6).Shrink(0)
 						}
 					})
@@ -363,9 +362,9 @@ func (a *App) collectionsPane(c ui.C) {
 						c.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
 					}
 				} else {
-					ui.Text(c, headerTitle).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
+					ui.Text(c, headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
 				}
-				add := ui.Button(c, text.Add).Icon(icons.Plus).IconOnly().Ghost().Size(28, 28).Tooltip(text.Add)
+				add := ui.Button(c, text.Add).Icon(icons.Plus).IconOnly().Ghost().Background(a.palette.RailActive).Color(theme.Primary).Size(28, 28).Tooltip(text.Add)
 				if add.Clicked() {
 					s.addOpen = !s.addOpen
 				}
@@ -444,7 +443,11 @@ func (a *App) collectionsPane(c ui.C) {
 				})
 			})
 			if s.workspaceID != "" {
-				ui.TextField(c, &s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).Height(30).FillWidth().Background(a.palette.InputBg).Border(1, theme.Border)
+				filter := ui.TextField(c, &s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).
+					Height(theme.Metrics.ControlHeight).FillWidth().Background(theme.Card).Border(1, theme.Border)
+				if s.filter != "" && filter.Action(icons.X, text.ClearFilter).ActionClicked() {
+					s.filter = ""
+				}
 			}
 		})
 		ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
@@ -468,8 +471,19 @@ func (a *App) collectionsPane(c ui.C) {
 			s.flattenVisible()
 		}
 		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
-			if len(s.visible) == 0 && strings.TrimSpace(s.filter) != "" {
-				ui.Paragraph(c, text.WorkspaceNoMatches, 0).FillWidth().Muted()
+			if len(s.visible) == 0 {
+				filtering := strings.TrimSpace(s.filter) != ""
+				message, icon := text.WorkspaceStart, icons.FolderOpen
+				if filtering {
+					message, icon = text.WorkspaceNoMatches, icons.Search
+				}
+				ui.Column(c).FillWidth().PadX(Space2).PadY(Space6).Gap(Space3).Items(ui.Center).Children(func() {
+					ui.Icon(c, icon).Size(Space6, Space6).Color(theme.MutedForeground)
+					ui.Paragraph(c, message, 0).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
+					if !filtering && ui.Button(c, text.WorkspaceImport).Icon(icons.Download).Small().Outline().Clicked() {
+						c.After(a.openImportDialog)
+					}
+				})
 			}
 			ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
@@ -567,18 +581,21 @@ func (a *App) collectionsPane(c ui.C) {
 		})
 		ui.Divider(c)
 		folderOverview := a.Active().Kind == collectionSettingsTabKind && a.Active().TargetID != ""
-		ui.Row(c.Key("sidebar-footer")).FillWidth().PadX(10).PadY(8).Gap(6).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Row(c.Key("sidebar-footer")).FillWidth().PadX(Space2).PadY(Space2).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
 			if !folderOverview {
-				if ui.Button(c, text.RunCollection).Icon(icons.Play).Small().Outline().Grow(1).Clicked() {
+				if ui.Button(c, text.RunCollection).Icon(icons.Play).Small().Outline().PadX(Space1).Grow(1).Clicked() {
 					colID := s.workspaceID
 					c.After(func() { a.openCollectionRunner(colID) })
 				}
 			}
-			cookiesBtn := ui.Button(c, a.S.Response.Cookies).Icon(icons.Cookie).Small().Outline()
+			cookiesBtn := ui.Button(c, a.S.Response.Cookies).Icon(icons.Cookie).Small().Outline().PadX(Space1).Tooltip(a.S.Response.Cookies)
 			if folderOverview {
 				cookiesBtn.Grow(1)
 			} else {
 				cookiesBtn.Shrink(0)
+				if a.sideSplit.Pos < Space6*10 || theme.Metrics.FontSizeS > Space3 {
+					cookiesBtn.IconOnly()
+				}
 			}
 			if cookiesBtn.Clicked() {
 				c.After(func() { a.ensureP1().cookiesUI.open = true })

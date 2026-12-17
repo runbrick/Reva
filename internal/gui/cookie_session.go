@@ -33,7 +33,7 @@ func (a *App) manualCookieSessionFor(t *Tab) *request.CookieSession {
 
 func (a *App) requestCookieControls(c ui.C) {
 	state := &a.request.cookies
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+	ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		if ui.Checkbox(c, &state.enabled, a.S.Request.CookieSessionEnabled).Grow(1).Changed() && !state.enabled {
 			state.sessions = nil
 		}

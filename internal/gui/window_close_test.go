@@ -6,14 +6,101 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/headless"
 )
 
-func TestWindowCloseCleanAllowsImmediately(t *testing.T) {
+func TestWindowCloseConfirmsCleanExitWithoutTray(t *testing.T) {
 	h := newHarness(t)
-	allowed := false
-	h.App.handleWindowCloseRequest(func() { allowed = true })
-	if !allowed || h.App.windowClose.open {
-		t.Fatalf("clean window close: allowed=%v open=%v, want true / false", allowed, h.App.windowClose.open)
+	config := h.App.Config()
+	allowed := 0
+	requestClose := func() {
+		config.OnCloseRequest(func() { allowed++ })
+		repaintTabs(t, h)
+	}
+	labels := h.App.S.Titlebar
+	requestClose()
+	if allowed != 0 || !h.shows(labels.CloseWindowTitle) || !h.shows(labels.CloseNothingToSave) {
+		t.Fatalf("clean close should prompt before exiting: allowed=%d", allowed)
+	}
+	if h.shows(labels.CloseKeepRunning) {
+		t.Fatal("background action appeared without a tray")
+	}
+	collectionsOption(h, labels.CloseCancel)
+	h.pump()
+	if allowed != 0 || h.App.windowClose.open {
+		t.Fatal("cancel should dismiss the dialog and keep the window open")
+	}
+	requestClose()
+	if err := h.D.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	if allowed != 0 || h.App.windowClose.open {
+		t.Fatal("Escape should dismiss the dialog and keep the window open")
+	}
+	requestClose()
+	collectionsOption(h, labels.CloseExit)
+	h.pump()
+	if allowed != 1 || h.App.windowClose.open {
+		t.Fatalf("Quit Reva: allowed=%d open=%t, want 1 / false", allowed, h.App.windowClose.open)
+	}
+}
+
+func TestWindowCloseDialogLayoutAcrossThemesAndLanguages(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		for _, theme := range []string{"light", "dark"} {
+			t.Run(lang+"/"+theme, func(t *testing.T) {
+				svc := fake.New()
+				settings := svc.Settings.Get()
+				settings.Language, settings.Theme = lang, theme
+				if err := svc.Settings.Save(settings); err != nil {
+					t.Fatal(err)
+				}
+				h := newHarness(t, svc)
+				host := &fakeTrayHost{}
+				useFakeTrayHost(t, host)
+				if err := app.RunApplication(func(application *app.Application) error {
+					win, err := application.OpenWindow(h.App.Config(), nil)
+					if err != nil {
+						return err
+					}
+					return h.App.AttachTray(application, win)
+				}); err != nil {
+					t.Fatal(err)
+				}
+				host.windows[0].config.OnCloseRequest(func() { t.Error("close was not confirmed") })
+				if err := h.D.Resize(960, 600); err != nil {
+					t.Fatal(err)
+				}
+				if !h.shows(h.App.S.Titlebar.CloseWindowTitle) || !h.shows(h.App.S.Titlebar.CloseKeepRunning) {
+					t.Fatal("close dialog is missing the title or background action")
+				}
+				snapshot := h.D.Snapshot()
+				// Check the modal layer, independent of the workbench behind the scrim.
+				for _, hit := range snapshot.Hits {
+					if hit.Label != h.App.S.Titlebar.CloseKeepRunning {
+						continue
+					}
+					dialog := app.Snapshot{Width: snapshot.Width, Height: snapshot.Height}
+					for i, label := range snapshot.Texts {
+						if label.Layer == hit.Layer {
+							dialog.Texts = append(dialog.Texts, label)
+							dialog.TextWidths = append(dialog.TextWidths, snapshot.TextWidths[i])
+						}
+					}
+					for _, control := range snapshot.Hits {
+						if control.Layer == hit.Layer {
+							dialog.Hits = append(dialog.Hits, control)
+						}
+					}
+					if problems := headless.CheckLayout(dialog); len(problems) != 0 {
+						t.Fatalf("close dialog layout: %+v", problems)
+					}
+					return
+				}
+				t.Fatal("background action is missing from the control tree")
+			})
+		}
 	}
 }
 
@@ -51,8 +138,16 @@ func TestWindowClosePromptsAndSavesAllUnsavedChanges(t *testing.T) {
 	h.App.env.drafts[0].variables[0].Value = "new.example.test"
 
 	allowed := false
-	h.App.handleWindowCloseRequest(func() { allowed = true })
-	repaintTabs(t, h)
+	requestClose := func() {
+		h.App.handleWindowCloseRequest(func() { allowed = true })
+		repaintTabs(t, h)
+		if allowed || !h.shows(h.App.S.Titlebar.CloseUnsavedChanges) {
+			t.Fatal("window close should explain that there are unsaved changes")
+		}
+		collectionsOption(h, h.App.S.Titlebar.CloseExit)
+		h.pump()
+	}
+	requestClose()
 	if allowed || !h.App.windowClose.open || !h.shows(h.App.S.Titlebar.CloseConfirmTitle) {
 		t.Fatalf("expected unsaved close modal: allowed=%v open=%v", allowed, h.App.windowClose.open)
 	}
@@ -65,8 +160,7 @@ func TestWindowClosePromptsAndSavesAllUnsavedChanges(t *testing.T) {
 	}
 
 	// Save & Exit saves request, collection settings, and environment, then allows close.
-	h.App.handleWindowCloseRequest(func() { allowed = true })
-	repaintTabs(t, h)
+	requestClose()
 	collectionsOption(h, h.App.S.Titlebar.CloseSaveExit)
 	h.pump()
 
@@ -100,7 +194,7 @@ func TestWindowCloseDiscardAndExitSkipsSaving(t *testing.T) {
 	h.App.Active().Dirty = true
 
 	allowed := false
-	h.App.handleWindowCloseRequest(func() { allowed = true })
+	h.App.handleQuitRequest(func() { allowed = true })
 	repaintTabs(t, h)
 	collectionsOption(h, h.App.S.Titlebar.CloseDiscardExit)
 	h.pump()
@@ -125,7 +219,7 @@ func TestWindowCloseSaveAndExitForUnsavedNewTabAndFailure(t *testing.T) {
 		tab.Request.Name, tab.Request.URL, tab.Dirty = "New Call", "https://new.example.test", true
 
 		allowed := false
-		h.App.handleWindowCloseRequest(func() { allowed = true })
+		h.App.handleQuitRequest(func() { allowed = true })
 		repaintTabs(t, h)
 		collectionsOption(h, h.App.S.Titlebar.CloseSaveExit)
 		h.pump()
@@ -141,7 +235,7 @@ func TestWindowCloseSaveAndExitForUnsavedNewTabAndFailure(t *testing.T) {
 		}
 
 		// Confirming Save Request saves to collection and finishes exit.
-		h.App.handleWindowCloseRequest(func() { allowed = true })
+		h.App.handleQuitRequest(func() { allowed = true })
 		repaintTabs(t, h)
 		collectionsOption(h, h.App.S.Titlebar.CloseSaveExit)
 		h.pump()
@@ -175,7 +269,7 @@ func TestWindowCloseSaveAndExitForUnsavedNewTabAndFailure(t *testing.T) {
 		h.App.Svc.Collections = tabFailingSaveRequest{CollectionService: h.Svc.Collections}
 
 		allowed := false
-		h.App.handleWindowCloseRequest(func() { allowed = true })
+		h.App.handleQuitRequest(func() { allowed = true })
 		repaintTabs(t, h)
 		collectionsOption(h, h.App.S.Titlebar.CloseSaveExit)
 		h.pump()

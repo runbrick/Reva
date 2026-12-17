@@ -80,7 +80,7 @@ func (h *testDesktopHost) Post(fn func()) {
 }
 
 func TestStartDesktopAppAttachesTrayAndHandlesFallback(t *testing.T) {
-	t.Run("attaches tray and hides on close", func(t *testing.T) {
+	t.Run("attaches tray and defers close", func(t *testing.T) {
 		host := &testDesktopHost{}
 		app.UseApplicationRunner(func(start func(app.Host) error) error { return start(host) })
 		t.Cleanup(func() {
@@ -108,8 +108,8 @@ func TestStartDesktopAppAttachesTrayAndHandlesFallback(t *testing.T) {
 		}
 		allowed := false
 		host.windows[0].config.OnCloseRequest(func() { allowed = true })
-		if allowed || host.windows[0].hides != 1 {
-			t.Fatalf("close request: allowed=%t hides=%d, want false / 1", allowed, host.windows[0].hides)
+		if allowed || host.windows[0].hides != 0 {
+			t.Fatalf("close request: allowed=%t hides=%d, want false / 0 while confirming", allowed, host.windows[0].hides)
 		}
 	})
 
@@ -134,8 +134,8 @@ func TestStartDesktopAppAttachesTrayAndHandlesFallback(t *testing.T) {
 		}
 		allowed := false
 		host.windows[0].config.OnCloseRequest(func() { allowed = true })
-		if !allowed {
-			t.Fatal("window must close normally when status area is unavailable")
+		if allowed || host.windows[0].hides != 0 {
+			t.Fatal("window should wait for exit confirmation when the status area is unavailable")
 		}
 	})
 }

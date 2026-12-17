@@ -11,13 +11,15 @@ import (
 const maxWindowClosePreviewItems = 5
 
 type windowCloseState struct {
-	open        bool
-	allow       func()
-	savingTabID int
+	open         bool
+	chooseAction bool
+	allow        func()
+	savingTabID  int
 }
 
 func (s *windowCloseState) reset() {
 	s.open = false
+	s.chooseAction = false
 	s.allow = nil
 	s.savingTabID = 0
 }
@@ -77,20 +79,34 @@ func (a *App) requestHasSavedTarget(t *Tab) bool {
 	return found
 }
 
-// handleWindowCloseRequest intercepts window close / app exit when unsaved
-// changes exist, presenting a Save & Exit / Discard & Exit / Cancel dialog.
+// handleWindowCloseRequest presents the available actions for the main window.
 func (a *App) handleWindowCloseRequest(allow func()) {
+	if allow == nil || a.windowClose.allow != nil {
+		return
+	}
+	a.openWindowCloseDialog(allow, true)
+}
+
+// handleQuitRequest is used when the user has explicitly chosen to quit.
+func (a *App) handleQuitRequest(allow func()) {
 	if allow == nil {
+		return
+	}
+	if a.windowClose.allow != nil {
+		a.showFromTray()
 		return
 	}
 	if !a.hasUnsavedChanges() {
 		allow()
 		return
 	}
+	a.showFromTray()
+	a.openWindowCloseDialog(allow, false)
+}
+
+func (a *App) openWindowCloseDialog(allow func(), chooseAction bool) {
 	a.tabBarState.confirm = false
-	a.windowClose.open = true
-	a.windowClose.allow = allow
-	a.windowClose.savingTabID = 0
+	a.windowClose = windowCloseState{open: true, chooseAction: chooseAction, allow: allow}
 	a.invalidateTray()
 }
 
@@ -107,6 +123,10 @@ func (a *App) windowCloseDialog(c ui.C) {
 		return
 	}
 	items := a.unsavedItems()
+	if s.chooseAction {
+		a.windowCloseActions(c, len(items) > 0)
+		return
+	}
 	if len(items) == 0 {
 		allow := s.allow
 		s.reset()
@@ -123,7 +143,9 @@ func (a *App) windowCloseDialog(c ui.C) {
 				Radius(theme.Metrics.RadiusControl).Background(theme.Muted).Border(1, theme.Border).Children(func() {
 				shown := min(len(items), maxWindowClosePreviewItems)
 				for i := range shown {
-					ui.Text(c, "• "+items[i].label).FillWidth().Ellipsis().FontSize(theme.Metrics.FontSizeS)
+					ui.Row(c.KeyInt(i)).FillWidth().Children(func() {
+						ui.Text(c, "• "+items[i].label).FillWidth().Ellipsis().FontSize(theme.Metrics.FontSizeS)
+					})
 				}
 				if len(items) > shown {
 					ui.Text(c, fmt.Sprintf(text.CloseConfirmMore, len(items)-shown)).
@@ -143,6 +165,41 @@ func (a *App) windowCloseDialog(c ui.C) {
 		}
 	})
 	if !s.open && s.savingTabID == 0 {
+		s.reset()
+	}
+}
+
+func (a *App) windowCloseActions(c ui.C, unsaved bool) {
+	s, labels := &a.windowClose, a.S.Titlebar
+	background := a.canCloseToTray()
+	description := labels.CloseExitDescription
+	if background {
+		description = labels.CloseBackgroundDescription
+	}
+	status := labels.CloseNothingToSave
+	if unsaved {
+		status = labels.CloseUnsavedChanges
+	}
+	ui.Modal(c, &s.open, labels.CloseWindowTitle, ui.ModalSpec{Description: description, Width: Space6 * 22}, func() {
+		ui.Wrap(c, status).FillWidth().Muted()
+	}, func() {
+		if ui.Button(c, labels.CloseCancel).Outline().Clicked() {
+			s.reset()
+		}
+		ui.Spacer(c).Grow(1)
+		if background && ui.Button(c, labels.CloseKeepRunning).Outline().Clicked() {
+			s.reset()
+			c.After(a.hideToTray)
+		}
+		if ui.Button(c, labels.CloseExit).Destructive().Clicked() {
+			if unsaved {
+				s.chooseAction = false
+			} else {
+				c.After(a.discardAndExit)
+			}
+		}
+	})
+	if !s.open {
 		s.reset()
 	}
 }

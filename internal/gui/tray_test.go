@@ -135,13 +135,14 @@ func TestTrayStatusIconDecodesAndDownscales(t *testing.T) {
 	}
 }
 
-func TestTrayCloseToTrayHidesWindowAndClickRestores(t *testing.T) {
+func TestTrayCloseDialogKeepsDraftsInBackgroundAndClickRestores(t *testing.T) {
 	for _, platform := range []string{"windows", "linux", "darwin"} {
 		t.Run(platform, func(t *testing.T) {
 			host := &fakeTrayHost{}
 			useFakeTrayHost(t, host)
 
-			a := New(fake.New())
+			h := newHarness(t)
+			a := h.App
 			a.Platform = platform
 
 			var win *app.Window
@@ -177,11 +178,18 @@ func TestTrayCloseToTrayHidesWindowAndClickRestores(t *testing.T) {
 				}
 			}
 
-			// Default behavior: close request hides to tray instead of calling allow().
+			a.Active().Request.URL = "https://draft.example.test"
+			a.Active().Dirty = true
 			allowed := false
 			host.windows[0].config.OnCloseRequest(func() { allowed = true })
-			if allowed {
-				t.Fatal("close-to-tray allowed the window to close")
+			repaintTabs(t, h)
+			if allowed || win.Hidden() || !h.shows(a.S.Titlebar.CloseWindowTitle) {
+				t.Fatal("close request should show the confirmation before hiding or closing")
+			}
+			collectionsOption(h, a.S.Titlebar.CloseKeepRunning)
+			h.pump()
+			if allowed || a.windowClose.open || !a.Active().Dirty || a.Active().Request.URL != "https://draft.example.test" {
+				t.Fatal("keeping Reva in the background should preserve the unsaved draft")
 			}
 			if !win.Hidden() || host.windows[0].hides != 1 {
 				t.Fatalf("window hidden=%t hides=%d, want true / 1", win.Hidden(), host.windows[0].hides)
@@ -297,7 +305,7 @@ func TestTrayMenuActionsLanguageSyncAndCleanup(t *testing.T) {
 		t.Fatalf("English quit item = %+v (ok=%t), want %q", enQuit, ok, "Quit Reva")
 	}
 
-	// Toggling Close to tray off persists DisableCloseToTray and lets OnCloseRequest close.
+	// Toggling Close to tray off persists DisableCloseToTray.
 	toggleEntry, ok := findMenuItem(item.config.Menu(), "close-to-tray")
 	if !ok {
 		t.Fatal("missing close-to-tray menu item")
@@ -309,10 +317,8 @@ func TestTrayMenuActionsLanguageSyncAndCleanup(t *testing.T) {
 	if updatedToggle, _ := findMenuItem(item.config.Menu(), "close-to-tray"); updatedToggle.Checked {
 		t.Fatal("close-to-tray menu item remained checked after disabling")
 	}
-	allowed := false
-	host.windows[0].config.OnCloseRequest(func() { allowed = true })
-	if !allowed {
-		t.Fatal("OnCloseRequest did not call allow when CloseToTray is disabled")
+	if a.canCloseToTray() {
+		t.Fatal("closing to tray should be unavailable after disabling the option")
 	}
 
 	// Quit menu item asks the application to quit.
@@ -332,7 +338,8 @@ func TestTrayUnavailableKeepsWindowClosable(t *testing.T) {
 	host := &fakeTrayHost{addErr: app.ErrNoStatusArea}
 	useFakeTrayHost(t, host)
 
-	a := New(fake.New())
+	h := newHarness(t)
+	a := h.App
 	var attachErr error
 	if err := app.RunApplication(func(application *app.Application) error {
 		win, err := application.OpenWindow(a.Config(), nil)
@@ -349,6 +356,12 @@ func TestTrayUnavailableKeepsWindowClosable(t *testing.T) {
 	}
 	allowed := false
 	host.windows[0].config.OnCloseRequest(func() { allowed = true })
+	repaintTabs(t, h)
+	if allowed || !h.shows(a.S.Titlebar.CloseWindowTitle) || h.shows(a.S.Titlebar.CloseKeepRunning) {
+		t.Fatal("without a tray, closing should prompt with only cancel and exit actions")
+	}
+	collectionsOption(h, a.S.Titlebar.CloseExit)
+	h.pump()
 	if !allowed {
 		t.Fatal("window must stay closable when the desktop has no status area")
 	}

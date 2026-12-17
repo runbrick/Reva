@@ -100,28 +100,13 @@ func downsampleNRGBA(src []byte, srcSize, dstSize int) []byte {
 	return dst
 }
 
-// configureTrayWindow wires close-to-tray, show refresh, and cleanup callbacks
-// onto the window configuration. When no tray item is attached (for example, in
-// headless tests or Linux desktops without a StatusNotifier host), close
-// requests pass straight through to allow.
+// configureTrayWindow wires repaint, show refresh, and cleanup callbacks onto
+// the window configuration.
 func (a *App) configureTrayWindow(cfg app.Config) app.Config {
 	if cfg.Invalidator == nil {
 		cfg.Invalidator = new(app.Invalidator)
 	}
 	a.tray.invalidator = cfg.Invalidator
-
-	prevCloseRequest := cfg.OnCloseRequest
-	cfg.OnCloseRequest = func(allow func()) {
-		if a.shouldHideOnClose() {
-			a.hideToTray()
-			return
-		}
-		if prevCloseRequest != nil {
-			prevCloseRequest(allow)
-			return
-		}
-		allow()
-	}
 
 	prevShow := cfg.OnShow
 	cfg.OnShow = func() {
@@ -194,7 +179,7 @@ func (a *App) trayMenuItems() []app.MenuItem {
 	}
 }
 
-func (a *App) shouldHideOnClose() bool {
+func (a *App) canCloseToTray() bool {
 	return a.tray.item != nil &&
 		a.tray.window != nil &&
 		!a.tray.window.Closed() &&
@@ -248,13 +233,7 @@ func (a *App) trayQuit() {
 	if a.tray.application == nil {
 		return
 	}
-	quit := a.tray.application.Quit
-	if a.hasUnsavedChanges() {
-		a.showFromTray()
-		a.handleWindowCloseRequest(quit)
-		return
-	}
-	quit()
+	a.handleQuitRequest(a.tray.application.Quit)
 }
 
 func (a *App) syncTray() {

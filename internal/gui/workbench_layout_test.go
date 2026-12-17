@@ -312,3 +312,22 @@ func TestWorkbenchCompactLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestURLBarProxyShortcut(t *testing.T) {
+	h := newHarness(t)
+	for _, width := range []int{960, 1600} {
+		studioResize(t, h, width, 700)
+		s := h.App.S
+		method := tabsHit(t, h, s.Request.Method).Bounds
+		url := tabsHit(t, h, s.Request.URL).Bounds
+		proxy := tabsHit(t, h, s.P1.ProxySection).Bounds
+		send := tabsHit(t, h, s.Request.SendAccessible).Bounds
+		if method.X+method.Width > url.X || url.X+url.Width > proxy.X+1 || proxy.X+proxy.Width > send.X || method.Height != url.Height || proxy.Height != url.Height {
+			t.Fatalf("misaligned address bar: method=%v URL=%v proxy=%v send=%v", method, url, proxy, send)
+		}
+	}
+	h.click(h.App.S.P1.ProxySection)
+	if h.App.Main != PageSettings || h.App.settings.section != studioRequests {
+		t.Fatal("proxy shortcut did not open request settings")
+	}
+}

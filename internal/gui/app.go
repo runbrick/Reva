@@ -550,7 +550,7 @@ func (a *App) workbench(c ui.C) {
 
 func (a *App) httpWorkbench(c ui.C, t *Tab) {
 	s, pastedCurl := a.prepareRequestTab(t)
-	ui.Column(c).FillWidth().PadX(Space3).PadTop(Space3).PadBottom(Space1).Background(c.Theme().Card).Shrink(0).Children(func() {
+	ui.Column(c).FillWidth().PadX(Space4).PadTop(Space3).PadBottom(Space1).Background(c.Theme().Card).Shrink(0).Children(func() {
 		a.requestURLBar(c.KeyInt(t.ID), t, s, pastedCurl)
 	})
 	vertical := a.workbenchLayout == model.WorkbenchLayoutVertical

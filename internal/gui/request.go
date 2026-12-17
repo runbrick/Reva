@@ -532,26 +532,38 @@ func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 
 func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := c.Theme(), &a.S.Request
-	height := theme.Metrics.ControlHeight + Space1
+	height := theme.Metrics.ControlHeight + Space2
+	innerHeight := height - 2
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(Space6*8).Height(height).Items(ui.Center).
 			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
 			method := ui.Select(c, &t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
-				Width(Space6*4).Height(height-Space1).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
+				Width(Space6*4+Space4).Height(innerHeight).Border(0, theme.Border).Radius(0).Shrink(0)
 			color := a.palette.MethodColor(t.Request.Method)
 			method.Color(color).Background(color.WithAlpha(0.10)).Bold()
 			if method.Changed() {
 				t.Dirty = true
 			}
-			ui.Divider(c).Vertical().Height(Space6)
+			ui.Divider(c).Vertical().Height(innerHeight)
 			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
-				height:   height - Space1,
-				padX:     Space3,
+				height:   innerHeight,
+				padX:     Space2,
 				radius:   0,
 				bgColor:  a.palette.InputBg,
 				minWidth: Space6 * 4,
 				grow:     1,
 			})
+			proxy := a.S.P1.ProxySection
+			if ui.ButtonBase(c.Key("url-proxy"), proxy).Size(Space6+Space2, innerHeight).Shrink(0).
+				Tooltip(proxy).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).
+				Children(func() {
+					ui.Icon(c, icons.Radio).Size(Space4, Space4).Color(theme.MutedForeground)
+				}).Clicked() {
+				c.After(func() {
+					a.settings.section = studioRequests
+					a.openSettings()
+				})
+			}
 			if field.Changed() && !pastedCurl {
 				if !a.tryImportPastedCurl(t, s) {
 					t.Dirty = true

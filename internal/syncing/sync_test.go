@@ -163,3 +163,71 @@ func TestWebDAVConditionalSyncAndNoCredentialRedirect(t *testing.T) {
 		t.Fatal("path escape allowed")
 	}
 }
+
+func TestWebDAVTestConnection(t *testing.T) {
+	ctx := context.Background()
+	t.Run("propfind 207 succeeds", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if user, pass, ok := r.BasicAuth(); !ok || user != "alice" || pass != "secret" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			if r.Method == "PROPFIND" && r.Header.Get("Depth") == "0" {
+				w.WriteHeader(http.StatusMultiStatus)
+				return
+			}
+			w.WriteHeader(http.StatusBadRequest)
+		}))
+		defer server.Close()
+		client, err := NewWebDAV(WebDAVConfig{URL: server.URL, User: "alice", Password: "secret"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := client.Test(ctx); err != nil {
+			t.Fatalf("expected Test to succeed, got %v", err)
+		}
+		bad, err := NewWebDAV(WebDAVConfig{URL: server.URL, User: "alice", Password: "wrong"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := bad.Test(ctx); err == nil {
+			t.Fatal("expected bad credentials to fail Test")
+		}
+	})
+
+	t.Run("propfind 404 reports missing base address", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		defer server.Close()
+		client, err := NewWebDAV(WebDAVConfig{URL: server.URL + "/missing"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := client.Test(ctx); err == nil {
+			t.Fatal("expected 404 base path to fail Test")
+		}
+	})
+
+	t.Run("propfind 405 falls back to GET", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "PROPFIND" {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			if r.Method == http.MethodGet {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusBadRequest)
+		}))
+		defer server.Close()
+		client, err := NewWebDAV(WebDAVConfig{URL: server.URL})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := client.Test(ctx); err != nil {
+			t.Fatalf("expected 405 fallback to GET 404 to succeed, got %v", err)
+		}
+	})
+}

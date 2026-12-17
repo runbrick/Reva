@@ -2,85 +2,103 @@ package i18n
 
 // Settings holds every label and description on the settings page.
 type Settings struct {
-	Title, Appearance, Requests, History, Data                          string
-	ThemePreview, PreviewTheme                                          string
-	ThemeGallery, ThemeGalleryHint                                      string
-	ThemeLightGroup, ThemeDarkGroup                                     string
-	ThemeActiveBadge, ThemeLightSlotBadge, ThemeDarkSlotBadge           string
-	ThemeSystemAutoHint                                                 string
-	ThemeObsidian, ThemeObsidianTag                                     string
-	ThemePorcelain, ThemePorcelainTag                                   string
-	ThemeNord, ThemeNordTag                                             string
-	ThemeTokyo, ThemeTokyoTag                                           string
-	ThemeLatte, ThemeLatteTag                                           string
-	ThemeEmerald, ThemeEmeraldTag                                       string
-	ThemeSolarized, ThemeSolarizedTag                                   string
-	ThemeGitHub, ThemeGitHubTag                                         string
-	ThemeRosePine, ThemeRosePineTag                                     string
-	ThemeDracula, ThemeDraculaTag                                       string
-	ThemeOneDark, ThemeOneDarkTag                                       string
-	ThemeGruvbox, ThemeGruvboxTag                                       string
-	ThemeMonokai, ThemeMonokaiTag                                       string
-	Theme, ThemeDescription, Light, Dark, System                        string
-	FontSize, FontSizeDescription                                       string
-	FontSizeSmall, FontSizeMedium, FontSizeLarge                        string
-	WorkbenchLayout, WorkbenchLayoutDescription                         string
-	LayoutHorizontal, LayoutVertical                                    string
-	Language, LanguageDescription, Chinese, English                     string
-	AllowMultipleInstances, AllowMultipleInstancesDescription           string
-	SystemTray, CloseToTray, CloseToTrayDescription                     string
-	NavigationRail, NavigationRailDescription                           string
-	ShowRailItem, ResetRail, CustomizeRail, Experimental                string
-	Timeout, TimeoutDescription, NoTimeout                              string
-	FollowRedirects, FollowRedirectsDescription                         string
-	VerifyTLS, VerifyTLSDescription, TLSWarning                         string
-	HistoryLimit, HistoryDescription                                    string
-	DataDirectory, OpenFolder, ChangeFolder, About, Close               string
-	DataDirCustomBadge, DataDirEnvOverride                              string
-	DataDirDialogTitle, DataDirCurrent, DataDirTarget                   string
-	DataDirTargetPlaceholder, DataDirBrowse, DataDirUseDefault          string
-	DataDirMode, DataDirModeMigrate, DataDirModeSwitch                  string
-	DataDirModeMigrateDesc, DataDirModeSwitchDesc, DataDirRemoveOld     string
-	DataDirWarnOverwrite, DataDirHintExisting, DataDirHintEmpty         string
-	DataDirApplyMigrate, DataDirApplySwitch                             string
-	DataDirMigrating, DataDirSwitching                                  string
-	DataDirUpdated, DataDirCleanupWarning                               string
-	DataDirErrEmpty, DataDirErrNotAbsolute, DataDirErrSame              string
-	DataDirErrNested, DataDirErrParent, DataDirErrNotDirectory          string
-	DataDirErrInUse                                                     string
-	BuildInfo, Version, Runtime                                         string
-	CopyDiagnostics, DiagnosticsCopied, CopyDiagnosticsError            string
-	AboutTagline, AboutCopied, AboutPlatform, AboutFramework            string
-	AboutUpdateTitle, AboutCheckUpdates, AboutCheckUpdatesDescription   string
-	AboutProjectTitle                                                   string
-	AboutRepo, AboutRepoDescription                                     string
-	AboutIssues, AboutIssuesDescription                                 string
-	AboutReleases, AboutReleasesDescription                             string
-	AboutViva, AboutVivaDescription                                     string
-	CheckUpdates, CheckingUpdates, UpdateAvailable, OpenRelease         string
-	AutoUpdate, AutoUpdateDescription, AutoUpdateYes, AutoUpdateNo      string
-	UpToDate, NoRelease, UpdateFailed                                   string
-	UpdateRateLimited, UpdateRateLimitedAt                              string
-	DownloadUpdate, InstallUpdate, UpdateConfirm, RestartWarning        string
-	UpdateNotesTitle, UpdateNotesEmpty, UpdateCurrentVersion            string
-	ViewUpdateNotes                                                     string
-	InstallingUpdate, InstallFailed, UpdateRestored, UpdateManualOnly   string
-	UpdateProgress, UpdateConnecting                                    string
-	UpdateDownloading, UpdatePreparing                                  string
-	BackupSync, BackupFile, BackupDescription, Export, Restore          string
-	Sync, Server, ServerDescription, WebDAV, AutoSync                   string
-	AutoSyncDescription, SyncNow, RestoreRemote, Configure              string
-	Address, Username, RemoteFile, ServerPassword, BackupPassword       string
-	Save, Cancel, Working, SyncDone, BackupDone, RestoreDone            string
-	NotConfigured, PasswordHint, ConfirmRestore, RestoreWarning         string
-	SyncError, FileType, FileError, ShortPassword, LocalChanges         string
-	ConfigSaved                                                         string
-	S3, GitHub, Gitee, Endpoint, Region, Bucket, ObjectKey              string
-	AccessKey, SecretKey, SnippetID, SnippetFile, APIAddress, PathStyle string
-	BucketPlaceholder, AccessKeyPlaceholder, SecretKeyPlaceholder       string
-	SnippetIDPlaceholder, APIAddressPlaceholder, UsernamePlaceholder    string
-	ServerPasswordPlaceholder, AccessTokenPlaceholder                   string
-	BackupPasswordPlaceholder                                           string
+	Title, Appearance, Requests, History, Data                           string
+	ThemePreview, PreviewTheme                                           string
+	ThemeGallery, ThemeGalleryHint                                       string
+	ThemeLightGroup, ThemeDarkGroup                                      string
+	ThemeActiveBadge, ThemeLightSlotBadge, ThemeDarkSlotBadge            string
+	ThemeSystemAutoHint                                                  string
+	ThemeObsidian, ThemeObsidianTag                                      string
+	ThemePorcelain, ThemePorcelainTag                                    string
+	ThemeNord, ThemeNordTag                                              string
+	ThemeTokyo, ThemeTokyoTag                                            string
+	ThemeLatte, ThemeLatteTag                                            string
+	ThemeEmerald, ThemeEmeraldTag                                        string
+	ThemeSolarized, ThemeSolarizedTag                                    string
+	ThemeGitHub, ThemeGitHubTag                                          string
+	ThemeRosePine, ThemeRosePineTag                                      string
+	ThemeDracula, ThemeDraculaTag                                        string
+	ThemeOneDark, ThemeOneDarkTag                                        string
+	ThemeGruvbox, ThemeGruvboxTag                                        string
+	ThemeMonokai, ThemeMonokaiTag                                        string
+	Theme, ThemeDescription, Light, Dark, System                         string
+	FontSize, FontSizeDescription                                        string
+	FontSizeSmall, FontSizeMedium, FontSizeLarge                         string
+	WorkbenchLayout, WorkbenchLayoutDescription                          string
+	LayoutHorizontal, LayoutVertical                                     string
+	Language, LanguageDescription, Chinese, English                      string
+	AllowMultipleInstances, AllowMultipleInstancesDescription            string
+	SystemTray, CloseToTray, CloseToTrayDescription                      string
+	NavigationRail, NavigationRailDescription                            string
+	ShowRailItem, ResetRail, CustomizeRail, Experimental                 string
+	Timeout, TimeoutDescription, NoTimeout                               string
+	FollowRedirects, FollowRedirectsDescription                          string
+	VerifyTLS, VerifyTLSDescription, TLSWarning                          string
+	HistoryLimit, HistoryDescription                                     string
+	DataDirectory, OpenFolder, ChangeFolder, About, Close                string
+	DataDirCustomBadge, DataDirEnvOverride                               string
+	DataDirDialogTitle, DataDirCurrent, DataDirTarget                    string
+	DataDirTargetPlaceholder, DataDirBrowse, DataDirUseDefault           string
+	DataDirMode, DataDirModeMigrate, DataDirModeSwitch                   string
+	DataDirModeMigrateDesc, DataDirModeSwitchDesc, DataDirRemoveOld      string
+	DataDirWarnOverwrite, DataDirHintExisting, DataDirHintEmpty          string
+	DataDirApplyMigrate, DataDirApplySwitch                              string
+	DataDirMigrating, DataDirSwitching                                   string
+	DataDirUpdated, DataDirCleanupWarning                                string
+	DataDirErrEmpty, DataDirErrNotAbsolute, DataDirErrSame               string
+	DataDirErrNested, DataDirErrParent, DataDirErrNotDirectory           string
+	DataDirErrInUse                                                      string
+	BuildInfo, Version, Runtime                                          string
+	CopyDiagnostics, DiagnosticsCopied, CopyDiagnosticsError             string
+	AboutTagline, AboutCopied, AboutPlatform, AboutFramework             string
+	AboutUpdateTitle, AboutCheckUpdates, AboutCheckUpdatesDescription    string
+	AboutProjectTitle                                                    string
+	AboutRepo, AboutRepoDescription                                      string
+	AboutIssues, AboutIssuesDescription                                  string
+	AboutReleases, AboutReleasesDescription                              string
+	AboutViva, AboutVivaDescription                                      string
+	CheckUpdates, CheckingUpdates, UpdateAvailable, OpenRelease          string
+	AutoUpdate, AutoUpdateDescription, AutoUpdateYes, AutoUpdateNo       string
+	UpToDate, NoRelease, UpdateFailed                                    string
+	UpdateRateLimited, UpdateRateLimitedAt                               string
+	DownloadUpdate, InstallUpdate, UpdateConfirm, RestartWarning         string
+	UpdateNotesTitle, UpdateNotesEmpty, UpdateCurrentVersion             string
+	ViewUpdateNotes                                                      string
+	InstallingUpdate, InstallFailed, UpdateRestored, UpdateManualOnly    string
+	UpdateProgress, UpdateConnecting                                     string
+	UpdateDownloading, UpdatePreparing                                   string
+	BackupSync, BackupFile, BackupDescription, Export, Restore           string
+	Sync, Server, ServerDescription, WebDAV, AutoSync                    string
+	AutoSyncDescription, SyncNow, RestoreRemote, Configure               string
+	Address, Username, RemoteFile, ServerPassword, BackupPassword        string
+	Save, Cancel, Working, SyncDone, BackupDone, RestoreDone             string
+	NotConfigured, PasswordHint, ConfirmRestore, RestoreWarning          string
+	SyncError, FileType, FileError, ShortPassword, LocalChanges          string
+	ConfigSaved                                                          string
+	S3, GitHub, Gitee, Endpoint, Region, Bucket, ObjectKey               string
+	AccessKey, SecretKey, SnippetID, SnippetFile, APIAddress, PathStyle  string
+	BucketPlaceholder, AccessKeyPlaceholder, SecretKeyPlaceholder        string
+	SnippetIDPlaceholder, APIAddressPlaceholder, UsernamePlaceholder     string
+	ServerPasswordPlaceholder, AccessTokenPlaceholder                    string
+	BackupPasswordPlaceholder                                            string
+	CloudSync, CloudSyncSetupHint, SyncProviderLabel                     string
+	EditSyncConfig, SaveAndSync, DisconnectSync                          string
+	DisconnectConfirmTitle, DisconnectConfirmDesc, DisconnectConfirmBtn  string
+	SyncDisconnected, RestoreRemoteConfirm                               string
+	TestConnection, TestingConnection                                    string
+	TestSuccessEmpty, TestSuccessWithBackup, TestPasswordMismatch        string
+	SyncStatusConnected, SyncStatusSyncedAt, SyncStatusError             string
+	SyncStatusWorking, LastSyncAt, NeverSynced, AutoCreateSnippet        string
+	RetrySync, DismissError, PasswordSavedPlaceholder                    string
+	ExportTitle, ExportConfirm, ExportSummary, ExportPasswordWarning     string
+	BackupPath, BackupPathPlaceholder, BrowseSave, BrowseOpen            string
+	ConfirmPassword, ConfirmPasswordPlaceholder, PasswordMismatch        string
+	UseSyncPassword                                                      string
+	RestoreTitle, RestoreConfirm, RestoreFilePlaceholder                 string
+	RestorePasswordPlaceholder, RestoreFileRequired, LocalRestoreWarning string
+	WrongBackupPassword                                                  string
+	WorkingExport, WorkingRestore, WorkingSync, WorkingRemoteRestore     string
+	RemoteTargetLabel                                                    string
 }
 
 var settingsZh = Settings{
@@ -170,22 +188,40 @@ var settingsZh = Settings{
 	UpdateRestored:   "已重新打开更新前的版本。可重试，或从下载页手动安装。",
 	UpdateManualOnly: "当前安装没有可用的应用内更新包，请从下载页手动安装。",
 	UpdateProgress:   "更新进度", UpdateConnecting: "正在连接下载服务器…", UpdateDownloading: "正在下载更新…", UpdatePreparing: "正在校验并准备重启…",
-	BackupSync: "备份与同步", BackupFile: "备份文件", BackupDescription: "用密码加密导出收藏夹、环境、设置和历史记录。",
-	Export: "导出", Restore: "恢复", Sync: "同步", Server: "服务器", ServerDescription: "将加密备份存放在远端服务器。",
-	WebDAV: "WebDAV", AutoSync: "自动同步", AutoSyncDescription: "本次会话输入密码后，自动同步本机已保存的变更。",
-	SyncNow: "立即同步", RestoreRemote: "从远端恢复", Configure: "配置服务器", Address: "服务器地址", Username: "用户名",
+	BackupSync: "备份与同步", BackupFile: "本地加密备份", BackupDescription: "使用密码加密导出集合、环境、设置与历史记录为 .revabak 文件，或从本地备份恢复。",
+	Export: "导出备份", Restore: "从文件恢复", Sync: "同步", Server: "服务器", ServerDescription: "将加密备份存放在远端服务器。",
+	WebDAV: "WebDAV", AutoSync: "自动同步", AutoSyncDescription: "集合、环境或设置保存变更后，自动与远端服务器加密同步。",
+	SyncNow: "立即同步", RestoreRemote: "从远端恢复", Configure: "配置云端同步", Address: "服务器地址", Username: "用户名",
 	RemoteFile: "远端文件", ServerPassword: "服务器密码", BackupPassword: "备份密码", Save: "保存", Cancel: "取消", Working: "正在处理…",
-	SyncDone: "同步完成", BackupDone: "备份已导出", RestoreDone: "数据已恢复", NotConfigured: "尚未配置服务器",
-	PasswordHint: "密码至少 8 个字符；保存在本机，用于自动同步。", ConfirmRestore: "确认从远端恢复",
-	RestoreWarning: "将用远端数据替换本机数据。会先在数据目录保存一份加密安全副本。",
+	SyncDone: "同步完成", BackupDone: "备份已导出", RestoreDone: "数据已恢复", NotConfigured: "尚未配置",
+	PasswordHint: "至少 8 个字符；数据上传前使用此密码端到端加密，换机同步时需输入相同密码。", ConfirmRestore: "确认从远端恢复",
+	RestoreWarning: "将用远端备份替换当前本机数据。执行前会在数据目录自动保存一份本地安全副本（before-restore.revabak）。",
 	SyncError:      "同步失败", FileType: "Reva 加密备份", FileError: "文件操作失败",
 	ShortPassword: "备份密码至少需要 8 个字符", LocalChanges: "操作期间本机数据发生变化，请再次同步",
-	ConfigSaved: "服务器配置已保存",
+	ConfigSaved: "同步配置已保存",
 	S3:          "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "端点", Region: "区域", Bucket: "存储桶", ObjectKey: "对象路径",
 	AccessKey: "访问密钥 ID", SecretKey: "访问密钥", SnippetID: "代码片段 ID", SnippetFile: "代码片段文件", APIAddress: "API 地址", PathStyle: "路径式存储桶",
 	BucketPlaceholder: "例如 my-reva-backups", AccessKeyPlaceholder: "输入访问密钥 ID", SecretKeyPlaceholder: "输入访问密钥",
 	SnippetIDPlaceholder: "留空将自动创建新代码片段", APIAddressPlaceholder: "可选，留空使用默认官方地址", UsernamePlaceholder: "输入服务器用户名",
 	ServerPasswordPlaceholder: "输入服务器密码", AccessTokenPlaceholder: "输入个人访问令牌 (PAT)", BackupPasswordPlaceholder: "输入加密密码（至少 8 位）",
+	CloudSync: "云端同步", CloudSyncSetupHint: "选择存储服务，以端到端加密方式在多台设备间同步集合、环境与配置。", SyncProviderLabel: "同步服务",
+	EditSyncConfig: "修改配置", SaveAndSync: "保存并同步", DisconnectSync: "断开连接",
+	DisconnectConfirmTitle: "断开云端同步", DisconnectConfirmDesc: "将清除本机保存的同步服务器配置、密码与同步基线，并关闭自动同步。本机业务数据与远端已上传的备份文件不会被删除。", DisconnectConfirmBtn: "确认断开",
+	SyncDisconnected: "已断开云端同步", RestoreRemoteConfirm: "确认远端恢复",
+	TestConnection: "测试连接", TestingConnection: "正在测试连接并检查远端备份…",
+	TestSuccessEmpty: "连接成功，远端暂无备份文件，首次同步将自动创建。", TestSuccessWithBackup: "连接成功，已验证远端备份（%d 个集合，%d 个环境）。", TestPasswordMismatch: "服务器连接成功，但当前备份密码无法解密远端备份，请核对密码。",
+	SyncStatusConnected: "已配置", SyncStatusSyncedAt: "已同步 · %s", SyncStatusError: "同步异常",
+	SyncStatusWorking: "同步中…", LastSyncAt: "上次同步 %s", NeverSynced: "尚未同步", AutoCreateSnippet: "首次同步时自动创建代码片段",
+	RetrySync: "重试", DismissError: "关闭错误提示", PasswordSavedPlaceholder: "已保存，留空保持不变",
+	ExportTitle: "导出加密备份", ExportConfirm: "确认导出", ExportSummary: "将导出 %d 个集合、%d 个环境、%d 条历史记录及应用设置。", ExportPasswordWarning: "请牢记此密码，遗失后备份文件将无法解密恢复。",
+	BackupPath: "保存路径", BackupPathPlaceholder: "选择路径（留空则导出时选择）", BrowseSave: "选择路径…", BrowseOpen: "选择文件…",
+	ConfirmPassword: "确认密码", ConfirmPasswordPlaceholder: "再次输入加密密码", PasswordMismatch: "两次输入的密码不一致",
+	UseSyncPassword: "使用当前云端同步密码",
+	RestoreTitle:    "从备份文件恢复", RestoreConfirm: "确认恢复", RestoreFilePlaceholder: "选择 .revabak 备份文件",
+	RestorePasswordPlaceholder: "输入导出时设置的备份密码", RestoreFileRequired: "请先选择要恢复的备份文件", LocalRestoreWarning: "恢复将用备份内容替换当前本机数据。执行前会自动保存安全副本（before-restore.revabak）。",
+	WrongBackupPassword: "备份密码不正确或备份文件已损坏，请核对后重试。",
+	WorkingExport:       "正在加密并导出备份…", WorkingRestore: "正在解密并恢复数据…", WorkingSync: "正在与远端同步…", WorkingRemoteRestore: "正在从远端恢复…",
+	RemoteTargetLabel: "远端备份位置",
 }
 
 var settingsEn = Settings{
@@ -275,20 +311,38 @@ var settingsEn = Settings{
 	UpdateRestored:   "Reva reopened the previous version. Try again or use the download page to install manually.",
 	UpdateManualOnly: "No in-app update is available for this installation. Use the download page to update manually.",
 	UpdateProgress:   "Update progress", UpdateConnecting: "Connecting to download server…", UpdateDownloading: "Downloading update…", UpdatePreparing: "Verifying and preparing to restart…",
-	BackupSync: "Backup & sync", BackupFile: "Backup file", BackupDescription: "Export collections, environments, settings and history in an encrypted file.",
-	Export: "Export", Restore: "Restore", Sync: "Sync", Server: "Server", ServerDescription: "Store the encrypted backup on a remote server.",
-	WebDAV: "WebDAV", AutoSync: "Automatic sync", AutoSyncDescription: "Sync saved changes automatically after entering passwords for this session.",
-	SyncNow: "Sync now", RestoreRemote: "Restore from remote", Configure: "Configure server", Address: "Server address", Username: "Username",
+	BackupSync: "Backup & sync", BackupFile: "Local encrypted backup", BackupDescription: "Export collections, environments, settings and history to an encrypted .revabak file, or restore from one.",
+	Export: "Export backup", Restore: "Restore file", Sync: "Sync", Server: "Server", ServerDescription: "Store the encrypted backup on a remote server.",
+	WebDAV: "WebDAV", AutoSync: "Automatic sync", AutoSyncDescription: "Automatically sync encrypted changes to the remote server when collections, environments, or settings are saved.",
+	SyncNow: "Sync now", RestoreRemote: "Restore from remote", Configure: "Configure cloud sync", Address: "Server address", Username: "Username",
 	RemoteFile: "Remote file", ServerPassword: "Server password", BackupPassword: "Backup password", Save: "Save", Cancel: "Cancel", Working: "Working…",
-	SyncDone: "Sync complete", BackupDone: "Backup exported", RestoreDone: "Data restored", NotConfigured: "Server not configured",
-	PasswordHint: "Use at least 8 characters. Saved on this device for automatic sync.", ConfirmRestore: "Confirm remote restore",
-	RestoreWarning: "Remote data will replace local data. An encrypted safety copy will be saved in the data directory first.",
+	SyncDone: "Sync complete", BackupDone: "Backup exported", RestoreDone: "Data restored", NotConfigured: "Not configured",
+	PasswordHint: "At least 8 characters. Data is end-to-end encrypted before upload; use the same password on other devices.", ConfirmRestore: "Confirm remote restore",
+	RestoreWarning: "Remote data will replace local data. An encrypted safety copy (before-restore.revabak) will be saved in the data directory first.",
 	SyncError:      "Sync failed", FileType: "Reva encrypted backup", FileError: "File operation failed",
 	ShortPassword: "Backup password needs at least 8 characters", LocalChanges: "Local data changed during the operation; sync again",
-	ConfigSaved: "Server configuration saved",
+	ConfigSaved: "Sync configuration saved",
 	S3:          "S3", GitHub: "GitHub Gist", Gitee: "Gitee", Endpoint: "Endpoint", Region: "Region", Bucket: "Bucket", ObjectKey: "Object key",
 	AccessKey: "Access key ID", SecretKey: "Secret key", SnippetID: "Snippet ID", SnippetFile: "Snippet file", APIAddress: "API address", PathStyle: "Path-style bucket",
 	BucketPlaceholder: "e.g. my-reva-backups", AccessKeyPlaceholder: "Enter access key ID", SecretKeyPlaceholder: "Enter secret key",
 	SnippetIDPlaceholder: "Leave blank to create a new snippet", APIAddressPlaceholder: "Optional; leave blank for the default endpoint", UsernamePlaceholder: "Enter server username",
 	ServerPasswordPlaceholder: "Enter server password", AccessTokenPlaceholder: "Enter Personal Access Token (PAT)", BackupPasswordPlaceholder: "Enter encryption password (at least 8 characters)",
+	CloudSync: "Cloud sync", CloudSyncSetupHint: "Choose a remote storage provider to end-to-end encrypt and sync collections, environments and settings across devices.", SyncProviderLabel: "Sync provider",
+	EditSyncConfig: "Edit config", SaveAndSync: "Save & sync", DisconnectSync: "Disconnect",
+	DisconnectConfirmTitle: "Disconnect cloud sync", DisconnectConfirmDesc: "Removes the saved sync server configuration, passwords and sync baseline on this device and disables automatic sync. Local data and remote backup files are kept.", DisconnectConfirmBtn: "Confirm disconnect",
+	SyncDisconnected: "Cloud sync disconnected", RestoreRemoteConfirm: "Confirm remote restore",
+	TestConnection: "Test connection", TestingConnection: "Testing connection and checking remote backup…",
+	TestSuccessEmpty: "Connected. No remote backup yet; the first sync will create one.", TestSuccessWithBackup: "Connected. Verified remote backup (%d collections, %d environments).", TestPasswordMismatch: "Connected to server, but this backup password cannot decrypt the remote backup.",
+	SyncStatusConnected: "Configured", SyncStatusSyncedAt: "Synced · %s", SyncStatusError: "Sync error",
+	SyncStatusWorking: "Syncing…", LastSyncAt: "Last synced %s", NeverSynced: "Not synced yet", AutoCreateSnippet: "Create new snippet on first sync",
+	RetrySync: "Retry", DismissError: "Dismiss error", PasswordSavedPlaceholder: "Saved — leave blank to keep",
+	ExportTitle: "Export encrypted backup", ExportConfirm: "Confirm export", ExportSummary: "Exports %d collections, %d environments, %d history entries and app settings.", ExportPasswordWarning: "Remember this password — the backup cannot be decrypted without it.",
+	BackupPath: "Save path", BackupPathPlaceholder: "Choose path (or pick on export)", BrowseSave: "Browse…", BrowseOpen: "Choose file…",
+	ConfirmPassword: "Confirm password", ConfirmPasswordPlaceholder: "Re-enter encryption password", PasswordMismatch: "Passwords do not match",
+	UseSyncPassword: "Use current cloud sync password",
+	RestoreTitle:    "Restore from backup file", RestoreConfirm: "Confirm restore", RestoreFilePlaceholder: "Choose a .revabak backup file",
+	RestorePasswordPlaceholder: "Enter the password used when exporting", RestoreFileRequired: "Choose a backup file to restore first", LocalRestoreWarning: "Restoring replaces current local data. A safety copy (before-restore.revabak) will be saved first.",
+	WrongBackupPassword: "Incorrect backup password or damaged backup file. Check the password and try again.",
+	WorkingExport:       "Encrypting and exporting backup…", WorkingRestore: "Decrypting and restoring backup…", WorkingSync: "Syncing with remote server…", WorkingRemoteRestore: "Restoring from remote…",
+	RemoteTargetLabel: "Remote backup location",
 }

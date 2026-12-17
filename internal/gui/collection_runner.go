@@ -32,6 +32,15 @@ type collectionRunnerState struct {
 	report                                            runner.Report
 	list                                              ui.ListState
 	presets                                           collectionRunnerPresets
+	requests                                          []model.Request
+	tabs                                              map[string]collectionRunTab
+	hasTabs                                           bool
+}
+
+type collectionRunTab struct {
+	id        int
+	send      *sendJob
+	attempted bool
 }
 
 type collectionRunProblem uint8
@@ -52,6 +61,41 @@ type collectionRunJob struct {
 	mu        sync.Mutex
 	cancel    context.CancelFunc
 	cancelled bool
+	started   bool
+	pending   map[string]runner.RequestResult
+	wake      func()
+}
+
+func (job *collectionRunJob) markStarted() {
+	job.mu.Lock()
+	job.started = true
+	job.mu.Unlock()
+	if job.wake != nil {
+		job.wake()
+	}
+}
+
+func (job *collectionRunJob) publish(result runner.RequestResult) {
+	job.mu.Lock()
+	wake := job.pending == nil
+	if wake {
+		job.pending = make(map[string]runner.RequestResult)
+	}
+	if previous, exists := job.pending[result.ItemID]; !exists || previous.Outcome == runner.Skipped || result.Outcome != runner.Skipped {
+		job.pending[result.ItemID] = result
+	}
+	job.mu.Unlock()
+	if wake && job.wake != nil {
+		job.wake()
+	}
+}
+
+func (job *collectionRunJob) takeUpdate() (bool, map[string]runner.RequestResult) {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	started, results := job.started, job.pending
+	job.started, job.pending = false, nil
+	return started, results
 }
 
 func (job *collectionRunJob) stop() {
@@ -86,10 +130,14 @@ func (job *collectionRunJob) run(parent context.Context, sender service.RequestS
 
 func (a *App) openCollectionRunner(collectionID string) {
 	state := &a.collections.runner
-	if state.open || state.job != nil {
+	if state.job != nil {
+		state.open = true
 		return
 	}
-	state.open, state.collectionID = true, collectionID
+	if state.open {
+		return
+	}
+	*state = collectionRunnerState{open: true, collectionID: collectionID}
 	a.collectionRunnerChoices()
 	a.loadCollectionRunnerPresets()
 }
@@ -159,7 +207,7 @@ func (a *App) chooseCollectionRunData() {
 	state.dataFile, state.problem = paths[0], collectionRunReady
 }
 
-func (a *App) startCollectionRun() {
+func (a *App) startCollectionRun(wake func()) {
 	state := &a.collections.runner
 	if !state.open || state.job != nil || state.report.Version != 0 || state.presets.writing {
 		return
@@ -181,9 +229,16 @@ func (a *App) startCollectionRun() {
 			return
 		}
 	}
+	state.requests = input.Requests()
 	state.job = &collectionRunJob{
-		input: input, dataFile: state.dataFile,
+		input: input, dataFile: state.dataFile, wake: wake,
 		options: runner.Options{StopOnFailure: state.stopOnFailure, UseCookieSession: state.useCookieSession},
+	}
+	state.job.options.OnResult = state.job.publish
+	if state.dataFile == "" {
+		a.openCollectionRunTabs()
+	} else {
+		state.job.options.OnStart = state.job.markStarted
 	}
 	sender := a.Svc.Requests
 	state.effect = ui.NewEffectKeyed(func(ctx context.Context, job *collectionRunJob) (runner.Report, error) {
@@ -216,7 +271,15 @@ func (a *App) declareCollectionRunner(c ui.C) {
 		return
 	}
 	ui.Effect(c, state.effect, state.job)
-	if report, err, ok := state.effect.Take(); ok {
+	report, err, ready := state.effect.Take()
+	started, results := state.job.takeUpdate()
+	if started {
+		a.openCollectionRunTabs()
+	}
+	if len(results) > 0 {
+		a.applyCollectionRunResults(results)
+	}
+	if ready {
 		state.job, state.effect, state.cancelling = nil, nil, false
 		switch {
 		case errors.Is(err, runner.ErrIterationLimit):
@@ -224,7 +287,12 @@ func (a *App) declareCollectionRunner(c ui.C) {
 		case err != nil:
 			state.problem = collectionRunInvalidData
 		default:
-			*state = collectionRunnerState{open: true, report: report, scopedEmpty: state.folderID != ""}
+			if !state.open {
+				counts, text := report.Counts, a.S.Collections
+				a.Toast(a.collectionRunOutcomeLabel(report.Outcome), fmt.Sprintf(text.RunCounts,
+					counts.Total, counts.Passed, counts.Failed, counts.Cancelled, counts.Skipped), ui.ToastInfo)
+			}
+			*state = collectionRunnerState{open: state.open, report: report, scopedEmpty: state.folderID != "", hasTabs: state.hasTabs}
 		}
 	}
 }
@@ -243,11 +311,13 @@ func (a *App) dismissCollectionRunner() {
 	*state = collectionRunnerState{}
 }
 
-func (a *App) collectionRunnerPage(c ui.C) {
-	a.declareSettingsEffects(c)
-	ui.Column(c).Fill().Background(a.palette.Surface)
-	a.collectionRunnerDialog(c)
-	a.windowCloseDialog(c)
+func (a *App) viewCollectionRunTabs() {
+	state := &a.collections.runner
+	if state.job == nil {
+		*state = collectionRunnerState{}
+	} else {
+		state.open = false
+	}
 }
 
 func (a *App) collectionRunnerDialog(c ui.C) {
@@ -276,13 +346,15 @@ func (a *App) collectionRunnerDialog(c ui.C) {
 			if ui.Button(c, text.RunCancel).Outline().Icon(icons.X).Disabled(state.cancelling).Clicked() {
 				c.After(a.dismissCollectionRunner)
 			}
-			return
-		}
-		if ui.Button(c, text.RunClose).Outline().Disabled(state.presets.writing).Clicked() {
+		} else if ui.Button(c, text.RunClose).Outline().Disabled(state.presets.writing).Clicked() {
 			c.After(a.dismissCollectionRunner)
 		}
-		if state.report.Version == 0 && ui.Button(c, text.RunStart).Icon(icons.Play).Disabled(state.presets.writing).Clicked() {
-			c.After(a.startCollectionRun)
+		if state.hasTabs && ui.Button(c, text.RunViewRequests).Clicked() {
+			c.After(a.viewCollectionRunTabs)
+		}
+		if state.job == nil && state.report.Version == 0 && ui.Button(c, text.RunStart).Icon(icons.Play).Disabled(state.presets.writing).Clicked() {
+			wake := c.GetPage().GetInvalidator()
+			c.After(func() { a.startCollectionRun(wake.Invalidate) })
 		}
 	})
 	if dismissed {

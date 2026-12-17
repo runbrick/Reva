@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -43,6 +45,74 @@ func collectionRunReport(h *harness) runner.Report {
 	h.t.Helper()
 	h.waitFor("collection report", func() bool { return h.App.collections.runner.report.Version == runner.ReportVersion })
 	return h.App.collections.runner.report
+}
+
+func TestCollectionRunnerOverlaysWorkbenchAndShowsLiveTabResults(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	release := make(chan struct{}, 1)
+	secondStarted := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/first":
+			w.Header().Set("X-Collection-Run", "first")
+			_, _ = io.WriteString(w, "first response from collection run")
+		case "/second":
+			secondStarted <- struct{}{}
+			select {
+			case <-release:
+			case <-req.Context().Done():
+				return
+			}
+			w.WriteHeader(http.StatusTeapot)
+			_, _ = io.WriteString(w, "second response from collection run")
+		default:
+			t.Errorf("unexpected request path %q", req.URL.Path)
+		}
+	}))
+	defer server.Close()
+	defer close(release)
+	svc := fake.New()
+	svc.Requests = requestservice.New()
+	first := collectionRunItem("First saved request", server.URL+"/first")
+	second := collectionRunItem("Second saved request", server.URL+"/second")
+	second.Request.TestScript = `pm.test("expects 200", function(){ pm.response.to.have.status(200); });`
+	collection := model.Collection{ID: "run-tabs", Name: "Run Tabs", Items: []model.Item{
+		first, {Type: model.ItemFolder, ID: "folder", Name: "Nested", Items: []model.Item{second}},
+	}}
+	authMust(t, svc.Collections.Save(collection))
+	h := newHarness(t, svc)
+	h.App.OpenRequest(*first.Request, collection.ID)
+	reused := h.App.Active()
+	h.pump()
+	text := h.App.S.Collections
+	h.click(text.RunCollection)
+	if !h.shows(reused.Request.Name) || !h.shows(server.URL+"/first") {
+		t.Fatal("runner setup hid the workbench behind the modal")
+	}
+	h.click(text.RunStart)
+	h.waitFor("second request in flight", func() bool { return len(secondStarted) == 1 })
+	if len(h.App.Tabs()) != 2 || h.App.Active() != reused || h.App.Tabs()[1].Request.ID != second.ID {
+		t.Fatal("collection run did not open and reuse request tabs in collection order")
+	}
+	h.click(text.RunViewRequests)
+	h.waitFor("first response body while the second request is pending", func() bool {
+		return h.shows("first response from collection run")
+	})
+	if h.App.collections.runner.open || h.App.collections.runner.job == nil || !slices.ContainsFunc(reused.Response.Headers, func(header model.KV) bool {
+		return strings.EqualFold(header.Key, "X-Collection-Run") && header.Value == "first"
+	}) {
+		t.Fatal("viewing a response closed the run or lost its headers")
+	}
+	h.click(second.Name)
+	release <- struct{}{}
+	h.waitFor("second response body", func() bool { return h.shows("second response from collection run") })
+	tab := h.App.Active()
+	if tab.Request.ID != second.ID || tab.Response.StatusCode != http.StatusTeapot || len(tab.Tests) != 1 || tab.Tests[0].Passed {
+		t.Fatal("request tab lost the response or failed assertion")
+	}
+	if report := collectionRunReport(h); report.Counts != (runner.Counts{Total: 2, Passed: 1, Failed: 1}) || len(svc.History.List()) != 0 {
+		t.Fatal("viewing tabs changed the report or wrote history")
+	}
 }
 
 func TestCollectionRunnerSavedInputsAndReportParity(t *testing.T) {
@@ -120,6 +190,11 @@ func TestCollectionRunnerSavedInputsAndReportParity(t *testing.T) {
 	assertCollectionRunPaths(t, wire, "/staging/first", "/staging/failure")
 	if !reflect.DeepEqual(collectionRunWithoutTiming(report), collectionRunWithoutTiming(core)) {
 		t.Fatalf("desktop report = %+v, CLI core report = %+v", report, core)
+	}
+	for _, tab := range h.App.Tabs() {
+		if tab.Request.ID == "last" && (tab.Response != nil || tab.Err != text.RunSkipped) {
+			t.Fatal("skipped request still displays a response from the previous run")
+		}
 	}
 	if !maps.Equal(before, researchDisk(t, dir)) || dirty.Request.URL != server.URL+"/dirty" || !dirty.Dirty {
 		t.Fatal("collection runner changed stored files or the request draft")
@@ -379,17 +454,34 @@ func TestCollectionRunnerVirtualizedAndRedactedAtMinimumViewport(t *testing.T) {
 func assertCollectionRunPaint(t *testing.T, h *harness, secret string) {
 	t.Helper()
 	snapshot := h.D.Snapshot()
-	if len(snapshot.Texts) > 100 || len(snapshot.Hits) > 40 {
-		t.Fatalf("summary paints too many rows: %d text elements, %d targets", len(snapshot.Texts), len(snapshot.Hits))
+	var dialogLayer uint16
+	for _, hit := range snapshot.Hits {
+		if hit.Label == h.App.S.Collections.RunViewRequests {
+			dialogLayer = hit.Layer
+			break
+		}
 	}
+	if dialogLayer == 0 {
+		t.Fatal("report dialog is missing")
+	}
+	var texts, hits int
 	for _, text := range snapshot.Texts {
-		if strings.Contains(text.Value, secret) {
-			t.Fatal("summary exposes a sensitive value in its paint")
+		if text.Layer >= dialogLayer {
+			texts++
+			if strings.Contains(text.Value, secret) {
+				t.Fatal("summary exposes a sensitive value in its paint")
+			}
 		}
 	}
 	for _, hit := range snapshot.Hits {
-		if strings.Contains(hit.Label, secret) {
-			t.Fatal("summary exposes a sensitive value in its controls")
+		if hit.Layer >= dialogLayer {
+			hits++
+			if strings.Contains(hit.Label, secret) {
+				t.Fatal("summary exposes a sensitive value in its controls")
+			}
 		}
+	}
+	if texts == 0 || texts > 100 || hits > 40 {
+		t.Fatalf("summary painted %d text elements and %d targets", texts, hits)
 	}
 }

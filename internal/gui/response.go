@@ -278,12 +278,16 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 }
 
 func (a *App) responsePaneWidth(c ui.C) float32 {
-	avail := c.Bounds().Width - a.sideSplit.Pos - RailWidth
+	avail := max(c.Bounds().Width-a.sideSplit.Pos-RailWidth-splitDividerThickness, 0)
 	if a.workbenchLayout != model.WorkbenchLayoutVertical {
-		if a.mainSplitH.Pos > 0 && a.mainSplitH.Pos < avail {
-			return avail - a.mainSplitH.Pos
+		span := a.mainSplitH.Span
+		if span <= 0 {
+			span = max(avail-20, 0)
 		}
-		return avail / 2
+		if a.mainSplitH.Pos > 0 && a.mainSplitH.Pos < span {
+			return max(span-a.mainSplitH.Pos-splitDividerThickness, 0)
+		}
+		return max(span-splitDividerThickness, 0) / 2
 	}
 	return avail
 }

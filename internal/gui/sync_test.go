@@ -8,10 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/syncing"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/headless"
 )
 
 func TestSettingsEncryptedExportAndRestore(t *testing.T) {
@@ -141,4 +143,88 @@ func TestSettingsWebDAVSyncUploadsAndRestores(t *testing.T) {
 	h.App.startSync("remote-restore", "")
 	settingsRepaint(t, h)
 	h.waitFor("remote restore", func() bool { _, ok := svc.Collections.Get(col.ID); return !s.running && ok })
+}
+
+func TestRailSyncButtonOpensDataSettingsWhenUnconfigured(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		for _, mode := range []string{"light", "dark"} {
+			t.Run(lang+"/"+mode, func(t *testing.T) {
+				t.Setenv("REVA_HOME", t.TempDir())
+				svc := fake.New()
+				settings := model.DefaultSettings()
+				settings.Language, settings.Theme = lang, mode
+				authMust(t, svc.Settings.Save(settings))
+
+				h := newHarness(t, svc)
+				labels := h.App.S.Settings
+				syncHit := tabsHit(t, h, labels.SyncNow).Bounds
+				settingsHit := tabsHit(t, h, labels.Title).Bounds
+				if syncHit.X >= RailWidth || syncHit.Y >= settingsHit.Y {
+					t.Fatalf("rail sync button should sit inside rail above settings: sync=%+v settings=%+v", syncHit, settingsHit)
+				}
+				if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+					t.Fatalf("workbench rail layout problems: %+v", problems)
+				}
+
+				h.click(labels.SyncNow)
+				h.pump()
+				if h.App.Main != PageSettings || h.App.settings.section != studioData {
+					t.Fatalf("unconfigured rail sync opened Main=%v section=%v, want PageSettings/studioData", h.App.Main, h.App.settings.section)
+				}
+				if !h.shows(labels.BackupSync) {
+					t.Fatal("settings Data section did not show Backup & Sync card")
+				}
+			})
+		}
+	}
+}
+
+func TestRailSyncButtonSyncsImmediatelyWhenConfigured(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("REVA_HOME", dir)
+	var saved []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "MKCOL":
+			w.WriteHeader(http.StatusCreated)
+		case http.MethodGet:
+			if saved == nil {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.Header().Set("ETag", "\"one\"")
+			_, _ = w.Write(saved)
+		case http.MethodPut:
+			saved, _ = io.ReadAll(r.Body)
+			w.WriteHeader(http.StatusCreated)
+		}
+	}))
+	defer server.Close()
+
+	cfg := syncConfig{
+		Provider:       "webdav",
+		URL:            server.URL,
+		File:           "reva/backup.revabak",
+		BackupPassword: "abcdefgh",
+	}
+	if err := storage.WriteJSON(filepath.Join(dir, "sync-config.json"), cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := fake.New()
+	if _, err := svc.Collections.Create("Rail Sync API"); err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, svc)
+	// Click directly from workbench without visiting Settings first.
+	h.click(h.App.S.Settings.SyncNow)
+	h.waitFor("rail sync upload", func() bool {
+		return len(saved) > 0 && !h.App.settings.sync.running && h.shows(h.App.S.Settings.SyncDone)
+	})
+	if h.App.Main != PageWorkbench {
+		t.Fatalf("configured rail sync navigated away from workbench: Main=%v", h.App.Main)
+	}
+	if _, err := syncing.Open(saved, cfg.BackupPassword); err != nil {
+		t.Fatalf("uploaded backup could not be opened: %v", err)
+	}
 }

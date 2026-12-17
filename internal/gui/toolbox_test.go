@@ -300,6 +300,103 @@ func TestToolboxOmitsRemovedExtraToolsAndMatchesAllThemes(t *testing.T) {
 	}
 }
 
+func TestToolboxGzipCompressDecompressAndLayout(t *testing.T) {
+	h := newHarness(t)
+	labels := h.App.S.Toolbox
+	h.click(labels.Title)
+	h.click("Gzip")
+	if h.App.toolbox.selected != toolbox.Gzip {
+		t.Fatalf("selected = %v, want Gzip", h.App.toolbox.selected)
+	}
+	if !h.shows(labels.GzipHint) {
+		t.Fatal("Gzip hint callout not shown")
+	}
+
+	// Base64 mode (default): compress and decompress back to original UTF-8 text.
+	const sample = "你好, Reva Gzip 压缩测试!"
+	h.typeInto(labels.Input, sample)
+	h.click(labels.Compress)
+	h.waitFor("Gzip Base64 output", func() bool {
+		draft := &h.App.toolbox.drafts[toolbox.Gzip]
+		return draft.ready && strings.HasPrefix(draft.result.text, "H4sI")
+	})
+	compressedB64 := h.App.toolbox.drafts[toolbox.Gzip].result.text
+
+	h.click(labels.Clear)
+	h.typeInto(labels.Input, compressedB64)
+	h.click(labels.Decompress)
+	h.waitFor("Gzip Base64 decompress", func() bool {
+		draft := &h.App.toolbox.drafts[toolbox.Gzip]
+		return draft.ready && draft.result.text == sample
+	})
+
+	// Hex mode: click the Hex format option in the editor (not the Hex tool tile in the left navigation).
+	clickedHexOption := false
+	for _, hit := range h.D.Snapshot().Hits {
+		if hit.Label == "Hex" && hit.Bounds.X > RailWidth+356 {
+			b := hit.Bounds
+			if err := h.D.Click(b.X+b.Width/2, b.Y+b.Height/2); err != nil {
+				t.Fatal(err)
+			}
+			clickedHexOption = true
+			break
+		}
+	}
+	if !clickedHexOption || !h.App.toolbox.drafts[toolbox.Gzip].alternate {
+		t.Fatalf("failed to switch Gzip to Hex mode (clicked=%t, alternate=%t)", clickedHexOption, h.App.toolbox.drafts[toolbox.Gzip].alternate)
+	}
+	h.click(labels.Clear)
+	h.typeInto(labels.Input, "hello hex gzip")
+	h.click(labels.Compress)
+	h.waitFor("Gzip Hex output", func() bool {
+		draft := &h.App.toolbox.drafts[toolbox.Gzip]
+		return draft.ready && strings.HasPrefix(draft.result.text, "1f8b")
+	})
+	compressedHex := h.App.toolbox.drafts[toolbox.Gzip].result.text
+
+	h.click(labels.Clear)
+	h.typeInto(labels.Input, compressedHex)
+	h.click(labels.Decompress)
+	h.waitFor("Gzip Hex decompress", func() bool {
+		draft := &h.App.toolbox.drafts[toolbox.Gzip]
+		return draft.ready && draft.result.text == "hello hex gzip"
+	})
+
+	// Invalid Gzip payload shows error.
+	h.click(labels.Clear)
+	h.typeInto(labels.Input, "deadbeef")
+	h.click(labels.Decompress)
+	h.waitFor("Gzip invalid error", func() bool { return h.shows(labels.Invalid) })
+
+	// Clean layout at minimum window across languages and themes.
+	for _, language := range []string{"zh", "en"} {
+		for _, mode := range []string{"light", "dark"} {
+			t.Run(language+"/"+mode, func(t *testing.T) {
+				hh := newHarness(t)
+				settings := model.DefaultSettings()
+				settings.Language, settings.Theme = language, mode
+				hh.App.ApplySettings(settings)
+				if err := hh.D.Resize(960, 600); err != nil {
+					t.Fatal(err)
+				}
+				lbls := hh.App.S.Toolbox
+				hh.click(lbls.Title)
+				hh.click("Gzip")
+				for _, problem := range headless.CheckLayout(hh.D.Snapshot()) {
+					if problem.Bounds.Y >= TitlebarHeight && problem.Bounds.X >= RailWidth {
+						t.Errorf("gzip toolbox layout: %+v", problem)
+					}
+				}
+				for _, name := range []string{lbls.Input, lbls.Compress, lbls.Decompress} {
+					if !slices.Contains(hh.hitLabels(), name) {
+						t.Fatalf("missing control %q", name)
+					}
+				}
+			})
+		}
+	}
+}
+
 func BenchmarkToolboxPaint(b *testing.B) {
 	a := New(fake.New())
 	a.Main = PageToolbox

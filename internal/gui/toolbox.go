@@ -58,23 +58,23 @@ type toolboxResult struct {
 }
 
 var toolboxGroups = [...][]toolbox.Tool{
-	{toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode},
+	{toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode, toolbox.Gzip},
 	{toolbox.Hash, toolbox.HMAC, toolbox.AES},
 	{toolbox.JSON, toolbox.XML, toolbox.Hex, toolbox.Image, toolbox.Color},
 	{toolbox.Timestamp, toolbox.UUID, toolbox.Regex, toolbox.QRCode},
 }
 
-var toolboxGroupCounts = [...]string{"5", "3", "5", "4"}
+var toolboxGroupCounts = [...]string{"6", "3", "5", "4"}
 
-const toolboxTotalCount = "17"
+const toolboxTotalCount = "18"
 
 var toolboxIcons = [toolbox.Count]gfx.Icon{
 	toolbox.Base64: icons.HardDrive, toolbox.URL: icons.Link, toolbox.JWT: icons.User,
-	toolbox.JSONEscape: icons.Braces, toolbox.Unicode: icons.Globe, toolbox.Hash: icons.Hash,
-	toolbox.HMAC: icons.Hash, toolbox.AES: icons.LockKeyhole, toolbox.JSON: icons.Braces,
-	toolbox.XML: icons.CodeXml, toolbox.Hex: icons.Binary, toolbox.Image: icons.Image,
-	toolbox.Color: icons.Palette, toolbox.Timestamp: icons.Clock, toolbox.UUID: icons.Fingerprint, toolbox.Regex: icons.Regex,
-	toolbox.QRCode: icons.QrCode,
+	toolbox.JSONEscape: icons.Braces, toolbox.Unicode: icons.Globe, toolbox.Gzip: icons.Package,
+	toolbox.Hash: icons.Hash, toolbox.HMAC: icons.Hash, toolbox.AES: icons.LockKeyhole,
+	toolbox.JSON: icons.Braces, toolbox.XML: icons.CodeXml, toolbox.Hex: icons.Binary,
+	toolbox.Image: icons.Image, toolbox.Color: icons.Palette, toolbox.Timestamp: icons.Clock,
+	toolbox.UUID: icons.Fingerprint, toolbox.Regex: icons.Regex, toolbox.QRCode: icons.QrCode,
 }
 
 var toolboxToggle = []bool{false, true}
@@ -83,14 +83,20 @@ var toolboxQRLevels = []toolbox.QRLevel{toolbox.QRLow, toolbox.QRMedium, toolbox
 
 func (a *App) toolboxName(tool toolbox.Tool) string {
 	labels := a.S.Toolbox
-	return [...]string{"Base64", "URL", "JWT", labels.JSONEscape, labels.Unicode, labels.Hash, "HMAC", labels.AES,
-		"JSON", "XML", "Hex", labels.Image, labels.Color, labels.Timestamp, "UUID", labels.Regex, labels.QRCode}[tool]
+	return [toolbox.Count]string{
+		toolbox.Base64: "Base64", toolbox.URL: "URL", toolbox.JWT: "JWT",
+		toolbox.JSONEscape: labels.JSONEscape, toolbox.Unicode: labels.Unicode, toolbox.Gzip: "Gzip",
+		toolbox.Hash: labels.Hash, toolbox.HMAC: "HMAC", toolbox.AES: labels.AES,
+		toolbox.JSON: "JSON", toolbox.XML: "XML", toolbox.Hex: "Hex",
+		toolbox.Image: labels.Image, toolbox.Color: labels.Color, toolbox.Timestamp: labels.Timestamp,
+		toolbox.UUID: "UUID", toolbox.Regex: labels.Regex, toolbox.QRCode: labels.QRCode,
+	}[tool]
 }
 
 func (a *App) toolboxGroupName(tool toolbox.Tool) string {
 	labels := a.S.Toolbox
 	switch tool {
-	case toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode:
+	case toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode, toolbox.Gzip:
 		return labels.Encoding
 	case toolbox.Hash, toolbox.HMAC, toolbox.AES:
 		return labels.Crypto
@@ -284,6 +290,8 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	switch tool {
 	case toolbox.Base64:
 		toggle(labels.Standard, "Base64URL", &draft.alternate)
+	case toolbox.Gzip:
+		toggle("Base64", "Hex", &draft.alternate)
 	case toolbox.URL:
 		toggle(labels.Component, labels.Form, &draft.alternate)
 	case toolbox.Hash, toolbox.HMAC:
@@ -306,7 +314,7 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 			}
 		})
 	}
-	if tool == toolbox.Hash || tool == toolbox.AES || tool == toolbox.JWT || tool == toolbox.Regex || tool == toolbox.QRCode {
+	if tool == toolbox.Hash || tool == toolbox.AES || tool == toolbox.JWT || tool == toolbox.Regex || tool == toolbox.QRCode || tool == toolbox.Gzip {
 		hint := labels.HashHint
 		warning := false
 		switch tool {
@@ -319,6 +327,8 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 			hint = labels.RegexHint
 		case toolbox.QRCode:
 			hint = labels.QRHint
+		case toolbox.Gzip:
+			hint = labels.GzipHint
 		}
 		a.toolboxCallout(c, hint, warning, false)
 	}
@@ -400,6 +410,8 @@ func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	switch tool {
 	case toolbox.Base64, toolbox.URL, toolbox.JSONEscape, toolbox.Unicode, toolbox.Hex:
 		primary, secondary = labels.Encode, labels.Decode
+	case toolbox.Gzip:
+		primary, secondary = labels.Compress, labels.Decompress
 	case toolbox.AES:
 		primary, secondary = labels.Encrypt, labels.Decrypt
 	case toolbox.JSON:

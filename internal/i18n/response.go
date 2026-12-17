@@ -4,6 +4,8 @@ package i18n
 type Response struct {
 	Title              string
 	EmptyHint          string
+	SendShortcut       string
+	MacSendShortcut    string
 	Sending            string
 	ErrorTitle         string
 	Success            string
@@ -96,7 +98,7 @@ var responseZh = Response{
 	SSEEnded: "流已结束", SSETimedOut: "流已超时", SSEFailed: "读取事件流失败",
 	SSEOverflow: "部分事件超出查看上限，无法显示。", SSEEmpty: "暂无完整事件。",
 	SSEEventNumber: "事件 %d", SSEEventType: "类型：%s", SSEEventID: "ID：%s",
-	Title: "响应", EmptyHint: "点击发送或按 Ctrl+Enter 查看响应。",
+	Title: "响应", EmptyHint: "发送请求后，响应会显示在这里", SendShortcut: "Ctrl + Enter", MacSendShortcut: "⌘ + Enter",
 	Sending: "正在发送请求…", ErrorTitle: "请求失败", Success: "请求成功", Received: "接口响应已返回",
 	Duration: "耗时", Size: "大小", Truncated: "响应内容已被截断。",
 	Body: "响应", Headers: "响应头", Tests: "测试", TestsCount: "测试 (%d)",
@@ -157,7 +159,7 @@ var responseEn = Response{
 	SSEEnded: "Stream ended", SSETimedOut: "Stream timed out", SSEFailed: "Could not read the event stream",
 	SSEOverflow: "Some events exceeded the inspection limits and could not be shown.", SSEEmpty: "No complete events yet.",
 	SSEEventNumber: "Event %d", SSEEventType: "Type: %s", SSEEventID: "ID: %s",
-	Title: "Response", EmptyHint: "Press Send or Ctrl+Enter to view a response.",
+	Title: "Response", EmptyHint: "Send a request to see the response", SendShortcut: "Ctrl + Enter", MacSendShortcut: "⌘ + Enter",
 	Sending: "Sending request…", ErrorTitle: "Request failed", Success: "Request succeeded", Received: "Response received",
 	Duration: "Time", Size: "Size", Truncated: "The response body was truncated.",
 	Body: "Response", Headers: "Headers", Tests: "Tests", TestsCount: "Tests (%d)",

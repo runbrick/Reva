@@ -103,7 +103,7 @@ var requestEn = Request{
 	URL: "URL", SendMenu: "Send options", SendDownload: "Send and download", CopyCURL: "Copy as cURL", DownloadName: "response.bin", DownloadAllFiles: "All files",
 	Settings: "Request settings", Timeout: "Timeout (ms)", FollowRedirects: "Follow redirects", VerifyTLS: "Verify TLS",
 	Inherit: "Inherit", On: "On", Off: "Off", TimeoutHelp: "Leave empty to inherit global settings; enter a positive number of milliseconds.",
-	ParamName: "Parameter name", ParamValue: "Parameter value", HeaderName: "Header name", HeaderValue: "Header value",
+	ParamName: "Name", ParamValue: "Value", HeaderName: "Name", HeaderValue: "Value",
 	Description: "Description", AddParam: "Add parameter", AddHeader: "Add header", BulkEdit: "Bulk edit", TableEdit: "Table edit",
 	BulkContent: "Bulk parameters", BulkHelp: "One key: value per line; prefix disabled rows with //. Descriptions stay in the table.", BulkPlaceholder: "key: value\n// disabled: value",
 	VarValue: "Value", VarRawValue: "Raw template", VarEmptyValue: "(empty)",

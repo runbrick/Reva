@@ -18,8 +18,8 @@ const (
 
 const (
 	TitlebarHeight      float32 = 44
-	RailWidth           float32 = 56
-	SidebarWidth        float32 = 280
+	RailWidth           float32 = Space6 * 3
+	SidebarWidth        float32 = Space6 * 11
 	TabBarHeight        float32 = 38
 	BreadcrumbBarHeight float32 = 36
 	StatusBarHeight     float32 = 22
@@ -48,7 +48,31 @@ func (a *App) MethodBadge(c ui.C, method model.Method) ui.Box {
 
 func (a *App) compactMethodBadge(c ui.C, method model.Method) ui.Box {
 	color := a.palette.MethodColor(method)
-	return ui.Text(c, string(method)).FontSize(10).Mono().Bold().Color(color).Shrink(0)
+	return ui.Text(c, string(method)).FontSize(c.Theme().Metrics.FontSizeS - 1).Mono().Bold().Color(color).
+		PadX(Space1).PadY(1).Background(color.WithAlpha(0.1)).Radius(Space1).Shrink(0)
+}
+
+// workbenchTab keeps the request and response strips aligned, including
+// when the available pane width wraps the tabs onto a second line.
+func (a *App) workbenchTab(c ui.C, tab ui.Box, label string, selected bool, badge func()) {
+	theme := c.Theme()
+	tab.Height(TabBarHeight).PadX(Space3 / 2).Gap(Space1).
+		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+	if selected {
+		tab.Background(a.palette.RailActive)
+	}
+	tab.Children(func() {
+		title := ui.Text(c, label).FontSize(theme.Metrics.FontSizeS)
+		if selected {
+			title.Color(theme.Primary).Bold()
+			ui.Slot(c).Absolute().Left(0).Right(0).Bottom(0).Height(2).Background(theme.Primary)
+		} else {
+			title.Muted()
+		}
+		if badge != nil {
+			badge()
+		}
+	})
 }
 
 func statusDot(c ui.C, color ui.Color) {

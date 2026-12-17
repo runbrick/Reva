@@ -234,13 +234,18 @@ func (a *App) pruneResponseViews() {
 // responsePane declares the response of t: status, duration, size, headers
 // and body (pretty / raw).
 func (a *App) responsePane(c ui.C, t *Tab) {
-	if t.Response != nil && (t.sse != nil && t.sse.status != 0 || !t.Sending && t.Err == "") {
+	streaming := t.sse != nil && t.sse.status != 0
+	if t.Response != nil && (streaming || !t.Sending && t.Err == "") {
 		a.responseResult(c, t)
+		return
+	}
+	if !streaming && !t.Sending && t.Err == "" {
+		a.responsePlaceholder(c)
 		return
 	}
 	ui.Column(c).Fill().Pad(Space4).Gap(Space2).Background(a.palette.Surface).Children(func() {
 		switch {
-		case t.sse != nil && t.sse.status != 0:
+		case streaming:
 			a.responseSSE(c, t)
 		case t.Sending:
 			ui.Row(c).Gap(Space2).Items(ui.Center).Children(func() {
@@ -266,14 +271,28 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 					}
 				})
 			})
-		default:
-			ui.Column(c).Fill().Center().Gap(Space3).Children(func() {
-				theme := c.Theme()
-				ui.Row(c).Size(Space6*2, Space6*2).Radius(theme.Metrics.RadiusSurface).Background(theme.Muted).
-					Center().Children(func() { ui.Icon(c, icons.Send).Size(Space6, Space6).Color(theme.MutedForeground) })
-				ui.Paragraph(c, a.S.Response.EmptyHint, 0).Muted()
-			})
 		}
+	})
+}
+
+func (a *App) responsePlaceholder(c ui.C) {
+	theme := c.Theme()
+	ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space4).Gap(Space2).
+		Items(ui.Center).Background(a.palette.Subtle).Children(func() {
+		ui.Icon(c, icons.Braces).Size(Space4, Space4).Color(theme.MutedForeground)
+		ui.Text(c, a.S.Response.Title).FontSize(theme.Metrics.FontSizeS).Bold()
+	})
+	ui.Divider(c)
+	shortcut := a.S.Response.SendShortcut
+	if a.Platform == "darwin" {
+		shortcut = a.S.Response.MacSendShortcut
+	}
+	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Center().Gap(Space2).Children(func() {
+		ui.Row(c).Size(Space6*2, Space6*2).Radius(gfx.RadiusFull).Background(a.palette.RailActive).
+			Center().Children(func() { ui.Icon(c, icons.Send).Size(Space6, Space6).Color(theme.Primary) })
+		ui.Paragraph(c, a.S.Response.EmptyHint, 0).TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
+		ui.Text(c, shortcut).Mono().FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(2).
+			Radius(theme.Metrics.RadiusControl).Background(a.palette.Subtle).Border(1, theme.Border)
 	})
 }
 
@@ -333,10 +352,11 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	labels := &a.S.Response
 	paneWidth := a.responsePaneWidth(c)
 	renderMeta := func() {
-		ui.Row(c).MaxWidth(Space6 * 9).Shrink(0).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
+		ui.Row(c).MaxWidth(Space6*9).MinWidth(Space6*2).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
+			Hit(ui.ID(c.Part("response-status")), t.Response.Status).Tooltip(t.Response.Status).
 			Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.14)).Children(func() {
 			statusDot(c, statusColor)
-			ui.Text(c, t.Response.Status).FontSize(theme.Metrics.FontSizeS).Bold().Color(statusColor).Ellipsis()
+			ui.Text(c, t.Response.Status).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Bold().Color(statusColor).Ellipsis()
 		})
 		ui.Text(c, v.duration).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		ui.Text(c, v.size).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
@@ -349,16 +369,14 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	}
 	if paneWidth < 680 {
 		ui.Column(c).FillWidth().Shrink(0).Background(a.palette.Subtle).Children(func() {
-			ui.Row(c).FillWidth().Height(32).PadX(Space3).Gap(Space2).Items(ui.Center).Children(renderMeta)
+			ui.Row(c).FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space2).Items(ui.Center).Children(renderMeta)
 			ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
-			ui.Row(c).FillWidth().Height(TabBarHeight - 4).PadX(Space2).Items(ui.Center).Children(func() {
-				a.responseTabs(c, v, sections)
-			})
+			a.responseTabs(c, v, sections, true)
 		})
 	} else {
-		ui.Row(c).FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space3).Gap(Space2).Items(ui.Center).
+		ui.Row(c).FillWidth().Shrink(0).PadX(Space2).Gap(Space2).Items(ui.Center).
 			Background(a.palette.Subtle).Children(func() {
-			a.responseTabs(c, v, sections)
+			a.responseTabs(c, v, sections, false)
 			renderMeta()
 		})
 	}
@@ -388,44 +406,40 @@ func (a *App) responseResult(c ui.C, t *Tab) {
 	})
 }
 
-func (a *App) responseTabs(c ui.C, v *responseView, sections []responseSection) {
-	theme, labels := c.Theme(), &a.S.Response
-	ui.Scroll(c).FillHeight().Basis(0).Grow(1).MinWidth(0).Sideways().Children(func() {
-		ui.Row(c).FillHeight().Gap(2).FocusGroup(ui.FocusHorizontal).Children(func() {
-			for _, section := range sections {
-				label := labels.Body
-				switch section {
-				case responseEvents:
-					label = labels.SSEEvents
-				case responseHeaders:
-					label = labels.Headers
-				case responseCookies:
-					label = labels.Cookies
-				case responseTimeline:
-					label = labels.Timeline
-				case responseTrace:
-					label = labels.Trace
-					if v.traceCount > 1 {
-						label = v.traceLabel
-					}
-				case responseTests:
-					label = labels.Tests
-					if v.testsCount > 0 {
-						label = v.testsLabel
-					}
+func (a *App) responseTabs(c ui.C, v *responseView, sections []responseSection, stacked bool) {
+	labels := &a.S.Response
+	tabs := ui.Flow(c).FocusGroup(ui.FocusHorizontal)
+	if stacked {
+		tabs.FillWidth().PadX(Space2)
+	} else {
+		tabs.Basis(0).Grow(1).MinWidth(0)
+	}
+	tabs.Children(func() {
+		for _, section := range sections {
+			label := labels.Body
+			switch section {
+			case responseEvents:
+				label = labels.SSEEvents
+			case responseHeaders:
+				label = labels.Headers
+			case responseCookies:
+				label = labels.Cookies
+			case responseTimeline:
+				label = labels.Timeline
+			case responseTrace:
+				label = labels.Trace
+				if v.traceCount > 1 {
+					label = v.traceLabel
 				}
-				ui.TabBase(c.KeyInt(int(section)), &v.section, section, label).FillHeight().PadX(Space1 + 2).
-					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-					text := ui.Text(c, label).FontSize(theme.Metrics.FontSizeS)
-					if v.section == section {
-						text.Color(theme.Primary).Bold()
-						ui.Slot(c).Absolute().Left(0).Right(0).Bottom(0).Height(2).Background(theme.Primary)
-					} else {
-						text.Muted()
-					}
-				})
+			case responseTests:
+				label = labels.Tests
+				if v.testsCount > 0 {
+					label = v.testsLabel
+				}
 			}
-		})
+			tab := ui.TabBase(c.KeyInt(int(section)), &v.section, section, label)
+			a.workbenchTab(c, tab, label, v.section == section, nil)
+		}
 	})
 }
 
@@ -523,65 +537,67 @@ func (a *App) responseBodyContent(c ui.C, t *Tab, v *responseView) {
 	if ultraCompact {
 		pillPadX, btnSize = 6, 22
 	}
-	ui.Row(c).FillWidth().Height(36).Shrink(0).PadX(barPadX).Gap(barGap).Items(ui.Center).
+	ui.Flow(c).FillWidth().Shrink(0).PadX(barPadX).PadY(Space1).Gap(barGap).LineGap(Space1).Items(ui.Center).Justify(ui.Between).
 		Background(theme.Card).Children(func() {
-		// Prototype .segmented control for Pretty / Raw / Preview
-		ui.Row(c).Pad(2).Gap(2).Shrink(0).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
-			FocusGroup(ui.FocusHorizontal).Children(func() {
-			for _, mode := range responseModes {
-				label := a.responseModeLabel(mode)
-				pill := ui.RadioBase(c.KeyInt(int(mode)), &v.mode, mode, label).
-					PadX(pillPadX).Height(22).Radius(Space1).Shrink(0).
-					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
-				fg := theme.MutedForeground
-				if v.mode == mode {
-					fg = theme.Foreground
-					pill.Background(theme.Card).Border(1, theme.Border)
-				}
-				pill.Children(func() {
-					lbl := ui.Text(c, label).FontSize(11).Color(fg)
+		ui.Row(c).Gap(barGap).Items(ui.Center).Children(func() {
+			ui.Row(c).Pad(2).Gap(2).Shrink(0).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+				FocusGroup(ui.FocusHorizontal).Children(func() {
+				for _, mode := range responseModes {
+					label := a.responseModeLabel(mode)
+					pill := ui.RadioBase(c.KeyInt(int(mode)), &v.mode, mode, label).
+						PadX(pillPadX).Height(22).Radius(Space1).Shrink(0).
+						Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+					fg := theme.MutedForeground
 					if v.mode == mode {
-						lbl.Bold()
+						fg = theme.Foreground
+						pill.Background(theme.Card).Border(1, theme.Border)
 					}
-				})
+					pill.Children(func() {
+						lbl := ui.Text(c, label).FontSize(11).Color(fg)
+						if v.mode == mode {
+							lbl.Bold()
+						}
+					})
+				}
+			})
+			if !ultraCompact {
+				if v.json {
+					ui.Text(c, "JSON").FontSize(10).Mono().Bold().Muted().PadX(6).
+						Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+				} else if v.xml {
+					ui.Text(c, "XML").FontSize(10).Mono().Bold().Muted().PadX(6).
+						Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+				}
 			}
 		})
-		if !ultraCompact {
-			if v.json {
-				ui.Text(c, "JSON").FontSize(10).Mono().Bold().Muted().PadX(6).
-					Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
-			} else if v.xml {
-				ui.Text(c, "XML").FontSize(10).Mono().Bold().Muted().PadX(6).
-					Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+		ui.Row(c).Gap(barGap).Items(ui.Center).Children(func() {
+			if ui.Button(c, a.S.Response.Wrap).Icon(icons.WrapText).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Shrink(0).Clicked() {
+				v.wrap = !v.wrap
 			}
-		}
-		if ui.Button(c, a.S.Response.Wrap).Icon(icons.WrapText).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(a.S.Response.Wrap).Disabled(v.mode == responsePreview).Shrink(0).Clicked() {
-			v.wrap = !v.wrap
-		}
-		if v.mode == responsePretty && v.json && v.code.hasFolds() {
-			if ui.Button(c, a.S.Response.CollapseAll).Icon(icons.ChevronsDownUp).IconOnly().Ghost().Size(btnSize, btnSize).
-				Tooltip(a.S.Response.CollapseAll).Disabled(v.code.allCollapsed()).Shrink(0).Clicked() {
-				v.code.collapseAll()
+			if v.mode == responsePretty && v.json && v.code.hasFolds() {
+				if ui.Button(c, a.S.Response.CollapseAll).Icon(icons.ChevronsDownUp).IconOnly().Ghost().Size(btnSize, btnSize).
+					Tooltip(a.S.Response.CollapseAll).Disabled(v.code.allCollapsed()).Shrink(0).Clicked() {
+					v.code.collapseAll()
+				}
+				if ui.Button(c, a.S.Response.ExpandAll).Icon(icons.ChevronsUpDown).IconOnly().Ghost().Size(btnSize, btnSize).
+					Tooltip(a.S.Response.ExpandAll).Disabled(!v.code.anyCollapsed()).Shrink(0).Clicked() {
+					v.code.expandAll()
+				}
 			}
-			if ui.Button(c, a.S.Response.ExpandAll).Icon(icons.ChevronsUpDown).IconOnly().Ghost().Size(btnSize, btnSize).
-				Tooltip(a.S.Response.ExpandAll).Disabled(!v.code.anyCollapsed()).Shrink(0).Clicked() {
-				v.code.expandAll()
+			filterLabel := i18n.ResponseFilterFor(a.S.Lang).Open
+			filterBtn := ui.Button(c, filterLabel).Shrink(0).Tooltip(filterLabel)
+			if compactTools {
+				filterBtn.Icon(icons.ListFilter).IconOnly().Ghost().Size(btnSize, btnSize)
+			} else {
+				filterBtn.Small().Outline()
 			}
-		}
-		ui.Spacer(c)
-		filterLabel := i18n.ResponseFilterFor(a.S.Lang).Open
-		filterBtn := ui.Button(c, filterLabel).Shrink(0).Tooltip(filterLabel)
-		if compactTools {
-			filterBtn.Icon(icons.ListFilter).IconOnly().Ghost().Size(btnSize, btnSize)
-		} else {
-			filterBtn.Small().Outline()
-		}
-		if filterBtn.Clicked() {
-			v.filter.open = true
-		}
-		if ui.Button(c, a.S.Response.Search).Icon(icons.Search).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(a.S.Response.Search).Disabled(v.mode == responsePreview).Shrink(0).Clicked() {
-			v.find = !v.find
-		}
+			if filterBtn.Clicked() {
+				v.filter.open = true
+			}
+			if ui.Button(c, a.S.Response.Search).Icon(icons.Search).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(a.S.Response.Search).Disabled(v.mode == responsePreview).Shrink(0).Clicked() {
+				v.find = !v.find
+			}
+		})
 	})
 	if v.mode == responsePreview {
 		ui.Column(c).FillWidth().Grow(1).Pad(Space3).Children(func() { a.responsePreviewView(c, v) })
@@ -709,14 +725,14 @@ func (a *App) responseHeaderTable(c ui.C, r *model.Response) {
 	ui.Scroll(c).FillWidth().Grow(1).Scrollbars().Children(func() {
 		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 			ui.Row(c).FillWidth().Gap(Space4).Pad(Space2).Background(a.palette.TableHeader).Children(func() {
-				ui.Text(c, a.S.Response.HeaderName).Width(Space6 * 8).Bold()
-				ui.Text(c, a.S.Response.HeaderValue).Grow(1).Bold()
+				ui.Text(c, a.S.Response.HeaderName).Basis(0).Grow(2).MaxWidth(Space6 * 8).Bold().Ellipsis()
+				ui.Text(c, a.S.Response.HeaderValue).Basis(0).Grow(3).Bold().Ellipsis()
 			})
 			ui.Divider(c)
 			for i, header := range r.Headers {
 				ui.Row(c.KeyInt(i)).FillWidth().Gap(Space4).PadX(Space2).Children(func() {
-					ui.Paragraph(c, header.Key, 0).Width(Space6 * 8).Mono()
-					ui.Paragraph(c, header.Value, 0).Grow(1).Mono()
+					ui.Paragraph(c, header.Key, 0).Basis(0).Grow(2).MaxWidth(Space6 * 8).Mono()
+					ui.Paragraph(c, header.Value, 0).Basis(0).Grow(3).Mono()
 				})
 			}
 			if len(r.Headers) == 0 {

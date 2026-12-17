@@ -73,6 +73,24 @@ type syncResult struct {
 	snippetID string
 }
 
+func (a *App) syncConfigured() bool {
+	s := &a.settings.sync
+	return s.config.Provider != "" && len(s.backupPassword) >= 8
+}
+
+func (a *App) triggerRailSync() {
+	a.ensureSettingsInitialized()
+	if a.settings.sync.running {
+		return
+	}
+	if !a.syncConfigured() {
+		a.settings.section = studioData
+		a.openSettings()
+		return
+	}
+	a.startSync("sync", "")
+}
+
 func (a *App) loadSyncSettings() {
 	s := &a.settings.sync
 	if a.settings.dirError == nil {
@@ -136,7 +154,7 @@ func (a *App) syncSettings(c ui.C) {
 		})
 		ui.Divider(c)
 		settingsRow(c, labels.Sync, labels.ServerDescription, func() {
-			ready := s.config.Provider != "" && len(s.backupPassword) >= 8
+			ready := a.syncConfigured()
 			if ui.Button(c, labels.SyncNow).Icon(icons.RefreshCw).Outline().Disabled(!ready || s.running).Clicked() {
 				c.After(func() { a.startSync("sync", "") })
 			}
@@ -350,7 +368,7 @@ func (a *App) startSync(action, file string) {
 		return
 	}
 	if action == "sync" || action == "remote-restore" {
-		if s.config.Provider == "" || len(s.backupPassword) < 8 {
+		if !a.syncConfigured() {
 			s.errorText = a.S.Settings.NotConfigured
 			return
 		}

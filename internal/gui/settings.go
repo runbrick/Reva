@@ -386,14 +386,20 @@ func (a *App) updateInstallProgress(c ui.C) {
 	})
 }
 
+func (a *App) ensureSettingsInitialized() {
+	state := &a.settings
+	if state.initialized {
+		return
+	}
+	state.dir, state.dirError = storage.Dir()
+	state.dataDir.defaultDir, _ = storage.DefaultDir()
+	a.loadSyncSettings()
+	state.initialized = true
+}
+
 func (a *App) settingsPage(c ui.C) {
 	state := &a.settings
-	if !state.initialized {
-		state.dir, state.dirError = storage.Dir()
-		state.dataDir.defaultDir, _ = storage.DefaultDir()
-		a.loadSyncSettings()
-		state.initialized = true
-	}
+	a.ensureSettingsInitialized()
 	state.current = a.Svc.Settings.Get()
 	mode := themes.Appearance(state.current.Theme)
 	fontSize := themes.FontSize(state.current.FontSize)

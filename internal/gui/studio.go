@@ -266,6 +266,7 @@ func (a *App) studioRail(c ui.C) {
 		}
 		ui.Spacer(c)
 		ui.Row(c).Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
+		a.studioRailSyncButton(c.Key("sync"))
 		a.studioRailButton(c.Key("settings"), a.S.Settings.Title, a.S.Settings.Title, icons.Settings, a.Main == PageSettings, false, false, a.openSettings)
 		if a.showRailUpdateButton() {
 			a.studioRailUpdateButton(c.Key("update"))
@@ -274,6 +275,35 @@ func (a *App) studioRail(c ui.C) {
 	})
 	ui.ContextMenu(c, rail, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
 	ui.Divider(c).Vertical()
+}
+
+func (a *App) studioRailSyncButton(c ui.C) {
+	theme := c.Theme()
+	running := a.settings.sync.running
+	label := a.S.Settings.SyncNow
+	tooltip := label
+	if running {
+		tooltip = a.S.Settings.Working
+	}
+	ui.Row(c).FillWidth().Height(38).Center().Children(func() {
+		button := ui.Row(c).Size(40, 38).Center().Radius(Space2).
+			HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton, Disabled: running}).Tooltip(tooltip).
+			Hover(ui.Look{}.Background(theme.Hover)).
+			Pressed(ui.Look{}.Background(theme.Muted)).
+			Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+		button.Children(func() {
+			if running {
+				ui.Spinner(c)
+				return
+			}
+			ui.Icon(c, icons.RefreshCw).Size(18, 18).Color(theme.MutedForeground).
+				StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
+		})
+		if !running && button.Clicked() {
+			c.After(a.triggerRailSync)
+		}
+		ui.ContextMenu(c, button, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
+	})
 }
 
 func (a *App) studioRailUpdateButton(c ui.C) {

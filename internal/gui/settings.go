@@ -600,7 +600,7 @@ func settingsRow(c ui.C, title, description string, control func()) {
 				ui.Wrap(c, description).FillWidth().Muted().FontSize(c.Theme().Metrics.FontSizeS)
 			}
 		})
-		ui.Row(c).Shrink(0).Items(ui.Center).Children(control)
+		ui.Row(c).Shrink(0).Gap(Space2).Items(ui.Center).Children(control)
 	})
 }
 

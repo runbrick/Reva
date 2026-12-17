@@ -76,6 +76,32 @@ func (w *WebDAV) request(ctx context.Context, method, file string, data []byte, 
 	return resp, nil
 }
 
+func (w *WebDAV) Test(ctx context.Context) error {
+	resp, err := w.request(ctx, "PROPFIND", "", nil, map[string]string{"Depth": "0"})
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusMultiStatus:
+		return nil
+	case http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		fallback, err := w.request(ctx, http.MethodGet, w.config.File, nil, nil)
+		if err != nil {
+			return err
+		}
+		fallback.Body.Close()
+		if fallback.StatusCode == http.StatusOK || fallback.StatusCode == http.StatusNotFound {
+			return nil
+		}
+		return fmt.Errorf("WebDAV GET: %s", fallback.Status)
+	case http.StatusNotFound:
+		return fmt.Errorf("WebDAV address not found: %s", resp.Status)
+	default:
+		return fmt.Errorf("WebDAV PROPFIND: %s", resp.Status)
+	}
+}
+
 func (w *WebDAV) Get(ctx context.Context) ([]byte, string, error) {
 	resp, err := w.request(ctx, http.MethodGet, w.config.File, nil, nil)
 	if err != nil {

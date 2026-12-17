@@ -64,6 +64,7 @@ func TestAuthInputLabelsAndPlaceholders(t *testing.T) {
 func TestSyncModalLabelsPlaceholdersAndLayout(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.Zh, i18n.En} {
 		t.Run(string(lang), func(t *testing.T) {
+			t.Setenv("REVA_HOME", t.TempDir())
 			h := newHarness(t)
 			h.App.S = i18n.For(lang)
 			h.App.Main = PageSettings
@@ -121,7 +122,8 @@ func TestSyncModalLabelsPlaceholdersAndLayout(t *testing.T) {
 
 			for _, tc := range cases {
 				s.open = true
-				s.passwordOpen = false
+				s.exportOpen = false
+				s.restoreOpen = false
 				s.editProvider = tc.provider
 				s.editURL, s.editUser, s.editFile = "", "", ""
 				s.editRegion, s.editBucket, s.editAccessKey = "", "", ""
@@ -133,13 +135,29 @@ func TestSyncModalLabelsPlaceholdersAndLayout(t *testing.T) {
 			}
 
 			s.open = false
-			s.passwordOpen = true
+			s.exportOpen = true
+			s.restoreOpen = false
+			s.exportFile = ""
+			s.editBackupPassword = ""
+			s.editConfirmPassword = ""
+			requestRepaint(h)
+			assertShowsAll(t, h, "sync/export",
+				labels.BackupPath, labels.BackupPathPlaceholder,
+				labels.BackupPassword, labels.BackupPasswordPlaceholder,
+				labels.ConfirmPassword, labels.ConfirmPasswordPlaceholder,
+			)
+			assertLayoutClean(t, h, "sync/export")
+
+			s.exportOpen = false
+			s.restoreOpen = true
+			s.restoreFile = ""
 			s.editBackupPassword = ""
 			requestRepaint(h)
-			assertShowsAll(t, h, "sync/backup-password",
-				labels.BackupPassword, labels.BackupPasswordPlaceholder,
+			assertShowsAll(t, h, "sync/restore",
+				labels.BackupFile, labels.RestoreFilePlaceholder,
+				labels.BackupPassword, labels.RestorePasswordPlaceholder,
 			)
-			assertLayoutClean(t, h, "sync/backup-password")
+			assertLayoutClean(t, h, "sync/restore")
 		})
 	}
 }

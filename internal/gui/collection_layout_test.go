@@ -541,6 +541,67 @@ func TestCollectionSidebarRequestAlignment(t *testing.T) {
 	}
 }
 
+func TestCollectionSidebarRowSpacing(t *testing.T) {
+	h, _ := collectionLayoutFixture(t)
+	authMust(t, h.D.Resize(1280, 800))
+
+	cases := []struct {
+		fontSize string
+		want     float32
+	}{
+		{"medium", 28},
+		{"small", 24},
+		{"large", 30},
+	}
+	for _, tc := range cases {
+		settings := h.Svc.Settings.Get()
+		settings.FontSize = tc.fontSize
+		h.App.ApplySettings(settings)
+		collectionsPaint(h)
+		collectionsPaint(h)
+
+		if got := h.App.collections.tree.RowHeight; got != tc.want {
+			t.Fatalf("font=%s: tree.RowHeight = %.1f, want %.1f", tc.fontSize, got, tc.want)
+		}
+		if h.App.collections.tree.RowHeight >= h.App.theme.Metrics.ControlHeight {
+			t.Fatalf("font=%s: tree.RowHeight %.1f should be denser than ControlHeight %.1f", tc.fontSize, h.App.collections.tree.RowHeight, h.App.theme.Metrics.ControlHeight)
+		}
+
+		snap := h.D.Snapshot()
+		rowRect := func(name string) gfx.Rect {
+			t.Helper()
+			for i, n := range h.App.collections.visible {
+				if n.name != name {
+					continue
+				}
+				id := h.App.collections.tree.RowID(i)
+				for _, hit := range snap.Hits {
+					if hit.ID == id {
+						return hit.Bounds
+					}
+				}
+			}
+			t.Fatalf("font=%s: sidebar row %q missing", tc.fontSize, name)
+			return gfx.Rect{}
+		}
+		r0 := rowRect("root-http")
+		r1 := rowRect("Invoices")
+		r2 := rowRect("graphql")
+		if r0.Height != tc.want || r1.Height != tc.want || r2.Height != tc.want {
+			t.Fatalf("font=%s: row heights = [%.1f, %.1f, %.1f], want %.1f", tc.fontSize, r0.Height, r1.Height, r2.Height, tc.want)
+		}
+		if step := r1.Y - r0.Y; step < tc.want-0.5 || step > tc.want+0.5 {
+			t.Fatalf("font=%s: vertical step between row 0 and 1 = %.1f, want %.1f", tc.fontSize, step, tc.want)
+		}
+		if step := r2.Y - r1.Y; step < tc.want-0.5 || step > tc.want+0.5 {
+			t.Fatalf("font=%s: vertical step between row 1 and 2 = %.1f, want %.1f", tc.fontSize, step, tc.want)
+		}
+		if problems := headless.CheckLayout(snap); len(problems) > 0 {
+			t.Fatalf("font=%s: sidebar layout problems: %+v", tc.fontSize, problems)
+		}
+	}
+}
+
 // Optional review artifacts use Viva's real offscreen renderer, never a window.
 // Run with REVA_COLLECTION_CAPTURE_DIR pointing outside the repository.
 func TestCollectionOverviewHeadlessCapture(t *testing.T) {

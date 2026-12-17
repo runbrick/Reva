@@ -80,6 +80,17 @@ const (
 // of sitting flush against the left edge of the tree.
 const treeDisclosureWidth float32 = 24
 
+func collectionTreeRowHeight(theme *ui.Theme) float32 {
+	switch {
+	case theme.Metrics.FontSizeS <= 11:
+		return Space6
+	case theme.Metrics.FontSizeS >= 14:
+		return Space6 + Space1 + 2
+	default:
+		return Space6 + Space1
+	}
+}
+
 func (a *App) collectionMethodBadge(c ui.C, method model.Method) ui.Box {
 	fontSize := max(c.Theme().Metrics.FontSizeS-1, 10)
 	minWidth := float32(38)
@@ -235,7 +246,7 @@ func (a *App) refreshCollections() {
 	if !s.ready {
 		s.closed, s.keys = make(map[string]bool), make(map[string]int)
 		s.tree.Node, s.tree.Key, s.label = s.node, s.rowKey, s.rowLabel
-		s.tree.RowHeight = a.theme.Metrics.ControlHeight
+		s.tree.RowHeight = collectionTreeRowHeight(&a.theme)
 		s.tree.CanDrop = s.canDrop
 		s.collectionLabel = func(id string) string { return s.collectionNames[id] }
 		s.folderLabel = func(id string) string {
@@ -294,6 +305,7 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane(c ui.C) {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, c.Theme()
+	s.tree.RowHeight = collectionTreeRowHeight(theme)
 	if id := a.workspaceCollectionID(); id != s.workspaceID {
 		s.workspaceID = id
 		s.filter = ""
@@ -488,6 +500,7 @@ func (a *App) collectionsPane(c ui.C) {
 					}
 				})
 			}
+			rowBtnSize := min(Space6, s.tree.RowHeight-Space1)
 			ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
 				rc := c.KeyInt(n.key)
@@ -522,7 +535,7 @@ func (a *App) collectionsPane(c ui.C) {
 						ui.Text(rc, n.countLabel).Muted().FontSize(10).Mono().PadX(Space1).Shrink(0)
 					}
 					if !n.branch {
-						more := ui.Button(rc, n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(Space6, Space6).Shrink(0)
+						more := ui.Button(rc, n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0)
 						if !selected && !(s.rowMenuOpen && s.rowMenuID == s.nodeKey(n)) {
 							more.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
 						}
@@ -535,7 +548,7 @@ func (a *App) collectionsPane(c ui.C) {
 					}
 					if n.branch {
 						gearName := n.settings
-						if ui.Button(rc, gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(Space6, Space6).Shrink(0).Clicked() {
+						if ui.Button(rc, gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0).Clicked() {
 							c.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
 						}
 					}
@@ -546,7 +559,7 @@ func (a *App) collectionsPane(c ui.C) {
 				dragged := s.visible[dragSrc]
 				bounds := c.Bounds()
 				ghostW := min(max(a.sideSplit.Pos-Space4, 160), 240)
-				ghostH := float32(32)
+				ghostH := s.tree.RowHeight
 				gx := min(max(dragAt.X+Space3, bounds.X+Space1), max(bounds.X+bounds.Width-ghostW-Space1, bounds.X))
 				gy := min(max(dragAt.Y-ghostH/2, bounds.Y+Space1), max(bounds.Y+bounds.Height-ghostH-Space1, bounds.Y))
 				ui.Overlay(c, ui.OverlaySpec{Band: ui.LayerDrag, Bounds: gfx.Rect{X: gx, Y: gy, Width: ghostW, Height: ghostH}}).Children(func() {

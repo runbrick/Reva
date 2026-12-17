@@ -56,16 +56,17 @@ func (a *App) compactMethodBadge(c ui.C, method model.Method) ui.Box {
 // when the available pane width wraps the tabs onto a second line.
 func (a *App) workbenchTab(c ui.C, tab ui.Box, label string, selected bool, badge func()) {
 	theme := c.Theme()
-	tab.Height(TabBarHeight).PadX(Space3 / 2).Gap(Space1).
-		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
-	if selected {
-		tab.Background(a.palette.RailActive)
+	inset := Space2
+	if a.workbenchLayout == model.WorkbenchLayoutVertical || min(a.mainSplitH.Pos, a.responsePaneWidth(c)) >= Space6*22 {
+		inset = Space3
 	}
+	tab.Height(TabBarHeight).PadX(inset).Gap(Space1).
+		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 	tab.Children(func() {
 		title := ui.Text(c, label).FontSize(theme.Metrics.FontSizeS)
 		if selected {
 			title.Color(theme.Primary).Bold()
-			ui.Slot(c).Absolute().Left(0).Right(0).Bottom(0).Height(2).Background(theme.Primary)
+			ui.Slot(c).Absolute().Left(inset - Space1).Right(inset - Space1).Bottom(0).Height(2).Radius(1).Background(theme.Primary)
 		} else {
 			title.Muted()
 		}

@@ -331,3 +331,26 @@ func TestURLBarProxyShortcut(t *testing.T) {
 		t.Fatal("proxy shortcut did not open request settings")
 	}
 }
+
+func TestLoginURLBarKeepsRoomForVariables(t *testing.T) {
+	h := newHarness(t)
+	h.App.Active().Request.URL = "{{baseUrl}}/auth/login"
+	h.App.Active().Request.Method = model.MethodPost
+	for _, lang := range []string{"zh", "en"} {
+		settings := h.Svc.Settings.Get()
+		settings.Language = lang
+		h.App.ApplySettings(settings)
+		studioResize(t, h, 960, 600)
+		labels := h.App.S.Request
+		url := tabsHit(t, h, labels.URL).Bounds
+		send := tabsHit(t, h, labels.SendAccessible).Bounds
+		if url.Width < 2*send.Width {
+			t.Fatalf("%s: URL field too narrow: %+v send=%+v", lang, url, send)
+		}
+		h.click(labels.Method)
+		h.click("PUT")
+		if r := h.App.Active().Request; r.Method != "PUT" || r.URL != "{{baseUrl}}/auth/login" {
+			t.Fatalf("method change lost URL: %s %s", r.Method, r.URL)
+		}
+	}
+}

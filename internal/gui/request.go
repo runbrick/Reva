@@ -155,7 +155,7 @@ func (a *App) requestBodyPane(c ui.C, t *Tab, s *requestTabState) {
 	ui.Column(c).Fill().Children(func() {
 		a.requestSectionTabs(c, t, s)
 		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Children(func() {
+			ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space2).Children(func() {
 				switch s.section {
 				case requestParams:
 					labels := a.S.Request
@@ -532,22 +532,22 @@ func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 
 func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := c.Theme(), &a.S.Request
-	height := theme.Metrics.ControlHeight + Space2
+	height := theme.Metrics.ControlHeight + Space1
 	innerHeight := height - 2
 	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(Space6*8).Height(height).Items(ui.Center).
 			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
 			method := ui.Select(c, &t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
-				Width(Space6*4+Space4).Height(innerHeight).Border(0, theme.Border).Radius(0).Shrink(0)
+				Width(Space6*4).Height(innerHeight).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
 			color := a.palette.MethodColor(t.Request.Method)
-			method.Color(color).Background(color.WithAlpha(0.10)).Bold()
+			method.Color(color).Background(a.palette.InputBg.WithAlpha(0)).Bold()
 			if method.Changed() {
 				t.Dirty = true
 			}
-			ui.Divider(c).Vertical().Height(innerHeight)
+			ui.Divider(c).Vertical().Height(innerHeight - Space3)
 			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
 				height:   innerHeight,
-				padX:     Space2,
+				padX:     Space3,
 				radius:   0,
 				bgColor:  a.palette.InputBg,
 				minWidth: Space6 * 4,
@@ -580,7 +580,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				if ui.Button(c.Key("cancel"), labels.Cancel).Icon(icons.X).Height(height).Clicked() {
 					a.Cancel(t)
 				}
-			} else if ui.Button(c.Key("send"), labels.Send).Label(labels.SendAccessible).Icon(icons.Send).MinWidth(Space6 * 4).Height(height).Disabled(s.graphQLError).Clicked() {
+			} else if ui.Button(c.Key("send"), labels.SendCaption).Label(labels.SendAccessible).Icon(icons.Send).MinWidth(Space6*3 + Space2).Height(height).Disabled(s.graphQLError).Clicked() {
 				a.Send(t)
 			}
 			ui.Divider(c).Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.25))

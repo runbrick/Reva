@@ -5,7 +5,7 @@ type Request struct {
 	Bearer, AuthInherit, AuthMissingContext, AuthParentNone                              string
 	AuthFromCollection, AuthFromFolder, AuthError, AuthInvalid                           string
 	CURLFailed, AuthUnsupported                                                          string
-	Title, Method, Send, SendAccessible, Save, Cancel                                    string
+	Title, Method, Send, SendCaption, SendAccessible, Save, Cancel                       string
 	Params, Headers, Body, Auth, Scripts                                                 string
 	None, Raw, FormData, URLEncoded, Binary                                              string
 	BodyText, BodyTextPlaceholder, ContentType, Format, InvalidJSON, InvalidXML          string
@@ -48,7 +48,7 @@ var requestZh = Request{
 	GraphQLSchemaFilter: "筛选根字段", GraphQLSchemaNoMatches: "没有匹配的根字段。", GraphQLSchemaEmpty: "此模式没有可显示的根字段。",
 	GraphQLSchemaFailed: "无法加载 GraphQL 模式，请检查端点与网络连接。", GraphQLSchemaEndpoint: "请输入 GraphQL 端点 URL。", GraphQLSchemaTooLarge: "模式响应超过 512 KiB。",
 	GraphQLSchemaHTTP: "端点返回了非成功 HTTP 状态。", GraphQLSchemaInvalid: "端点未返回有效的 GraphQL 内省结果。", GraphQLSchemaRejected: "GraphQL 端点返回了内省错误，可能已禁用内省。",
-	Title: "请求", Method: "方法", Send: "Send / 发送", SendAccessible: "Send / 发送", Save: "保存", Cancel: "取消",
+	Title: "请求", Method: "方法", Send: "Send / 发送", SendCaption: "发送", SendAccessible: "Send / 发送", Save: "保存", Cancel: "取消",
 	Params: "参数", Headers: "请求头", Body: "请求体", Auth: "认证", Scripts: "脚本",
 	None: "无", Raw: "原始文本", FormData: "表单数据", URLEncoded: "网址编码表单", Binary: "二进制",
 	BodyText: "请求体内容", BodyTextPlaceholder: "输入请求体内容…", ContentType: "内容类型", Format: "格式化", InvalidJSON: "JSON 格式无效", InvalidXML: "XML 格式无效",
@@ -93,7 +93,7 @@ var requestEn = Request{
 	GraphQLSchemaFilter: "Filter root fields", GraphQLSchemaNoMatches: "No matching root fields.", GraphQLSchemaEmpty: "This schema has no root fields to display.",
 	GraphQLSchemaFailed: "Could not load the GraphQL schema. Check the endpoint and connection.", GraphQLSchemaEndpoint: "Enter a GraphQL endpoint URL.", GraphQLSchemaTooLarge: "The schema response exceeds 512 KiB.",
 	GraphQLSchemaHTTP: "The endpoint returned an unsuccessful HTTP status.", GraphQLSchemaInvalid: "The endpoint did not return a valid GraphQL introspection result.", GraphQLSchemaRejected: "The endpoint returned GraphQL introspection errors. Introspection may be disabled.",
-	Title: "Request", Method: "Method", Send: "Send", SendAccessible: "Send", Save: "Save", Cancel: "Cancel",
+	Title: "Request", Method: "Method", Send: "Send", SendCaption: "Send", SendAccessible: "Send", Save: "Save", Cancel: "Cancel",
 	Params: "Params", Headers: "Headers", Body: "Body", Auth: "Authorization", Scripts: "Scripts",
 	None: "None", Raw: "Raw", FormData: "Form data", URLEncoded: "URL encoded", Binary: "Binary",
 	BodyText: "Body content", BodyTextPlaceholder: "Enter request body...", ContentType: "Content type", Format: "Format", InvalidJSON: "Invalid JSON", InvalidXML: "Invalid XML",

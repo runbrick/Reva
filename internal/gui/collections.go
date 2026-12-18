@@ -80,6 +80,20 @@ const (
 // of sitting flush against the left edge of the tree.
 const treeDisclosureWidth float32 = 24
 
+func collectionTreeGuides(c ui.C, indent float32, depth int, branch bool) {
+	// Viva caps the displayed depth at 31 and offsets branch content by the
+	// disclosure gutter. Place each guide in its ancestor's chevron column.
+	depth = min(depth, 31)
+	left := Space2 + Space1/2 - float32(depth)*indent
+	if branch {
+		left -= treeDisclosureWidth
+	}
+	for level := range depth {
+		ui.Slot(c.KeyInt(level)).Absolute().Left(left + float32(level)*indent).
+			Top(0).Bottom(0).Width(1).Background(c.Theme().Border)
+	}
+}
+
 func collectionTreeRowHeight(theme *ui.Theme) float32 {
 	switch {
 	case theme.Metrics.FontSizeS <= 11:
@@ -501,10 +515,12 @@ func (a *App) collectionsPane(c ui.C) {
 				})
 			}
 			rowBtnSize := min(Space6, s.tree.RowHeight-Space1)
+			indent := s.tree.IndentValue(theme)
 			ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
 				rc := c.KeyInt(n.key)
-				selected := s.node(i).Selected
+				node := s.node(i)
+				selected := node.Selected
 				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).HitWith(s.tree.RowID(i), n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
 				if n.branch {
 					row.Gap(Space1)
@@ -515,6 +531,9 @@ func (a *App) collectionsPane(c ui.C) {
 					row.Opacity(0.45)
 				}
 				row.Children(func() {
+					if node.Depth > 0 {
+						collectionTreeGuides(rc.Key("guides"), indent, node.Depth, n.branch)
+					}
 					if n.branch {
 						icon := icons.Folder
 						if !s.closed[s.nodeKey(n)] || s.filter != "" {

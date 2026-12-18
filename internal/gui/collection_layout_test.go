@@ -541,6 +541,71 @@ func TestCollectionSidebarRequestAlignment(t *testing.T) {
 	}
 }
 
+func TestCollectionSidebarHierarchyGuides(t *testing.T) {
+	for _, mode := range []string{"light", "dark"} {
+		t.Run(mode, func(t *testing.T) {
+			h, _ := collectionLayoutFixture(t)
+			settings := h.Svc.Settings.Get()
+			settings.Theme = mode
+			h.App.ApplySettings(settings)
+			authMust(t, h.D.Resize(1280, 800))
+
+			s := &h.App.collections
+			disclosure := func(itemID string) gfx.Hit {
+				t.Helper()
+				for i, n := range s.visible {
+					if n.id == itemID {
+						for _, hit := range h.D.Snapshot().Hits {
+							if hit.ID == s.tree.DisclosureID(i) {
+								return hit
+							}
+						}
+					}
+				}
+				t.Fatalf("missing disclosure for %q", itemID)
+				return gfx.Hit{}
+			}
+			outer, inner := disclosure("folder"), disclosure("nested")
+			x := func(hit gfx.Hit) float32 { return hit.Bounds.X + hit.Bounds.Width/2 }
+			check := func(name string, column float32, want bool) {
+				t.Helper()
+				row := collectionsRowHit(h, name).Bounds
+				found := false
+				for _, p := range h.D.Snapshot().Primitives {
+					if p.Bounds == (gfx.Rect{X: column, Y: row.Y, Width: 1, Height: row.Height}) && p.Color == h.App.theme.Border {
+						found = true
+						break
+					}
+				}
+				if found != want {
+					t.Errorf("guide at X=%g on %q: visible=%t, want %t", column, name, found, want)
+				}
+			}
+			check("Invoices", x(outer), false)
+			check("graphql", x(outer), true)
+			check("Events", x(outer), true)
+			check("Events", x(inner), false)
+			check("nested-ws", x(outer), true)
+			check("nested-ws", x(inner), true)
+			check("Empty folder", x(outer), true)
+			check("Empty folder", x(inner), false)
+			check("root-ws", x(outer), false)
+
+			authMust(t, h.D.Click(x(inner), inner.Bounds.Y+inner.Bounds.Height/2))
+			h.pump()
+			if h.shows("nested-ws") {
+				t.Fatal("collapsed folder still shows its nested request")
+			}
+			check("Empty folder", x(outer), true)
+			check("Empty folder", x(inner), false)
+
+			h.typeInto(h.App.S.Collections.WorkspaceFilter, "nested-ws")
+			check("nested-ws", x(outer), true)
+			check("nested-ws", x(inner), true)
+		})
+	}
+}
+
 func TestCollectionSidebarRowSpacing(t *testing.T) {
 	h, _ := collectionLayoutFixture(t)
 	authMust(t, h.D.Resize(1280, 800))

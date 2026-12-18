@@ -120,7 +120,7 @@ func (a *App) soapBodyControls(c ui.C, tab *Tab) {
 			}
 		}
 		labeledField(c, labels.Action, func() {
-			if ui.TextField(c.Key("soap11-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
+			if variableField(a, c.Key("soap11-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
 				header.Value, header.Disabled = strconv.Quote(strings.TrimSpace(action)), false
 				tab.Dirty = true
 			}
@@ -135,7 +135,7 @@ func (a *App) soapBodyControls(c ui.C, tab *Tab) {
 		}
 		action := params["action"]
 		labeledField(c, labels.Action, func() {
-			if ui.TextField(c.Key("soap12-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
+			if variableField(a, c.Key("soap12-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
 				delete(params, "action")
 				req.Body.ContentType = mime.FormatMediaType(soap12MediaType, params)
 				if action = strings.TrimSpace(action); action != "" {

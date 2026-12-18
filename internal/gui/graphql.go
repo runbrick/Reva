@@ -74,12 +74,12 @@ func (a *App) graphQLBodySection(c ui.C, t *Tab, s *requestTabState) bool {
 	}
 	changed := false
 	ui.Text(c, a.S.Request.GraphQLQuery).Muted()
-	if ui.TextArea(c, &s.graphQLQuery, a.S.Request.GraphQLQuery, a.S.Request.GraphQLQueryPlaceholder).Mono().FillWidth().Height(Space6 * 4).Changed() {
+	if variableArea(a, c, &s.graphQLQuery, a.S.Request.GraphQLQuery, a.S.Request.GraphQLQueryPlaceholder).Mono().FillWidth().Height(Space6 * 4).Changed() {
 		t.Dirty = true
 		changed = true
 	}
 	ui.Text(c, a.S.Request.GraphQLVariables).Muted()
-	if ui.TextArea(c, &s.graphQLVariables, a.S.Request.GraphQLVariables, "{}").Mono().FillWidth().Height(Space6 * 3).Changed() {
+	if variableArea(a, c, &s.graphQLVariables, a.S.Request.GraphQLVariables, "{}").Mono().FillWidth().Height(Space6 * 3).Changed() {
 		t.Dirty = true
 		changed = true
 	}

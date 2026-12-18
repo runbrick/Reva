@@ -32,6 +32,7 @@ type scriptCodeEditor struct {
 	startY      float32
 	startH      float32
 
+	variables   *variableCompletion
 	completions []scriptCompletion
 	start       int
 	selected    int
@@ -43,7 +44,7 @@ type scriptCodeEditor struct {
 	refocus     bool
 }
 
-func (v *scriptCodeEditor) declare(c ui.C, source *string, label, resizeLabel string, palette Palette, tests bool) bool {
+func (v *scriptCodeEditor) declare(c ui.C, a *App, source *string, label, resizeLabel string, palette Palette, tests bool) bool {
 	if v.editor == nil {
 		v.height = Space6 * 6
 		v.editor = text.NewEditor(*source)
@@ -84,6 +85,10 @@ func (v *scriptCodeEditor) declare(c ui.C, source *string, label, resizeLabel st
 	v.snapshot.ScrollbarID = v.input.Parts().At(0)
 	v.snapshot.HorizontalScrollbarID = v.input.Parts().At(1)
 	box.Draw(v.paint)
+	v.variables = &a.request.completion
+	if a.suggestVariables(c, box, v.editor) {
+		v.completions = v.completions[:0]
+	}
 	return changed
 }
 
@@ -150,6 +155,9 @@ func (v *scriptCodeEditor) key(event gfx.KeyEvent) gfx.EventResult {
 	if part, ok := event.Target.In(v.input.Parts()); ok && part == 2 {
 		return v.resizeKey(event)
 	}
+	if result := v.variables.key(event); result.Handled {
+		return result
+	}
 	if !event.Release && len(v.completions) > 0 && !v.dismissed {
 		switch event.Key {
 		case gfx.KeyDown:
@@ -179,6 +187,9 @@ func (v *scriptCodeEditor) key(event gfx.KeyEvent) gfx.EventResult {
 }
 
 func (v *scriptCodeEditor) onText(event app.TextEvent) (app.TextState, error) {
+	if v.variables.newline(v.editor, event) {
+		return app.TextStateOf(v.editor), nil
+	}
 	if event.Kind == app.TextCommandEvent && (event.Command == app.TextInsertNewline || event.Command == app.TextInsertLineBreak) &&
 		len(v.completions) > 0 && !v.dismissed {
 		v.acceptCompletion()

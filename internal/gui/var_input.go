@@ -379,7 +379,15 @@ func (a *App) varTextField(c ui.C, t *Tab, s *varFieldState, source *string, lab
 	s.submitted = c.Canvas().ClickedByKey(id)
 
 	// Settle hover card timing and declare popup if open.
-	a.settleVarHover(c, t, s)
+	if a.suggestVariables(c, box, ed) {
+		s.input.Key = a.request.completion.key
+		s.native.NavigationKeys = true
+		s.cardOpen = false
+	} else {
+		s.input.Key = nil
+		s.native.NavigationKeys = false
+		a.settleVarHover(c, t, s)
+	}
 	return s
 }
 

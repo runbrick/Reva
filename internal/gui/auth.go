@@ -46,21 +46,21 @@ func (a *App) authEditor(c ui.C, cfg *model.Auth, s *authEditorState, inherit, e
 	switch s.kind {
 	case model.AuthBearer:
 		labeledField(c, labels.Token, func() {
-			changed = ui.TextField(c, &cfg.Token, labels.Token, labels.TokenPlaceholder).Secure().FillWidth().Changed() || changed
+			changed = variableField(a, c, &cfg.Token, labels.Token, labels.TokenPlaceholder).Secure().FillWidth().Changed() || changed
 		})
 	case model.AuthBasic:
 		labeledField(c, labels.Username, func() {
-			changed = ui.TextField(c, &cfg.Username, labels.Username, labels.UsernamePlaceholder).FillWidth().Changed() || changed
+			changed = variableField(a, c, &cfg.Username, labels.Username, labels.UsernamePlaceholder).FillWidth().Changed() || changed
 		})
 		labeledField(c, labels.Password, func() {
-			changed = ui.TextField(c, &cfg.Password, labels.Password, labels.PasswordPlaceholder).Secure().FillWidth().Changed() || changed
+			changed = variableField(a, c, &cfg.Password, labels.Password, labels.PasswordPlaceholder).Secure().FillWidth().Changed() || changed
 		})
 	case model.AuthAPIKey:
 		labeledField(c, labels.APIKeyName, func() {
-			changed = ui.TextField(c, &cfg.Key, labels.APIKeyName, labels.APIKeyNamePlaceholder).FillWidth().Changed() || changed
+			changed = variableField(a, c, &cfg.Key, labels.APIKeyName, labels.APIKeyNamePlaceholder).FillWidth().Changed() || changed
 		})
 		labeledField(c, labels.APIKeyValue, func() {
-			changed = ui.TextField(c, &cfg.Value, labels.APIKeyValue, labels.APIKeyValuePlaceholder).Secure().FillWidth().Changed() || changed
+			changed = variableField(a, c, &cfg.Value, labels.APIKeyValue, labels.APIKeyValuePlaceholder).Secure().FillWidth().Changed() || changed
 		})
 		s.location = cfg.In
 		if s.location == "" {

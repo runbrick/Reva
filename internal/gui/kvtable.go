@@ -211,7 +211,7 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 		})
 		if s.bulk {
 			ui.Paragraph(c, labels.BulkHelp, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-			if ui.TextArea(c, &s.bulkText, labels.BulkContent, labels.BulkPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
+			if variableArea(a, c, &s.bulkText, labels.BulkContent, labels.BulkPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
 				changed = s.syncBulk(rows) || changed
 			}
 			return
@@ -270,7 +270,7 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 							r.Key, state.syncedKey = state.key.Text(), state.key.Text()
 							changed = true
 						}
-						if ui.TextField(c, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
+						if variableField(a, c, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
 							r.Value, state.syncedValue = state.value.Text(), state.value.Text()
 							changed = true
 						}

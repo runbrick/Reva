@@ -151,7 +151,15 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 			}
 			h.click(h.App.S.Import.Submit)
 			h.pump()
-			if h.App.importer.open || len(svc.Collections.List())+len(svc.Environments.List()) != 3 || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || svc.Settings.Get() != settings || !reflect.DeepEqual(svc.History.List(), beforeHistory) {
+			wantSettings := settings
+			if kind == "collection" {
+				for _, imported := range svc.Collections.List() {
+					if imported.ID != existingCol.ID {
+						wantSettings.WorkspaceCollectionID = imported.ID
+					}
+				}
+			}
+			if h.App.importer.open || len(svc.Collections.List())+len(svc.Environments.List()) != 3 || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || svc.Settings.Get() != wantSettings || !reflect.DeepEqual(svc.History.List(), beforeHistory) {
 				t.Fatal("retry did not save one entity while preserving draft/preferences/history")
 			}
 			if kind == "environment" {
@@ -174,6 +182,9 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 				t.Fatal("retry or duplicate submit left an extra empty/orphan entity")
 			}
 			for path, data := range before {
+				if kind == "collection" && path == "settings.json" {
+					continue
+				}
 				if after[path] != data {
 					t.Fatal("retry overwrote an existing entity/settings/history")
 				}
@@ -182,7 +193,7 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(reloaded.LoadErrors()) != 0 || !reflect.DeepEqual(reloaded.Collections().List(), svc.Collections.List()) || !reflect.DeepEqual(reloaded.Environments().List(), svc.Environments.List()) || reloaded.Settings().Get() != settings {
+			if len(reloaded.LoadErrors()) != 0 || !reflect.DeepEqual(reloaded.Collections().List(), svc.Collections.List()) || !reflect.DeepEqual(reloaded.Environments().List(), svc.Environments.List()) || reloaded.Settings().Get() != wantSettings {
 				t.Fatal("successful import did not survive storage reload")
 			}
 			svc.Collections, svc.Environments, svc.Settings, svc.History = reloaded.Collections(), reloaded.Environments(), reloaded.Settings(), reloaded.History()

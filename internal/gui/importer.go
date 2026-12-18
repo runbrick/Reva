@@ -1055,6 +1055,8 @@ func (a *App) performImport() {
 			s.err = a.S.Import.SaveError
 			return
 		}
+		a.focusWorkspaceCollection(col.ID)
+		a.refreshCollections()
 		if s.canContinueWithEnvironment(r.Kind) && s.continueWithEnvironment {
 			a.beginEnvironmentHandoff(col)
 			return
@@ -1082,6 +1084,8 @@ func (a *App) performImport() {
 				s.err = a.S.Import.SaveError
 				return
 			}
+			a.selectWorkspaceCollection(collectionID)
+			a.SelectSection(SectionAPIs)
 			a.refreshCollections()
 		}
 		a.OpenRequest(request, collectionID)

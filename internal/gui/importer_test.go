@@ -11,6 +11,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/runbrick/reva/internal/service/store"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -280,16 +281,303 @@ func (s failedImportCollections) Import(model.Collection) (model.Collection, err
 
 func TestImportCollectionSaveFailureStaysOpen(t *testing.T) {
 	svc := fake.New()
+	existing, err := svc.Collections.Create("Existing")
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc.Collections = failedImportCollections{svc.Collections}
 	h := newHarness(t, svc)
+	h.App.focusWorkspaceCollection(existing.ID)
+	h.pump()
 	openImportForTest(h)
 	importTypeInto(h, `{"info":{"name":"Fail"},"item":[]}`)
 	reviewImportForTest(h)
 	h.click(h.App.S.Import.Submit)
 	h.pump()
-	if !h.App.importer.open || !h.shows(h.App.S.Import.SaveError) || len(h.Svc.Collections.List()) != 0 {
+	if !h.App.importer.open || !h.shows(h.App.S.Import.SaveError) || len(h.Svc.Collections.List()) != 1 {
 		t.Fatal("save failure should remain open and display error")
 	}
+	if h.App.workspaceCollectionID() != existing.ID {
+		t.Fatalf("failed import switched workspace to %q, want %q", h.App.workspaceCollectionID(), existing.ID)
+	}
+}
+
+func TestImportSwitchesWorkspaceToImportedCollection(t *testing.T) {
+	cases := []struct {
+		name        string
+		sourceLabel func(*harness) string
+		input       string
+		wantCol     string
+		wantReq     string
+	}{
+		{
+			name:        "postman",
+			sourceLabel: func(h *harness) string { return h.App.S.Import.PostmanSource },
+			input:       `{"info":{"name":"Postman Import","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},"item":[{"name":"List Pets","request":{"method":"GET","url":"https://example.test/pets"}}]}`,
+			wantCol:     "Postman Import",
+			wantReq:     "List Pets",
+		},
+		{
+			name:        "apifox",
+			sourceLabel: func(h *harness) string { return h.App.S.Import.ApifoxSource },
+			input:       `{"info":{"name":"Apifox Export","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},"item":[{"name":"Create Order","request":{"method":"POST","url":"https://example.test/orders"}}]}`,
+			wantCol:     "Apifox Export",
+			wantReq:     "Create Order",
+		},
+		{
+			name:        "apipost",
+			sourceLabel: func(h *harness) string { return h.App.S.Import.ApiPostSource },
+			input:       apiPostNativeFixture,
+			wantCol:     "ApiPost Native Demo",
+			wantReq:     "Login",
+		},
+		{
+			name:        "reqable",
+			sourceLabel: func(h *harness) string { return h.App.S.Import.ReqableSource },
+			input:       reqableNativeFixture,
+			wantCol:     "协议化打包",
+			wantReq:     "red_web&F3_org",
+		},
+		{
+			name:        "swagger",
+			sourceLabel: func(h *harness) string { return h.App.S.Import.SwaggerSource },
+			input:       guiSwagger,
+			wantCol:     "宠物 API",
+			wantReq:     "宠物详情",
+		},
+		{
+			name:        "har",
+			sourceLabel: func(h *harness) string { return h.App.S.Import.HARSource },
+			input:       `{"log":{"version":"1.2","entries":[{"request":{"method":"GET","url":"https://example.test/har-items","headers":[],"queryString":[]}}]}}`,
+			wantCol:     "HAR",
+			wantReq:     "GET https://example.test/har-items",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, dir := importRegressionServices(t)
+			existing, err := svc.Collections.Create("Existing Workspace")
+			if err != nil {
+				t.Fatal(err)
+			}
+			oldReq := model.NewRequest("old-req")
+			oldReq.Name, oldReq.URL = "Old Endpoint", "https://example.test/old"
+			oldReq, err = svc.Collections.SaveRequest(existing.ID, "", oldReq)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := newHarness(t, svc)
+			// Open a request tab from the existing collection so its CollectionID is active.
+			h.App.OpenRequest(oldReq, existing.ID)
+			h.pump()
+			workspaceAssertFocus(h, existing.Name)
+			oldTab := h.App.Active()
+
+			openImportForTest(h)
+			h.click(tc.sourceLabel(h))
+			importTypeInto(h, tc.input)
+			reviewImportForTest(h)
+			if h.App.importer.preview == nil {
+				t.Fatalf("review failed: %s", h.App.importer.err)
+			}
+			if len(h.App.importer.preview.Warnings) > 0 {
+				h.click(h.App.S.Import.Acknowledge)
+			}
+			h.click(h.App.S.Import.Submit)
+			h.pump()
+
+			if h.App.importer.open {
+				t.Fatalf("import dialog stayed open: %s", h.App.importer.err)
+			}
+			var imported model.Collection
+			for _, col := range svc.Collections.List() {
+				if col.ID != existing.ID {
+					imported = col
+				}
+			}
+			if imported.ID == "" || imported.Name != tc.wantCol {
+				t.Fatalf("imported collection = %+v, want %q", imported, tc.wantCol)
+			}
+			if h.App.workspaceCollectionID() != imported.ID {
+				t.Fatalf("workspaceCollectionID = %q, want %q", h.App.workspaceCollectionID(), imported.ID)
+			}
+			if svc.Settings.Get().WorkspaceCollectionID != imported.ID {
+				t.Fatalf("saved WorkspaceCollectionID = %q, want %q", svc.Settings.Get().WorkspaceCollectionID, imported.ID)
+			}
+			workspaceAssertFocus(h, imported.Name)
+			if workspaceHasSidebarHit(h, oldReq.Name) || !workspaceHasSidebarHit(h, tc.wantReq) {
+				t.Fatalf("sidebar did not switch from %q to %q", oldReq.Name, tc.wantReq)
+			}
+			foundOldTab := false
+			for _, tab := range h.App.Tabs() {
+				if tab == oldTab {
+					foundOldTab = true
+				}
+			}
+			if !foundOldTab {
+				t.Fatal("switching to imported collection discarded the previously open tab")
+			}
+
+			reloaded, err := store.Open(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if reloaded.Settings().Get().WorkspaceCollectionID != imported.ID {
+				t.Fatalf("reloaded WorkspaceCollectionID = %q, want %q", reloaded.Settings().Get().WorkspaceCollectionID, imported.ID)
+			}
+		})
+	}
+}
+
+func TestImportSwitchesWorkspaceOnAppendAndOtherFlows(t *testing.T) {
+	t.Run("append collection to another existing collection", func(t *testing.T) {
+		svc := fake.New()
+		first, err := svc.Collections.Create("First")
+		if err != nil {
+			t.Fatal(err)
+		}
+		firstReq := model.NewRequest("r1")
+		firstReq.Name, firstReq.URL = "First Req", "https://example.test/first"
+		firstReq, err = svc.Collections.SaveRequest(first.ID, "", firstReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := svc.Collections.Create("Second")
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t, svc)
+		h.App.OpenRequest(firstReq, first.ID)
+		h.pump()
+		workspaceAssertFocus(h, first.Name)
+
+		openImportForTest(h)
+		h.click(h.App.S.Import.CurrentCollection)
+		h.click(h.App.S.Import.SelectCollection)
+		collectionsOption(h, second.Name)
+		importTypeInto(h, `{"info":{"name":"Appended Pack"},"item":[{"name":"Appended Item","request":{"method":"GET","url":"https://example.test/appended"}}]}`)
+		reviewImportForTest(h)
+		h.click(h.App.S.Import.Submit)
+		h.pump()
+
+		if h.App.workspaceCollectionID() != second.ID || svc.Settings.Get().WorkspaceCollectionID != second.ID {
+			t.Fatalf("workspace = %q (saved %q), want %q", h.App.workspaceCollectionID(), svc.Settings.Get().WorkspaceCollectionID, second.ID)
+		}
+		workspaceAssertFocus(h, second.Name)
+		if !workspaceHasSidebarHit(h, "Appended Pack") {
+			t.Fatal("sidebar did not display the appended folder in the target collection")
+		}
+	})
+
+	t.Run("append curl to another existing collection", func(t *testing.T) {
+		svc := fake.New()
+		first, err := svc.Collections.Create("First")
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := svc.Collections.Create("Second")
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t, svc)
+		h.App.focusWorkspaceCollection(first.ID)
+		h.pump()
+
+		openImportForTest(h)
+		h.click(h.App.S.Import.CurlSource)
+		h.click(h.App.S.Import.SelectCollection)
+		collectionsOption(h, second.Name)
+		importTypeInto(h, "curl https://example.test/curl-target")
+		reviewImportForTest(h)
+		h.click(h.App.S.Import.Submit)
+		h.pump()
+
+		if h.App.Active().CollectionID != second.ID || h.App.workspaceCollectionID() != second.ID || svc.Settings.Get().WorkspaceCollectionID != second.ID {
+			t.Fatalf("curl target mismatch: tab=%q workspace=%q saved=%q want=%q", h.App.Active().CollectionID, h.App.workspaceCollectionID(), svc.Settings.Get().WorkspaceCollectionID, second.ID)
+		}
+		workspaceAssertFocus(h, second.Name)
+	})
+
+	t.Run("import from non-workbench page returns to APIs with new collection focused", func(t *testing.T) {
+		svc := fake.New()
+		first, err := svc.Collections.Create("First")
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t, svc)
+		h.App.focusWorkspaceCollection(first.ID)
+		h.click(h.App.S.Shell.Settings)
+		if h.App.Main != PageSettings {
+			t.Fatal("failed to open settings page")
+		}
+
+		searchOpen(t, h)
+		searchType(t, h, h.App.S.Import.Title)
+		searchKey(t, h, gfx.KeyEnter)
+		importTypeInto(h, `{"info":{"name":"From Settings"},"item":[{"name":"Check","request":{"method":"GET","url":"https://example.test/check"}}]}`)
+		reviewImportForTest(h)
+		h.click(h.App.S.Import.Submit)
+		h.pump()
+
+		if h.App.Main != PageWorkbench || h.App.Section != SectionAPIs {
+			t.Fatalf("page/section = %v/%v, want workbench/APIs", h.App.Main, h.App.Section)
+		}
+		workspaceAssertFocus(h, "From Settings")
+	})
+
+	t.Run("postman environment handoff switches collection even when environment step is cancelled", func(t *testing.T) {
+		svc := fake.New()
+		first, err := svc.Collections.Create("First")
+		if err != nil {
+			t.Fatal(err)
+		}
+		firstReq := model.NewRequest("r1")
+		firstReq.Name, firstReq.URL = "First Req", "https://example.test/first"
+		firstReq, err = svc.Collections.SaveRequest(first.ID, "", firstReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t, svc)
+		h.App.OpenRequest(firstReq, first.ID)
+		h.pump()
+
+		openImportForTest(h)
+		importTypeInto(h, `{"info":{"name":"Handoff Collection","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},"item":[{"name":"Handoff Req","request":{"method":"GET","url":"https://example.test/handoff"}}]}`)
+		reviewImportForTest(h)
+		h.click(h.App.S.Import.HandoffOptIn)
+		h.click(h.App.S.Import.Submit)
+		h.pump()
+		h.click(h.App.S.Import.Cancel)
+		h.pump()
+
+		workspaceAssertFocus(h, "Handoff Collection")
+		if !workspaceHasSidebarHit(h, "Handoff Req") {
+			t.Fatal("cancelled environment handoff did not switch workspace to the imported collection")
+		}
+	})
+
+	t.Run("standalone environment import keeps current collection focused", func(t *testing.T) {
+		svc := fake.New()
+		first, err := svc.Collections.Create("Keep Focused")
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t, svc)
+		h.App.focusWorkspaceCollection(first.ID)
+		h.pump()
+
+		openImportForTest(h)
+		importTypeInto(h, `{"_postman_variable_scope":"environment","name":"Imported Env","values":[{"key":"host","value":"example.test"}]}`)
+		reviewImportForTest(h)
+		h.click(h.App.S.Import.Submit)
+		h.pump()
+
+		if h.App.workspaceCollectionID() != first.ID || svc.Settings.Get().WorkspaceCollectionID != first.ID {
+			t.Fatalf("environment import changed workspace collection to %q", h.App.workspaceCollectionID())
+		}
+		workspaceAssertFocus(h, first.Name)
+	})
 }
 
 func BenchmarkImportDialogPaint(b *testing.B) {

@@ -136,7 +136,11 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			h.click(text.Submit)
 			h.pump()
 			envs, collections := svc.Environments.List(), svc.Collections.List()
-			if state.open || state.environmentHandoff != nil || state.input != "" || len(envs) != 2 || len(collections) != 1 || svc.Settings.Get() != settings || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || sends.Load() != 0 || len(svc.History.List()) != 0 {
+			wantSettings := settings
+			if len(collections) == 1 {
+				wantSettings.WorkspaceCollectionID = collections[0].ID
+			}
+			if state.open || state.environmentHandoff != nil || state.input != "" || len(envs) != 2 || len(collections) != 1 || svc.Settings.Get() != wantSettings || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || sends.Load() != 0 || len(svc.History.List()) != 0 {
 				t.Fatal("environment confirmation wrote unintended data, opened a tab or sent a request")
 			}
 			existing, _ := svc.Environments.Get(active.ID)
@@ -157,7 +161,7 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			h.click(h.App.S.Env.SelectEnvironment)
 			collectionsOption(h, "New environment")
 			stored, _ := svc.Collections.Get(collections[0].ID)
-			if stored.EnvironmentScope.ActiveID != envs[0].ID || svc.Settings.Get() != settings || sends.Load() != 0 {
+			if stored.EnvironmentScope.ActiveID != envs[0].ID || svc.Settings.Get() != wantSettings || sends.Load() != 0 {
 				t.Fatal("manual environment selection did not behave independently")
 			}
 			h.click(h.App.S.Request.Send)

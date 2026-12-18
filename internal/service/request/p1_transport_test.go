@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"encoding/pem"
+	"errors"
 	"io"
 	"math/big"
 	"net"
@@ -276,5 +277,63 @@ func TestPersistentCookieJarTransport(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusOK || string(resp.Body) != "cookie:xyz" {
 		t.Fatalf("persistent cookie failed: status=%d body=%q", resp.StatusCode, string(resp.Body))
+	}
+}
+
+func TestCustomCACertificateTrustsSelfSignedServer(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("trusted-ca-ok"))
+	}))
+	defer srv.Close()
+
+	caPEM := string(pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: srv.Certificate().Raw,
+	}))
+
+	svc := New()
+	req := model.NewRequest("ca1")
+	req.URL = srv.URL
+	req.Options.VerifyTLS = model.ToggleOn
+
+	// Without custom CA, default TLS verification fails with UnknownAuthorityError.
+	if _, err := svc.Send(context.Background(), req, nil); err == nil {
+		t.Fatal("expected x509 unknown authority failure without custom CA")
+	} else {
+		var unknownAuth x509.UnknownAuthorityError
+		if !errors.As(err, &unknownAuth) {
+			t.Fatalf("err = %v, want x509.UnknownAuthorityError", err)
+		}
+	}
+
+	// With a CA-only "*" entry (no client cert/key), VerifyTLS=On succeeds.
+	certs := []mtls.CertEntry{{
+		ID:      "ca-global",
+		Host:    "*",
+		CAPEM:   caPEM,
+		Enabled: true,
+	}}
+	ctx := WithClientCerts(context.Background(), certs)
+	resp, err := svc.Send(ctx, req, nil)
+	if err != nil {
+		t.Fatalf("send with custom CA failed: %v", err)
+	}
+	if string(resp.Body) != "trusted-ca-ok" {
+		t.Fatalf("body = %q, want trusted-ca-ok", string(resp.Body))
+	}
+
+	// ConfigureTransport also populates TLSClientConfig.RootCAs even when no
+	// explicit ProxyURL is set (so environment HTTPS_PROXY CONNECT tunnels work).
+	targetURL, _ := url.Parse(srv.URL)
+	tr, cleanup, err := ConfigureTransport(http.DefaultTransport, req.Options, targetURL, certs)
+	if err != nil {
+		t.Fatalf("ConfigureTransport failed: %v", err)
+	}
+	if cleanup != nil {
+		defer cleanup()
+	}
+	httpTr, ok := tr.(*http.Transport)
+	if !ok || httpTr.TLSClientConfig == nil || httpTr.TLSClientConfig.RootCAs == nil {
+		t.Fatalf("expected cloned transport TLSClientConfig.RootCAs to be populated for CONNECT proxies")
 	}
 }

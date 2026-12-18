@@ -8,6 +8,10 @@ type Response struct {
 	MacSendShortcut    string
 	Sending            string
 	ErrorTitle         string
+	TLSErrorTitle      string
+	TLSErrorHint       string
+	TLSDisableAndRetry string
+	TLSOpenSettings    string
 	Success            string
 	Received           string
 	Duration           string
@@ -99,7 +103,12 @@ var responseZh = Response{
 	SSEOverflow: "部分事件超出查看上限，无法显示。", SSEEmpty: "暂无完整事件。",
 	SSEEventNumber: "事件 %d", SSEEventType: "类型：%s", SSEEventID: "ID：%s",
 	Title: "响应", EmptyHint: "发送请求后，响应会显示在这里", SendShortcut: "Ctrl + Enter", MacSendShortcut: "⌘ + Enter",
-	Sending: "正在发送请求…", ErrorTitle: "请求失败", Success: "请求成功", Received: "接口响应已返回",
+	Sending: "正在发送请求…", ErrorTitle: "请求失败",
+	TLSErrorTitle:      "TLS 证书校验失败",
+	TLSErrorHint:       "常见于自签名证书、内网私有 CA 或抓包/代理证书。你可以为当前请求关闭 TLS 验证并重试，或在设置中添加受信任的 CA 证书。",
+	TLSDisableAndRetry: "关闭此请求 TLS 验证并重试",
+	TLSOpenSettings:    "打开 TLS 与证书设置",
+	Success:            "请求成功", Received: "接口响应已返回",
 	Duration: "耗时", Size: "大小", Truncated: "响应内容已被截断。",
 	Body: "响应", Headers: "响应头", Tests: "测试", TestsCount: "测试 (%d)",
 	Pretty: "美化", Raw: "原生", Copy: "复制正文", CopyError: "无法复制正文",
@@ -160,7 +169,12 @@ var responseEn = Response{
 	SSEOverflow: "Some events exceeded the inspection limits and could not be shown.", SSEEmpty: "No complete events yet.",
 	SSEEventNumber: "Event %d", SSEEventType: "Type: %s", SSEEventID: "ID: %s",
 	Title: "Response", EmptyHint: "Send a request to see the response", SendShortcut: "Ctrl + Enter", MacSendShortcut: "⌘ + Enter",
-	Sending: "Sending request…", ErrorTitle: "Request failed", Success: "Request succeeded", Received: "Response received",
+	Sending: "Sending request…", ErrorTitle: "Request failed",
+	TLSErrorTitle:      "TLS certificate verification failed",
+	TLSErrorHint:       "This commonly happens with self-signed certificates, private or corporate CAs, or HTTPS proxies. You can disable TLS verification for this request and retry, or add a trusted CA certificate in Settings.",
+	TLSDisableAndRetry: "Disable TLS verification & retry",
+	TLSOpenSettings:    "Open TLS & certificate settings",
+	Success:            "Request succeeded", Received: "Response received",
 	Duration: "Time", Size: "Size", Truncated: "The response body was truncated.",
 	Body: "Response", Headers: "Headers", Tests: "Tests", TestsCount: "Tests (%d)",
 	Pretty: "Pretty", Raw: "Raw", Copy: "Copy body", CopyError: "Could not copy body",

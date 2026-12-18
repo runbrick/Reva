@@ -264,6 +264,9 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 						message = i18n.ResponseRedirectsFor(a.S.Lang).RequestFailed
 					}
 					ui.Paragraph(c, message, 0).Color(c.Theme().Danger)
+					if t.tlsVerifyErr && t.failedRedirects == nil {
+						a.responseTLSErrorHelp(c.Key("tls-error-help"), t)
+					}
 					if t.failedRedirects != nil {
 						a.responseRedirects(c.Key("failed-redirects"), t.failedRedirects)
 					} else if t.failedTrace != nil {
@@ -272,6 +275,36 @@ func (a *App) responsePane(c ui.C, t *Tab) {
 				})
 			})
 		}
+	})
+}
+
+func (a *App) responseTLSErrorHelp(c ui.C, t *Tab) {
+	theme, s := c.Theme(), &a.S.Response
+	verifyOn := t.Request.Options.Resolve(a.Svc.Settings.Get()).VerifyTLS != model.ToggleOff
+	ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Background(a.palette.Subtle).
+		Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
+		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Icon(c, icons.TriangleAlert).Size(Space4, Space4).Color(a.palette.Warning)
+			ui.Text(c, s.TLSErrorTitle).Bold().FontSize(theme.Metrics.FontSizeS)
+		})
+		ui.Paragraph(c, s.TLSErrorHint, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			if verifyOn {
+				if ui.Button(c.Key("tls-disable-retry"), s.TLSDisableAndRetry).Icon(icons.RefreshCw).Small().Clicked() {
+					c.After(func() {
+						t.Request.Options.VerifyTLS = model.ToggleOff
+						t.Dirty = true
+						a.Send(t)
+					})
+				}
+			}
+			if ui.Button(c.Key("tls-open-settings"), s.TLSOpenSettings).Icon(icons.Settings).Small().Outline().Clicked() {
+				c.After(func() {
+					a.settings.section = studioRequests
+					a.openSettings()
+				})
+			}
+		})
 	})
 }
 

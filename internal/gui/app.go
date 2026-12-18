@@ -19,8 +19,12 @@ package gui
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
 	"net/http"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/runbrick/reva/internal/execution"
@@ -65,6 +69,7 @@ type Tab struct {
 	sse             *sseState
 	failedRedirects *model.Response
 	failedTrace     *model.RequestTrace
+	tlsVerifyErr    bool
 }
 
 // TestResult is one assertion reported by a test script.
@@ -329,6 +334,7 @@ func (a *App) Send(t *Tab) {
 	t.Sending, t.Err, t.Response, t.Tests = true, "", nil, nil
 	t.failedRedirects = nil
 	t.failedTrace = nil
+	t.tlsVerifyErr = false
 	a.resetScripts(t)
 }
 
@@ -348,6 +354,7 @@ func (a *App) Cancel(t *Tab) {
 		}
 		t.Sending = false
 		t.Err = context.Canceled.Error()
+		t.tlsVerifyErr = false
 	}
 }
 
@@ -399,6 +406,7 @@ func (a *App) declareSends(c ui.C) {
 		entry := model.HistoryEntry{At: time.Now(), Request: r.HistoryRequest}
 		if r.Err != nil {
 			t.Err = r.Err.Error()
+			t.tlsVerifyErr = isTLSCertError(r.Err)
 			if len(r.FailedRedirects) != 0 {
 				t.failedRedirects = &model.Response{Redirects: r.FailedRedirects}
 				t.Err = i18n.ResponseRedirectsFor(a.S.Lang).RequestFailed
@@ -586,6 +594,32 @@ func (a *App) responseContentPane(c ui.C, t *Tab) {
 	} else {
 		a.responsePane(c.KeyInt(t.ID), t)
 	}
+}
+
+// isTLSCertError reports whether err is a TLS server certificate verification
+// failure (such as an unknown CA, self-signed, expired, or hostname-mismatched cert).
+func isTLSCertError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var verifyErr *tls.CertificateVerificationError
+	if errors.As(err, &verifyErr) {
+		return true
+	}
+	var unknownAuth x509.UnknownAuthorityError
+	if errors.As(err, &unknownAuth) {
+		return true
+	}
+	var certInvalid x509.CertificateInvalidError
+	if errors.As(err, &certInvalid) {
+		return true
+	}
+	var hostErr x509.HostnameError
+	if errors.As(err, &hostErr) {
+		return true
+	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "x509:") || strings.Contains(lower, "tls: failed to verify certificate")
 }
 
 // dialogs declares every feature's modal dialogs; each returns at once when closed.

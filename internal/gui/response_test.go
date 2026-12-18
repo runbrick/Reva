@@ -2,7 +2,10 @@ package gui
 
 import (
 	"context"
+	"encoding/pem"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -10,7 +13,9 @@ import (
 
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/runbrick/reva/internal/service/request"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
@@ -390,6 +395,88 @@ func BenchmarkResponseRepaint(b *testing.B) {
 		if err := driver.Pump(); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestResponseTLSErrorRecoveryAndTrustedCA(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"tls":"ok"}`))
+	}))
+	defer server.Close()
+
+	svc := fake.New()
+	svc.Requests = request.New()
+	h := newHarness(t, svc)
+	h.App.S = i18n.For(i18n.En)
+	tab := h.App.Active()
+	tab.Request.URL = server.URL
+	responsePaint(h)
+
+	// 1. Default VerifyTLS fails against self-signed cert and shows recovery actions.
+	h.click("Send")
+	h.waitFor("tls error", func() bool { return !tab.Sending })
+	h.pump()
+	if !tab.tlsVerifyErr {
+		t.Fatalf("expected tlsVerifyErr=true, err=%q", tab.Err)
+	}
+	if !h.shows(h.App.S.Response.TLSErrorTitle) || !h.shows(h.App.S.Response.TLSDisableAndRetry) || !h.shows(h.App.S.Response.TLSOpenSettings) {
+		t.Fatalf("expected TLS recovery UI on error pane; err=%q", tab.Err)
+	}
+
+	// 2. Clicking "Open TLS & certificate settings" opens Settings -> Requests.
+	h.click(h.App.S.Response.TLSOpenSettings)
+	h.pump()
+	if h.App.Main != PageSettings || h.App.settings.section != studioRequests {
+		t.Fatalf("expected Settings -> Requests, got page=%v section=%v", h.App.Main, h.App.settings.section)
+	}
+
+	// 3. Return to workbench and click "Disable TLS verification & retry".
+	h.App.Main = PageWorkbench
+	responsePaint(h)
+	h.click(h.App.S.Response.TLSDisableAndRetry)
+	h.waitFor("retry without tls verify", func() bool { return !tab.Sending })
+	h.pump()
+	if tab.Request.Options.VerifyTLS != model.ToggleOff || !tab.Dirty {
+		t.Fatalf("expected VerifyTLS=off and Dirty=true, got %+v dirty=%v", tab.Request.Options, tab.Dirty)
+	}
+	if tab.Err != "" || tab.Response == nil || tab.Response.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK after retry, err=%q resp=%+v", tab.Err, tab.Response)
+	}
+
+	// 4. Re-enable VerifyTLS and trust the server's CA certificate (CA-only, no client key).
+	caPEM := string(pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: server.Certificate().Raw,
+	}))
+	if _, err := h.App.ensureP1().certs.Upsert(mtls.CertEntry{
+		Host:    "*",
+		CAPEM:   caPEM,
+		Enabled: true,
+		Note:    "local test CA",
+	}); err != nil {
+		t.Fatalf("upsert CA cert failed: %v", err)
+	}
+	tab.Request.Options.VerifyTLS = model.ToggleOn
+	h.click("Send")
+	h.waitFor("send with trusted CA", func() bool { return !tab.Sending })
+	h.pump()
+	if tab.Err != "" || tab.Response == nil || tab.Response.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK with trusted CA, err=%q resp=%+v", tab.Err, tab.Response)
+	}
+	events := h.App.ensureP1().netlog.List()
+	if len(events) == 0 || events[0].ClientCertUsed || !events[0].TLSVerified {
+		t.Fatalf("expected latest netlog event TLSVerified=true and ClientCertUsed=false, got %+v", events)
+	}
+
+	// 5. Settings -> Requests shows the saved CA-only entry with its CA hint.
+	h.App.settings.section = studioRequests
+	h.App.openSettings()
+	if err := h.D.Resize(1280, 1400); err != nil {
+		t.Fatal(err)
+	}
+	if !h.shows(h.App.S.P1.CertCAOnlyHint) {
+		t.Fatalf("expected Settings -> Requests to display CA-only hint %q", h.App.S.P1.CertCAOnlyHint)
 	}
 }
 

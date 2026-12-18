@@ -43,7 +43,7 @@ func (a *App) recordNetworkEvent(job *sendJob, r execution.Result) {
 	}
 	if job != nil && len(job.certs) > 0 {
 		if u, err := url.Parse(expanded.URL); err == nil && strings.EqualFold(u.Scheme, "https") {
-			_, ev.ClientCertUsed = mtls.MatchEntries(job.certs, u.Hostname(), u.Port())
+			_, ev.ClientCertUsed = mtls.MatchClientCert(job.certs, u.Hostname(), u.Port())
 		}
 	}
 	if r.Err != nil {

@@ -96,3 +96,88 @@ func TestStorePersistenceAndMatching(t *testing.T) {
 		t.Fatalf("after delete count = %d, want 2", len(reopened.List()))
 	}
 }
+
+func TestCAOnlyWildcardDERAndMerging(t *testing.T) {
+	dir := t.TempDir()
+	ca1PEM, _ := generateTestCertPEM(t, "root-ca-1")
+	ca2PEM, _ := generateTestCertPEM(t, "root-ca-2")
+	clientPEM, clientKeyPEM := generateTestCertPEM(t, "client-cert")
+
+	// Empty entry fails validation.
+	if err := Validate(CertEntry{Host: "*", Enabled: true}); err == nil {
+		t.Fatal("expected error for entry without client cert or CA")
+	}
+	// Partial client cert without key fails validation.
+	if err := Validate(CertEntry{Host: "api.example.com", CertPEM: clientPEM, Enabled: true}); err == nil {
+		t.Fatal("expected error for client cert without private key")
+	}
+
+	// DER-encoded .cer file with Windows-style surrounding quotes is accepted.
+	block, _ := pem.Decode([]byte(ca1PEM))
+	if block == nil {
+		t.Fatal("failed to decode test CA PEM")
+	}
+	derPath := filepath.Join(dir, "corp-root.cer")
+	if err := os.WriteFile(derPath, block.Bytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	store := NewMemory()
+	globalCA, err := store.Upsert(CertEntry{
+		Host:    "*",
+		CAPEM:   `"` + derPath + `"`,
+		Enabled: true,
+		Note:    "global corp CA",
+	})
+	if err != nil {
+		t.Fatalf("CA-only upsert failed: %v", err)
+	}
+	if globalCA.HasClientCert() || !globalCA.HasCA() {
+		t.Fatalf("unexpected flags on CA-only entry: hasClient=%v hasCA=%v", globalCA.HasClientCert(), globalCA.HasCA())
+	}
+
+	// MatchClientCert skips CA-only entries.
+	if _, ok := MatchClientCert(store.List(), "api.example.com", "443"); ok {
+		t.Fatal("expected MatchClientCert to ignore CA-only entry")
+	}
+	// MatchEntries matches "*" for any host.
+	if got, ok := store.Match("any.internal", "8443"); !ok || got.ID != globalCA.ID {
+		t.Fatalf("wildcard '*' match = %+v (%v), want %s", got, ok, globalCA.ID)
+	}
+
+	// Host-specific mTLS entry with a second CA merges both CAs and attaches the client cert.
+	if _, err := store.Upsert(CertEntry{
+		Host:    "*.example.com",
+		CertPEM: clientPEM,
+		KeyPEM:  clientKeyPEM,
+		CAPEM:   ca2PEM,
+		Enabled: true,
+	}); err != nil {
+		t.Fatalf("mTLS upsert failed: %v", err)
+	}
+	if _, ok := MatchClientCert(store.List(), "api.example.com", "443"); !ok {
+		t.Fatal("expected MatchClientCert to match *.example.com")
+	}
+
+	cfg, applied, err := ApplyToTLSConfig(store.List(), nil, "api.example.com", "443")
+	if err != nil || !applied || cfg == nil {
+		t.Fatalf("ApplyToTLSConfig = (%v, %v, %v)", cfg, applied, err)
+	}
+	if len(cfg.Certificates) != 1 {
+		t.Fatalf("client cert count = %d, want 1", len(cfg.Certificates))
+	}
+	if cfg.RootCAs == nil {
+		t.Fatal("expected merged RootCAs pool to be non-nil")
+	}
+	// Verify both CA certificates are trusted by the merged RootCAs pool.
+	for i, rawPEM := range []string{ca1PEM, ca2PEM} {
+		b, _ := pem.Decode([]byte(rawPEM))
+		cert, err := x509.ParseCertificate(b.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := cert.Verify(x509.VerifyOptions{Roots: cfg.RootCAs}); err != nil {
+			t.Fatalf("CA %d not verified by merged RootCAs: %v", i+1, err)
+		}
+	}
+}

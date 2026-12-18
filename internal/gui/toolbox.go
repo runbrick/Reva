@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/storage"
@@ -16,6 +17,8 @@ import (
 )
 
 type toolboxState struct {
+	totpStart  time.Time
+	totpExpiry string
 	selected   toolbox.Tool
 	closed     [4]bool
 	drafts     [toolbox.Count]toolboxDraft
@@ -59,16 +62,17 @@ type toolboxResult struct {
 
 var toolboxGroups = [...][]toolbox.Tool{
 	{toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode, toolbox.Gzip},
-	{toolbox.Hash, toolbox.HMAC, toolbox.AES},
+	{toolbox.Hash, toolbox.HMAC, toolbox.AES, toolbox.TOTP},
 	{toolbox.JSON, toolbox.XML, toolbox.Hex, toolbox.Image, toolbox.Color},
 	{toolbox.Timestamp, toolbox.UUID, toolbox.Regex, toolbox.QRCode},
 }
 
-var toolboxGroupCounts = [...]string{"6", "3", "5", "4"}
+var toolboxGroupCounts = [...]string{"6", "4", "5", "4"}
 
-const toolboxTotalCount = "18"
+const toolboxTotalCount = "19"
 
 var toolboxIcons = [toolbox.Count]gfx.Icon{
+	toolbox.TOTP:   icons.Fingerprint,
 	toolbox.Base64: icons.HardDrive, toolbox.URL: icons.Link, toolbox.JWT: icons.User,
 	toolbox.JSONEscape: icons.Braces, toolbox.Unicode: icons.Globe, toolbox.Gzip: icons.Package,
 	toolbox.Hash: icons.Hash, toolbox.HMAC: icons.Hash, toolbox.AES: icons.LockKeyhole,
@@ -84,6 +88,7 @@ var toolboxQRLevels = []toolbox.QRLevel{toolbox.QRLow, toolbox.QRMedium, toolbox
 func (a *App) toolboxName(tool toolbox.Tool) string {
 	labels := a.S.Toolbox
 	return [toolbox.Count]string{
+		toolbox.TOTP:   labels.TOTP,
 		toolbox.Base64: "Base64", toolbox.URL: "URL", toolbox.JWT: "JWT",
 		toolbox.JSONEscape: labels.JSONEscape, toolbox.Unicode: labels.Unicode, toolbox.Gzip: "Gzip",
 		toolbox.Hash: labels.Hash, toolbox.HMAC: "HMAC", toolbox.AES: labels.AES,
@@ -98,7 +103,7 @@ func (a *App) toolboxGroupName(tool toolbox.Tool) string {
 	switch tool {
 	case toolbox.Base64, toolbox.URL, toolbox.JWT, toolbox.JSONEscape, toolbox.Unicode, toolbox.Gzip:
 		return labels.Encoding
-	case toolbox.Hash, toolbox.HMAC, toolbox.AES:
+	case toolbox.Hash, toolbox.HMAC, toolbox.AES, toolbox.TOTP:
 		return labels.Crypto
 	case toolbox.JSON, toolbox.XML, toolbox.Hex, toolbox.Image, toolbox.Color:
 		return labels.Views
@@ -252,6 +257,21 @@ func (a *App) toolboxInputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	state, labels, theme := &a.toolbox, a.S.Toolbox, c.Theme()
 	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space2+2).Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
+		if tool == toolbox.TOTP {
+			ui.Text(c, labels.TOTPKey).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
+			if ui.TextField(c, &draft.input, labels.TOTPKey, "").Secure().FillWidth().Background(a.palette.InputBg).Changed() {
+				state.invalidate(tool)
+			}
+			a.toolboxCallout(c, labels.TOTPHint, false, false)
+			if draft.input != "" {
+				now := time.Now()
+				state.updateTOTP(now)
+				if draft.ready {
+					c.Canvas().RequestFrameIn(state.totpStart.Add(toolbox.TOTPPeriod).Sub(now))
+				}
+			}
+			return
+		}
 		a.toolboxOptions(c, tool, draft)
 		if tool != toolbox.UUID {
 			height := Space6 * 6
@@ -271,6 +291,18 @@ func (a *App) toolboxInputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		}
 		a.toolboxActions(c, tool, draft)
 	})
+}
+
+func (state *toolboxState) updateTOTP(now time.Time) {
+	draft := &state.drafts[toolbox.TOTP]
+	start := now.Truncate(toolbox.TOTPPeriod)
+	if draft.err != nil || (draft.ready && start.Equal(state.totpStart)) {
+		return
+	}
+	state.totpStart = start
+	state.totpExpiry = start.Add(toolbox.TOTPPeriod).Format(time.TimeOnly)
+	draft.result.text, draft.err = toolbox.TOTPCode(draft.input, now)
+	draft.ready = draft.err == nil
 }
 
 func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
@@ -509,6 +541,13 @@ func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) 
 				message = labels.BadImage
 			}
 			a.toolboxCallout(c, message, false, true)
+			return
+		}
+		if tool == toolbox.TOTP {
+			if draft.ready {
+				ui.Text(c, draft.result.text).Mono().Bold().FontSize(theme.Metrics.FontSizeM * 2).Color(theme.Primary)
+				ui.Text(c, fmt.Sprintf(labels.TOTPExpiry, a.toolbox.totpExpiry)).Muted()
+			}
 			return
 		}
 		if bitmap := draft.result.image; bitmap.Width > 0 {

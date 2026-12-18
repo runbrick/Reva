@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/model"
@@ -20,6 +21,63 @@ import (
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 )
+
+func TestToolboxTOTP(t *testing.T) {
+	h := newHarness(t)
+	labels := h.App.S.Toolbox
+	h.click(labels.Title)
+	h.click(labels.TOTP)
+	const key = "JBSWY3DPEHPK3PXP"
+	h.typeInto(labels.TOTPKey, key)
+	draft := &h.App.toolbox.drafts[toolbox.TOTP]
+	if !draft.ready || len(draft.result.text) != 6 || !h.shows(draft.result.text) || h.shows(key) {
+		t.Fatal("expected a masked key and a six-digit code")
+	}
+	h.click(labels.Copy)
+	if h.D.Clipboard() != draft.result.text {
+		t.Fatal("copy did not put the code on the clipboard")
+	}
+	h.typeInto(labels.TOTPKey, "!")
+	if draft.ready || draft.result.text != "" || !h.shows(labels.KeyError) {
+		t.Fatal("invalid edit left a stale code")
+	}
+	h.click(labels.Clear)
+	if draft.input != "" || draft.err != nil || draft.ready {
+		t.Fatal("clear did not reset the authenticator")
+	}
+}
+
+func TestToolboxTOTPRollover(t *testing.T) {
+	var state toolboxState
+	draft := &state.drafts[toolbox.TOTP]
+	draft.input = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	state.updateTOTP(time.Unix(59, 999999999))
+	if draft.result.text != "287082" {
+		t.Fatal("incorrect code before rollover")
+	}
+	state.updateTOTP(time.Unix(60, 0))
+	if draft.result.text != "359152" {
+		t.Fatal("code failed to refresh at rollover")
+	}
+}
+
+func BenchmarkToolboxTOTPPaint(b *testing.B) {
+	a := New(fake.New())
+	a.toolbox.selected = toolbox.TOTP
+	a.toolbox.drafts[toolbox.TOTP].input = "JBSWY3DPEHPK3PXP"
+	page := ui.NewPage(ui.PageConfig{View: a.toolboxPage, Theme: &a.theme})
+	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: 960, Height: 600}), nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer d.Close()
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := d.Resize(960, 600); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
 
 func TestToolboxNavigationConversionAndDrafts(t *testing.T) {
 	h := newHarness(t)
@@ -78,6 +136,13 @@ func TestToolboxLayoutAtMinimumWindow(t *testing.T) {
 				h.click("JWT")
 				if !h.shows(labels.JWTHint) {
 					t.Fatal("JWT inspection did not show the unverified-signature warning")
+				}
+				h.click(labels.TOTP)
+				h.typeInto(labels.TOTPKey, "JBSWY3DPEHPK3PXP")
+				for _, problem := range headless.CheckLayout(h.D.Snapshot()) {
+					if problem.Bounds.Y >= TitlebarHeight && problem.Bounds.X >= RailWidth {
+						t.Errorf("authenticator layout: %+v", problem)
+					}
 				}
 				h.click(labels.AES)
 				for _, problem := range headless.CheckLayout(h.D.Snapshot()) {

@@ -1,6 +1,7 @@
 package i18n
 
 type Toolbox struct {
+	TOTP, TOTPKey, TOTPHint, TOTPExpiry                            string
 	Title, Encoding, Crypto, Views, Other                          string
 	JSONEscape, Unicode, Hash, AES, Image, Color, Timestamp, Regex string
 	QRCode, QRLevel, SavePNG, CopyDataURL, Saved, SaveError        string
@@ -17,6 +18,7 @@ type Toolbox struct {
 }
 
 var toolboxZh = Toolbox{
+	TOTP: "2FA 验证器", TOTPKey: "验证器密钥（Base32）", TOTPHint: "TOTP · SHA-1 · 6 位验证码，每 30 秒自动更新", TOTPExpiry: "%s 到期",
 	Title: "工具箱", Encoding: "编解码", Crypto: "加解密", Views: "视图", Other: "其他",
 	JSONEscape: "JSON 转义", Unicode: "Unicode", Hash: "哈希", AES: "AES", Image: "图片", Color: "色彩", Timestamp: "时间戳", Regex: "正则表达式",
 	QRCode: "二维码", QRLevel: "纠错级别", SavePNG: "保存 PNG…", CopyDataURL: "复制 Data URL", Saved: "已保存图片", SaveError: "无法保存图片。",
@@ -31,6 +33,7 @@ var toolboxZh = Toolbox{
 }
 
 var toolboxEn = Toolbox{
+	TOTP: "2FA", TOTPKey: "Authenticator key (Base32)", TOTPHint: "TOTP · SHA-1 · Six digits, refreshed every 30 seconds", TOTPExpiry: "Expires at %s",
 	Title: "Toolbox", Encoding: "Encoding", Crypto: "Cryptography", Views: "Viewers", Other: "Other",
 	JSONEscape: "JSON Escape", Unicode: "Unicode", Hash: "Hash", AES: "AES", Image: "Image", Color: "Color", Timestamp: "Timestamp", Regex: "Regex",
 	QRCode: "QR Code", QRLevel: "Error correction", SavePNG: "Save PNG…", CopyDataURL: "Copy Data URL", Saved: "Image saved", SaveError: "Could not save the image.",

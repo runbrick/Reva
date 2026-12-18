@@ -406,6 +406,7 @@ type RailHidden struct {
 	History      bool `json:"history,omitempty"`
 	MockServer   bool `json:"mockServer,omitempty"`
 	Toolbox      bool `json:"toolbox,omitempty"`
+	Collections  bool `json:"collections,omitempty"`
 	ShowLoadTest bool `json:"showLoadTest,omitempty"`
 	ShowCapture  bool `json:"showCapture,omitempty"`
 	ShowPlugins  bool `json:"showPlugins,omitempty"`

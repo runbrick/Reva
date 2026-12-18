@@ -182,9 +182,6 @@ func (a *App) studioCollectionPicker(c ui.C, width float32) {
 				a.collectionNameDialog(collectionCreate, collectionNode{})
 			})
 		}
-		if menu.Item(labels.ManageEntry).Icon(icons.FolderOpen).Clicked() {
-			c.After(a.openCollectionsManager)
-		}
 	})
 }
 

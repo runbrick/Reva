@@ -68,9 +68,7 @@ func collectionManageFixture(t *testing.T, lang, theme string) (*harness, []mode
 
 func collectionManageOpen(h *harness) {
 	h.t.Helper()
-	text := h.App.S.Collections
-	h.click(text.Collection)
-	collectionsOption(h, text.ManageEntry)
+	h.click(h.App.S.Collections.ManageEntry)
 	h.pump()
 }
 
@@ -78,10 +76,17 @@ func TestCollectionManageEntryPointsAndNavigation(t *testing.T) {
 	h, cols := collectionManageFixture(t, "zh", "light")
 	text := h.App.S.Collections
 
-	// 1. Open from titlebar collection picker menu.
+	// 1. Manage collections lives in the left navigation rail, not the titlebar picker.
+	if !railShowsItem(h, text.ManageEntry) {
+		t.Fatal("manage collections button is not visible in the left rail")
+	}
 	h.click(text.Collection)
-	collectionsOption(h, text.ManageEntry)
-	h.pump()
+	if h.shows(text.ManageEntry) {
+		t.Fatal("titlebar collection picker should not show manage collections")
+	}
+	// Close picker and open from left rail.
+	h.click(text.Collection)
+	collectionManageOpen(h)
 	if h.App.Main != PageCollections {
 		t.Fatalf("Main = %v, want PageCollections", h.App.Main)
 	}
@@ -96,15 +101,8 @@ func TestCollectionManageEntryPointsAndNavigation(t *testing.T) {
 		t.Fatalf("back button left Main=%v Section=%v", h.App.Main, h.App.Section)
 	}
 
-	// 3. Open from sidebar '+' menu.
-	h.click(text.Add)
-	collectionsOption(h, text.ManageEntry)
-	h.pump()
-	if h.App.Main != PageCollections {
-		t.Fatalf("sidebar menu Main = %v, want PageCollections", h.App.Main)
-	}
-
-	// 4. Open a specific collection in workbench using row action button.
+	// 3. Re-open from left rail and open a specific collection using row action button.
+	collectionManageOpen(h)
 	h.click(fmt.Sprintf(text.ManageRowOpen, cols[1].Name))
 	h.pump()
 	if h.App.Main != PageWorkbench || h.App.workspaceCollectionID() != cols[1].ID {

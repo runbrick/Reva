@@ -150,25 +150,39 @@ func (a *App) mtlsAddDialog(c ui.C) {
 		return
 	}
 	s := &a.S.P1
-	ui.Modal(c, &m.addOpen, s.CertsAdd, ui.ModalSpec{}, func() {
-		ui.Column(c).Width(Space6 * 22).Gap(Space2).Children(func() {
-			ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-				ui.Column(c).Grow(2).Gap(Space1).Children(func() {
-					ui.Text(c, s.CertHost).FontSize(c.Theme().Metrics.FontSizeS)
+	theme := c.Theme()
+	small := theme.Metrics.FontSizeS
+	ui.Modal(c, &m.addOpen, s.CertsAdd, ui.ModalSpec{Width: Space6 * 25}, func() {
+		// Keep the footer reachable even at the minimum window height.
+		ui.Scroll(c).FillWidth().MaxHeight(c.Bounds().Height - Space6*8).
+			Scrollbars().Follow(m.err != "").Pad(Space1).Gap(Space3).Children(func() {
+			ui.Row(c).FillWidth().Gap(Space3).Children(func() {
+				ui.Column(c).Basis(0).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+					ui.Text(c, s.CertHost).FontSize(small).Bold()
 					ui.TextField(c, &m.host, s.CertHost, s.CertHostHint).FillWidth()
 				})
-				ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-					ui.Text(c, s.CertPort).FontSize(c.Theme().Metrics.FontSizeS)
+				ui.Column(c).Width(Space6 * 6).Gap(Space1).Children(func() {
+					ui.Text(c, s.CertPort).FontSize(small).Bold()
 					ui.TextField(c, &m.port, s.CertPort, s.CertPortHint).FillWidth()
 				})
 			})
-			a.certPEMFieldRow(c.Key("ca"), s.CertCAPEM, s.CertCAPEMHint, &m.caPEM)
-			a.certPEMFieldRow(c.Key("cert"), s.CertPEM, s.CertPEMHint, &m.certPEM)
-			a.certPEMFieldRow(c.Key("key"), s.CertKeyPEM, s.CertKeyPEMHint, &m.keyPEM)
-			ui.Text(c, s.CertNote).FontSize(c.Theme().Metrics.FontSizeS)
-			ui.TextField(c, &m.note, s.CertNote, s.CertNoteHint).FillWidth()
+			ui.Row(c).FillWidth().Children(func() {
+				a.certPEMField(c.Key("ca"), s.CertCAPEM, s.CertCAPEMHint, &m.caPEM)
+			})
+			ui.Divider(c)
+			ui.Column(c).FillWidth().Gap(Space1).Children(func() {
+				ui.Wrap(c, s.CertMTLSHint).FontSize(small).Muted().FillWidth()
+				ui.Row(c).FillWidth().Gap(Space3).Children(func() {
+					a.certPEMField(c.Key("cert"), s.CertPEM, s.CertPEMHint, &m.certPEM)
+					a.certPEMField(c.Key("key"), s.CertKeyPEM, s.CertKeyPEMHint, &m.keyPEM)
+				})
+			})
+			ui.Column(c).FillWidth().Gap(Space1).Children(func() {
+				ui.Text(c, s.CertNote).FontSize(small).Bold()
+				ui.TextField(c, &m.note, s.CertNote, s.CertNoteHint).FillWidth()
+			})
 			if m.err != "" {
-				ui.Wrap(c, m.err).Color(c.Theme().Danger).FillWidth()
+				ui.Wrap(c, m.err).Color(theme.Danger).FillWidth()
 			}
 		})
 	}, func() {
@@ -198,21 +212,23 @@ func (a *App) mtlsAddDialog(c ui.C) {
 	})
 }
 
-func (a *App) certPEMFieldRow(c ui.C, label, hint string, value *string) {
-	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Grow(1)
-		if ui.Button(c.Key("browse"), a.S.Request.Browse).Small().Ghost().Clicked() {
-			c.After(func() {
-				paths, err := app.OpenFiles(app.OpenFileOptions{Title: label})
-				if err != nil && !errors.Is(err, app.ErrCanceled) {
-					a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
-				} else if len(paths) > 0 {
-					*value = paths[0]
-				}
-			})
-		}
+func (a *App) certPEMField(c ui.C, label, hint string, value *string) {
+	ui.Column(c).Basis(0).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Bold().Grow(1)
+			if ui.Button(c.Key("browse"), a.S.Request.Browse).Icon(icons.FolderOpen).Small().Ghost().Color(c.Theme().Primary).Clicked() {
+				c.After(func() {
+					paths, err := app.OpenFiles(app.OpenFileOptions{Title: label})
+					if err != nil && !errors.Is(err, app.ErrCanceled) {
+						a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+					} else if len(paths) > 0 {
+						*value = paths[0]
+					}
+				})
+			}
+		})
+		ui.TextArea(c, value, label, hint).Mono().FillWidth().Height(c.Theme().Metrics.ControlHeight * 2)
 	})
-	ui.TextArea(c, value, label, hint).Mono().FillWidth().Height(Space6 * 3)
 }
 
 // requestProxyControls renders per-request proxy override inputs in Request -> Settings.

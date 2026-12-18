@@ -2,29 +2,26 @@ package icons
 
 import "github.com/vivaui/viva/gfx"
 
-// Reva is the filled vector brand mark matching assets/icon.svg.
+// Reva is the monochrome ribbon mark for small in-app surfaces.
 var Reva = gfx.Icon{
 	ViewBox: 24.0,
 	Stroke:  0,
 	Commands: []gfx.PathCommand{
-		gfx.MoveTo(2.09, 4.59),
-		gfx.LineTo(14.25, 4.59),
-		gfx.CubicTo(16.19, 4.59, 17.61, 5.54, 18.90, 6.40),
-		gfx.LineTo(22.30, 8.52),
-		gfx.QuadTo(22.70, 8.75, 22.30, 8.98),
-		gfx.LineTo(17.08, 11.85),
-		gfx.LineTo(13.06, 13.57),
-		gfx.LineTo(19.10, 19.41),
-		gfx.LineTo(13.19, 19.41),
-		gfx.LineTo(8.14, 14.59),
-		gfx.QuadTo(7.81, 14.29, 7.54, 14.72),
-		gfx.LineTo(6.22, 19.41),
-		gfx.LineTo(1.50, 19.41),
-		gfx.LineTo(3.55, 13.17),
-		gfx.QuadTo(4.01, 12.08, 5.43, 11.85),
-		gfx.LineTo(18.41, 7.99),
-		gfx.LineTo(5.00, 7.99),
-		gfx.QuadTo(4.60, 7.99, 4.37, 7.66),
+		gfx.MoveTo(3, 3.5),
+		gfx.LineTo(14.55, 3.4),
+		gfx.CubicTo(17.65, 3.4, 19, 4.85, 19, 7.4),
+		gfx.CubicTo(19, 11.25, 17.3, 12.1, 14.7, 13.5),
+		gfx.LineTo(22.05, 20.6),
+		gfx.LineTo(14.95, 20.6),
+		gfx.QuadTo(14.2, 20.6, 13.55, 20.1),
+		gfx.LineTo(9.65, 16.6),
+		gfx.QuadTo(6.65, 18.35, 3.9, 19.95),
+		gfx.LineTo(3.9, 15.25),
+		gfx.CubicTo(3.9, 14, 4.6, 13.2, 5.9, 12.45),
+		gfx.LineTo(13.65, 8.15),
+		gfx.LineTo(1.95, 8.35),
+		gfx.LineTo(1.95, 4.65),
+		gfx.QuadTo(1.95, 3.5, 3, 3.5),
 		gfx.ClosePath(),
 	},
 }

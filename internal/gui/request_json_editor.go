@@ -10,22 +10,23 @@ import (
 )
 
 type requestJSONEditor struct {
-	view       components.CodeEditor
-	native     app.TextInput
-	input      ui.Handlers
-	snapshot   components.CodeEditorSnapshot
-	tokens     [][]format.Token
-	palette    Palette
-	theme      ui.Theme
-	app        *App
-	tab        *Tab
-	paint      func(*ui.DrawContext)
-	synced     string
-	committed  string
-	selection  codePointerSelection
-	xml        bool
-	folded     bool
-	varScratch []varToken
+	view            components.CodeEditor
+	native          app.TextInput
+	completionInput app.TextInput
+	input           ui.Handlers
+	snapshot        components.CodeEditorSnapshot
+	tokens          [][]format.Token
+	palette         Palette
+	theme           ui.Theme
+	app             *App
+	tab             *Tab
+	paint           func(*ui.DrawContext)
+	synced          string
+	committed       string
+	selection       codePointerSelection
+	xml             bool
+	folded          bool
+	varScratch      []varToken
 }
 
 func (editor *requestJSONEditor) declare(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
@@ -87,6 +88,7 @@ func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, sourc
 		}).FillWidth().Height(Space6 * 6)
 	editor.snapshot.ScrollbarID = editor.input.Parts().At(0)
 	box.Draw(editor.paint)
+	a.suggestVariables(c, box, doc)
 	return changed
 }
 
@@ -112,7 +114,22 @@ func (editor *requestJSONEditor) textInput(context app.TextInputContext) *app.Te
 	if caret, ok := editor.view.CaretBounds(); ok {
 		editor.native.Bounds = caret
 	}
+	if s := &editor.app.request.completion; s.doc == editor.native.Editor && len(s.names) > 0 && !s.dismissed {
+		editor.completionInput = editor.native
+		editor.completionInput.Editor = nil
+		editor.completionInput.State = app.TextStateOf(editor.native.Editor)
+		editor.completionInput.OnEvent = editor.onCompletionText
+		return &editor.completionInput
+	}
 	return &editor.native
+}
+
+func (editor *requestJSONEditor) onCompletionText(event app.TextEvent) (app.TextState, error) {
+	doc := editor.native.Editor
+	if !editor.app.request.completion.newline(doc, event) {
+		event.Apply(doc)
+	}
+	return app.TextStateOf(doc), nil
 }
 
 func (editor *requestJSONEditor) highlight(_ string, line int, lineText string, dst []components.CodeEditorRun) []components.CodeEditorRun {
@@ -171,6 +188,9 @@ func (editor *requestJSONEditor) pointer(event gfx.PointerEvent) gfx.EventResult
 }
 
 func (editor *requestJSONEditor) key(event gfx.KeyEvent) gfx.EventResult {
+	if result := editor.app.request.completion.key(event); result.Handled {
+		return result
+	}
 	if event.Release {
 		return gfx.EventResult{}
 	}

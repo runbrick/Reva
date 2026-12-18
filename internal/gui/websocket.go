@@ -263,7 +263,7 @@ func (a *App) websocketPane(c ui.C, t *Tab) {
 	s, labels, theme := a.websocketTab(t), a.S.WebSocket, c.Theme()
 	ui.Column(c).Fill().Pad(Space4).Gap(Space3).Children(func() {
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			if ui.TextField(c, &t.Request.URL, labels.URL, labels.URLHint).Grow(1).Changed() {
+			if variableField(a, c, &t.Request.URL, labels.URL, labels.URLHint).Grow(1).Changed() {
 				t.Dirty = true
 			}
 			if s.conn != nil || s.connecting {
@@ -325,7 +325,7 @@ func (a *App) websocketPane(c ui.C, t *Tab) {
 			})
 		})
 		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			if ui.TextField(c, &s.message, labels.Message, labels.Message).Grow(1).Submitted() && s.conn != nil && !s.writing && s.message != "" {
+			if variableField(a, c, &s.message, labels.Message, labels.Message).Grow(1).Submitted() && s.conn != nil && !s.writing && s.message != "" {
 				a.websocketSend(s)
 			}
 			if ui.Button(c, labels.Send).Icon(icons.Send).Disabled(s.conn == nil || s.writing || s.message == "").Clicked() {

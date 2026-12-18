@@ -139,7 +139,7 @@ func (a *App) scriptEditors(c ui.C, st *scriptEditorsState, pre, test *string, h
 			text, label = test, a.S.Scripts.Tests
 			editor = &st.testEditor
 		}
-		if editor.declare(c, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
+		if editor.declare(c, a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
 			markDirty()
 		}
 	})

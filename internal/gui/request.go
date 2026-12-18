@@ -42,6 +42,7 @@ var requestAPIKeyLocations = []model.APIKeyIn{model.APIKeyInHeader, model.APIKey
 
 // requestState keeps section selection and table identities separately per tab.
 type requestState struct {
+	completion     variableCompletion
 	tabs           map[int]*requestTabState
 	cookies        manualCookieState
 	fileDropTarget gfx.ID
@@ -303,7 +304,7 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 		bodyBox := ui.Column(c).FillWidth().Gap(Space2).Children(func() {
 			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 				ui.Text(c, a.S.Request.ContentType).FontSize(c.Theme().Metrics.FontSizeS).Muted().Shrink(0)
-				if ui.TextField(c, &b.ContentType, a.S.Request.ContentType, "text/plain").Grow(1).Changed() {
+				if variableField(a, c, &b.ContentType, a.S.Request.ContentType, "text/plain").Grow(1).Changed() {
 					t.Dirty = true
 				}
 			})
@@ -324,7 +325,7 @@ func (a *App) requestBodySection(c ui.C, t *Tab, s *requestTabState) {
 				if s.xmlBody.declareXML(c, a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
 					t.Dirty = true
 				}
-			} else if ui.TextArea(c, &b.Text, a.S.Request.BodyText, a.S.Request.BodyTextPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
+			} else if variableArea(a, c, &b.Text, a.S.Request.BodyText, a.S.Request.BodyTextPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
 				t.Dirty = true
 			}
 		})
@@ -394,7 +395,7 @@ func (a *App) requestFormSection(c ui.C, t *Tab, s *kvTableState) {
 
 func (a *App) requestFileField(c ui.C, t *Tab, path *string) {
 	ui.Row(c).FillWidth().Grow(1).Gap(Space2).Children(func() {
-		if ui.TextField(c, path, a.S.Request.FilePath, a.S.Request.FilePathPlaceholder).Grow(1).Changed() {
+		if variableField(a, c, path, a.S.Request.FilePath, a.S.Request.FilePathPlaceholder).Grow(1).Changed() {
 			t.Dirty = true
 		}
 		if ui.Button(c, a.S.Request.Browse).Clicked() {

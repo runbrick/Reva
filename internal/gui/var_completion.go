@@ -1,0 +1,166 @@
+package gui
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/text"
+	"github.com/vivaui/viva/ui"
+)
+
+// Only the focused editor owns the suggestions. Keep offsets in bytes until
+// applying the edit, where Viva's selection uses runes.
+type variableCompletion struct {
+	id                gfx.ID
+	doc               *text.Editor
+	value             string
+	start, caret, end int
+	names             []string
+	selected          int
+	dismissed         bool
+}
+
+func variablePrefix(value string, caret int) (start, end int, prefix string, ok bool) {
+	start = strings.LastIndex(value[:caret], "{{")
+	if start < 0 {
+		return
+	}
+	partial := value[start+2 : caret]
+	if strings.ContainsAny(partial, "{}\r\n") {
+		return
+	}
+	end = caret
+	tail := value[caret:]
+	if i := strings.IndexAny(tail, "{}\r\n"); i >= 0 && strings.HasPrefix(tail[i:], "}}") && !strings.ContainsAny(tail[:i], "\"'/,?:&") {
+		end += i + 2
+	} else if strings.HasPrefix(tail, "}") {
+		end++
+	}
+	return start, end, strings.TrimSpace(partial), true
+}
+
+func (s *variableCompletion) accept() {
+	s.doc.SetSelection(text.Range{Start: s.doc.RuneIndex(s.start), End: s.doc.RuneIndex(s.end)})
+	s.doc.Paste("{{" + s.names[s.selected] + "}}")
+	s.names = s.names[:0]
+}
+
+func (s *variableCompletion) newline(doc *text.Editor, event app.TextEvent) bool {
+	if s.doc != doc || s.dismissed || len(s.names) == 0 || event.Kind != app.TextCommandEvent || event.Command != app.TextInsertNewline {
+		return false
+	}
+	s.accept()
+	return true
+}
+
+func (s *variableCompletion) key(e gfx.KeyEvent) gfx.EventResult {
+	if e.Release || e.Modifiers != 0 || e.Target != s.id || len(s.names) == 0 || s.dismissed {
+		return gfx.EventResult{}
+	}
+	switch e.Key {
+	case gfx.KeyDown:
+		s.selected = (s.selected + 1) % len(s.names)
+	case gfx.KeyUp:
+		s.selected = (s.selected + len(s.names) - 1) % len(s.names)
+	case gfx.KeyEnter, gfx.KeyTab:
+		s.accept()
+	case gfx.KeyEscape:
+		s.dismissed = true
+	default:
+		return gfx.EventResult{}
+	}
+	return gfx.EventResult{Handled: true, Repaint: true}
+}
+
+func (a *App) suggestVariables(c ui.C, box ui.Box, doc *text.Editor) bool {
+	id := box.N().ID
+	if a.request.completion.id == id && c.Canvas().Focused() != id {
+		a.request.completion = variableCompletion{}
+	}
+	if id.IsZero() || doc == nil || c.Canvas().Focused() != id {
+		return false
+	}
+	s := &a.request.completion
+	value := doc.String()
+	caret := doc.ByteOffset(doc.Caret())
+	sel := doc.Selection()
+	if _, composing := doc.Composition(); composing || sel.Start != sel.End {
+		*s = variableCompletion{}
+		return false
+	}
+	if s.id != id || s.doc != doc || s.value != value || s.caret != caret {
+		*s = variableCompletion{id: id, doc: doc, value: value, caret: caret, names: s.names[:0]}
+		start, end, prefix, ok := variablePrefix(value, caret)
+		if !ok {
+			s.value = ""
+			s.doc = nil
+			return false
+		}
+		s.start, s.end = start, end
+		prefix = strings.ToLower(prefix)
+		for _, kv := range a.VarsFor(a.Active()) {
+			if !kv.Disabled && kv.Key != "" && strings.HasPrefix(strings.ToLower(kv.Key), prefix) {
+				s.names = append(s.names, kv.Key)
+			}
+		}
+		slices.Sort(s.names)
+		s.names = slices.Compact(s.names)
+	}
+	if s.dismissed || len(s.names) == 0 {
+		return false
+	}
+	theme := c.Theme()
+	const visible = 6
+	first := max(0, s.selected-visible+1)
+	popup := c.GetF().Popup().BelowBox(box, Space1, ui.Start).Width(Space6*11).Pad(Space1).
+		Within(c.Bounds().Inset(gfx.All(Space2))).Background(theme.Popover).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl)
+	popup.Children(func() {
+		for i := first; i < min(first+visible, len(s.names)); i++ {
+			label := "{{" + s.names[i] + "}}"
+			row := ui.Row(c.Part("variable-choice").KeyInt(i)).FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Items(ui.Center).
+				Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover))
+			row.HitWith(ui.ID(c.Key(label)), label, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
+			fg := theme.PopoverForeground
+			if i == s.selected {
+				row.Background(a.palette.RailActive)
+				fg = theme.Primary
+			}
+			row.Children(func() { ui.Text(c, label).Mono().Color(fg).Grow(1).Ellipsis() })
+			if row.Clicked() {
+				s.selected = i
+				s.accept()
+				c.Canvas().RequestFocus(id)
+				c.Canvas().RequestFrame()
+				break
+			}
+		}
+	})
+	return len(s.names) > 0
+}
+
+func variableField[T ui.TextValue](a *App, c ui.C, value T, label, hint string) ui.Box {
+	box := ui.TextField(c, value, label, hint)
+	if id := box.N().ID; id == c.Canvas().Focused() {
+		input := c.GetPage().TextInput(app.TextInputContext{ID: id})
+		if input != nil && a.suggestVariables(c, box, input.Editor) {
+			box.OnKey(a.request.completion.key)
+		}
+	}
+	return box
+}
+
+// TextArea reserves Enter for newlines and has no TextField.OnKey.
+// Offer a focused shortcut alongside pointer selection.
+func variableArea[T ui.TextValue](a *App, c ui.C, value T, label, hint string) ui.Box {
+	box := ui.TextArea(c, value, label, hint)
+	if id := box.N().ID; id == c.Canvas().Focused() {
+		input := c.GetPage().TextInput(app.TextInputContext{ID: id})
+		if input != nil && a.suggestVariables(c, box, input.Editor) && box.Shortcut(ui.Primary, "j") {
+			a.request.completion.accept()
+			c.Canvas().RequestFrame()
+		}
+	}
+	return box
+}

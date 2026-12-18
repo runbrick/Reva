@@ -461,6 +461,8 @@ type Settings struct {
 	PersistentCookies bool `json:"persistentCookies,omitempty"`
 	// HiddenRail hides optional icons from the left navigation rail.
 	HiddenRail RailHidden `json:"hiddenRail,omitzero"`
+	// SingleClickFolders makes one click toggle a sidebar folder.
+	SingleClickFolders bool `json:"singleClickFolders,omitempty"`
 	// DisableAutoUpdate stops Reva from automatically opening the update
 	// dialog when a newer release is found on startup; instead, a download
 	// button appears in the rail when an update is available.

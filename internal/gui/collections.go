@@ -313,6 +313,7 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane(c ui.C) {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, c.Theme()
+	doubleClickFolders := !a.Svc.Settings.Get().SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
 	if id := a.workspaceCollectionID(); id != s.workspaceID {
 		s.workspaceID = id
@@ -521,7 +522,8 @@ func (a *App) collectionsPane(c ui.C) {
 					HitWith(id, n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Expandable: n.branch, Expanded: expanded})
 				if n.branch {
 					row.Gap(Space1)
-					if row.DoubleClicked() || c.Canvas().ClickedByKey(id) {
+					// In single-click mode, the first click of a double-click already toggled the folder.
+					if row.Clicked() && (row.DoubleClicked() == doubleClickFolders || c.Canvas().ClickedByKey(id)) {
 						c.After(func() {
 							key := s.nodeKey(n)
 							s.closed[key] = !s.closed[key]

@@ -137,7 +137,15 @@ func TestImportSmokeNativeEnvironmentAndHAR(t *testing.T) {
 			if h.App.importer.open {
 				t.Fatalf("commit failed: %s", h.App.importer.err)
 			}
-			if svc.Settings.Get() != settings || h.App.Active().Request.URL != before.URL || len(h.App.tabs) != 1 || len(svc.History.List()) != 0 {
+			wantSettings := settings
+			if !tc.env {
+				cols := svc.Collections.List()
+				if len(cols) != 1 {
+					t.Fatal("collection missing")
+				}
+				wantSettings.WorkspaceCollectionID = cols[0].ID
+			}
+			if svc.Settings.Get() != wantSettings || h.App.Active().Request.URL != before.URL || len(h.App.tabs) != 1 || len(svc.History.List()) != 0 {
 				t.Fatal("import changed settings, active draft, tabs or history")
 			}
 			if tc.env {
@@ -154,8 +162,6 @@ func TestImportSmokeNativeEnvironmentAndHAR(t *testing.T) {
 				if imported.ID == "source" || imported.ID == "" || imported.Version != 1 || len(imported.Variables) != 1 || !imported.Variables[0].Disabled {
 					t.Fatalf("imported env=%#v", imported)
 				}
-			} else if len(svc.Collections.List()) != 1 {
-				t.Fatal("collection missing")
 			}
 		})
 	}

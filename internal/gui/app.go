@@ -109,18 +109,19 @@ var Sections = []Section{SectionAPIs, SectionEnvironments, SectionSettings}
 type MainPage int
 
 const (
-	PageWorkbench  MainPage = iota // sidebar + request tabs + editor + response
-	PageHistory                    // full-width history
-	PageSettings                   // full-width settings
-	PageToolbox                    // local developer tools
-	PageMockServer                 // built-in self-hosted mock server
-	PageLoadTest                   // JMeter-style load test workbench
-	PageCapture                    // local HTTP proxy capture
-	PagePlugins                    // plugin extension manager
+	PageWorkbench   MainPage = iota // sidebar + request tabs + editor + response
+	PageHistory                     // full-width history
+	PageSettings                    // full-width settings
+	PageToolbox                     // local developer tools
+	PageMockServer                  // built-in self-hosted mock server
+	PageLoadTest                    // JMeter-style load test workbench
+	PageCapture                     // local HTTP proxy capture
+	PagePlugins                     // plugin extension manager
+	PageCollections                 // batch collection management
 )
 
 // Pages lists the titlebar navigation items in display order.
-var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageLoadTest, PageCapture, PagePlugins}
+var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageLoadTest, PageCapture, PagePlugins, PageCollections}
 
 // App is the whole application's UI state.
 type App struct {
@@ -185,6 +186,7 @@ type App struct {
 	statusBar   statusBarState
 
 	collectionWorkspace collectionWorkspaceState
+	collectionManage    collectionManageState
 }
 
 // New builds the App around svc, applying the stored settings.
@@ -468,6 +470,8 @@ func (a *App) Page(c ui.C) {
 				a.capturePage(c)
 			case PagePlugins:
 				a.pluginsPage(c)
+			case PageCollections:
+				a.collectionsManagePage(c)
 			default:
 				a.sideSplitPane.declare(c.Key("workbench-sidebar-split"), &a.sideSplit, false, 220, 640).
 					Basis(0).Grow(1).MinWidth(0).FillHeight().Children(func() {

@@ -1276,7 +1276,11 @@ func (a *App) applyCollectionEdit() {
 	case collectionCreate:
 		col, createErr := a.Svc.Collections.Create(name)
 		if createErr == nil {
-			a.focusWorkspaceCollection(col.ID)
+			if a.Main == PageCollections {
+				a.selectWorkspaceCollection(col.ID)
+			} else {
+				a.focusWorkspaceCollection(col.ID)
+			}
 		}
 		err = createErr
 	case collectionFolder:

@@ -44,6 +44,29 @@ type Collections struct {
 	WorkspaceStart, WorkspaceImport, ClearFilter                       string
 	ExpandAll, CollapseAll                                             string
 	Variables, Export, VariablesSaved, Exported                        string
+
+	ManageTitle, ManageEntry, ManageBack, ManageCount, ManageSelectedCount  string
+	ManageSearchPlaceholder, ManageSelectAll, ManageInvert, ManageClear     string
+	ManageSort, ManageSortNameAsc, ManageSortNameDesc                       string
+	ManageSortReqDesc, ManageSortReqAsc                                     string
+	ManageColName, ManageColRequests, ManageColFolders                      string
+	ManageColVariables, ManageColAuth, ManageColActions                     string
+	ManageActiveBadge, ManageSelectItem, ManageRowOpen                      string
+	ManageRowSettings, ManageRowRename, ManageRowDuplicate, ManageRowDelete string
+	ManageRequestBreakdown, ManageEmpty, ManageNoMatches                    string
+	ManageBatchExport, ManageBatchDuplicate, ManageBatchMerge               string
+	ManageBatchAuth, ManageBatchDelete                                      string
+	ManageExportDirTitle, ManageExported, ManageExportFailed                string
+	ManageDuplicated, ManageDuplicateFailed                                 string
+	ManageDeleteTitle, ManageDeletePrompt, ManageDeleteMore                 string
+	ManageDeleted, ManageDeleteFailed                                       string
+	ManageMergeTitle, ManageMergeSummary, ManageMergeTarget                 string
+	ManageMergeNew, ManageMergeExisting, ManageMergeName                    string
+	ManageMergeTargetCollection, ManageMergeWrapFolders                     string
+	ManageMergeDeleteSources, ManageMergeConfirm                            string
+	ManageMerged, ManageMergeFailed, ManageMergeNeedTarget                  string
+	ManageAuthTitle, ManageAuthHelp, ManageAuthApply                        string
+	ManageAuthApplied, ManageAuthFailed                                     string
 }
 
 var collectionsZh = Collections{
@@ -104,6 +127,34 @@ var collectionsZh = Collections{
 	ExpandAll: "全部展开", CollapseAll: "全部折叠",
 	Variables: "集合变量", Export: "导出集合",
 	VariablesSaved: "集合变量已保存", Exported: "集合已导出",
+
+	ManageTitle: "集合批量管理", ManageEntry: "管理集合", ManageBack: "返回工作台",
+	ManageCount: "共 %d 个集合", ManageSelectedCount: "已选 %d / %d",
+	ManageSearchPlaceholder: "按集合名称筛选…", ManageSelectAll: "全选", ManageInvert: "反选", ManageClear: "取消选择",
+	ManageSort: "排序方式", ManageSortNameAsc: "名称 A–Z", ManageSortNameDesc: "名称 Z–A",
+	ManageSortReqDesc: "请求数从多到少", ManageSortReqAsc: "请求数从少到多",
+	ManageColName: "集合名称", ManageColRequests: "请求数", ManageColFolders: "文件夹",
+	ManageColVariables: "变量", ManageColAuth: "认证", ManageColActions: "操作",
+	ManageActiveBadge: "当前", ManageSelectItem: "选择 %s",
+	ManageRowOpen: "在工作台打开 %s", ManageRowSettings: "打开 %s 的集合设置",
+	ManageRowRename: "重命名 %s", ManageRowDuplicate: "复制 %s", ManageRowDelete: "删除 %s",
+	ManageRequestBreakdown: "HTTP %d · WebSocket %d · gRPC %d",
+	ManageEmpty:            "当前没有任何集合，可新建集合或导入已有集合。",
+	ManageNoMatches:        "没有匹配的集合。",
+	ManageBatchExport:      "批量导出", ManageBatchDuplicate: "批量复制", ManageBatchMerge: "合并集合",
+	ManageBatchAuth: "批量认证", ManageBatchDelete: "批量删除",
+	ManageExportDirTitle: "选择批量导出目录", ManageExported: "已导出 %d 个集合", ManageExportFailed: "导出集合失败（成功 %d，失败 %d）",
+	ManageDuplicated: "已复制 %d 个集合", ManageDuplicateFailed: "复制集合失败（成功 %d，失败 %d）",
+	ManageDeleteTitle: "确认批量删除", ManageDeletePrompt: "确定永久删除已选的 %d 个集合（共 %d 个请求）吗？此操作无法撤销。",
+	ManageDeleteMore: "等其余 %d 个集合", ManageDeleted: "已删除 %d 个集合", ManageDeleteFailed: "删除集合失败（成功 %d，失败 %d）",
+	ManageMergeTitle: "合并集合", ManageMergeSummary: "将合并 %d 个集合（共 %d 个请求）。",
+	ManageMergeTarget: "合并目标", ManageMergeNew: "新建集合", ManageMergeExisting: "已有集合",
+	ManageMergeName: "新集合名称", ManageMergeTargetCollection: "目标集合",
+	ManageMergeWrapFolders: "每个源集合放入独立文件夹", ManageMergeDeleteSources: "合并后删除源集合",
+	ManageMergeConfirm: "确认合并", ManageMerged: "已合并 %d 个集合", ManageMergeFailed: "合并集合失败，请重试。",
+	ManageMergeNeedTarget: "请选择一个目标集合，或选择其他源集合。",
+	ManageAuthTitle:       "批量设置认证", ManageAuthHelp: "将为已选的 %d 个集合统一设置集合级共享认证，覆盖其现有认证配置。",
+	ManageAuthApply: "应用认证", ManageAuthApplied: "已为 %d 个集合更新认证", ManageAuthFailed: "更新认证失败（成功 %d，失败 %d）",
 }
 
 var collectionsEn = Collections{
@@ -164,4 +215,32 @@ var collectionsEn = Collections{
 	ExpandAll: "Expand all", CollapseAll: "Collapse all",
 	Variables: "Collection variables", Export: "Export collection",
 	VariablesSaved: "Collection variables saved", Exported: "Collection exported",
+
+	ManageTitle: "Collection management", ManageEntry: "Manage collections", ManageBack: "Workbench",
+	ManageCount: "%d collections", ManageSelectedCount: "%d / %d selected",
+	ManageSearchPlaceholder: "Filter collections by name…", ManageSelectAll: "Select all", ManageInvert: "Invert", ManageClear: "Clear",
+	ManageSort: "Sort", ManageSortNameAsc: "Name A–Z", ManageSortNameDesc: "Name Z–A",
+	ManageSortReqDesc: "Most requests", ManageSortReqAsc: "Fewest requests",
+	ManageColName: "Collection", ManageColRequests: "Requests", ManageColFolders: "Folders",
+	ManageColVariables: "Variables", ManageColAuth: "Auth", ManageColActions: "Actions",
+	ManageActiveBadge: "Active", ManageSelectItem: "Select %s",
+	ManageRowOpen: "Open %s in workbench", ManageRowSettings: "Open settings for %s",
+	ManageRowRename: "Rename %s", ManageRowDuplicate: "Duplicate %s", ManageRowDelete: "Delete %s",
+	ManageRequestBreakdown: "HTTP %d · WebSocket %d · gRPC %d",
+	ManageEmpty:            "No collections yet. Create or import a collection to get started.",
+	ManageNoMatches:        "No matching collections.",
+	ManageBatchExport:      "Export", ManageBatchDuplicate: "Duplicate", ManageBatchMerge: "Merge",
+	ManageBatchAuth: "Set auth", ManageBatchDelete: "Delete",
+	ManageExportDirTitle: "Choose export directory", ManageExported: "Exported %d collections", ManageExportFailed: "Export failed (%d succeeded, %d failed)",
+	ManageDuplicated: "Duplicated %d collections", ManageDuplicateFailed: "Duplicate failed (%d succeeded, %d failed)",
+	ManageDeleteTitle: "Delete selected collections", ManageDeletePrompt: "Permanently delete %d selected collections (%d requests total)? This cannot be undone.",
+	ManageDeleteMore: "and %d more", ManageDeleted: "Deleted %d collections", ManageDeleteFailed: "Delete failed (%d succeeded, %d failed)",
+	ManageMergeTitle: "Merge collections", ManageMergeSummary: "Merging %d collections (%d requests total).",
+	ManageMergeTarget: "Destination", ManageMergeNew: "New collection", ManageMergeExisting: "Existing collection",
+	ManageMergeName: "New collection name", ManageMergeTargetCollection: "Target collection",
+	ManageMergeWrapFolders: "Wrap each source collection in a folder", ManageMergeDeleteSources: "Delete source collections after merge",
+	ManageMergeConfirm: "Confirm merge", ManageMerged: "Merged %d collections", ManageMergeFailed: "Could not merge collections. Please try again.",
+	ManageMergeNeedTarget: "Choose a target collection or select additional source collections.",
+	ManageAuthTitle:       "Batch set authentication", ManageAuthHelp: "Apply shared collection-level authentication to %d selected collections, overwriting their existing auth.",
+	ManageAuthApply: "Apply auth", ManageAuthApplied: "Updated authentication for %d collections", ManageAuthFailed: "Auth update failed (%d succeeded, %d failed)",
 }

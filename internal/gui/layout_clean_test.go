@@ -23,6 +23,7 @@ func TestMainPagesLayoutClean(t *testing.T) {
 		{name: "loadtest", setup: func(h *harness) { h.App.Main = PageLoadTest }},
 		{name: "capture", setup: func(h *harness) { h.App.Main = PageCapture }},
 		{name: "plugins", setup: func(h *harness) { h.App.Main = PagePlugins }},
+		{name: "collections", setup: func(h *harness) { h.App.Main = PageCollections }},
 	}
 	for _, dark := range []bool{false, true} {
 		themeName := "light"

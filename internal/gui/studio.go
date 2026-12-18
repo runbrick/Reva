@@ -15,6 +15,7 @@ const (
 	railItemHistory
 	railItemMockServer
 	railItemToolbox
+	railItemCollections
 	railItemLoadTest
 	railItemCapture
 	railItemPlugins
@@ -31,6 +32,8 @@ func (id railItemID) key() string {
 		return "mockserver"
 	case railItemToolbox:
 		return "toolbox"
+	case railItemCollections:
+		return "collections"
 	case railItemLoadTest:
 		return "loadtest"
 	case railItemCapture:
@@ -52,6 +55,8 @@ func (id railItemID) label(s *i18n.Strings) string {
 		return s.MockServer.Title
 	case railItemToolbox:
 		return s.Toolbox.Title
+	case railItemCollections:
+		return s.Collections.ManageEntry
 	case railItemLoadTest:
 		return s.P3.LoadTestTitle
 	case railItemCapture:
@@ -73,6 +78,8 @@ func (id railItemID) icon() gfx.Icon {
 		return icons.Radio
 	case railItemToolbox:
 		return icons.Package
+	case railItemCollections:
+		return icons.FolderOpen
 	case railItemLoadTest:
 		return icons.Activity
 	case railItemCapture:
@@ -103,6 +110,8 @@ func (id railItemID) hidden(h model.RailHidden) bool {
 		return h.MockServer
 	case railItemToolbox:
 		return h.Toolbox
+	case railItemCollections:
+		return h.Collections
 	case railItemLoadTest:
 		return !h.ShowLoadTest
 	case railItemCapture:
@@ -124,6 +133,8 @@ func (id railItemID) setHidden(h *model.RailHidden, hidden bool) {
 		h.MockServer = hidden
 	case railItemToolbox:
 		h.Toolbox = hidden
+	case railItemCollections:
+		h.Collections = hidden
 	case railItemLoadTest:
 		h.ShowLoadTest = !hidden
 	case railItemCapture:
@@ -143,6 +154,8 @@ func (id railItemID) selected(a *App) bool {
 		return a.Main == PageMockServer
 	case railItemToolbox:
 		return a.Main == PageToolbox
+	case railItemCollections:
+		return a.Main == PageCollections
 	case railItemLoadTest:
 		return a.Main == PageLoadTest
 	case railItemCapture:
@@ -164,6 +177,8 @@ func (id railItemID) open(a *App) {
 		a.Main = PageMockServer
 	case railItemToolbox:
 		a.Main = PageToolbox
+	case railItemCollections:
+		a.openCollectionsManager()
 	case railItemLoadTest:
 		a.Main = PageLoadTest
 	case railItemCapture:
@@ -217,7 +232,7 @@ func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
 	}
 }
 
-var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemMockServer, railItemToolbox}
+var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemMockServer, railItemToolbox, railItemCollections}
 var railLabItems = [...]railItemID{railItemLoadTest, railItemCapture, railItemPlugins}
 
 func (a *App) studioRail(c ui.C) {

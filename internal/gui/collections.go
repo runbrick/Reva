@@ -461,6 +461,10 @@ func (a *App) collectionsPane(c ui.C) {
 					if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
 						c.After(a.importCurlFromClipboard)
 					}
+					menu.Separator()
+					if menu.Item(text.ManageEntry).Icon(icons.FolderOpen).Clicked() {
+						c.After(a.openCollectionsManager)
+					}
 				})
 			})
 		})
@@ -1276,7 +1280,11 @@ func (a *App) applyCollectionEdit() {
 	case collectionCreate:
 		col, createErr := a.Svc.Collections.Create(name)
 		if createErr == nil {
-			a.focusWorkspaceCollection(col.ID)
+			if a.Main == PageCollections {
+				a.selectWorkspaceCollection(col.ID)
+			} else {
+				a.focusWorkspaceCollection(col.ID)
+			}
 		}
 		err = createErr
 	case collectionFolder:

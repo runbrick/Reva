@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -196,34 +197,28 @@ func TestCollectionsTreeOpensRequestAndTogglesFolders(t *testing.T) {
 	if h.App.Active().Request.ID != r.ID || h.App.Active().CollectionID != col.ID || len(h.App.Tabs()) != 1 {
 		t.Fatal("choosing tree request did not open it in active tab")
 	}
-	for i, n := range h.App.collections.visible {
-		if n.id != folder.ID {
-			continue
-		}
-		id := h.App.collections.tree.DisclosureID(i)
-		for _, hit := range h.D.Snapshot().Hits {
-			if hit.ID != id {
-				continue
-			}
-			b := hit.Bounds
-			if err := h.D.Click(b.X+b.Width/2, b.Y+b.Height/2); err != nil {
-				t.Fatal(err)
-			}
-			h.pump()
-			if collectionsTreeHasItem(h, r.ID) {
-				t.Fatal("collapsed folder still shows request")
-			}
-			if err := h.D.Click(b.X+b.Width/2, b.Y+b.Height/2); err != nil {
-				t.Fatal(err)
-			}
-			h.pump()
-			if !collectionsTreeHasItem(h, r.ID) {
-				t.Fatal("expanded folder did not restore request")
-			}
-			return
-		}
+	row := collectionsRowHit(h, folder.Name)
+	if !row.Expandable || !row.Expanded {
+		t.Fatal("folder row does not expose its expanded state")
 	}
-	t.Fatal("folder disclosure missing")
+	label := collectionLayoutText(t, h, folder.Name, false)
+	x, y := label.X+label.Width/2, row.Bounds.Y+row.Bounds.Height/2
+	authMust(t, h.D.Click(x, y))
+	if !collectionsTreeHasItem(h, r.ID) {
+		t.Fatal("single click collapsed the folder")
+	}
+	authMust(t, h.D.DoubleClick(x, y))
+	if collectionsTreeHasItem(h, r.ID) || collectionsRowHit(h, folder.Name).Expanded {
+		t.Fatal("double click did not collapse the folder")
+	}
+	authMust(t, h.D.DoubleClick(row.Bounds.X+collectionFolderIconSize/2, y))
+	if !collectionsTreeHasItem(h, r.ID) || !collectionsRowHit(h, folder.Name).Expanded {
+		t.Fatal("double click on the folder icon did not reopen the folder")
+	}
+	authMust(t, h.D.Key(gfx.KeyEnter, 0))
+	if collectionsTreeHasItem(h, r.ID) {
+		t.Fatal("Enter did not collapse the focused folder")
+	}
 }
 
 func TestCollectionsRenameAndDeleteTreeNodes(t *testing.T) {
@@ -484,8 +479,8 @@ func BenchmarkCollectionsPanePaint(b *testing.B) {
 
 func collectionsRowHit(h *harness, name string) gfx.Hit {
 	h.t.Helper()
-	for _, hit := range h.D.Snapshot().Hits {
-		if hit.Label == name && !hit.Expandable && !hit.Container {
+	for _, hit := range slices.Backward(h.D.Snapshot().Hits) {
+		if hit.Label == name && !hit.Container && hit.Bounds.X >= RailWidth && hit.Bounds.X < RailWidth+h.App.sideSplit.Pos {
 			return hit
 		}
 	}

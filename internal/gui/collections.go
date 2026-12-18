@@ -75,10 +75,17 @@ const (
 	collectionDelete
 )
 
-// treeDisclosureWidth matches Viva's ui.Tree branch chevron gutter (24px) so
-// leaf request rows align their method badge with sibling folder icons instead
-// of sitting flush against the left edge of the tree.
-const treeDisclosureWidth float32 = 24
+const collectionFolderIconSize float32 = 14
+
+func collectionTreeGuides(c ui.C, indent float32, depth int) {
+	// Viva caps the displayed depth at 31. Align guides with ancestor icons.
+	depth = min(depth, 31)
+	left := collectionFolderIconSize/2 - float32(depth)*indent
+	for level := range depth {
+		ui.Slot(c.KeyInt(level)).Absolute().Left(left + float32(level)*indent).
+			Top(0).Bottom(0).Width(1).Background(c.Theme().Border)
+	}
+}
 
 func collectionTreeRowHeight(theme *ui.Theme) float32 {
 	switch {
@@ -109,7 +116,8 @@ func (a *App) collectionMethodBadge(c ui.C, method model.Method) ui.Box {
 func (s *collectionsState) node(i int) ui.TreeNode {
 	n := s.visible[i]
 	depth := max(n.depth-1, 0)
-	return ui.TreeNode{Depth: depth, Branch: n.branch, Expanded: s.filter != "" || !s.closed[s.nodeKey(n)], Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
+	// The row handles folder activation. Branch would add Viva's disclosure button.
+	return ui.TreeNode{Depth: depth, Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
 }
 
 func (s *collectionsState) nodeKey(n collectionNode) string { return n.collectionID + "/" + n.id }
@@ -305,6 +313,7 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane(c ui.C) {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, c.Theme()
+	doubleClickFolders := !a.Svc.Settings.Get().SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
 	if id := a.workspaceCollectionID(); id != s.workspaceID {
 		s.workspaceID = id
@@ -501,26 +510,40 @@ func (a *App) collectionsPane(c ui.C) {
 				})
 			}
 			rowBtnSize := min(Space6, s.tree.RowHeight-Space1)
+			indent := s.tree.IndentValue(theme)
 			ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
 				rc := c.KeyInt(n.key)
-				selected := s.node(i).Selected
-				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).HitWith(s.tree.RowID(i), n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
+				node := s.node(i)
+				selected := node.Selected
+				id := s.tree.RowID(i)
+				expanded := n.branch && (s.filter != "" || !s.closed[s.nodeKey(n)])
+				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).
+					HitWith(id, n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Expandable: n.branch, Expanded: expanded})
 				if n.branch {
 					row.Gap(Space1)
-				} else {
-					row.PadLeft(treeDisclosureWidth)
+					// In single-click mode, the first click of a double-click already toggled the folder.
+					if row.Clicked() && (row.DoubleClicked() == doubleClickFolders || c.Canvas().ClickedByKey(id)) {
+						c.After(func() {
+							key := s.nodeKey(n)
+							s.closed[key] = !s.closed[key]
+							s.flattenVisible()
+						})
+					}
 				}
 				if dragSrc, _, dragging := s.tree.DragSource(); dragging && dragSrc == i {
 					row.Opacity(0.45)
 				}
 				row.Children(func() {
+					if node.Depth > 0 {
+						collectionTreeGuides(rc.Key("guides"), indent, node.Depth)
+					}
 					if n.branch {
 						icon := icons.Folder
-						if !s.closed[s.nodeKey(n)] || s.filter != "" {
+						if expanded {
 							icon = icons.FolderOpen
 						}
-						ui.Icon(rc, icon).Size(14, 14).Color(theme.Primary)
+						ui.Icon(rc, icon).Size(collectionFolderIconSize, collectionFolderIconSize).Color(theme.Primary)
 					} else {
 						a.collectionMethodBadge(rc, n.method)
 					}
@@ -575,10 +598,6 @@ func (a *App) collectionsPane(c ui.C) {
 						ui.Text(gc, dragged.name).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
 					})
 				})
-			}
-			if i, ok := s.tree.Toggled(); ok {
-				n := s.visible[i]
-				c.After(func() { s.selected = n; k := s.nodeKey(n); s.closed[k] = !s.closed[k]; s.flattenVisible() })
 			}
 			if i, ok := s.tree.Chosen(); ok {
 				n := s.visible[i]

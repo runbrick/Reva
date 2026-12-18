@@ -164,6 +164,7 @@ func (a *App) openUpdateDialog() {
 
 var settingsFontSizes = []string{themes.FontSizeSmall, themes.FontSizeMedium, themes.FontSizeLarge}
 var settingsWorkbenchLayouts = []string{model.WorkbenchLayoutHorizontal, model.WorkbenchLayoutVertical}
+var settingsFolderClickModes = []bool{true, false}
 var settingsHistoryLimits = []int{50, 100, 200, 500, 1000}
 var settingsTimeouts = []int{10, 30, 60, 120, 300, model.NoTimeout}
 
@@ -444,6 +445,12 @@ func (a *App) settingsPage(c ui.C) {
 				}
 			})
 			ui.Divider(c)
+			settingsRow(c, s.FolderClickMode, "", func() {
+				if ui.Choice(c, &state.current.SingleClickFolders, settingsFolderClickModes, a.settingsFolderClickLabel).Changed() {
+					a.saveSettingsAfter(c, state.current)
+				}
+			})
+			ui.Divider(c)
 			settingsRow(c, s.Language, s.LanguageDescription, func() {
 				if ui.Choice(c, &state.language, i18n.Langs, a.settingsLanguageLabel).Changed() {
 					state.current.Language = string(state.language)
@@ -624,6 +631,13 @@ func (a *App) settingsFontSizeLabel(size string) string {
 	default:
 		return a.S.Settings.FontSizeMedium
 	}
+}
+
+func (a *App) settingsFolderClickLabel(singleClick bool) string {
+	if singleClick {
+		return a.S.Settings.FolderSingleClick
+	}
+	return a.S.Settings.FolderDoubleClick
 }
 
 func (a *App) settingsLanguageLabel(lang i18n.Lang) string {

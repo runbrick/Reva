@@ -15,6 +15,7 @@ import (
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/runbrick/reva/internal/service/store"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/update"
 	"github.com/vivaui/viva/app"
@@ -512,6 +513,58 @@ func TestSettingsFontSizeAppliesSavesAndSurvivesThemeSync(t *testing.T) {
 	h.click(h.App.S.Settings.FontSizeMedium)
 	if h.App.theme.Metrics.FontSizeM != mediumSize || h.Svc.Settings.Get().FontSize != "medium" {
 		t.Fatalf("medium font size did not restore default: size=%v, saved=%q", h.App.theme.Metrics.FontSizeM, h.Svc.Settings.Get().FontSize)
+	}
+}
+
+func TestSettingsFolderClickModeAppliesAndPersists(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(storage.EnvHome, dir)
+	local, err := store.Open(dir)
+	authMust(t, err)
+	svc := fake.New()
+	svc.Settings = local.Settings()
+	col, err := svc.Collections.Create("Payments")
+	authMust(t, err)
+	folder, err := svc.Collections.AddFolder(col.ID, "", "Invoices")
+	authMust(t, err)
+	r := model.NewRequest("list-invoices")
+	_, err = svc.Collections.SaveRequest(col.ID, folder.ID, r)
+	authMust(t, err)
+	h := newHarness(t, svc)
+	labels := h.App.S.Settings
+	h.click(labels.Title)
+	settingsAssertSelected(t, h, labels.FolderDoubleClick)
+	h.click(labels.FolderSingleClick)
+	settingsAssertSelected(t, h, labels.FolderSingleClick)
+	h.click(h.App.S.Shell.APIs)
+
+	b := collectionsRowHit(h, folder.Name).Bounds
+	x, y := b.X+collectionFolderIconSize/2, b.Y+b.Height/2
+	authMust(t, h.D.Click(x, y))
+	if collectionsTreeHasItem(h, r.ID) {
+		t.Fatal("single click did not collapse the folder after changing the setting")
+	}
+	authMust(t, h.D.DoubleClick(x, y))
+	if !collectionsTreeHasItem(h, r.ID) {
+		t.Fatal("second click undid the folder expansion in single-click mode")
+	}
+
+	reopened, err := store.Open(dir)
+	authMust(t, err)
+	if !reopened.Settings().Get().SingleClickFolders {
+		t.Fatal("single-click mode was not saved to disk")
+	}
+	h.click(labels.Title)
+	h.click(labels.FolderDoubleClick)
+	settingsAssertSelected(t, h, labels.FolderDoubleClick)
+	h.click(h.App.S.Shell.APIs)
+	authMust(t, h.D.Click(x, y))
+	if !collectionsTreeHasItem(h, r.ID) {
+		t.Fatal("single click collapsed the folder after restoring double-click mode")
+	}
+	authMust(t, h.D.DoubleClick(x, y))
+	if collectionsTreeHasItem(h, r.ID) {
+		t.Fatal("double click did not collapse the folder after restoring its mode")
 	}
 }
 

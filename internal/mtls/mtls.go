@@ -19,17 +19,29 @@ import (
 
 const filename = "certs.json"
 
-// CertEntry configures a client certificate for mutual TLS matched by host[:port].
+// CertEntry configures host-matched TLS certificates (mTLS client certificates
+// and/or custom trusted CA certificates) matched by host[:port].
+// Host accepts an exact hostname, "*.example.com", or "*" for all hosts.
 // CertPEM, KeyPEM, and CAPEM accept either inline PEM blocks or local file paths.
 type CertEntry struct {
 	ID      string `json:"id"`
 	Host    string `json:"host"`
 	Port    string `json:"port,omitempty"`
-	CertPEM string `json:"certPem"`
-	KeyPEM  string `json:"keyPem"`
+	CertPEM string `json:"certPem,omitempty"`
+	KeyPEM  string `json:"keyPem,omitempty"`
 	CAPEM   string `json:"caPem,omitempty"`
 	Enabled bool   `json:"enabled"`
 	Note    string `json:"note,omitempty"`
+}
+
+// HasClientCert reports whether entry defines a client certificate or private key.
+func (e CertEntry) HasClientCert() bool {
+	return strings.TrimSpace(e.CertPEM) != "" || strings.TrimSpace(e.KeyPEM) != ""
+}
+
+// HasCA reports whether entry defines a custom CA certificate.
+func (e CertEntry) HasCA() bool {
+	return strings.TrimSpace(e.CAPEM) != ""
 }
 
 type fileFormat struct {
@@ -134,30 +146,37 @@ func (s *Store) persistLocked(certs []CertEntry) error {
 	return nil
 }
 
-// Validate checks that entry has a host and loadable certificate/key pair (and optional CA).
+// Validate checks that entry has a host and either a loadable client
+// certificate/key pair, a loadable CA certificate, or both.
 func Validate(entry CertEntry) error {
 	if strings.TrimSpace(entry.Host) == "" {
-		return errors.New("client certificate host is required")
+		return errors.New("certificate host is required")
 	}
-	_, err := loadKeyPair(entry.CertPEM, entry.KeyPEM)
-	if err != nil {
-		return err
+	hasClient := entry.HasClientCert()
+	hasCA := entry.HasCA()
+	if !hasClient && !hasCA {
+		return errors.New("client certificate/key pair or CA certificate is required")
 	}
-	if strings.TrimSpace(entry.CAPEM) != "" {
+	if hasClient {
+		if _, err := loadKeyPair(entry.CertPEM, entry.KeyPEM); err != nil {
+			return err
+		}
+	}
+	if hasCA {
 		caBytes, err := resolvePEM(entry.CAPEM)
 		if err != nil {
 			return fmt.Errorf("read CA certificate: %w", err)
 		}
 		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM(caBytes) {
-			return errors.New("invalid CA certificate PEM")
+		if !appendCertBytes(pool, caBytes) {
+			return errors.New("invalid CA certificate PEM or DER")
 		}
 	}
 	return nil
 }
 
 // Match returns the highest-priority enabled certificate matching host and port.
-// Priority: exact host+port > exact host+any port > wildcard host+port > wildcard host+any port.
+// Priority: exact host+port > exact host+any port > wildcard host+port > wildcard host+any port > "*"+port > "*"+any port.
 func (s *Store) Match(host, port string) (CertEntry, bool) {
 	if s == nil {
 		return CertEntry{}, false
@@ -167,45 +186,56 @@ func (s *Store) Match(host, port string) (CertEntry, bool) {
 	return MatchEntries(s.certs, host, port)
 }
 
-// MatchEntries finds the best matching enabled certificate from entries.
-func MatchEntries(entries []CertEntry, host, port string) (CertEntry, bool) {
+func normalizeHostPort(host, port string) (string, string) {
 	host = strings.TrimSpace(strings.ToLower(host))
 	port = strings.TrimSpace(port)
-	if port == "" {
+	if host != "" && port == "" {
 		port = "443"
 	}
+	return host, port
+}
+
+func matchEntryScore(e CertEntry, host, port string) int {
+	if !e.Enabled {
+		return 0
+	}
+	pattern := strings.TrimSpace(strings.ToLower(e.Host))
+	if pattern == "" {
+		return 0
+	}
+	hostScore := 0
+	if pattern == "*" {
+		hostScore = 5
+	} else if host != "" && pattern == host {
+		hostScore = 20
+	} else if host != "" && strings.HasPrefix(pattern, "*.") {
+		suffix := pattern[1:] // ".example.com"
+		if strings.HasSuffix(host, suffix) && len(host) > len(suffix) {
+			hostScore = 10
+		}
+	}
+	if hostScore == 0 {
+		return 0
+	}
+	portScore := 0
+	ep := strings.TrimSpace(e.Port)
+	if ep == "" {
+		portScore = 1
+	} else if port != "" && ep == port {
+		portScore = 5
+	} else {
+		return 0
+	}
+	return hostScore + portScore
+}
+
+// MatchEntries finds the best matching enabled certificate entry from entries.
+func MatchEntries(entries []CertEntry, host, port string) (CertEntry, bool) {
+	host, port = normalizeHostPort(host, port)
 	bestScore := 0
 	var best CertEntry
 	for _, e := range entries {
-		if !e.Enabled {
-			continue
-		}
-		pattern := strings.TrimSpace(strings.ToLower(e.Host))
-		if pattern == "" {
-			continue
-		}
-		hostScore := 0
-		if pattern == host {
-			hostScore = 20
-		} else if strings.HasPrefix(pattern, "*.") {
-			suffix := pattern[1:] // ".example.com"
-			if strings.HasSuffix(host, suffix) && len(host) > len(suffix) {
-				hostScore = 10
-			}
-		}
-		if hostScore == 0 {
-			continue
-		}
-		portScore := 0
-		ep := strings.TrimSpace(e.Port)
-		if ep == "" {
-			portScore = 1
-		} else if ep == port {
-			portScore = 5
-		} else {
-			continue
-		}
-		if score := hostScore + portScore; score > bestScore {
+		if score := matchEntryScore(e, host, port); score > bestScore {
 			bestScore = score
 			best = e
 		}
@@ -213,29 +243,55 @@ func MatchEntries(entries []CertEntry, host, port string) (CertEntry, bool) {
 	return best, bestScore > 0
 }
 
-// ApplyToTLSConfig clones base and attaches the matching client certificate and optional CA.
-// Returns (cfg, true, nil) when a matching certificate was applied.
+// MatchClientCert finds the highest-priority enabled entry with a client
+// certificate/key pair matching host and port.
+func MatchClientCert(entries []CertEntry, host, port string) (CertEntry, bool) {
+	host, port = normalizeHostPort(host, port)
+	bestScore := 0
+	var best CertEntry
+	for _, e := range entries {
+		if !e.HasClientCert() {
+			continue
+		}
+		if score := matchEntryScore(e, host, port); score > bestScore {
+			bestScore = score
+			best = e
+		}
+	}
+	return best, bestScore > 0
+}
+
+// ApplyToTLSConfig clones base and attaches the highest-priority matching client
+// certificate (if any) and all matching custom CA certificates (if any).
+// Returns (cfg, true, nil) when at least one client or CA certificate was applied.
 func ApplyToTLSConfig(entries []CertEntry, base *tls.Config, host, port string) (*tls.Config, bool, error) {
-	entry, ok := MatchEntries(entries, host, port)
-	if !ok {
+	normHost, normPort := normalizeHostPort(host, port)
+	clientEntry, hasClient := MatchClientCert(entries, normHost, normPort)
+
+	var caEntries []CertEntry
+	for _, e := range entries {
+		if e.HasCA() && matchEntryScore(e, normHost, normPort) > 0 {
+			caEntries = append(caEntries, e)
+		}
+	}
+	if !hasClient && len(caEntries) == 0 {
 		return base, false, nil
 	}
-	pair, err := loadKeyPair(entry.CertPEM, entry.KeyPEM)
-	if err != nil {
-		return nil, false, fmt.Errorf("load client certificate for %s: %w", host, err)
-	}
+
 	var cfg *tls.Config
 	if base != nil {
 		cfg = base.Clone()
 	} else {
 		cfg = &tls.Config{}
 	}
-	cfg.Certificates = append(slices.Clone(cfg.Certificates), pair)
-	if strings.TrimSpace(entry.CAPEM) != "" {
-		caBytes, err := resolvePEM(entry.CAPEM)
+	if hasClient {
+		pair, err := loadKeyPair(clientEntry.CertPEM, clientEntry.KeyPEM)
 		if err != nil {
-			return nil, false, fmt.Errorf("load CA certificate for %s: %w", host, err)
+			return nil, false, fmt.Errorf("load client certificate for %s: %w", host, err)
 		}
+		cfg.Certificates = append(slices.Clone(cfg.Certificates), pair)
+	}
+	if len(caEntries) > 0 {
 		var pool *x509.CertPool
 		if cfg.RootCAs != nil {
 			pool = cfg.RootCAs.Clone()
@@ -244,12 +300,30 @@ func ApplyToTLSConfig(entries []CertEntry, base *tls.Config, host, port string) 
 		} else {
 			pool = x509.NewCertPool()
 		}
-		if !pool.AppendCertsFromPEM(caBytes) {
-			return nil, false, fmt.Errorf("invalid CA certificate PEM for %s", host)
+		for _, caEntry := range caEntries {
+			caBytes, err := resolvePEM(caEntry.CAPEM)
+			if err != nil {
+				return nil, false, fmt.Errorf("load CA certificate for %s: %w", host, err)
+			}
+			if !appendCertBytes(pool, caBytes) {
+				return nil, false, fmt.Errorf("invalid CA certificate for %s", host)
+			}
 		}
 		cfg.RootCAs = pool
 	}
 	return cfg, true, nil
+}
+
+func appendCertBytes(pool *x509.CertPool, data []byte) bool {
+	if pool.AppendCertsFromPEM(data) {
+		return true
+	}
+	cert, err := x509.ParseCertificate(data)
+	if err != nil {
+		return false
+	}
+	pool.AddCert(cert)
+	return true
 }
 
 func loadKeyPair(certInput, keyInput string) (tls.Certificate, error) {
@@ -269,12 +343,13 @@ func loadKeyPair(certInput, keyInput string) (tls.Certificate, error) {
 }
 
 func resolvePEM(input string) ([]byte, error) {
-	trimmed := strings.TrimSpace(input)
+	trimmed := strings.TrimSpace(strings.TrimPrefix(input, "\uFEFF"))
 	if trimmed == "" {
 		return nil, errors.New("empty PEM or file path")
 	}
 	if strings.Contains(trimmed, "-----BEGIN ") {
 		return []byte(trimmed), nil
 	}
-	return os.ReadFile(trimmed)
+	path := strings.Trim(trimmed, "\"'")
+	return os.ReadFile(path)
 }

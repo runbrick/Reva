@@ -14,7 +14,9 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/loadtest"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/service"
+	"github.com/runbrick/reva/internal/service/request"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -125,6 +127,7 @@ type loadtestRunWork struct {
 	plan     loadtest.Plan
 	workers  []string
 	sender   service.RequestService
+	certs    []mtls.CertEntry
 	progress *loadtestProgressMailbox
 }
 
@@ -416,6 +419,7 @@ func (a *App) declareLoadTest(c ui.C) {
 }
 
 func runLoadTestWork(ctx context.Context, work *loadtestRunWork) (loadtest.Report, error) {
+	ctx = request.WithClientCerts(ctx, work.certs)
 	if len(work.workers) > 0 {
 		master := loadtest.NewMasterCoordinator(nil)
 		for _, w := range work.workers {
@@ -627,10 +631,16 @@ func (a *App) loadtestPage(c ui.C) {
 								}
 								s.lastErr = ""
 								s.wakeGen++
+								planClone := p.Clone()
+								settings := a.Svc.Settings.Get()
+								for i := range planClone.Steps {
+									planClone.Steps[i].Request.Options = planClone.Steps[i].Request.Options.Resolve(settings)
+								}
 								s.runJob = &loadtestRunWork{
-									plan:     p.Clone(),
+									plan:     planClone,
 									workers:  workers,
 									sender:   a.Svc.Requests,
+									certs:    a.ensureP1().certs.List(),
 									progress: newLoadtestProgressMailbox(),
 								}
 							})

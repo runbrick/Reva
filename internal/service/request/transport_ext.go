@@ -76,19 +76,26 @@ func transportForSend(base http.RoundTripper, options model.RequestOptions, targ
 		}
 	}
 	if needCert {
-		if isHTTPProxy {
-			if target != nil && strings.EqualFold(target.Scheme, "https") {
-				tlsCfg, _, err := mtls.ApplyToTLSConfig(certs, cloned.TLSClientConfig, target.Hostname(), target.Port())
-				if err != nil {
-					cleanup()
-					return nil, nil, err
-				}
-				cloned.TLSClientConfig = tlsCfg
-			}
-		} else {
-			// Match client certs dynamically per dialed TLS host:port so
-			// http->https and cross-origin redirects never leak or drop certs.
-			baseTLS := cloned.TLSClientConfig
+		baseTLS := cloned.TLSClientConfig
+		// Apply matching certs/CAs onto cloned.TLSClientConfig so CONNECT proxies
+		// (both explicit HTTP/HTTPS proxies and environment proxies like HTTPS_PROXY,
+		// where net/http bypasses DialTLSContext) still honor custom CAs and mTLS.
+		// For non-HTTPS targets, empty host/port still attaches global "*" CAs for
+		// subsequent http->https redirects over a proxy.
+		host, port := "", ""
+		if target != nil && strings.EqualFold(target.Scheme, "https") {
+			host, port = target.Hostname(), target.Port()
+		}
+		tlsCfg, _, err := mtls.ApplyToTLSConfig(certs, baseTLS, host, port)
+		if err != nil {
+			cleanup()
+			return nil, nil, err
+		}
+		cloned.TLSClientConfig = tlsCfg
+		if !isHTTPProxy {
+			// Match client certs and CAs dynamically per dialed TLS host:port from
+			// the clean baseTLS so direct and SOCKS5 http->https and cross-origin
+			// redirects never leak or drop certs.
 			baseDial := cloned.DialContext
 			if baseDial == nil {
 				d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}

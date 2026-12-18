@@ -1,10 +1,12 @@
 package gui
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/mtls"
+	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -111,7 +113,10 @@ func (a *App) p1RequestSettings(c ui.C) {
 						target += ":" + entry.Port
 					}
 					ui.Text(c, target).Bold().Ellipsis()
-					detail := s.CertPrivateHint
+					detail := s.CertCAOnlyHint
+					if entry.HasClientCert() {
+						detail = s.CertPrivateHint
+					}
 					if entry.Note != "" {
 						detail = entry.Note + " · " + detail
 					}
@@ -157,12 +162,9 @@ func (a *App) mtlsAddDialog(c ui.C) {
 					ui.TextField(c, &m.port, s.CertPort, s.CertPortHint).FillWidth()
 				})
 			})
-			ui.Text(c, s.CertPEM).FontSize(c.Theme().Metrics.FontSizeS)
-			ui.TextArea(c, &m.certPEM, s.CertPEM, s.CertPEMHint).Mono().FillWidth().Height(Space6 * 3)
-			ui.Text(c, s.CertKeyPEM).FontSize(c.Theme().Metrics.FontSizeS)
-			ui.TextArea(c, &m.keyPEM, s.CertKeyPEM, s.CertKeyPEMHint).Mono().FillWidth().Height(Space6 * 3)
-			ui.Text(c, s.CertCAPEM).FontSize(c.Theme().Metrics.FontSizeS)
-			ui.TextArea(c, &m.caPEM, s.CertCAPEM, s.CertCAPEMHint).Mono().FillWidth().Height(Space6 * 3)
+			a.certPEMFieldRow(c.Key("ca"), s.CertCAPEM, s.CertCAPEMHint, &m.caPEM)
+			a.certPEMFieldRow(c.Key("cert"), s.CertPEM, s.CertPEMHint, &m.certPEM)
+			a.certPEMFieldRow(c.Key("key"), s.CertKeyPEM, s.CertKeyPEMHint, &m.keyPEM)
 			ui.Text(c, s.CertNote).FontSize(c.Theme().Metrics.FontSizeS)
 			ui.TextField(c, &m.note, s.CertNote, s.CertNoteHint).FillWidth()
 			if m.err != "" {
@@ -194,6 +196,23 @@ func (a *App) mtlsAddDialog(c ui.C) {
 			})
 		}
 	})
+}
+
+func (a *App) certPEMFieldRow(c ui.C, label, hint string, value *string) {
+	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Grow(1)
+		if ui.Button(c.Key("browse"), a.S.Request.Browse).Small().Ghost().Clicked() {
+			c.After(func() {
+				paths, err := app.OpenFiles(app.OpenFileOptions{Title: label})
+				if err != nil && !errors.Is(err, app.ErrCanceled) {
+					a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+				} else if len(paths) > 0 {
+					*value = paths[0]
+				}
+			})
+		}
+	})
+	ui.TextArea(c, value, label, hint).Mono().FillWidth().Height(Space6 * 3)
 }
 
 // requestProxyControls renders per-request proxy override inputs in Request -> Settings.

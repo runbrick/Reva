@@ -12,6 +12,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/runner"
 	"github.com/runbrick/reva/internal/service"
+	"github.com/runbrick/reva/internal/service/request"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
@@ -241,7 +242,9 @@ func (a *App) startCollectionRun(wake func()) {
 		state.job.options.OnStart = state.job.markStarted
 	}
 	sender := a.Svc.Requests
+	certs := p1.certs.List()
 	state.effect = ui.NewEffectKeyed(func(ctx context.Context, job *collectionRunJob) (runner.Report, error) {
+		ctx = request.WithClientCerts(ctx, certs)
 		return job.run(ctx, sender)
 	})
 	state.problem = collectionRunReady

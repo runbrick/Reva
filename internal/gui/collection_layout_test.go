@@ -117,21 +117,10 @@ func TestCollectionOverviewGearCountsReuseAndDisclosure(t *testing.T) {
 		t.Fatal("root overview target not highlighted in sidebar header")
 	}
 	beforeCollapse := len(h.App.collections.visible)
-	for i, n := range h.App.collections.visible {
-		if n.id == "folder" && n.collectionID == col.ID {
-			id := h.App.collections.tree.DisclosureID(i)
-			for _, hit := range h.D.Snapshot().Hits {
-				if hit.ID == id {
-					b := hit.Bounds
-					authMust(t, h.D.Click(b.X+b.Width/2, b.Y+b.Height/2))
-					break
-				}
-			}
-			break
-		}
-	}
+	folderRow := collectionsRowHit(h, "Invoices").Bounds
+	authMust(t, h.D.DoubleClick(folderRow.X+collectionFolderIconSize/2, folderRow.Y+folderRow.Height/2))
 	if len(h.App.collections.visible) >= beforeCollapse || h.App.Active() != tab {
-		t.Fatal("disclosure did not collapse the folder independently of settings")
+		t.Fatal("double click did not collapse the folder independently of settings")
 	}
 	collectionsReplace(h, s.Name, "Retained draft")
 	h.click(gear)
@@ -494,32 +483,14 @@ func TestCollectionSidebarRequestAlignment(t *testing.T) {
 					t.Fatalf("sidebar text %q missing", value)
 					return gfx.Rect{}
 				}
-				disclosureX := func(id string) float32 {
-					t.Helper()
-					for i, n := range h.App.collections.visible {
-						if n.id == id {
-							did := h.App.collections.tree.DisclosureID(i)
-							for _, hit := range snap.Hits {
-								if hit.ID == did {
-									return hit.Bounds.X
-								}
-							}
-						}
-					}
-					t.Fatalf("disclosure for %q missing", id)
-					return 0
-				}
-
-				rootFolderDisclosure := disclosureX("folder")
 				rootGet := sidebarText("GET")
-				wantRootBadgeX := rootFolderDisclosure + treeDisclosureWidth
+				wantRootBadgeX := collectionsRowHit(h, "Invoices").Bounds.X
 				if rootGet.X < wantRootBadgeX-1 || rootGet.X > wantRootBadgeX+1 {
-					t.Fatalf("top-level GET badge X=%.1f, want %.1f (aligned with top-level folder icon after disclosure gutter)", rootGet.X, wantRootBadgeX)
+					t.Fatalf("top-level GET badge X=%.1f, want %.1f (aligned with top-level folder icon)", rootGet.X, wantRootBadgeX)
 				}
 
-				childFolderDisclosure := disclosureX("nested")
 				childPost := sidebarText("POST")
-				wantChildBadgeX := childFolderDisclosure + treeDisclosureWidth
+				wantChildBadgeX := collectionsRowHit(h, "Events").Bounds.X
 				if childPost.X < wantChildBadgeX-1 || childPost.X > wantChildBadgeX+1 {
 					t.Fatalf("child POST badge X=%.1f, want %.1f (aligned with child folder icon)", childPost.X, wantChildBadgeX)
 				}
@@ -550,23 +521,18 @@ func TestCollectionSidebarHierarchyGuides(t *testing.T) {
 			h.App.ApplySettings(settings)
 			authMust(t, h.D.Resize(1280, 800))
 
-			s := &h.App.collections
-			disclosure := func(itemID string) gfx.Hit {
-				t.Helper()
-				for i, n := range s.visible {
-					if n.id == itemID {
-						for _, hit := range h.D.Snapshot().Hits {
-							if hit.ID == s.tree.DisclosureID(i) {
-								return hit
-							}
+			outer := collectionsRowHit(h, "Invoices")
+			inner := collectionsRowHit(h, "Events")
+			for i, n := range h.App.collections.visible {
+				if n.branch {
+					for _, hit := range h.D.Snapshot().Hits {
+						if hit.ID == h.App.collections.tree.DisclosureID(i) {
+							t.Fatalf("separate disclosure remains for %q", n.name)
 						}
 					}
 				}
-				t.Fatalf("missing disclosure for %q", itemID)
-				return gfx.Hit{}
 			}
-			outer, inner := disclosure("folder"), disclosure("nested")
-			x := func(hit gfx.Hit) float32 { return hit.Bounds.X + hit.Bounds.Width/2 }
+			x := func(hit gfx.Hit) float32 { return hit.Bounds.X + collectionFolderIconSize/2 }
 			check := func(name string, column float32, want bool) {
 				t.Helper()
 				row := collectionsRowHit(h, name).Bounds
@@ -591,7 +557,7 @@ func TestCollectionSidebarHierarchyGuides(t *testing.T) {
 			check("Empty folder", x(inner), false)
 			check("root-ws", x(outer), false)
 
-			authMust(t, h.D.Click(x(inner), inner.Bounds.Y+inner.Bounds.Height/2))
+			authMust(t, h.D.DoubleClick(x(inner), inner.Bounds.Y+inner.Bounds.Height/2))
 			h.pump()
 			if h.shows("nested-ws") {
 				t.Fatal("collapsed folder still shows its nested request")

@@ -75,19 +75,12 @@ const (
 	collectionDelete
 )
 
-// treeDisclosureWidth matches Viva's ui.Tree branch chevron gutter (24px) so
-// leaf request rows align their method badge with sibling folder icons instead
-// of sitting flush against the left edge of the tree.
-const treeDisclosureWidth float32 = 24
+const collectionFolderIconSize float32 = 14
 
-func collectionTreeGuides(c ui.C, indent float32, depth int, branch bool) {
-	// Viva caps the displayed depth at 31 and offsets branch content by the
-	// disclosure gutter. Place each guide in its ancestor's chevron column.
+func collectionTreeGuides(c ui.C, indent float32, depth int) {
+	// Viva caps the displayed depth at 31. Align guides with ancestor icons.
 	depth = min(depth, 31)
-	left := Space2 + Space1/2 - float32(depth)*indent
-	if branch {
-		left -= treeDisclosureWidth
-	}
+	left := collectionFolderIconSize/2 - float32(depth)*indent
 	for level := range depth {
 		ui.Slot(c.KeyInt(level)).Absolute().Left(left + float32(level)*indent).
 			Top(0).Bottom(0).Width(1).Background(c.Theme().Border)
@@ -123,7 +116,8 @@ func (a *App) collectionMethodBadge(c ui.C, method model.Method) ui.Box {
 func (s *collectionsState) node(i int) ui.TreeNode {
 	n := s.visible[i]
 	depth := max(n.depth-1, 0)
-	return ui.TreeNode{Depth: depth, Branch: n.branch, Expanded: s.filter != "" || !s.closed[s.nodeKey(n)], Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
+	// The row handles folder activation. Branch would add Viva's disclosure button.
+	return ui.TreeNode{Depth: depth, Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
 }
 
 func (s *collectionsState) nodeKey(n collectionNode) string { return n.collectionID + "/" + n.id }
@@ -521,25 +515,33 @@ func (a *App) collectionsPane(c ui.C) {
 				rc := c.KeyInt(n.key)
 				node := s.node(i)
 				selected := node.Selected
-				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).HitWith(s.tree.RowID(i), n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
+				id := s.tree.RowID(i)
+				expanded := n.branch && (s.filter != "" || !s.closed[s.nodeKey(n)])
+				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).
+					HitWith(id, n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Expandable: n.branch, Expanded: expanded})
 				if n.branch {
 					row.Gap(Space1)
-				} else {
-					row.PadLeft(treeDisclosureWidth)
+					if row.DoubleClicked() || c.Canvas().ClickedByKey(id) {
+						c.After(func() {
+							key := s.nodeKey(n)
+							s.closed[key] = !s.closed[key]
+							s.flattenVisible()
+						})
+					}
 				}
 				if dragSrc, _, dragging := s.tree.DragSource(); dragging && dragSrc == i {
 					row.Opacity(0.45)
 				}
 				row.Children(func() {
 					if node.Depth > 0 {
-						collectionTreeGuides(rc.Key("guides"), indent, node.Depth, n.branch)
+						collectionTreeGuides(rc.Key("guides"), indent, node.Depth)
 					}
 					if n.branch {
 						icon := icons.Folder
-						if !s.closed[s.nodeKey(n)] || s.filter != "" {
+						if expanded {
 							icon = icons.FolderOpen
 						}
-						ui.Icon(rc, icon).Size(14, 14).Color(theme.Primary)
+						ui.Icon(rc, icon).Size(collectionFolderIconSize, collectionFolderIconSize).Color(theme.Primary)
 					} else {
 						a.collectionMethodBadge(rc, n.method)
 					}
@@ -594,10 +596,6 @@ func (a *App) collectionsPane(c ui.C) {
 						ui.Text(gc, dragged.name).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
 					})
 				})
-			}
-			if i, ok := s.tree.Toggled(); ok {
-				n := s.visible[i]
-				c.After(func() { s.selected = n; k := s.nodeKey(n); s.closed[k] = !s.closed[k]; s.flattenVisible() })
 			}
 			if i, ok := s.tree.Chosen(); ok {
 				n := s.visible[i]

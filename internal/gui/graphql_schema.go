@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/auth"
+	"github.com/runbrick/reva/internal/execution"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/ui"
@@ -96,8 +97,15 @@ func (a *App) startGraphQLSchema(t *Tab, s *graphQLSchemaState) {
 		s.err = errGraphQLSchemaInheritedAuth
 		return
 	}
+	scope, _ := a.tabCollection(t)
+	env, _ := a.activeEnvironment(scope)
+	endpoint, err := execution.JoinModuleURL(scope.ModulePrefix(t.Request, env.ID), t.Request.URL)
+	if err != nil {
+		s.err = errGraphQLSchemaEndpoint
+		return
+	}
 	req := vars.Apply(model.Request{
-		Method: model.MethodPost, URL: t.Request.URL, Params: t.Request.Params,
+		Method: model.MethodPost, URL: endpoint, Params: t.Request.Params,
 		Headers: t.Request.Headers, Auth: cfg, Options: t.Request.Options.Resolve(a.Svc.Settings.Get()),
 	}, a.VarsFor(t))
 	if strings.TrimSpace(req.URL) == "" {

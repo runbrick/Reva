@@ -146,12 +146,18 @@ func (a *App) collectionEnvironments(c ui.C, d *collectionEnvironmentDraft) {
 					ui.Text(c, strconv.Itoa(count)).FontSize(10).Mono().Muted().
 						Background(theme.Card).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
 				}
+				if ui.Button(c.Key("editURLs:"+env.ID), s.EditURLs).Small().Outline().Clicked() {
+					d.toggleEditor(env.ID)
+				}
 				if env.ID == activeID {
 					ui.Text(c, a.S.Env.Active).FontSize(10).Bold().Color(theme.Success).
 						Background(theme.Success.WithAlpha(0.12)).Border(1, theme.Success.WithAlpha(0.28)).
 						Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 				}
 			})
+			if d.editedID == env.ID {
+				a.moduleTable(c.Key("urls:"+env.ID), d, env)
+			}
 		}
 	})
 }
@@ -196,6 +202,8 @@ func (a *App) collectionLocalEnvironmentEditor(c ui.C, d *collectionEnvironmentD
 				c.After(func() { d.deleteLocal(env.ID) })
 			}
 		})
+		a.moduleTable(c, d, *env)
+		ui.Text(c, a.S.Env.Variables).Bold()
 		a.kvTable(c, &d.table, &env.Variables)
 	})
 }
@@ -218,6 +226,7 @@ func (d *collectionEnvironmentDraft) toggleEditor(id string) {
 }
 
 func (d *collectionEnvironmentDraft) deleteLocal(id string) {
+	d.scope.ModuleURLs = slices.DeleteFunc(d.scope.ModuleURLs, func(row model.ModuleURL) bool { return row.EnvironmentID == id })
 	d.scope.Local = slices.DeleteFunc(d.scope.Local, func(env model.Environment) bool { return env.ID == id })
 	if len(d.scope.Local) == 0 {
 		d.scope.Local = nil

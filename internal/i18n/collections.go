@@ -2,6 +2,10 @@ package i18n
 
 // Collections holds the strings of the collections sidebar and save dialog. Owned by that feature's PR.
 type Collections struct {
+	NewModule, ConvertModule, Module, DefaultModule       string
+	BaseURL, ImportBase, InheritedModule, MissingURL      string
+	PreviewURL, ModuleCollection, EditURLs, MissingModule string
+
 	Settings, FolderSettings, SettingsTitle, FolderSettingsTitle                                          string
 	General, DiscardReload, Unsaved, SettingsSaved, SettingsSaveFailed                                    string
 	Environments, LocalEnvironments, SharedEnvironments, NewLocalEnvironment                              string
@@ -113,7 +117,11 @@ var collectionsZh = Collections{
 	NewWebSocket: "新建 WebSocket",
 	NewGraphQL:   "新建 GraphQL 请求",
 	NewSSE:       "新建 SSE 请求",
-	Title:        "我的集合", NewCollection: "新建集合", NewFolder: "新建文件夹", NewRequest: "新建请求",
+	NewModule:    "新建模块", ConvertModule: "转换为模块", Module: "模块", DefaultModule: "默认模块",
+	BaseURL: "前置 URL", ImportBase: "从 baseUrl 导入", InheritedModule: "继承 · ", MissingURL: "请检查当前环境和模块的前置 URL",
+	PreviewURL: "请求地址预览", ModuleCollection: "所属集合", EditURLs: "配置前置 URL", MissingModule: "模块已删除",
+
+	Title: "我的集合", NewCollection: "新建集合", NewFolder: "新建文件夹", NewRequest: "新建请求",
 	Empty: "尚无集合，创建集合以保存请求。", Name: "名称", Collection: "集合", Folder: "文件夹", Root: "集合根目录",
 	SaveRequest: "保存请求", Save: "保存", Saved: "请求已保存", Cancel: "取消",
 	Rename: "重命名", Delete: "删除", DeleteTitle: "确认删除", DeletePrompt: "删除“%s”及其所有内容？",
@@ -201,7 +209,11 @@ var collectionsEn = Collections{
 	NewWebSocket: "New WebSocket",
 	NewGraphQL:   "New GraphQL request",
 	NewSSE:       "New SSE request",
-	Title:        "My collections", NewCollection: "New collection", NewFolder: "New folder", NewRequest: "New request",
+	NewModule:    "New module", ConvertModule: "Convert to module", Module: "Module", DefaultModule: "Default module",
+	BaseURL: "Base URL", ImportBase: "Import from baseUrl", InheritedModule: "Inherit · ", MissingURL: "Check the environment and module base URL",
+	PreviewURL: "URL preview", ModuleCollection: "Collection for module URLs", EditURLs: "Configure base URLs", MissingModule: "Missing module",
+
+	Title: "My collections", NewCollection: "New collection", NewFolder: "New folder", NewRequest: "New request",
 	Empty: "No collections yet. Create one to save requests.", Name: "Name", Collection: "Collection", Folder: "Folder", Root: "Collection root",
 	SaveRequest: "Save request", Save: "Save", Saved: "Request saved", Cancel: "Cancel",
 	Rename: "Rename", Delete: "Delete", DeleteTitle: "Confirm deletion", DeletePrompt: "Delete “%s” and all its contents?",

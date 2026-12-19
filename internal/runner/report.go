@@ -156,7 +156,7 @@ func safeOutcome(outcome Outcome) Outcome {
 
 func safeCode(code Code) Code {
 	switch code {
-	case CodeOK, CodeAssertion, CodePreScript, CodeTestScript, CodeAuth, CodeTransport, CodeCancelled, CodeUnsupportedMethod, CodeUnsupportedProtocol, CodeSkippedFailure, CodeSkippedCancellation:
+	case CodeOK, CodeAssertion, CodePreScript, CodeTestScript, CodeAuth, CodeModuleURL, CodeTransport, CodeCancelled, CodeUnsupportedMethod, CodeUnsupportedProtocol, CodeSkippedFailure, CodeSkippedCancellation:
 		return code
 	default:
 		return CodeTransport

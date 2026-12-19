@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/auth"
+	"github.com/runbrick/reva/internal/execution"
 	"github.com/runbrick/reva/internal/format"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/importer"
@@ -612,6 +613,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 			})
 		})
 	})
+	a.requestModuleBar(c, t)
 }
 
 func requestHasBody(b model.Body) bool {
@@ -812,7 +814,15 @@ func (a *App) requestCURLFor(t *Tab) (string, error) {
 		return "", a.authFailure(t, true)
 	}
 	req.Auth = cfg
+	scope, _ := a.tabCollection(t)
+	env, _ := a.activeEnvironment(scope)
+	req.URL, err = execution.JoinModuleURL(scope.ModulePrefix(req, env.ID), req.URL)
 	req = vars.Apply(req, a.VarsFor(t))
+	if err != nil || execution.IsModulePath(t.Request.URL) && !execution.ValidModuleURL(req.URL) {
+		t.Err = a.S.Collections.MissingURL
+		a.Toast(a.S.Common.Error, t.Err, ui.ToastError)
+		return "", execution.ErrModuleURL
+	}
 	if err := auth.Validate(req.Auth); err != nil {
 		return "", a.authFailure(t, false)
 	}

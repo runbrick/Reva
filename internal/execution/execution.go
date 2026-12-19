@@ -17,6 +17,9 @@ import (
 // (global followed by collection followed by environment, for example). Collection supplies
 // inherited auth and collection-level scripts; Request.ID must identify an actual item in that tree.
 type Input struct {
+	EnvironmentID string
+	// URLScope supplies workspace routing for unsaved requests without inheriting scripts or auth.
+	URLScope       *model.Collection
 	Request        model.Request
 	Collection     model.Collection
 	Variables      []model.KV
@@ -33,6 +36,7 @@ type Input struct {
 // transport options. New must be called before the caller changes its input.
 // A plan may be run more than once, including concurrently.
 type Plan struct {
+	prefix               string
 	request              model.Request
 	collectionPreScript  string
 	collectionTestScript string
@@ -60,7 +64,12 @@ func New(in Input) (*Plan, error) {
 	history.Auth = cfg
 	req.Auth = cfg
 	req.Options = req.Options.Resolve(in.Settings)
+	scope := in.Collection
+	if in.URLScope != nil {
+		scope = *in.URLScope
+	}
 	return &Plan{
+		prefix:               scope.ModulePrefix(req, in.EnvironmentID),
 		request:              req,
 		collectionPreScript:  in.Collection.PreScript,
 		collectionTestScript: in.Collection.TestScript,
@@ -172,6 +181,15 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	if r.Err = ctx.Err(); r.Err != nil {
 		return r
 	}
+	if IsModulePath(r.Prepared.URL) {
+		raw, err := JoinModuleURL(p.prefix, r.Prepared.URL)
+		if err != nil {
+			r.Stage = StageValidation
+			r.Err = err
+			return r
+		}
+		r.Prepared.URL = raw
+	}
 	globals := append([]model.KV(nil), p.globals...)
 	var subSender script.SubRequestSender
 	if svc != nil {
@@ -215,6 +233,10 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	}
 	r.Stage = StageValidation
 	expanded := vars.Apply(r.Prepared, p.effectiveVars(r.Variables, globals))
+	if IsModulePath(p.request.URL) && !ValidModuleURL(expanded.URL) {
+		r.Err = ErrModuleURL
+		return r
+	}
 	if r.Err = auth.Validate(expanded.Auth); r.Err != nil {
 		return r
 	}

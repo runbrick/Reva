@@ -392,10 +392,11 @@ func (s *Server) toolRunRequest(ctx context.Context, rawArgs json.RawMessage) (a
 		return nil, err
 	}
 	plan, err := execution.New(execution.Input{
-		Request:    *item.Request,
-		Collection: col,
-		Variables:  vars,
-		Settings:   st.Settings().Get(),
+		EnvironmentID: args.EnvironmentID,
+		Request:       *item.Request,
+		Collection:    col,
+		Variables:     vars,
+		Settings:      st.Settings().Get(),
 	})
 	if err != nil {
 		return nil, err
@@ -468,7 +469,7 @@ func (s *Server) toolRunCollection(ctx context.Context, rawArgs json.RawMessage)
 	if err != nil {
 		return nil, err
 	}
-	snap := runner.NewSnapshot(col, st.Settings().Get(), envVars)
+	snap := runner.NewSnapshot(col, st.Settings().Get(), envVars).WithEnvironmentID(args.EnvironmentID)
 	if args.FolderID != "" {
 		snap, err = snap.WithFolder(args.FolderID)
 		if err != nil {

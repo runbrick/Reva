@@ -84,7 +84,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if code != "" {
 		return diagnostic(stderr, code, exitInput)
 	}
-	selected := runner.NewSnapshot(input.collection, input.settings, input.environment)
+	selected := runner.NewSnapshot(input.collection, input.settings, input.environment).WithEnvironmentID(*environmentID)
 	if *folderID != "" {
 		selected, err = selected.WithFolder(*folderID)
 		if err != nil {

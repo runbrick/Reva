@@ -107,7 +107,7 @@ func (c *conversion) nativeCollection(m object) *model.Collection {
 	c.authDynamics(col.Auth, "$.auth")
 	c.nativeRows(col.Variables, "$.variables")
 	if scope := col.EnvironmentScope; scope != nil {
-		c.row(len(scope.VisibleIDs)+len(scope.Local), "$.environmentScope")
+		c.row(len(scope.VisibleIDs)+len(scope.Local)+len(scope.ModuleURLs), "$.environmentScope")
 		seen := make(map[string]bool, len(scope.Local))
 		for i, env := range scope.Local {
 			path := index("$.environmentScope.local", i)
@@ -118,6 +118,7 @@ func (c *conversion) nativeCollection(m object) *model.Collection {
 			c.nativeRows(env.Variables, path+".variables")
 		}
 	}
+	modules := map[string]bool{model.DefaultModule: true}
 	var walk func([]model.Item, int, string)
 	walk = func(items []model.Item, depth int, path string) {
 		for i := range items {
@@ -126,6 +127,12 @@ func (c *conversion) nativeCollection(m object) *model.Collection {
 			item := &items[i]
 			if strings.TrimSpace(item.Name) == "" {
 				fail("invalid_structure", p+".name")
+			}
+			if item.ModuleID != "" {
+				if item.Type != model.ItemFolder || depth != 0 || modules[item.ModuleID] {
+					fail("invalid_structure", p+".moduleId")
+				}
+				modules[item.ModuleID] = true
 			}
 			switch item.Type {
 			case model.ItemFolder:

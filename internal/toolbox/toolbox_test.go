@@ -8,7 +8,25 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestTOTPCode(t *testing.T) {
+	// RFC 6238 Appendix B, keeping the least significant six digits.
+	const secret = "gezd gnbv gy3t qojq gezd gnbv gy3t qojq"
+	for unix, want := range map[int64]string{
+		59: "287082", 1111111109: "081804", 1111111111: "050471", 20000000000: "353130",
+	} {
+		if got, err := TOTPCode(secret, time.Unix(unix, 0)); err != nil || got != want {
+			t.Errorf("at %d got %q, %v, want %q", unix, got, err, want)
+		}
+	}
+	for _, input := range []string{"", "   ", "ABCDE1", "A", "MY=", "MZ", "MY======MY======"} {
+		if result, err := Run(Job{Tool: TOTP, Input: input}); err != ErrKey || result.Text != "" {
+			t.Errorf("unexpected result for malformed key: %v, %v", result, err)
+		}
+	}
+}
 
 func TestToolboxCodecRoundTrips(t *testing.T) {
 	const input = "你好😃\n + / \" &"

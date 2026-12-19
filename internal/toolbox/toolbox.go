@@ -11,7 +11,9 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
+	"encoding/base32"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -48,6 +50,7 @@ const (
 	Regex
 	QRCode
 	Gzip
+	TOTP
 	Count
 )
 
@@ -148,6 +151,8 @@ func Run(job Job) (Result, error) {
 		return generateQR(job.Input, job.QRLevel)
 	case Gzip:
 		value, err = gzipCodec(job)
+	case TOTP:
+		value, err = TOTPCode(job.Input, time.Now())
 	default:
 		err = ErrInput
 	}
@@ -158,6 +163,32 @@ func Run(job Job) (Result, error) {
 		return Result{}, ErrLimit
 	}
 	return Result{Text: value}, nil
+}
+
+const TOTPPeriod = 30 * time.Second
+
+// TOTPCode implements the six-digit SHA-1 profile of RFC 6238.
+func TOTPCode(secret string, now time.Time) (string, error) {
+	if len(secret) > MaxInput {
+		return "", ErrLimit
+	}
+	s := strings.ToUpper(strings.Join(strings.Fields(secret), ""))
+	enc := base32.StdEncoding.WithPadding(base32.NoPadding)
+	if strings.Contains(s, "=") {
+		enc = base32.StdEncoding
+	}
+	key, err := enc.DecodeString(s)
+	if err != nil || len(key) == 0 || enc.EncodeToString(key) != s {
+		return "", ErrKey
+	}
+	var counter [8]byte
+	binary.BigEndian.PutUint64(counter[:], uint64(now.Unix())/uint64(TOTPPeriod/time.Second))
+	mac := hmac.New(sha1.New, key)
+	mac.Write(counter[:])
+	sum := mac.Sum(nil)
+	offset := sum[len(sum)-1] & 15
+	code := binary.BigEndian.Uint32(sum[offset:]) & 0x7fffffff
+	return fmt.Sprintf("%06d", code%1000000), nil
 }
 
 func byteCodec(job Job) (string, error) {

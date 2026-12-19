@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/runbrick/reva/internal/gui/icons"
@@ -63,7 +64,7 @@ type collectionNode struct {
 	method                           model.Method
 	depth, key                       int
 	requests                         int
-	branch                           bool
+	module, branch                   bool
 }
 
 type collectionDialog uint8
@@ -71,6 +72,7 @@ type collectionDialog uint8
 const (
 	collectionCreate collectionDialog = iota
 	collectionFolder
+	collectionModule
 	collectionRename
 	collectionDelete
 )
@@ -136,7 +138,7 @@ func (s *collectionsState) sameItems(colID, parentID string, items []model.Item,
 			return false
 		}
 		n := s.all[*at]
-		if n.collectionID != colID || n.id != item.ID || n.parentID != parentID || n.name != item.Name || n.method != method || n.depth != depth || n.branch != (item.Type == model.ItemFolder) {
+		if n.collectionID != colID || n.id != item.ID || n.parentID != parentID || n.name != item.Name || n.method != method || n.depth != depth || n.module != (item.ModuleID != "") || n.branch != (item.Type == model.ItemFolder) {
 			return false
 		}
 		*at++
@@ -181,7 +183,7 @@ func (s *collectionsState) appendNode(n collectionNode) {
 
 func (s *collectionsState) appendItems(colID, parentID string, items []model.Item, depth int) {
 	for _, item := range items {
-		n := collectionNode{collectionID: colID, id: item.ID, parentID: parentID, name: item.Name, depth: depth, branch: item.Type == model.ItemFolder}
+		n := collectionNode{collectionID: colID, id: item.ID, parentID: parentID, name: item.Name, depth: depth, module: item.ModuleID != "", branch: item.Type == model.ItemFolder}
 		if n.branch {
 			http, ws, grpc := collectionRequestCounts(item.Items)
 			n.requests = http + ws + grpc
@@ -313,7 +315,8 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane(c ui.C) {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, c.Theme()
-	doubleClickFolders := !a.Svc.Settings.Get().SingleClickFolders
+	settings := a.Svc.Settings.Get()
+	doubleClickFolders := !settings.SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
 	if id := a.workspaceCollectionID(); id != s.workspaceID {
 		s.workspaceID = id
@@ -396,6 +399,9 @@ func (a *App) collectionsPane(c ui.C) {
 					folderTarget := s.selected
 					if folderTarget.collectionID == "" && hasRoot {
 						folderTarget = rootNode
+					}
+					if !settings.DisableModuleURLs && menu.Item(text.NewModule).Icon(icons.Package).Disabled(!hasRoot).Clicked() {
+						c.After(func() { a.collectionNameDialog(collectionModule, rootNode) })
 					}
 					if menu.Item(text.NewFolder).Icon(icons.Folder).Disabled(folderTarget.collectionID == "").Clicked() {
 						n := folderTarget
@@ -542,6 +548,9 @@ func (a *App) collectionsPane(c ui.C) {
 						icon := icons.Folder
 						if expanded {
 							icon = icons.FolderOpen
+						}
+						if n.module && !settings.DisableModuleURLs {
+							icon = icons.Package
 						}
 						ui.Icon(rc, icon).Size(collectionFolderIconSize, collectionFolderIconSize).Color(theme.Primary)
 					} else {
@@ -723,6 +732,9 @@ func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
 		return false
 	}
 	source, target := s.visible[from], s.visible[to]
+	if source.module && (target.collectionID != source.collectionID || target.parentID != "" || where == ui.TreeDropInside || where == ui.TreeDropAfter && s.hasVisibleChildren(to)) {
+		return false
+	}
 	if source.id == "" {
 		return false
 	}
@@ -834,6 +846,9 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 	if item == nil || from.collectionID == to.collectionID && (to.id == from.id || model.FindItem(item.Items, to.id) != nil) {
 		return
 	}
+	if item.ModuleID != "" && (from.collectionID != to.collectionID || to.parentID != "" || where == ui.TreeDropInside || intoFirstChild) {
+		return
+	}
 	moved := *item
 	var removed bool
 	source.Items, removed = model.RemoveItem(source.Items, from.id)
@@ -886,6 +901,9 @@ func (a *App) collectionMenu(c ui.C, menu *ui.MenuItems, n collectionNode) {
 		}
 		if menu.Item(s.Authentication).Clicked() {
 			c.After(func() { a.openCollectionAuth(n) })
+		}
+		if n.id != "" && n.parentID == "" && !n.module && !a.Svc.Settings.Get().DisableModuleURLs && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
+			c.After(func() { a.saveModule(n, "") })
 		}
 		if menu.Item(s.NewFolder).Clicked() {
 			c.After(func() { a.collectionNameDialog(collectionFolder, n) })
@@ -1238,6 +1256,8 @@ func (a *App) collectionEditDialog(c ui.C) {
 	switch s.dialog {
 	case collectionFolder:
 		title = text.NewFolder
+	case collectionModule:
+		title = text.NewModule
 	case collectionRename:
 		title, action = text.Rename, text.Rename
 	case collectionDelete:
@@ -1250,7 +1270,7 @@ func (a *App) collectionEditDialog(c ui.C) {
 		}
 		placeholder := text.CollectionNamePlaceholder
 		switch s.dialog {
-		case collectionFolder:
+		case collectionFolder, collectionModule:
 			placeholder = text.FolderNamePlaceholder
 		case collectionRename:
 			placeholder = text.NamePlaceholder
@@ -1283,6 +1303,10 @@ func (a *App) applyCollectionEdit() {
 			}
 		}
 		err = createErr
+	case collectionModule:
+		if !a.saveModule(n, name) {
+			return
+		}
 	case collectionFolder:
 		_, err = a.Svc.Collections.AddFolder(n.collectionID, n.id, name)
 		if err == nil {
@@ -1389,4 +1413,33 @@ func (a *App) exportCollection(id string) {
 	if !a.collectionError(err) {
 		a.Toast(a.S.Collections.Exported, "", ui.ToastSuccess)
 	}
+}
+
+func (a *App) saveModule(n collectionNode, name string) bool {
+	col, ok := a.Svc.Collections.Get(n.collectionID)
+	if !ok {
+		return false
+	}
+	col.Items = slices.Clone(col.Items)
+	if name != "" {
+		col.Items = append(col.Items, model.Item{ID: storage.NewID(), Name: name, Type: model.ItemFolder, ModuleID: storage.NewID()})
+	} else {
+		found := false
+		for i := range col.Items {
+			it := &col.Items[i]
+			if it.ID == n.id && it.Type == model.ItemFolder && it.ModuleID == "" {
+				it.ModuleID = storage.NewID()
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	if a.collectionError(a.Svc.Collections.Save(col)) {
+		return false
+	}
+	a.refreshCollections()
+	return true
 }

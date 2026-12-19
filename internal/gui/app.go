@@ -293,14 +293,21 @@ func (a *App) Send(t *Tab) {
 	col, _ := a.Svc.Collections.Get(t.CollectionID)
 	settings := a.Svc.Settings.Get()
 	p1 := a.ensureP1()
+	scope := col
+	if t.CollectionID == "" {
+		scope, _ = a.tabCollection(t)
+	}
+	env, _ := a.activeEnvironment(scope)
 	plan, err := execution.New(execution.Input{
-		Request:    t.Request,
-		Collection: col,
-		Variables:  a.scopedVarsFor(t),
-		Globals:    p1.globals.Enabled(),
-		CookieJar:  p1.cookies,
-		ModuleDir:  a.p1ModuleDir(),
-		Settings:   settings,
+		EnvironmentID: env.ID,
+		URLScope:      &scope,
+		Request:       t.Request,
+		Collection:    col,
+		Variables:     a.scopedVarsFor(t),
+		Globals:       p1.globals.Enabled(),
+		CookieJar:     p1.cookies,
+		ModuleDir:     a.p1ModuleDir(),
+		Settings:      settings,
 	})
 	if err != nil {
 		a.authFailure(t, true)
@@ -413,7 +420,9 @@ func (a *App) declareSends(c ui.C) {
 			} else if r.FailedTrace != nil && len(r.FailedTrace.Hops) > 0 {
 				t.failedTrace = r.FailedTrace
 			}
-			if r.Stage == execution.StageValidation {
+			if r.Err == execution.ErrModuleURL {
+				t.Err = a.moduleErrorMessage()
+			} else if r.Stage == execution.StageValidation {
 				a.authFailure(t, false)
 			}
 			entry.Error = t.Err

@@ -114,14 +114,15 @@ type Auth struct {
 // Request is everything needed to send one HTTP request. Any string field
 // may still contain {{variables}}; they are resolved before sending.
 type Request struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Method  Method `json:"method"`
-	URL     string `json:"url"`
-	Params  []KV   `json:"params,omitempty"`
-	Headers []KV   `json:"headers,omitempty"`
-	Body    Body   `json:"body"`
-	Auth    Auth   `json:"auth"`
+	ModuleID string `json:"moduleId,omitempty"` // empty inherits, "default" selects the root
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Method   Method `json:"method"`
+	URL      string `json:"url"`
+	Params   []KV   `json:"params,omitempty"`
+	Headers  []KV   `json:"headers,omitempty"`
+	Body     Body   `json:"body"`
+	Auth     Auth   `json:"auth"`
 	// PreScript and TestScript are optional JavaScript run before sending
 	// and after the response arrives.
 	PreScript  string `json:"preScript,omitempty"`
@@ -366,9 +367,10 @@ const (
 
 // Item is a node in a collection: a folder holding more items, or a request.
 type Item struct {
-	Type ItemType `json:"type"`
-	ID   string   `json:"id"`
-	Name string   `json:"name"`
+	ModuleID string   `json:"moduleId,omitempty"` // stable across collection import, root folders only
+	Type     ItemType `json:"type"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
 	// Auth is used only by folders. Request items use Request.Auth.
 	Auth    Auth     `json:"auth,omitzero"`
 	Request *Request `json:"request,omitempty"`
@@ -446,6 +448,9 @@ type Settings struct {
 	HistoryLimit    int    `json:"historyLimit"`
 	// RequestTimeoutSec is the default send timeout; 0 means 60, NoTimeout disables it.
 	RequestTimeoutSec int `json:"requestTimeoutSec,omitempty"`
+	// The zero value keeps module routing enabled for existing settings files.
+	DisableModuleURLs bool `json:"disableModuleUrls,omitempty"`
+
 	// NoFollowRedirects and InsecureTLS are the global transport defaults;
 	// their zero values are the safe ones (follow redirects, verify TLS).
 	NoFollowRedirects bool `json:"noFollowRedirects,omitempty"`

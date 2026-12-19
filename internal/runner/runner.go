@@ -44,6 +44,7 @@ const (
 	CodeAssertion           Code = "assertion_failed"
 	CodePreScript           Code = "pre_script_failed"
 	CodeTestScript          Code = "test_script_failed"
+	CodeModuleURL           Code = "invalid_module_url"
 	CodeAuth                Code = "auth_failed"
 	CodeTransport           Code = "transport_failed"
 	CodeCancelled           Code = "cancelled"
@@ -82,13 +83,14 @@ type Result struct {
 // Snapshot owns the saved inputs of a run. Create it before dispatching work
 // when the caller needs to fix the inputs on its own thread.
 type Snapshot struct {
-	collection model.Collection
-	requests   []*model.Item
-	settings   model.Settings
-	values     []model.KV
-	globals    []model.KV
-	cookieJar  *cookies.Store
-	moduleDir  string
+	environmentID string
+	collection    model.Collection
+	requests      []*model.Item
+	settings      model.Settings
+	values        []model.KV
+	globals       []model.KV
+	cookieJar     *cookies.Store
+	moduleDir     string
 }
 
 // NewSnapshot copies all execution inputs, including request and variable rows.
@@ -101,6 +103,9 @@ func NewSnapshot(collection model.Collection, settings model.Settings, environme
 		values:     append(append([]model.KV(nil), collection.Variables...), environment...),
 	}
 }
+
+// WithEnvironmentID selects the module addresses for the supplied variable rows.
+func (s Snapshot) WithEnvironmentID(id string) Snapshot { s.environmentID = id; return s }
 
 // WithFolder restricts execution to a saved folder ID. An empty ID selects the
 // whole collection. The full tree remains available for inherited auth.
@@ -280,6 +285,7 @@ func (s Snapshot) execute(ctx context.Context, sender service.RequestService, it
 		return request
 	}
 	plan, err := execution.New(execution.Input{
+		EnvironmentID:  s.environmentID,
 		Request:        req,
 		Collection:     s.collection,
 		Settings:       s.settings,
@@ -319,6 +325,8 @@ func classify(ctx context.Context, r execution.Result) (Outcome, Code) {
 		return Failed, CodeUnsupportedMethod
 	case errors.Is(r.Err, errUnsupportedProtocol):
 		return Failed, CodeUnsupportedProtocol
+	case errors.Is(r.Err, execution.ErrModuleURL):
+		return Failed, CodeModuleURL
 	case r.Err != nil && r.Stage == execution.StageValidation:
 		return Failed, CodeAuth
 	case r.Err != nil:
@@ -380,6 +388,7 @@ func validateCheckedRequest(ctx context.Context, req model.Request) error {
 }
 
 func cloneCollection(col model.Collection) model.Collection {
+	col.EnvironmentScope = col.EnvironmentScope.Clone()
 	col.Variables = append([]model.KV(nil), col.Variables...)
 	col.Items = cloneItems(col.Items)
 	return col

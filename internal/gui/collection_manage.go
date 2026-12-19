@@ -719,6 +719,17 @@ func cloneCollectionForDuplicate(col model.Collection, newName string) model.Col
 			dup.EnvironmentScope.Local[i].ID = newID
 			dup.EnvironmentScope.Local[i].Version = model.SchemaVersion
 		}
+		for i, id := range dup.EnvironmentScope.VisibleIDs {
+			if mapped, ok := oldToNew[id]; ok {
+				dup.EnvironmentScope.VisibleIDs[i] = mapped
+			}
+		}
+		for i := range dup.EnvironmentScope.ModuleURLs {
+			row := &dup.EnvironmentScope.ModuleURLs[i]
+			if mapped, ok := oldToNew[row.EnvironmentID]; ok {
+				row.EnvironmentID = mapped
+			}
+		}
 		if mapped, ok := oldToNew[dup.EnvironmentScope.ActiveID]; ok {
 			dup.EnvironmentScope.ActiveID = mapped
 		}

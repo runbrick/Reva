@@ -3,6 +3,7 @@ package model
 import "slices"
 
 type CollectionEnvironmentScope struct {
+	ModuleURLs []ModuleURL   `json:"moduleUrls,omitempty"`
 	VisibleIDs []string      `json:"visibleIds,omitzero"`
 	Local      []Environment `json:"local,omitempty"`
 	ActiveID   string        `json:"activeId,omitempty"`
@@ -13,6 +14,7 @@ func (scope *CollectionEnvironmentScope) Clone() *CollectionEnvironmentScope {
 		return nil
 	}
 	copy := *scope
+	copy.ModuleURLs = slices.Clone(scope.ModuleURLs)
 	copy.VisibleIDs = slices.Clone(scope.VisibleIDs)
 	copy.Local = slices.Clone(scope.Local)
 	for index := range copy.Local {
@@ -43,7 +45,7 @@ func (scope *CollectionEnvironmentScope) Equal(other *CollectionEnvironmentScope
 	if scope == nil || other == nil {
 		return false
 	}
-	if scope.ActiveID != other.ActiveID || (scope.VisibleIDs == nil) != (other.VisibleIDs == nil) || !slices.Equal(scope.VisibleIDs, other.VisibleIDs) {
+	if !slices.Equal(scope.ModuleURLs, other.ModuleURLs) || scope.ActiveID != other.ActiveID || (scope.VisibleIDs == nil) != (other.VisibleIDs == nil) || !slices.Equal(scope.VisibleIDs, other.VisibleIDs) {
 		return false
 	}
 	if len(scope.Local) != len(other.Local) {

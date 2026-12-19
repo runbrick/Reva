@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/auth"
+	"github.com/runbrick/reva/internal/execution"
 	"github.com/runbrick/reva/internal/format"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/importer"
@@ -50,6 +51,7 @@ type requestState struct {
 }
 
 type requestTabState struct {
+	prefix                         prefixEditor
 	auth                           authEditorState
 	section                        requestSection
 	params, headers, encoded, form kvTableState
@@ -546,7 +548,11 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				t.Dirty = true
 			}
 			ui.Divider(c).Vertical().Height(innerHeight - Space3)
-			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
+			hint := "https://"
+			if a.requestModulePrefix(c.Key("module-prefix"), t, &s.prefix, innerHeight) {
+				hint = "/"
+			}
+			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, hint, varFieldStyle{
 				height:   innerHeight,
 				padX:     Space3,
 				radius:   0,
@@ -612,6 +618,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 			})
 		})
 	})
+	a.prefixDialog(c.Key("prefix-dialog"), t, &s.prefix)
 }
 
 func requestHasBody(b model.Body) bool {
@@ -812,7 +819,15 @@ func (a *App) requestCURLFor(t *Tab) (string, error) {
 		return "", a.authFailure(t, true)
 	}
 	req.Auth = cfg
+	scope, _ := a.tabCollection(t)
+	env, _ := a.activeEnvironment(scope)
+	req.URL, err = execution.JoinModuleURL(execution.ModulePrefix(a.Svc.Settings.Get(), scope, req, env.ID), req.URL)
 	req = vars.Apply(req, a.VarsFor(t))
+	if err != nil || execution.IsModulePath(t.Request.URL) && !execution.ValidModuleURL(req.URL) {
+		t.Err = a.moduleErrorMessage()
+		a.Toast(a.S.Common.Error, t.Err, ui.ToastError)
+		return "", execution.ErrModuleURL
+	}
 	if err := auth.Validate(req.Auth); err != nil {
 		return "", a.authFailure(t, false)
 	}

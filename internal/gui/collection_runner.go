@@ -218,7 +218,7 @@ func (a *App) startCollectionRun(wake func()) {
 		return
 	}
 	p1 := a.ensureP1()
-	input := runner.NewSnapshot(collection, a.Svc.Settings.Get(), environment.Variables).
+	input := runner.NewSnapshot(collection, a.Svc.Settings.Get(), environment.Variables).WithEnvironmentID(environment.ID).
 		WithGlobals(p1.globals.Enabled()).
 		WithCookieJar(p1.cookies).
 		WithModuleDir(a.p1ModuleDir())

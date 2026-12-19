@@ -51,6 +51,7 @@ type requestState struct {
 }
 
 type requestTabState struct {
+	prefix                         prefixEditor
 	auth                           authEditorState
 	section                        requestSection
 	params, headers, encoded, form kvTableState
@@ -547,7 +548,11 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 				t.Dirty = true
 			}
 			ui.Divider(c).Vertical().Height(innerHeight - Space3)
-			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, "https://", varFieldStyle{
+			hint := "https://"
+			if a.requestModulePrefix(c.Key("module-prefix"), t, &s.prefix, innerHeight) {
+				hint = "/"
+			}
+			field := a.varTextField(c.Part("url"), t, &s.urlField, &t.Request.URL, labels.URL, hint, varFieldStyle{
 				height:   innerHeight,
 				padX:     Space3,
 				radius:   0,
@@ -613,7 +618,7 @@ func (a *App) requestURLBar(c ui.C, t *Tab, s *requestTabState, pastedCurl bool)
 			})
 		})
 	})
-	a.requestModuleBar(c, t)
+	a.prefixDialog(c.Key("prefix-dialog"), t, &s.prefix)
 }
 
 func requestHasBody(b model.Body) bool {

@@ -34,9 +34,28 @@ func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
 	a.saveCollectionSettings(tab)
 	a.OpenRequest(req, col.ID)
 	requestRepaint(h)
-	want := "https://shop.test/v1/orders?id=7"
-	if !h.shows(want) {
-		t.Fatalf("no preview: %v", h.hitLabels())
+	if !h.shows("https://shop.test/v1") {
+		t.Fatalf("prefix missing %v", h.hitLabels())
+	}
+	h.click(a.S.Collections.EditURLs)
+	envReplaceField(h, a.S.Collections.BaseURL, "https://shop.test/v2")
+	h.click(a.S.Collections.Save + " · " + a.S.Collections.BaseURL)
+	requestRepaint(h)
+	var prefixX, prefixY, pathX, pathY float32
+	for _, l := range h.D.Snapshot().Labels {
+		switch l.Value {
+		case "https://shop.test/v2":
+			prefixX, prefixY = l.Bounds.X, l.Bounds.Y
+		case req.URL:
+			pathX, pathY = l.Bounds.X, l.Bounds.Y
+		}
+	}
+	if prefixX == 0 || prefixX >= pathX || prefixY != pathY {
+		t.Fatalf("prefix (%v,%v) must precede path (%v,%v)", prefixX, prefixY, pathX, pathY)
+	}
+	want := "https://shop.test/v2/orders?id=7"
+	if a.Active().Dirty || tab.Dirty {
+		t.Fatalf("prefix=%v dirty=%v tab=%v edit=%+v", h.shows("https://shop.test/v2"), a.Active().Dirty, tab.Dirty, a.requestTab(a.Active()).prefix)
 	}
 	command, err := a.requestCURLFor(a.Active())
 	if err != nil || !strings.Contains(command, want) {
@@ -73,5 +92,39 @@ func TestModuleConvertAndLocalPrefix(t *testing.T) {
 	dup := cloneCollectionForDuplicate(stored, "Copy")
 	if dup.ModulePrefix(model.Request{ModuleID: dup.Items[0].ModuleID}, dup.EnvironmentScope.Local[0].ID) != "https://products.test" {
 		t.Fatal("duplicate lost module prefix")
+	}
+}
+
+func TestModulePickerFolderVisibility(t *testing.T) {
+	h := newHarness(t)
+	col, err := h.Svc.Collections.Create("Shop")
+	authMust(t, err)
+	a := h.App
+	a.saveModule(collectionNode{collectionID: col.ID}, "Orders")
+	col, _ = h.Svc.Collections.Get(col.ID)
+	for _, tc := range []struct {
+		parent, path string
+		picker       bool
+	}{
+		{"", "", false}, {"", "/health", false}, {col.Items[0].ID, "/nested", true},
+	} {
+		folder, err := h.Svc.Collections.AddFolder(col.ID, tc.parent, "Folder")
+		authMust(t, err)
+		req := model.NewRequest("")
+		req.URL = tc.path
+		req.Name = "Lookup"
+		req, err = h.Svc.Collections.SaveRequest(col.ID, folder.ID, req)
+		authMust(t, err)
+		a.OpenRequest(req, col.ID)
+		requestRepaint(h)
+		found := false
+		for _, label := range h.hitLabels() {
+			if label == a.S.Collections.Module {
+				found = true
+			}
+		}
+		if found != tc.picker {
+			t.Fatalf("%+v: %v", tc, h.hitLabels())
+		}
 	}
 }

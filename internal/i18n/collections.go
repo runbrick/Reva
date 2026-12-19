@@ -5,6 +5,7 @@ type Collections struct {
 	NewModule, ConvertModule, Module, DefaultModule       string
 	BaseURL, ImportBase, InheritedModule, MissingURL      string
 	PreviewURL, ModuleCollection, EditURLs, MissingModule string
+	PrefixConflict, PrefixHelp                            string
 
 	Settings, FolderSettings, SettingsTitle, FolderSettingsTitle                                          string
 	General, DiscardReload, Unsaved, SettingsSaved, SettingsSaveFailed                                    string
@@ -119,6 +120,7 @@ var collectionsZh = Collections{
 	NewSSE:       "新建 SSE 请求",
 	NewModule:    "新建模块", ConvertModule: "转换为模块", Module: "模块", DefaultModule: "默认模块",
 	BaseURL: "前置 URL", ImportBase: "从 baseUrl 导入", InheritedModule: "继承 · ", MissingURL: "请检查当前环境和模块的前置 URL",
+	PrefixConflict: "集合设置中有未保存的前置 URL，请先保存或放弃更改。", PrefixHelp: "保存后，当前环境中使用此模块的所有请求都会使用新地址。",
 	PreviewURL: "请求地址预览", ModuleCollection: "所属集合", EditURLs: "配置前置 URL", MissingModule: "模块已删除",
 
 	Title: "我的集合", NewCollection: "新建集合", NewFolder: "新建文件夹", NewRequest: "新建请求",
@@ -211,6 +213,7 @@ var collectionsEn = Collections{
 	NewSSE:       "New SSE request",
 	NewModule:    "New module", ConvertModule: "Convert to module", Module: "Module", DefaultModule: "Default module",
 	BaseURL: "Base URL", ImportBase: "Import from baseUrl", InheritedModule: "Inherit · ", MissingURL: "Check the environment and module base URL",
+	PrefixConflict: "Save or discard the pending base URL in collection settings first.", PrefixHelp: "Saving changes the base URL for all requests using this module in this environment.",
 	PreviewURL: "URL preview", ModuleCollection: "Collection for module URLs", EditURLs: "Configure base URLs", MissingModule: "Missing module",
 
 	Title: "My collections", NewCollection: "New collection", NewFolder: "New folder", NewRequest: "New request",

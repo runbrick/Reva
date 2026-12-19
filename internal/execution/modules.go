@@ -4,9 +4,19 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+
+	"github.com/runbrick/reva/internal/model"
 )
 
 var ErrModuleURL = errors.New("missing or invalid module base URL")
+
+// ModulePrefix is shared by manual sends, runners, cURL and schema requests.
+func ModulePrefix(settings model.Settings, col model.Collection, req model.Request, env string) string {
+	if settings.DisableModuleURLs || !IsModulePath(req.URL) {
+		return ""
+	}
+	return col.ModulePrefix(req, env)
+}
 
 func IsModulePath(raw string) bool { return strings.HasPrefix(strings.TrimSpace(raw), "/") }
 

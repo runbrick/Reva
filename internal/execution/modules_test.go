@@ -41,3 +41,23 @@ func TestModuleURLsByEnvironment(t *testing.T) {
 		}
 	}
 }
+
+func TestDisabledModuleURLsKeepExplicitURLs(t *testing.T) {
+	in := Input{Settings: model.Settings{DisableModuleURLs: true}, EnvironmentID: "dev", Request: model.NewRequest("r"), Variables: []model.KV{{Key: "baseUrl", Value: "https://old.test"}}}
+	in.Collection.EnvironmentScope = &model.CollectionEnvironmentScope{ModuleURLs: []model.ModuleURL{{EnvironmentID: "dev", ModuleID: model.DefaultModule, URL: "https://shop.test"}}}
+	for _, raw := range []string{"/orders", "https://old.test/orders", "{{baseUrl}}/orders"} {
+		in.Request.URL = raw
+		plan, err := New(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := plan.Run(t.Context(), &fake.Requests{})
+		if raw == "/orders" {
+			if result.TransportStarted || result.Err != ErrModuleURL {
+				t.Fatal("disabled prefix used")
+			}
+		} else if result.Err != nil || result.Response.URL != "https://old.test/orders" {
+			t.Fatalf("explicit URL %q: %v", raw, result.Err)
+		}
+	}
+}

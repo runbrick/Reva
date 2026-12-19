@@ -421,7 +421,7 @@ func (a *App) declareSends(c ui.C) {
 				t.failedTrace = r.FailedTrace
 			}
 			if r.Err == execution.ErrModuleURL {
-				t.Err = a.S.Collections.MissingURL
+				t.Err = a.moduleErrorMessage()
 			} else if r.Stage == execution.StageValidation {
 				a.authFailure(t, false)
 			}

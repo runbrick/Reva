@@ -6,6 +6,7 @@ import (
 
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/runbrick/reva/internal/service/store"
 )
 
 func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
@@ -126,5 +127,51 @@ func TestModulePickerFolderVisibility(t *testing.T) {
 		if found != tc.picker {
 			t.Fatalf("%+v: %v", tc, h.hitLabels())
 		}
+	}
+}
+
+func TestModuleSettingPersistsAndRestoresPrefix(t *testing.T) {
+	svc, dir := importRegressionServices(t)
+	svc.Requests = &fake.Requests{}
+	col, err := svc.Collections.Create("Shop")
+	authMust(t, err)
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: "dev", Local: []model.Environment{{Version: model.SchemaVersion, ID: "dev", Name: "Dev"}}, ModuleURLs: []model.ModuleURL{{EnvironmentID: "dev", ModuleID: model.DefaultModule, URL: "https://shop.test"}}}
+	authMust(t, svc.Collections.Save(col))
+	h := newHarness(t, svc)
+	a := h.App
+	req := model.NewRequest("r")
+	req.URL = "/orders"
+	a.OpenRequest(req, col.ID)
+	requestRepaint(h)
+	labels := a.S.Settings
+	for _, enabled := range []bool{true, false} {
+		if h.shows("https://shop.test") != enabled {
+			t.Fatalf("prefix visibility should be %v", enabled)
+		}
+		h.click(labels.Title)
+		h.click(labels.Requests)
+		settingsAssertChecked(t, h, labels.ModuleURLs, enabled)
+		h.click(labels.ModuleURLs)
+		settingsAssertChecked(t, h, labels.ModuleURLs, !enabled)
+		reopened, err := store.Open(dir)
+		authMust(t, err)
+		if reopened.Settings().Get().DisableModuleURLs != enabled {
+			t.Fatal("setting did not persist")
+		}
+		h.click(a.S.Shell.APIs)
+		if enabled {
+			if _, err := a.requestCURLFor(a.Active()); err == nil {
+				t.Fatal("disabled prefix used for curl")
+			}
+			h.click(a.S.Request.SendAccessible)
+			h.waitFor("blocked request", func() bool { return !a.Active().Sending })
+			if a.Active().Err != labels.ModuleURLsDisabled || a.Active().Response != nil {
+				t.Fatalf("disabled send: %v", a.Active().Err)
+			}
+		}
+	}
+	command, err := a.requestCURLFor(a.Active())
+	if err != nil || !strings.Contains(command, "https://shop.test/orders") {
+		t.Fatalf("prefix not restored: %s %v", command, err)
 	}
 }

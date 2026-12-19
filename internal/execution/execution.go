@@ -69,7 +69,7 @@ func New(in Input) (*Plan, error) {
 		scope = *in.URLScope
 	}
 	return &Plan{
-		prefix:               scope.ModulePrefix(req, in.EnvironmentID),
+		prefix:               ModulePrefix(in.Settings, scope, req, in.EnvironmentID),
 		request:              req,
 		collectionPreScript:  in.Collection.PreScript,
 		collectionTestScript: in.Collection.TestScript,

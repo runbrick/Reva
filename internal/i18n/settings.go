@@ -33,6 +33,7 @@ type Settings struct {
 	NavigationRail, NavigationRailDescription                            string
 	ShowRailItem, ResetRail, CustomizeRail, Experimental                 string
 	Timeout, TimeoutDescription, NoTimeout                               string
+	ModuleURLs, ModuleURLsDescription, ModuleURLsDisabled                string
 	FollowRedirects, FollowRedirectsDescription                          string
 	VerifyTLS, VerifyTLSDescription, TLSWarning                          string
 	HistoryLimit, HistoryDescription                                     string
@@ -132,6 +133,7 @@ var settingsZh = Settings{
 	NavigationRail: "左侧导航栏", NavigationRailDescription: "自定义左侧导航栏显示的功能图标。接口与设置始终显示，也可在导航栏右键快捷配置。",
 	ShowRailItem: "显示%s", ResetRail: "恢复默认", CustomizeRail: "在设置中管理…", Experimental: "实验性",
 	Timeout: "默认超时（秒）", TimeoutDescription: "未单独设置时，请求等待响应的最长时间。", NoTimeout: "不超时",
+	ModuleURLs: "模块前置 URL", ModuleURLsDescription: "按模块和环境为相对路径添加地址前缀。关闭后保留配置，发送时需填写完整 URL。", ModuleURLsDisabled: "模块前置 URL 已关闭。请填写完整 URL，或在「设置 → 请求」中开启。",
 	FollowRedirects: "跟随重定向", FollowRedirectsDescription: "自动跟随服务器返回的重定向。",
 	VerifyTLS: "验证 TLS 证书", VerifyTLSDescription: "验证 HTTPS 服务器的证书。", TLSWarning: "证书验证已关闭，HTTPS 连接可能不安全。",
 	HistoryLimit: "历史记录上限", HistoryDescription: "保留的最近请求数量。",
@@ -256,6 +258,7 @@ var settingsEn = Settings{
 	NavigationRail: "Navigation rail", NavigationRailDescription: "Choose which feature icons appear in the left navigation rail. APIs and Settings are always shown; you can also right-click the rail.",
 	ShowRailItem: "Show %s", ResetRail: "Reset to defaults", CustomizeRail: "Customize in Settings…", Experimental: "Experimental",
 	Timeout: "Default timeout (seconds)", TimeoutDescription: "Maximum wait for requests without their own timeout.", NoTimeout: "No timeout",
+	ModuleURLs: "Module base URLs", ModuleURLsDescription: "Prefix relative paths by module and environment. Turning this off keeps your settings and requires full URLs.", ModuleURLsDisabled: "Module base URLs are off. Enter a full URL or enable them in Settings → Requests.",
 	FollowRedirects: "Follow redirects", FollowRedirectsDescription: "Automatically follow server redirects.",
 	VerifyTLS: "Verify TLS certificates", VerifyTLSDescription: "Validate the HTTPS server certificate.", TLSWarning: "Certificate verification is off. HTTPS connections may be unsafe.",
 	HistoryLimit: "History limit", HistoryDescription: "Number of recent requests to keep.",

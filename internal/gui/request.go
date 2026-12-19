@@ -821,10 +821,10 @@ func (a *App) requestCURLFor(t *Tab) (string, error) {
 	req.Auth = cfg
 	scope, _ := a.tabCollection(t)
 	env, _ := a.activeEnvironment(scope)
-	req.URL, err = execution.JoinModuleURL(scope.ModulePrefix(req, env.ID), req.URL)
+	req.URL, err = execution.JoinModuleURL(execution.ModulePrefix(a.Svc.Settings.Get(), scope, req, env.ID), req.URL)
 	req = vars.Apply(req, a.VarsFor(t))
 	if err != nil || execution.IsModulePath(t.Request.URL) && !execution.ValidModuleURL(req.URL) {
-		t.Err = a.S.Collections.MissingURL
+		t.Err = a.moduleErrorMessage()
 		a.Toast(a.S.Common.Error, t.Err, ui.ToastError)
 		return "", execution.ErrModuleURL
 	}

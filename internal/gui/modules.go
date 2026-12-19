@@ -117,6 +117,10 @@ func showModulePicker(col model.Collection, requestID string) bool {
 }
 
 func (a *App) requestModulePrefix(c ui.C, t *Tab, edit *prefixEditor, height float32) bool {
+	if a.Svc.Settings.Get().DisableModuleURLs {
+		edit.open = false
+		return false
+	}
 	req := &t.Request
 	path := execution.IsModulePath(req.URL)
 	if req.Method == model.MethodGRPC || (!path && strings.TrimSpace(req.URL) != "") {
@@ -265,4 +269,11 @@ func (a *App) savePrefix(t *Tab, e *prefixEditor) {
 		setPrefix(pending.saved, e.env, e.module, value)
 	}
 	e.open = false
+}
+
+func (a *App) moduleErrorMessage() string {
+	if a.Svc.Settings.Get().DisableModuleURLs {
+		return a.S.Settings.ModuleURLsDisabled
+	}
+	return a.S.Collections.MissingURL
 }

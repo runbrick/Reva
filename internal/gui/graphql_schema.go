@@ -99,7 +99,7 @@ func (a *App) startGraphQLSchema(t *Tab, s *graphQLSchemaState) {
 	}
 	scope, _ := a.tabCollection(t)
 	env, _ := a.activeEnvironment(scope)
-	endpoint, err := execution.JoinModuleURL(scope.ModulePrefix(t.Request, env.ID), t.Request.URL)
+	endpoint, err := execution.JoinModuleURL(execution.ModulePrefix(a.Svc.Settings.Get(), scope, t.Request, env.ID), t.Request.URL)
 	if err != nil {
 		s.err = errGraphQLSchemaEndpoint
 		return

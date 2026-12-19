@@ -315,7 +315,8 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane(c ui.C) {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, c.Theme()
-	doubleClickFolders := !a.Svc.Settings.Get().SingleClickFolders
+	settings := a.Svc.Settings.Get()
+	doubleClickFolders := !settings.SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
 	if id := a.workspaceCollectionID(); id != s.workspaceID {
 		s.workspaceID = id
@@ -399,7 +400,7 @@ func (a *App) collectionsPane(c ui.C) {
 					if folderTarget.collectionID == "" && hasRoot {
 						folderTarget = rootNode
 					}
-					if menu.Item(text.NewModule).Icon(icons.Package).Disabled(!hasRoot).Clicked() {
+					if !settings.DisableModuleURLs && menu.Item(text.NewModule).Icon(icons.Package).Disabled(!hasRoot).Clicked() {
 						c.After(func() { a.collectionNameDialog(collectionModule, rootNode) })
 					}
 					if menu.Item(text.NewFolder).Icon(icons.Folder).Disabled(folderTarget.collectionID == "").Clicked() {
@@ -548,7 +549,7 @@ func (a *App) collectionsPane(c ui.C) {
 						if expanded {
 							icon = icons.FolderOpen
 						}
-						if n.module {
+						if n.module && !settings.DisableModuleURLs {
 							icon = icons.Package
 						}
 						ui.Icon(rc, icon).Size(collectionFolderIconSize, collectionFolderIconSize).Color(theme.Primary)
@@ -901,7 +902,7 @@ func (a *App) collectionMenu(c ui.C, menu *ui.MenuItems, n collectionNode) {
 		if menu.Item(s.Authentication).Clicked() {
 			c.After(func() { a.openCollectionAuth(n) })
 		}
-		if n.id != "" && n.parentID == "" && !n.module && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
+		if n.id != "" && n.parentID == "" && !n.module && !a.Svc.Settings.Get().DisableModuleURLs && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
 			c.After(func() { a.saveModule(n, "") })
 		}
 		if menu.Item(s.NewFolder).Clicked() {

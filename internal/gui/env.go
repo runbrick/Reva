@@ -705,7 +705,9 @@ func (a *App) envMain(c ui.C) {
 						}
 					})
 					ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space3).Children(func() {
-						a.sharedModuleLink(c, d.id)
+						if !a.Svc.Settings.Get().DisableModuleURLs {
+							a.sharedModuleLink(c, d.id)
+						}
 						a.kvTableWithLabels(c, &d.table, &d.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
 					})
 				})

@@ -448,6 +448,9 @@ type Settings struct {
 	HistoryLimit    int    `json:"historyLimit"`
 	// RequestTimeoutSec is the default send timeout; 0 means 60, NoTimeout disables it.
 	RequestTimeoutSec int `json:"requestTimeoutSec,omitempty"`
+	// The zero value keeps module routing enabled for existing settings files.
+	DisableModuleURLs bool `json:"disableModuleUrls,omitempty"`
+
 	// NoFollowRedirects and InsecureTLS are the global transport defaults;
 	// their zero values are the safe ones (follow redirects, verify TLS).
 	NoFollowRedirects bool `json:"noFollowRedirects,omitempty"`

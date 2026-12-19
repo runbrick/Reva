@@ -119,6 +119,7 @@ func (a *App) collectionEnvironments(c ui.C, d *collectionEnvironmentDraft) {
 		}
 	})
 
+	modulesEnabled := !a.Svc.Settings.Get().DisableModuleURLs
 	// Card 2: Shared global environments
 	ui.Column(c.Key("shared-envs")).FillWidth().Pad(Space4).Gap(Space3).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
@@ -146,7 +147,7 @@ func (a *App) collectionEnvironments(c ui.C, d *collectionEnvironmentDraft) {
 					ui.Text(c, strconv.Itoa(count)).FontSize(10).Mono().Muted().
 						Background(theme.Card).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
 				}
-				if ui.Button(c.Key("editURLs:"+env.ID), s.EditURLs).Small().Outline().Clicked() {
+				if modulesEnabled && ui.Button(c.Key("editURLs:"+env.ID), s.EditURLs).Small().Outline().Clicked() {
 					d.toggleEditor(env.ID)
 				}
 				if env.ID == activeID {
@@ -155,7 +156,7 @@ func (a *App) collectionEnvironments(c ui.C, d *collectionEnvironmentDraft) {
 						Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 				}
 			})
-			if d.editedID == env.ID {
+			if modulesEnabled && d.editedID == env.ID {
 				a.moduleTable(c.Key("urls:"+env.ID), d, env)
 			}
 		}
@@ -202,8 +203,10 @@ func (a *App) collectionLocalEnvironmentEditor(c ui.C, d *collectionEnvironmentD
 				c.After(func() { d.deleteLocal(env.ID) })
 			}
 		})
-		a.moduleTable(c, d, *env)
-		ui.Text(c, a.S.Env.Variables).Bold()
+		if !a.Svc.Settings.Get().DisableModuleURLs {
+			a.moduleTable(c, d, *env)
+			ui.Text(c, a.S.Env.Variables).Bold()
+		}
 		a.kvTable(c, &d.table, &env.Variables)
 	})
 }

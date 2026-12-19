@@ -492,6 +492,14 @@ func (a *App) settingsPage(c ui.C) {
 			if state.current.InsecureTLS {
 				ui.Wrap(c, s.TLSWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
 			}
+			ui.Divider(c)
+			settingsRow(c, s.ModuleURLs, s.ModuleURLsDescription, func() {
+				enabled := !state.current.DisableModuleURLs
+				if ui.Switch(c, &enabled, "").Label(s.ModuleURLs).Changed() {
+					state.current.DisableModuleURLs = !enabled
+					a.saveSettingsAfter(c, state.current)
+				}
+			})
 		})
 		settingsCard(c, s.History, func() {
 			settingsRow(c, s.HistoryLimit, s.HistoryDescription, func() {

@@ -153,7 +153,7 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 				}
 			}
 			for _, label := range []string{
-				h.App.S.P3.LoadTestTitle, h.App.S.P3.CaptureTitle, h.App.S.P3.PluginsTitle,
+				h.App.S.P3.LoadTestTitle, h.App.S.P3.CaptureTitle,
 			} {
 				if railShowsItem(h, label) {
 					t.Fatalf("experimental rail item %q should be hidden by default", label)
@@ -165,10 +165,10 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 			settingsScrollBy(t, h, 700)
 			historySwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.Shell.History)
 			mockSwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.MockServer.Title)
-			pluginsSwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.P3.PluginsTitle)
+			captureSwitch := fmt.Sprintf(h.App.S.Settings.ShowRailItem, h.App.S.P3.CaptureTitle)
 			settingsAssertChecked(t, h, historySwitch, true)
 			settingsAssertChecked(t, h, mockSwitch, true)
-			settingsAssertChecked(t, h, pluginsSwitch, false)
+			settingsAssertChecked(t, h, captureSwitch, false)
 
 			// Experimental items show a visible badge and expose the "Experimental" / "实验性" tooltip on hover;
 			// non-experimental items do not.
@@ -181,14 +181,14 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 				}
 				return n
 			}
-			if got := countLabel(h.App.S.Settings.Experimental); got != 3 {
-				t.Fatalf("visible experimental badges = %d, want 3", got)
+			if got := countLabel(h.App.S.Settings.Experimental); got != 2 {
+				t.Fatalf("visible experimental badges = %d, want 2", got)
 			}
 			for _, hit := range h.D.Snapshot().Hits {
 				if hit.Label == mockSwitch && hit.Hint != "" {
 					t.Fatalf("graduated switch %q should not have tooltip, got %q", mockSwitch, hit.Hint)
 				}
-				if hit.Label == pluginsSwitch && hit.Hint != h.App.S.Settings.Experimental {
+				if hit.Label == captureSwitch && hit.Hint != h.App.S.Settings.Experimental {
 					t.Fatalf("experimental switch hint = %q, want %q", hit.Hint, h.App.S.Settings.Experimental)
 				}
 				if hit.Label == historySwitch && hit.Hint != "" {
@@ -196,13 +196,13 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 				}
 			}
 
-			// Enable Plugins, hide History.
-			h.click(pluginsSwitch)
+			// Enable Capture, hide History.
+			h.click(captureSwitch)
 			h.click(historySwitch)
 			settingsAssertChecked(t, h, mockSwitch, true)
-			settingsAssertChecked(t, h, pluginsSwitch, true)
+			settingsAssertChecked(t, h, captureSwitch, true)
 			settingsAssertChecked(t, h, historySwitch, false)
-			if !railShowsItem(h, h.App.S.MockServer.Title) || !railShowsItem(h, h.App.S.P3.PluginsTitle) {
+			if !railShowsItem(h, h.App.S.MockServer.Title) || !railShowsItem(h, h.App.S.P3.CaptureTitle) {
 				t.Fatal("enabled rail items are not shown in the rail")
 			}
 			if railShowsItem(h, h.App.S.Shell.History) {
@@ -212,7 +212,7 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 				t.Fatal("APIs and Settings rail items must remain visible")
 			}
 			saved := svc.Settings.Get().HiddenRail
-			if saved.MockServer || !saved.ShowPlugins || !saved.History {
+			if saved.MockServer || !saved.ShowCapture || !saved.History {
 				t.Fatalf("unexpected persisted HiddenRail: %+v", saved)
 			}
 
@@ -223,7 +223,7 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 			svc2.Settings = reloaded.Settings()
 			h2 := newHarness(t, svc2)
 			studioResize(t, h2, 1440, 900)
-			if !railShowsItem(h2, h2.App.S.MockServer.Title) || !railShowsItem(h2, h2.App.S.P3.PluginsTitle) {
+			if !railShowsItem(h2, h2.App.S.MockServer.Title) || !railShowsItem(h2, h2.App.S.P3.CaptureTitle) {
 				t.Fatal("restarted app did not remember enabled experimental rail items")
 			}
 			if railShowsItem(h2, h2.App.S.Shell.History) {
@@ -237,7 +237,7 @@ func TestStudioRailVisibilitySettingsPersistAndReset(t *testing.T) {
 			h2.click(h2.App.S.Settings.Title)
 			settingsScrollBy(t, h2, 700)
 			h2.click(h2.App.S.Settings.ResetRail)
-			if !railShowsItem(h2, h2.App.S.MockServer.Title) || railShowsItem(h2, h2.App.S.P3.PluginsTitle) {
+			if !railShowsItem(h2, h2.App.S.MockServer.Title) || railShowsItem(h2, h2.App.S.P3.CaptureTitle) {
 				t.Fatal("resetting rail visibility did not restore core items and hide experimental items")
 			}
 			if !railShowsItem(h2, h2.App.S.Shell.History) {

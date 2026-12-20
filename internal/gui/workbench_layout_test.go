@@ -266,7 +266,7 @@ func TestCompactRailKeepsOptionalTools(t *testing.T) {
 	h := newHarness(t)
 	settings := h.Svc.Settings.Get()
 	settings.Language = "en"
-	settings.HiddenRail = model.RailHidden{ShowLoadTest: true, ShowCapture: true, ShowPlugins: true}
+	settings.HiddenRail = model.RailHidden{ShowLoadTest: true, ShowCapture: true}
 	h.App.ApplySettings(settings)
 	for _, height := range []int{900, 600} {
 		studioResize(t, h, 960, height)
@@ -281,8 +281,8 @@ func TestCompactRailKeepsOptionalTools(t *testing.T) {
 			}
 		}
 	}
-	h.click(h.App.S.P3.PluginsTitle)
-	if h.App.Main != PagePlugins {
+	h.click(h.App.S.P3.CaptureTitle)
+	if h.App.Main != PageCapture {
 		t.Fatal("last optional tool is unreachable")
 	}
 }

@@ -42,7 +42,6 @@ func enableAllExperimentalRail(t *testing.T, h *harness) {
 	s := h.Svc.Settings.Get()
 	s.HiddenRail.ShowLoadTest = true
 	s.HiddenRail.ShowCapture = true
-	s.HiddenRail.ShowPlugins = true
 	if err := h.Svc.Settings.Save(s); err != nil {
 		t.Fatal(err)
 	}

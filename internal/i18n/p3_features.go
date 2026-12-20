@@ -1,7 +1,7 @@
 package i18n
 
 // P3Features holds all user-visible strings for P3 features: Load Testing,
-// Local Capture Proxy, Editor Enhancements, and Plugin Manager.
+// Local Capture Proxy, and Editor Enhancements.
 type P3Features struct {
 	// Load Test
 	LoadTestTitle       string
@@ -169,25 +169,6 @@ type P3Features struct {
 	EditorDropFiles    string
 	EditorDropHint     string
 	EditorFileAttached string
-
-	// Plugins
-	PluginsTitle        string
-	PluginsAdd          string
-	PluginsEnabled      string
-	PluginsDisabled     string
-	PluginsID           string
-	PluginsName         string
-	PluginsVersion      string
-	PluginsCommand      string
-	PluginsArgs         string
-	PluginsAction       string
-	PluginsInput        string
-	PluginsRun          string
-	PluginsRemove       string
-	PluginsResult       string
-	PluginsCapabilities string
-	PluginsEmpty        string
-	PluginsRegistered   string
 }
 
 var p3Zh = P3Features{
@@ -354,24 +335,6 @@ var p3Zh = P3Features{
 	EditorDropFiles:    "拖拽或选择文件上传",
 	EditorDropHint:     "支持将本地文件附加到当前请求体",
 	EditorFileAttached: "已附加文件",
-
-	PluginsTitle:        "插件管理",
-	PluginsAdd:          "注册外部插件",
-	PluginsEnabled:      "已启用",
-	PluginsDisabled:     "已禁用",
-	PluginsID:           "插件 ID",
-	PluginsName:         "名称",
-	PluginsVersion:      "版本",
-	PluginsCommand:      "可执行命令",
-	PluginsArgs:         "命令参数（空格分隔）",
-	PluginsAction:       "调用动作",
-	PluginsInput:        "测试输入",
-	PluginsRun:          "运行插件",
-	PluginsRemove:       "移除",
-	PluginsResult:       "插件输出",
-	PluginsCapabilities: "扩展能力",
-	PluginsEmpty:        "暂无已注册插件。",
-	PluginsRegistered:   "已注册插件",
 }
 
 var p3En = P3Features{
@@ -538,22 +501,4 @@ var p3En = P3Features{
 	EditorDropFiles:    "Drop or Choose File to Upload",
 	EditorDropHint:     "Attach local files directly to the request body",
 	EditorFileAttached: "File attached",
-
-	PluginsTitle:        "Plugins",
-	PluginsAdd:          "Register External Plugin",
-	PluginsEnabled:      "Enabled",
-	PluginsDisabled:     "Disabled",
-	PluginsID:           "Plugin ID",
-	PluginsName:         "Name",
-	PluginsVersion:      "Version",
-	PluginsCommand:      "Executable Command",
-	PluginsArgs:         "Args (space-separated)",
-	PluginsAction:       "Action",
-	PluginsInput:        "Test Input",
-	PluginsRun:          "Run Plugin",
-	PluginsRemove:       "Remove",
-	PluginsResult:       "Plugin Output",
-	PluginsCapabilities: "Capabilities",
-	PluginsEmpty:        "No plugins registered.",
-	PluginsRegistered:   "Plugin registered",
 }

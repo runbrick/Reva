@@ -201,23 +201,3 @@ func TestP3EditorEnhanceAndFileDrop(t *testing.T) {
 		t.Fatalf("form-data drop attached=%d form=%+v", attached, tab.Request.Body.Form)
 	}
 }
-
-func TestP3PluginsGUI(t *testing.T) {
-	t.Setenv("REVA_HOME", t.TempDir())
-	h := newHarness(t)
-	enableAllExperimentalRail(t, h)
-
-	h.click(h.App.S.P3.PluginsTitle)
-	h.pump()
-	if h.App.Main != PagePlugins {
-		t.Fatalf("Main = %v, want PagePlugins", h.App.Main)
-	}
-
-	h.App.plugins.action = "upper"
-	h.App.plugins.input = "reva-plugin"
-	h.pump()
-	h.click(h.App.S.P3.PluginsRun)
-	h.waitFor("plugin output", func() bool {
-		return h.App.plugins.runJob == nil && h.App.plugins.output == "REVA-PLUGIN"
-	})
-}

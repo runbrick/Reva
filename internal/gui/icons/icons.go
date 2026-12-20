@@ -1205,37 +1205,6 @@ var Regex = gfx.Icon{
 	},
 }
 
-// rocket is a compiled vector icon.
-var Rocket = gfx.Icon{
-	ViewBox: 24.0,
-	Stroke:  2.0,
-	Cap:     gfx.CapRound,
-	Join:    gfx.JoinRound,
-	Commands: []gfx.PathCommand{
-		gfx.MoveTo(4.5, 16.5),
-		gfx.CubicTo(3.0, 17.76, 2.5, 21.5, 2.5, 21.5),
-		gfx.CubicTo(2.5, 21.5, 6.24, 21.0, 7.5, 19.5),
-		gfx.CubicTo(8.21, 18.66, 8.2, 17.37, 7.41, 16.59),
-		gfx.CubicTo(6.60511, 15.8218, 5.35083, 15.783, 4.5, 16.5),
-		gfx.ClosePath(),
-		gfx.MoveTo(12.0, 15.0),
-		gfx.LineTo(9.0, 12.0),
-		gfx.CubicTo(9.53214, 10.6194, 10.2022, 9.29606, 11.0, 8.05),
-		gfx.CubicTo(13.3692, 4.26196, 17.5322, 1.97229, 22.0, 2.0),
-		gfx.CubicTo(22.0, 4.72, 21.22, 9.5, 16.0, 13.0),
-		gfx.CubicTo(14.7369, 13.7987, 13.3968, 14.4687, 12.0, 15.0),
-		gfx.ClosePath(),
-		gfx.MoveTo(9.0, 12.0),
-		gfx.LineTo(4.0, 12.0),
-		gfx.CubicTo(4.0, 12.0, 4.55, 8.97, 6.0, 8.0),
-		gfx.CubicTo(7.62, 6.92, 11.0, 8.0, 11.0, 8.0),
-		gfx.MoveTo(12.0, 15.0),
-		gfx.LineTo(12.0, 20.0),
-		gfx.CubicTo(12.0, 20.0, 15.03, 19.45, 16.0, 18.0),
-		gfx.CubicTo(17.08, 16.38, 16.0, 13.0, 16.0, 13.0),
-	},
-}
-
 // save is a compiled vector icon.
 var Save = gfx.Icon{
 	ViewBox: 24.0,

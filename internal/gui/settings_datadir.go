@@ -418,9 +418,6 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	a.loadtest.syncedPlanID = ""
 	a.loadtest.report = nil
 
-	a.plugins.registry = nil
-	a.plugins.selectedID = ""
-
 	a.collections.all = nil
 	a.collections.visible = nil
 	a.collections.ready = false

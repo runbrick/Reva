@@ -221,8 +221,8 @@ Reva 提供多个用于自动化与 CI 的无头命令行工具：
 - **压力测试（`cmd/reva-load`）：** 类 JMeter 的压测工作台与 CLI，支持 `fixed`、
   `ramp-up`、`stairs`、`spike` 模式、分布式 Worker（`--worker-listen` /
   `--workers`）以及 JSON / CSV 报告。
-- **代理抓包与插件：** 内置显式本地 HTTP 代理，将抓到的流量记录到有界环形缓冲区并一
-  键转为 Reva 请求；插件管理器支持加载本地扩展。
+- **代理抓包：** 内置显式本地 HTTP 代理，将抓到的流量记录到有界环形缓冲区并一
+  键转为 Reva 请求。
 
 ### 面向 AI 客户端的 MCP 服务器
 
@@ -359,7 +359,7 @@ Direct3D 和 Vulkan 绘制界面，没有 Electron 或内嵌浏览器。UI 仅�
 | `internal/importer`、`internal/shareexport`、`internal/responsejson` | 有界导入器、脱敏分享模板与 JSON 路径筛选 |
 | `internal/mockserver`、`internal/loadtest`、`internal/capture`、`internal/mcp` | Mock 服务、压测引擎、HTTP 代理抓包与 MCP 服务器 |
 | `internal/syncing`、`internal/cloudsync`、`internal/s3`、`internal/gist` | 加密 `.revabak` 快照与 WebDAV / S3 / Gist / Gitee 同步 |
-| `internal/plugin`、`internal/toolbox`、`internal/update` | 插件加载、离线工具箱与自更新 |
+| `internal/toolbox`、`internal/update` | 离线工具箱与自更新 |
 | `internal/i18n`、`internal/gui` | 类型化中英双语字符串表、Viva UI 外壳、主题与图标 |
 | `tools/issuecommands`、`scripts`、`assets`、`docs` | GitHub Issue 命令机器人、打包脚本、品牌图标与文档 |
 

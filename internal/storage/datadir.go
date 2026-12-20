@@ -43,7 +43,6 @@ var (
 		"cookies.json",
 		"mock_servers.json",
 		"performance_config.json",
-		"plugins.json",
 		"runner-presets.json",
 		"sync-config.json",
 		"sync-baseline.revabak",

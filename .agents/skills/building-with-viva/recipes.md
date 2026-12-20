@@ -6,7 +6,7 @@ Read after `SKILL.md`. The code is in [`examples/recipes`](https://github.com/vi
 
 | You are building | Start from |
 | --- | --- |
-| A page of preferences | `SettingsRow` inside `Section`; `Section` is the card, insert `ui.Divider(c)` between rows yourself |
+| A page of preferences | `SettingsRow` inside `Section`; `Section` is the card, insert `ui.Divider()` between rows yourself |
 | A list of hosts, files, mailboxes | `ListRow`: hover and keyboard focus reveal the trailing action |
 | A person or a host | `Avatar`, with the presence dot when it has one |
 | A tag, a count, a status | `Badge` with `ToneNeutral`, `ToneAccent` or `ToneDanger` |
@@ -16,7 +16,7 @@ Read after `SKILL.md`. The code is in [`examples/recipes`](https://github.com/vi
 | A list with nothing in it | `EmptyState` |
 | Anything that reacts but is none of these | `Interactive(box, theme)` around your own `Row` (give it `Hit` first) |
 
-The recipes take a `ui.C` and the theme — `func SettingsRow(c ui.C, theme gfx.Theme, ...) ui.Box` — as every page component does, and return the Box the caller reacts from. They are page components: use them where you declare the row, give an interactive row `Hit(ui.ID(c), name)` before `Interactive`, and read `Clicked` from the result. They are not a separate Frame API.
+The recipes take the theme — `func SettingsRow(theme gfx.Theme, ...) ui.Box` — as every page component does, and return the Box the caller reacts from. They are page components: use them where you declare the row, give an interactive row `Hit(ui.ID(), name)` before `Interactive`, and read `Clicked` from the result. They are not a separate Frame API.
 
 ## What makes it look right
 
@@ -25,7 +25,7 @@ The recipes take a `ui.C` and the theme — `func SettingsRow(c ui.C, theme gfx.
 - **Two radii.** Controls and rows take `theme.Metrics.RadiusControl`, cards and panels `RadiusSurface`, a circle is half its size or `gfx.RadiusFull`. Do not invent a third.
 - **Hierarchy by weight and color, not size.** A title is `Weight(gfx.WeightMedium)`, its explanation is `.Muted()` at `FontSizeS`. Reserve a large `FontSize` for one figure or heading per screen.
 - **Every reactive thing has all three looks.** Hover to show it is live, Pressed to show it took the press, Focus with `Ring(3, theme.Ring)` so the keyboard user can see where they are. `Interactive` gives the standard set; `Transition()` makes them fade instead of snap.
-- **Reveal with `StateFrom`.** Secondary actions that appear on hover (`Opacity(0)` at rest, `Hover(Look{}.Opacity(1))`, and `Focus` too so a keyboard user can find them) keep a list calm. Do not read `canvas.Hovered()` by hand.
+- **Reveal with `StateFrom`.** Secondary actions that appear on hover (`Opacity(0)` at rest, `Hover(Look{}.Opacity(1))`, and `Focus` too so a keyboard user can find them) keep a list calm. The row's state takes in what it holds, so they stay while the pointer is on them; `row.StateWithin()` gives the same state to a declaration. Do not read `canvas.Hovered()` by hand.
 - **Shadow sparingly.** `ShadowXS` for a card on the page, `ShadowMD` for something lifted (a hero, a popover). Never on every row.
 - **Gradients are an accent.** A thin bar (`StatCard`), a hero, an avatar background. Two or three stops, hues close together; a large gradient behind body text needs white text and a contrast check.
 - **Fade with `Opacity`**, not by hand-mixing colors, to show something is off: `Section(..., enabled=false)` dims the group including its controls.

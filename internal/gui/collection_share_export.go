@@ -33,12 +33,12 @@ type collectionShareWrite struct {
 
 var collectionShareFormats = [...]shareexport.Format{shareexport.Native, shareexport.Postman, shareexport.Hurl, shareexport.K6, shareexport.JMX}
 
-func (a *App) collectionShareExportEntry(c ui.C, tab *Tab, exists bool) {
+func (a *App) collectionShareExportEntry(tab *Tab, exists bool) {
 	labels := &a.S.Collections
-	ui.Row(c).FillWidth().PadTop(Space4).Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Text(c, labels.ExportSection).Muted().Grow(1).FontSize(c.Theme().Metrics.FontSizeS)
-		if ui.Button(c, labels.ShareExport).Small().Outline().Icon(icons.Download).Disabled(!exists).Clicked() {
-			c.After(func() {
+	ui.Row().FillWidth().PadTop(Space4).Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Text(labels.ExportSection).Muted().Grow(1).FontSize(ui.PageTheme().Metrics.FontSizeS)
+		if ui.Button(labels.ShareExport).Small().Outline().Icon(icons.Download).Disabled(!exists).Clicked() {
+			ui.After(func() {
 				draft := a.collections.settings[tab.ID]
 				draft.shareExport = collectionShareExportState{open: true}
 				a.buildCollectionShareExport(draft, tab.CollectionID, shareexport.Native)
@@ -83,13 +83,13 @@ func (a *App) buildCollectionShareExport(draft *collectionSettingsDraft, collect
 	state.fileView.set(string(preview.Data), nil)
 }
 
-func (a *App) collectionShareExportDialog(c ui.C, tab *Tab, draft *collectionSettingsDraft) {
+func (a *App) collectionShareExportDialog(tab *Tab, draft *collectionSettingsDraft) {
 	state, labels := &draft.shareExport, &a.S.Collections
 	if !state.open {
 		return
 	}
 	if state.job != nil {
-		ui.Effect(c, state.effect, state.job)
+		ui.Effect(state.effect, state.job)
 		if _, err, done := state.effect.Take(); done {
 			state.job, state.effect = nil, nil
 			if err == nil {
@@ -100,52 +100,54 @@ func (a *App) collectionShareExportDialog(c ui.C, tab *Tab, draft *collectionSet
 			state.problem = labels.ShareSaveFailed
 		}
 	}
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	spec := ui.ModalSpec{Width: 30 * Space6, Height: 25 * Space6, NoClose: state.job != nil}
-	dismissed := ui.Modal(c, &state.open, labels.ShareExport, spec, func() {
-		ui.Column(c).Fill().Gap(Space2).Children(func() {
+	dismissed := ui.Modal(&state.open, labels.ShareExport, spec, func() {
+		ui.Column().Fill().Gap(Space2).Children(func() {
 			if state.job == nil {
-				ui.Select(c, &state.selected, collectionShareFormats[:], func(format shareexport.Format) string {
+				ui.Select(&state.selected, collectionShareFormats[:], func(format shareexport.Format) string {
 					return shareFormatLabel(labels, format)
 				}).Label(labels.ShareFormat).FillWidth()
 				if format := state.selected; format != state.format {
-					c.After(func() { a.buildCollectionShareExport(draft, tab.CollectionID, format) })
+					ui.After(func() { a.buildCollectionShareExport(draft, tab.CollectionID, format) })
 				}
 			}
-			ui.Wrap(c, labels.SharePrivacy).Muted().FontSize(theme.Metrics.FontSizeS)
-			ui.Wrap(c, shareFormatHelp(labels, state.format)).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Wrap(labels.SharePrivacy).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Wrap(shareFormatHelp(labels, state.format)).Muted().FontSize(theme.Metrics.FontSizeS)
 			if state.summary != "" {
-				ui.Text(c, state.summary).Bold()
+				ui.Text(state.summary).Bold()
 			}
 			if state.problem != "" {
-				ui.Wrap(c, state.problem).Color(theme.Danger)
+				ui.Wrap(state.problem).Color(theme.Danger)
 			}
 			if len(state.notices) > 0 {
-				ui.Text(c, labels.ShareNotices).Bold().FontSize(theme.Metrics.FontSizeS)
-				ui.Scroll(c.Key("notices")).FillWidth().Height(4 * Space6).Scrollbars().Label(labels.ShareNotices).Children(func() {
-					ui.Column(c).FillWidth().Gap(Space1).Children(func() {
+				ui.Text(labels.ShareNotices).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Key("notices")
+				ui.Scroll().FillWidth().Height(4 * Space6).Scrollbars().Label(labels.ShareNotices).Children(func() {
+					ui.Column().FillWidth().Gap(Space1).Children(func() {
 						for _, notice := range state.notices {
-							ui.Wrap(c, notice).FontSize(theme.Metrics.FontSizeS)
+							ui.Wrap(notice).FontSize(theme.Metrics.FontSizeS)
 						}
 					})
 				})
 			}
 			if len(state.preview.Data) > 0 {
-				ui.Text(c, labels.ShareFilePreview).Bold().FontSize(theme.Metrics.FontSizeS)
-				state.fileView.declare(c.Key("file"), labels.ShareFilePreview, a.palette, false, nil)
-				ui.Checkbox(c, &state.confirmed, labels.ShareConfirm).Disabled(state.job != nil)
+				ui.Text(labels.ShareFilePreview).Bold().FontSize(theme.Metrics.FontSizeS)
+				ui.Key("file")
+				state.fileView.declare(labels.ShareFilePreview, a.palette, false, nil)
+				ui.Checkbox(&state.confirmed, labels.ShareConfirm).Disabled(state.job != nil)
 			}
 		})
 	}, func() {
-		if ui.Button(c, labels.Cancel).Outline().Disabled(state.job != nil).Clicked() {
-			c.After(func() { *state = collectionShareExportState{} })
+		if ui.Button(labels.Cancel).Outline().Disabled(state.job != nil).Clicked() {
+			ui.After(func() { *state = collectionShareExportState{} })
 		}
-		if ui.Button(c, labels.ShareSave).Icon(icons.Save).Disabled(!state.confirmed || len(state.preview.Data) == 0 || state.job != nil || state.selected != state.format).Clicked() {
-			c.After(func() { a.saveCollectionShareExport(state) })
+		if ui.Button(labels.ShareSave).Icon(icons.Save).Disabled(!state.confirmed || len(state.preview.Data) == 0 || state.job != nil || state.selected != state.format).Clicked() {
+			ui.After(func() { a.saveCollectionShareExport(state) })
 		}
 	})
 	if dismissed {
-		c.After(func() { *state = collectionShareExportState{} })
+		ui.After(func() { *state = collectionShareExportState{} })
 	}
 }
 

@@ -264,51 +264,52 @@ func (a *App) openRestoreDialog() {
 	s.modalError = ""
 }
 
-func (a *App) syncSettings(c ui.C) {
+func (a *App) syncSettings() {
 	s := &a.settings.sync
 	labels := &a.S.Settings
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	configured := a.syncConfigured()
 
 	statusBadge := func() {
 		switch {
 		case s.running:
-			ui.Row(c).Shrink(0).Items(ui.Center).Gap(Space1).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).
+			ui.Row().Shrink(0).Items(ui.Center).Gap(Space1).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).
 				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
-				ui.Spinner(c)
-				ui.Text(c, labels.SyncStatusWorking).FontSize(11).Bold().Color(theme.Primary).Shrink(0)
+				ui.Spinner()
+				ui.Text(labels.SyncStatusWorking).FontSize(11).Bold().Color(theme.Primary).Shrink(0)
 			})
 		case s.errorText != "":
-			ui.Text(c, labels.SyncStatusError).FontSize(11).Bold().Color(theme.Danger).
+			ui.Text(labels.SyncStatusError).FontSize(11).Bold().Color(theme.Danger).
 				Background(theme.Danger.WithAlpha(0.12)).Border(1, theme.Danger.WithAlpha(0.32)).
 				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 		case configured && !s.last.IsZero():
-			ui.Text(c, fmt.Sprintf(labels.SyncStatusSyncedAt, s.last.Format("15:04"))).FontSize(11).Bold().Color(theme.Success).
+			ui.Text(fmt.Sprintf(labels.SyncStatusSyncedAt, s.last.Format("15:04"))).FontSize(11).Bold().Color(theme.Success).
 				Background(theme.Success.WithAlpha(0.12)).Border(1, theme.Success.WithAlpha(0.32)).
 				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 		case configured:
-			ui.Text(c, labels.SyncStatusConnected).FontSize(11).Bold().Color(theme.Primary).
+			ui.Text(labels.SyncStatusConnected).FontSize(11).Bold().Color(theme.Primary).
 				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
 				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 		default:
-			ui.Text(c, labels.NotConfigured).FontSize(11).Muted().
+			ui.Text(labels.NotConfigured).FontSize(11).Muted().
 				Background(a.palette.Subtle).Border(1, theme.Border).
 				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 		}
 	}
 
-	studioCardWithAction(c, labels.BackupSync, icons.RefreshCw, statusBadge, func() {
+	studioCardWithAction(labels.BackupSync, icons.RefreshCw, statusBadge, func() {
 		// Section 1: Cloud Sync
-		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-			ui.Text(c, labels.CloudSync).Bold()
+		ui.Column().FillWidth().Gap(Space2).Children(func() {
+			ui.Text(labels.CloudSync).Bold()
 			if !configured {
-				ui.Column(c).FillWidth().Gap(Space3).Pad(Space3).
+				ui.Column().FillWidth().Gap(Space3).Pad(Space3).
 					Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Wrap(c, labels.CloudSyncSetupHint).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-					ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Wrap(labels.CloudSyncSetupHint).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 						for _, provider := range syncProviders {
 							id := provider
-							if ui.Button(c.Key(id), a.syncProviderLabel(id)).Outline().Disabled(s.running).Clicked() {
+							ui.Key(id)
+							if ui.Button(a.syncProviderLabel(id)).Outline().Disabled(s.running).Clicked() {
 								a.openSyncConfigDialog(id)
 							}
 						}
@@ -322,33 +323,33 @@ func (a *App) syncSettings(c ui.C) {
 				} else {
 					meta += " · " + labels.NeverSynced
 				}
-				ui.Row(c).FillWidth().Gap(Space3).Pad(Space3).Items(ui.Center).
+				ui.Row().FillWidth().Gap(Space3).Pad(Space3).Items(ui.Center).
 					Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
-						ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-							ui.Text(c, a.syncProviderLabel(s.config.Provider)).FontSize(10).Bold().Color(theme.Primary).
+					ui.Column().Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+						ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+							ui.Text(a.syncProviderLabel(s.config.Provider)).FontSize(10).Bold().Color(theme.Primary).
 								Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
 								Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
-							ui.Text(c, target).Bold().Grow(1).MinWidth(0).Ellipsis()
+							ui.Text(target).Bold().Grow(1).MinWidth(0).Ellipsis()
 						})
-						ui.Text(c, meta).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth().Ellipsis()
+						ui.Text(meta).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth().Ellipsis()
 					})
-					ui.Row(c).Shrink(0).Gap(Space2).Items(ui.Center).Children(func() {
-						if ui.Button(c, labels.SyncNow).Icon(icons.RefreshCw).Disabled(s.running).Clicked() {
-							c.After(func() { a.startSync("sync", "") })
+					ui.Row().Shrink(0).Gap(Space2).Items(ui.Center).Children(func() {
+						if ui.Button(labels.SyncNow).Icon(icons.RefreshCw).Disabled(s.running).Clicked() {
+							ui.After(func() { a.startSync("sync", "") })
 						}
-						if ui.Button(c, labels.EditSyncConfig).Icon(icons.Pencil).Outline().Disabled(s.running).Clicked() {
+						if ui.Button(labels.EditSyncConfig).Icon(icons.Pencil).Outline().Disabled(s.running).Clicked() {
 							a.openSyncConfigDialog(s.config.Provider)
 						}
-						if ui.Button(c, labels.RestoreRemote).Icon(icons.Download).Outline().Disabled(s.running).Clicked() {
+						if ui.Button(labels.RestoreRemote).Icon(icons.Download).Outline().Disabled(s.running).Clicked() {
 							s.confirm = true
 						}
 					})
 				})
 
-				settingsRow(c, labels.AutoSync, labels.AutoSyncDescription, func() {
-					if ui.Switch(c, &s.config.Auto, "").Label(labels.AutoSync).Disabled(s.running).Changed() {
-						c.After(func() { a.saveSyncConfig() })
+				settingsRow(labels.AutoSync, labels.AutoSyncDescription, func() {
+					if ui.Switch(&s.config.Auto, "").Label(labels.AutoSync).Disabled(s.running).Changed() {
+						ui.After(func() { a.saveSyncConfig() })
 					}
 				})
 			}
@@ -358,27 +359,27 @@ func (a *App) syncSettings(c ui.C) {
 				if s.job != nil {
 					action = s.job.action
 				}
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 					Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).
 					Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Spinner(c)
-					ui.Text(c, a.syncWorkingLabel(action)).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary).Grow(1).MinWidth(0).Ellipsis()
+					ui.Spinner()
+					ui.Text(a.syncWorkingLabel(action)).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary).Grow(1).MinWidth(0).Ellipsis()
 				})
 			}
 
 			if s.errorText != "" {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 					Background(theme.Danger.WithAlpha(0.08)).Border(1, theme.Danger.WithAlpha(0.32)).
 					Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Icon(c, icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
-					ui.Wrap(c, s.errorText).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+					ui.Icon(icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
+					ui.Wrap(s.errorText).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
 					if configured && (s.lastFailedAction == "sync" || s.lastFailedAction == "remote-restore") {
 						retryAction := s.lastFailedAction
-						if ui.Button(c, labels.RetrySync).Icon(icons.RefreshCw).Small().Outline().Disabled(s.running).Clicked() {
-							c.After(func() { a.startSync(retryAction, "") })
+						if ui.Button(labels.RetrySync).Icon(icons.RefreshCw).Small().Outline().Disabled(s.running).Clicked() {
+							ui.After(func() { a.startSync(retryAction, "") })
 						}
 					}
-					if ui.Button(c, labels.DismissError).Icon(icons.X).IconOnly().Ghost().Small().Tooltip(labels.DismissError).Clicked() {
+					if ui.Button(labels.DismissError).Icon(icons.X).IconOnly().Ghost().Small().Tooltip(labels.DismissError).Clicked() {
 						s.errorText = ""
 						s.lastFailedAction = ""
 					}
@@ -386,14 +387,14 @@ func (a *App) syncSettings(c ui.C) {
 			}
 		})
 
-		ui.Divider(c)
+		ui.Divider()
 
 		// Section 2: Local Encrypted Backup
-		settingsRow(c, labels.BackupFile, labels.BackupDescription, func() {
-			if ui.Button(c, labels.Export).Icon(icons.Download).Outline().Disabled(s.running).Clicked() {
+		settingsRow(labels.BackupFile, labels.BackupDescription, func() {
+			if ui.Button(labels.Export).Icon(icons.Download).Outline().Disabled(s.running).Clicked() {
 				a.openExportDialog()
 			}
-			if ui.Button(c, labels.Restore).Icon(icons.Upload).Outline().Disabled(s.running).Clicked() {
+			if ui.Button(labels.Restore).Icon(icons.Upload).Outline().Disabled(s.running).Clicked() {
 				a.openRestoreDialog()
 			}
 		})
@@ -411,20 +412,20 @@ func (a *App) saveSyncConfig() {
 	}
 }
 
-func (a *App) syncDialog(c ui.C) {
-	a.syncConfigureModal(c)
-	a.syncExportModal(c)
-	a.syncRestoreModal(c)
-	a.syncRemoteRestoreModal(c)
-	a.syncDisconnectModal(c)
+func (a *App) syncDialog() {
+	a.syncConfigureModal()
+	a.syncExportModal()
+	a.syncRestoreModal()
+	a.syncRemoteRestoreModal()
+	a.syncDisconnectModal()
 }
 
-func (a *App) syncConfigureModal(c ui.C) {
+func (a *App) syncConfigureModal() {
 	s := &a.settings.sync
 	if !s.open {
 		return
 	}
-	labels, theme := &a.S.Settings, c.Theme()
+	labels, theme := &a.S.Settings, ui.PageTheme()
 	editingSameProvider := s.editProvider == s.config.Provider && s.config.Provider != ""
 	hasSavedSecret := editingSameProvider && s.serverPassword != ""
 	hasSavedBackupPassword := len(s.backupPassword) >= 8
@@ -440,16 +441,16 @@ func (a *App) syncConfigureModal(c ui.C) {
 		backupPlaceholder = labels.PasswordSavedPlaceholder
 	}
 
-	ui.Modal(c, &s.open, labels.Configure, ui.ModalSpec{Width: 580, NoClose: s.testing}, func() {
-		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-			labeledField(c, labels.SyncProviderLabel, func() {
+	ui.Modal(&s.open, labels.Configure, ui.ModalSpec{Width: 580, NoClose: s.testing}, func() {
+		ui.Column().FillWidth().Gap(Space2).Children(func() {
+			labeledField(labels.SyncProviderLabel, func() {
 				if !s.testing {
-					if ui.Choice(c, &s.editProvider, syncProviders, a.syncProviderLabel).Changed() {
+					if ui.Choice(&s.editProvider, syncProviders, a.syncProviderLabel).Changed() {
 						a.loadSyncEditFieldsForProvider(s.editProvider)
 					}
 				} else {
-					ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).PadY(Space1).Children(func() {
-						ui.Text(c, a.syncProviderLabel(s.editProvider)).FontSize(theme.Metrics.FontSizeS).Bold().Color(theme.Primary).
+					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).PadY(Space1).Children(func() {
+						ui.Text(a.syncProviderLabel(s.editProvider)).FontSize(theme.Metrics.FontSizeS).Bold().Color(theme.Primary).
 							Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
 							Radius(gfx.RadiusFull).PadX(Space2)
 					})
@@ -458,74 +459,74 @@ func (a *App) syncConfigureModal(c ui.C) {
 
 			switch s.editProvider {
 			case "s3":
-				labeledField(c, labels.Endpoint, func() {
-					ui.TextField(c, &s.editURL, labels.Endpoint, "https://s3.example.com").FillWidth()
+				labeledField(labels.Endpoint, func() {
+					ui.TextField(&s.editURL, labels.Endpoint, "https://s3.example.com").FillWidth()
 				})
-				ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-					labeledFieldGrow(c, labels.Region, 1, func() {
-						ui.TextField(c, &s.editRegion, labels.Region, "us-east-1").FillWidth()
+				ui.Row().FillWidth().Gap(Space2).Children(func() {
+					labeledFieldGrow(labels.Region, 1, func() {
+						ui.TextField(&s.editRegion, labels.Region, "us-east-1").FillWidth()
 					})
-					labeledFieldGrow(c, labels.Bucket, 2, func() {
-						ui.TextField(c, &s.editBucket, labels.Bucket, labels.BucketPlaceholder).FillWidth()
-					})
-				})
-				labeledField(c, labels.ObjectKey, func() {
-					ui.TextField(c, &s.editFile, labels.ObjectKey, s3.DefaultKey).FillWidth()
-				})
-				ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-					labeledFieldGrow(c, labels.AccessKey, 1, func() {
-						ui.TextField(c, &s.editAccessKey, labels.AccessKey, labels.AccessKeyPlaceholder).FillWidth()
-					})
-					labeledFieldGrow(c, labels.SecretKey, 1, func() {
-						ui.TextField(c, &s.editServerPassword, labels.SecretKey, secretPlaceholder(labels.SecretKeyPlaceholder)).FillWidth().Secure()
+					labeledFieldGrow(labels.Bucket, 2, func() {
+						ui.TextField(&s.editBucket, labels.Bucket, labels.BucketPlaceholder).FillWidth()
 					})
 				})
-				ui.Switch(c, &s.editPathStyle, labels.PathStyle).Disabled(s.testing)
+				labeledField(labels.ObjectKey, func() {
+					ui.TextField(&s.editFile, labels.ObjectKey, s3.DefaultKey).FillWidth()
+				})
+				ui.Row().FillWidth().Gap(Space2).Children(func() {
+					labeledFieldGrow(labels.AccessKey, 1, func() {
+						ui.TextField(&s.editAccessKey, labels.AccessKey, labels.AccessKeyPlaceholder).FillWidth()
+					})
+					labeledFieldGrow(labels.SecretKey, 1, func() {
+						ui.TextField(&s.editServerPassword, labels.SecretKey, secretPlaceholder(labels.SecretKeyPlaceholder)).FillWidth().Secure()
+					})
+				})
+				ui.Switch(&s.editPathStyle, labels.PathStyle).Disabled(s.testing)
 			case "github", "gitee":
-				ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-					labeledFieldGrow(c, labels.SnippetID, 1, func() {
-						ui.TextField(c, &s.editSnippetID, labels.SnippetID, labels.SnippetIDPlaceholder).FillWidth()
+				ui.Row().FillWidth().Gap(Space2).Children(func() {
+					labeledFieldGrow(labels.SnippetID, 1, func() {
+						ui.TextField(&s.editSnippetID, labels.SnippetID, labels.SnippetIDPlaceholder).FillWidth()
 					})
-					labeledFieldGrow(c, labels.SnippetFile, 1, func() {
-						ui.TextField(c, &s.editFile, labels.SnippetFile, gist.DefaultFile).FillWidth()
+					labeledFieldGrow(labels.SnippetFile, 1, func() {
+						ui.TextField(&s.editFile, labels.SnippetFile, gist.DefaultFile).FillWidth()
 					})
 				})
-				labeledField(c, labels.ServerPassword, func() {
-					ui.TextField(c, &s.editServerPassword, labels.ServerPassword, secretPlaceholder(labels.AccessTokenPlaceholder)).FillWidth().Secure()
+				labeledField(labels.ServerPassword, func() {
+					ui.TextField(&s.editServerPassword, labels.ServerPassword, secretPlaceholder(labels.AccessTokenPlaceholder)).FillWidth().Secure()
 				})
-				labeledField(c, labels.APIAddress, func() {
-					ui.TextField(c, &s.editAPIAddress, labels.APIAddress, labels.APIAddressPlaceholder).FillWidth()
+				labeledField(labels.APIAddress, func() {
+					ui.TextField(&s.editAPIAddress, labels.APIAddress, labels.APIAddressPlaceholder).FillWidth()
 				})
 			default:
-				labeledField(c, labels.Address, func() {
-					ui.TextField(c, &s.editURL, labels.Address, "https://example.com/dav/").FillWidth()
+				labeledField(labels.Address, func() {
+					ui.TextField(&s.editURL, labels.Address, "https://example.com/dav/").FillWidth()
 				})
-				ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-					labeledFieldGrow(c, labels.Username, 1, func() {
-						ui.TextField(c, &s.editUser, labels.Username, labels.UsernamePlaceholder).FillWidth()
+				ui.Row().FillWidth().Gap(Space2).Children(func() {
+					labeledFieldGrow(labels.Username, 1, func() {
+						ui.TextField(&s.editUser, labels.Username, labels.UsernamePlaceholder).FillWidth()
 					})
-					labeledFieldGrow(c, labels.ServerPassword, 1, func() {
-						ui.TextField(c, &s.editServerPassword, labels.ServerPassword, secretPlaceholder(labels.ServerPasswordPlaceholder)).FillWidth().Secure()
+					labeledFieldGrow(labels.ServerPassword, 1, func() {
+						ui.TextField(&s.editServerPassword, labels.ServerPassword, secretPlaceholder(labels.ServerPasswordPlaceholder)).FillWidth().Secure()
 					})
 				})
-				labeledField(c, labels.RemoteFile, func() {
-					ui.TextField(c, &s.editFile, labels.RemoteFile, "reva/backup.revabak").FillWidth()
+				labeledField(labels.RemoteFile, func() {
+					ui.TextField(&s.editFile, labels.RemoteFile, "reva/backup.revabak").FillWidth()
 				})
 			}
 
-			ui.Divider(c)
+			ui.Divider()
 
-			labeledField(c, labels.BackupPassword, func() {
-				ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, backupPlaceholder).FillWidth().Secure()
+			labeledField(labels.BackupPassword, func() {
+				ui.TextField(&s.editBackupPassword, labels.BackupPassword, backupPlaceholder).FillWidth().Secure()
 			})
-			ui.Wrap(c, labels.PasswordHint).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+			ui.Wrap(labels.PasswordHint).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 
 			if s.testing {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 					Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).
 					Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Spinner(c)
-					ui.Wrap(c, labels.TestingConnection).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary)
+					ui.Spinner()
+					ui.Wrap(labels.TestingConnection).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary)
 				})
 			} else if s.testMessage != "" {
 				var icon gfx.Icon
@@ -538,63 +539,63 @@ func (a *App) syncConfigureModal(c ui.C) {
 				default:
 					icon, color = icons.TriangleAlert, theme.Danger
 				}
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 					Background(color.WithAlpha(0.10)).Border(1, color.WithAlpha(0.35)).
 					Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Icon(c, icon).Size(15, 15).Color(color).Shrink(0)
-					ui.Wrap(c, s.testMessage).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(color)
+					ui.Icon(icon).Size(15, 15).Color(color).Shrink(0)
+					ui.Wrap(s.testMessage).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(color)
 				})
 			}
 
 			if s.modalError != "" {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 					Background(theme.Danger.WithAlpha(0.08)).Border(1, theme.Danger.WithAlpha(0.32)).
 					Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Icon(c, icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
-					ui.Wrap(c, s.modalError).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+					ui.Icon(icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
+					ui.Wrap(s.modalError).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
 				})
 			}
 		})
 	}, func() {
 		if a.syncConfigured() {
-			if ui.Button(c, labels.DisconnectSync).Icon(icons.Trash2).Outline().Disabled(s.testing).Clicked() {
+			if ui.Button(labels.DisconnectSync).Icon(icons.Trash2).Outline().Disabled(s.testing).Clicked() {
 				s.open = false
 				s.modalError = ""
 				s.disconnectConfirm = true
 			}
 		}
-		if ui.Button(c, labels.TestConnection).Icon(icons.Link).Outline().Disabled(s.testing).Clicked() {
-			c.After(func() { a.startSyncTest() })
+		if ui.Button(labels.TestConnection).Icon(icons.Link).Outline().Disabled(s.testing).Clicked() {
+			ui.After(func() { a.startSyncTest() })
 		}
-		ui.Spacer(c)
-		if ui.Button(c, labels.Cancel).Outline().Disabled(s.testing).Clicked() {
+		ui.Spacer()
+		if ui.Button(labels.Cancel).Outline().Disabled(s.testing).Clicked() {
 			s.open = false
 			s.modalError = ""
 		}
-		if ui.Button(c, labels.Save).Outline().Disabled(s.testing).Clicked() {
-			c.After(func() { a.configureSync(false) })
+		if ui.Button(labels.Save).Outline().Disabled(s.testing).Clicked() {
+			ui.After(func() { a.configureSync(false) })
 		}
-		if ui.Button(c, labels.SaveAndSync).Icon(icons.RefreshCw).Disabled(s.testing || s.running).Clicked() {
-			c.After(func() { a.configureSync(true) })
+		if ui.Button(labels.SaveAndSync).Icon(icons.RefreshCw).Disabled(s.testing || s.running).Clicked() {
+			ui.After(func() { a.configureSync(true) })
 		}
 	})
 }
 
-func (a *App) syncExportModal(c ui.C) {
+func (a *App) syncExportModal() {
 	s := &a.settings.sync
 	if !s.exportOpen {
 		return
 	}
-	labels, theme := &a.S.Settings, c.Theme()
+	labels, theme := &a.S.Settings, ui.PageTheme()
 	busy := s.running && s.job != nil && s.job.action == "export"
 	hasSyncPassword := len(s.backupPassword) >= 8
 
-	ui.Modal(c, &s.exportOpen, labels.ExportTitle, ui.ModalSpec{Width: 520, NoClose: busy}, func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+	ui.Modal(&s.exportOpen, labels.ExportTitle, ui.ModalSpec{Width: 520, NoClose: busy}, func() {
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
 			if busy {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadY(Space2).Children(func() {
-					ui.Spinner(c)
-					ui.Wrap(c, labels.WorkingExport).Grow(1).MinWidth(0)
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadY(Space2).Children(func() {
+					ui.Spinner()
+					ui.Wrap(labels.WorkingExport).Grow(1).MinWidth(0)
 				})
 				return
 			}
@@ -603,44 +604,44 @@ func (a *App) syncExportModal(c ui.C) {
 				len(a.Svc.Collections.List()),
 				len(a.Svc.Environments.List()),
 				len(a.Svc.History.List()))
-			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+			ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 				Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
-				ui.Icon(c, icons.LockKeyhole).Size(15, 15).Color(theme.Primary).Shrink(0)
-				ui.Wrap(c, summary).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Icon(icons.LockKeyhole).Size(15, 15).Color(theme.Primary).Shrink(0)
+				ui.Wrap(summary).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Muted()
 			})
 
-			labeledField(c, labels.BackupPath, func() {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.TextField(c, &s.exportFile, labels.BackupPath, labels.BackupPathPlaceholder).Grow(1).MinWidth(0)
-					if ui.Button(c, labels.BrowseSave).Icon(icons.FolderOpen).Outline().Clicked() {
-						c.After(func() { a.browseExportFile() })
+			labeledField(labels.BackupPath, func() {
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.TextField(&s.exportFile, labels.BackupPath, labels.BackupPathPlaceholder).Grow(1).MinWidth(0)
+					if ui.Button(labels.BrowseSave).Icon(icons.FolderOpen).Outline().Clicked() {
+						ui.After(func() { a.browseExportFile() })
 					}
 				})
 			})
 
 			if hasSyncPassword {
-				if ui.Checkbox(c, &s.useSyncPassword, labels.UseSyncPassword).Changed() {
+				if ui.Checkbox(&s.useSyncPassword, labels.UseSyncPassword).Changed() {
 					s.modalError = ""
 				}
 			}
 
 			if !hasSyncPassword || !s.useSyncPassword {
-				labeledField(c, labels.BackupPassword, func() {
-					ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, labels.BackupPasswordPlaceholder).FillWidth().Secure()
+				labeledField(labels.BackupPassword, func() {
+					ui.TextField(&s.editBackupPassword, labels.BackupPassword, labels.BackupPasswordPlaceholder).FillWidth().Secure()
 				})
-				labeledField(c, labels.ConfirmPassword, func() {
-					ui.TextField(c, &s.editConfirmPassword, labels.ConfirmPassword, labels.ConfirmPasswordPlaceholder).FillWidth().Secure()
+				labeledField(labels.ConfirmPassword, func() {
+					ui.TextField(&s.editConfirmPassword, labels.ConfirmPassword, labels.ConfirmPasswordPlaceholder).FillWidth().Secure()
 				})
 			}
 
-			ui.Wrap(c, labels.ExportPasswordWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+			ui.Wrap(labels.ExportPasswordWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 
 			if s.modalError != "" {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 					Background(theme.Danger.WithAlpha(0.08)).Border(1, theme.Danger.WithAlpha(0.32)).
 					Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Icon(c, icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
-					ui.Wrap(c, s.modalError).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+					ui.Icon(icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
+					ui.Wrap(s.modalError).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
 				})
 			}
 		})
@@ -648,69 +649,69 @@ func (a *App) syncExportModal(c ui.C) {
 		if busy {
 			return
 		}
-		if ui.Button(c, labels.Cancel).Outline().Clicked() {
+		if ui.Button(labels.Cancel).Outline().Clicked() {
 			s.exportOpen = false
 			s.modalError = ""
 		}
-		if ui.Button(c, labels.ExportConfirm).Icon(icons.Download).Clicked() {
-			c.After(func() { a.submitExportBackup() })
+		if ui.Button(labels.ExportConfirm).Icon(icons.Download).Clicked() {
+			ui.After(func() { a.submitExportBackup() })
 		}
 	})
 }
 
-func (a *App) syncRestoreModal(c ui.C) {
+func (a *App) syncRestoreModal() {
 	s := &a.settings.sync
 	if !s.restoreOpen {
 		return
 	}
-	labels, theme := &a.S.Settings, c.Theme()
+	labels, theme := &a.S.Settings, ui.PageTheme()
 	busy := s.running && s.job != nil && s.job.action == "restore"
 	hasSyncPassword := len(s.backupPassword) >= 8
 
-	ui.Modal(c, &s.restoreOpen, labels.RestoreTitle, ui.ModalSpec{Width: 520, NoClose: busy}, func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+	ui.Modal(&s.restoreOpen, labels.RestoreTitle, ui.ModalSpec{Width: 520, NoClose: busy}, func() {
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
 			if busy {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadY(Space2).Children(func() {
-					ui.Spinner(c)
-					ui.Wrap(c, labels.WorkingRestore).Grow(1).MinWidth(0)
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadY(Space2).Children(func() {
+					ui.Spinner()
+					ui.Wrap(labels.WorkingRestore).Grow(1).MinWidth(0)
 				})
 				return
 			}
 
-			labeledField(c, labels.BackupFile, func() {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.TextField(c, &s.restoreFile, labels.BackupFile, labels.RestoreFilePlaceholder).Grow(1).MinWidth(0)
-					if ui.Button(c, labels.BrowseOpen).Icon(icons.FolderOpen).Outline().Clicked() {
-						c.After(func() { a.browseRestoreFile() })
+			labeledField(labels.BackupFile, func() {
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.TextField(&s.restoreFile, labels.BackupFile, labels.RestoreFilePlaceholder).Grow(1).MinWidth(0)
+					if ui.Button(labels.BrowseOpen).Icon(icons.FolderOpen).Outline().Clicked() {
+						ui.After(func() { a.browseRestoreFile() })
 					}
 				})
 			})
 
 			if hasSyncPassword {
-				if ui.Checkbox(c, &s.useSyncPassword, labels.UseSyncPassword).Changed() {
+				if ui.Checkbox(&s.useSyncPassword, labels.UseSyncPassword).Changed() {
 					s.modalError = ""
 				}
 			}
 
 			if !hasSyncPassword || !s.useSyncPassword {
-				labeledField(c, labels.BackupPassword, func() {
-					ui.TextField(c, &s.editBackupPassword, labels.BackupPassword, labels.RestorePasswordPlaceholder).FillWidth().Secure()
+				labeledField(labels.BackupPassword, func() {
+					ui.TextField(&s.editBackupPassword, labels.BackupPassword, labels.RestorePasswordPlaceholder).FillWidth().Secure()
 				})
 			}
 
-			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+			ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 				Background(a.palette.Warning.WithAlpha(0.10)).Border(1, a.palette.Warning.WithAlpha(0.35)).
 				Radius(theme.Metrics.RadiusControl).Children(func() {
-				ui.Icon(c, icons.TriangleAlert).Size(15, 15).Color(a.palette.Warning).Shrink(0)
-				ui.Wrap(c, labels.LocalRestoreWarning).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
+				ui.Icon(icons.TriangleAlert).Size(15, 15).Color(a.palette.Warning).Shrink(0)
+				ui.Wrap(labels.LocalRestoreWarning).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
 			})
 
 			if s.modalError != "" {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 					Background(theme.Danger.WithAlpha(0.08)).Border(1, theme.Danger.WithAlpha(0.32)).
 					Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Icon(c, icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
-					ui.Wrap(c, s.modalError).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+					ui.Icon(icons.TriangleAlert).Size(15, 15).Color(theme.Danger).Shrink(0)
+					ui.Wrap(s.modalError).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
 				})
 			}
 		})
@@ -718,64 +719,64 @@ func (a *App) syncRestoreModal(c ui.C) {
 		if busy {
 			return
 		}
-		if ui.Button(c, labels.Cancel).Outline().Clicked() {
+		if ui.Button(labels.Cancel).Outline().Clicked() {
 			s.restoreOpen = false
 			s.modalError = ""
 		}
-		if ui.Button(c, labels.RestoreConfirm).Icon(icons.Upload).Destructive().Clicked() {
-			c.After(func() { a.submitRestoreBackup() })
+		if ui.Button(labels.RestoreConfirm).Icon(icons.Upload).Danger().Clicked() {
+			ui.After(func() { a.submitRestoreBackup() })
 		}
 	})
 }
 
-func (a *App) syncRemoteRestoreModal(c ui.C) {
+func (a *App) syncRemoteRestoreModal() {
 	s := &a.settings.sync
 	if !s.confirm {
 		return
 	}
-	labels, theme := &a.S.Settings, c.Theme()
-	ui.Modal(c, &s.confirm, labels.ConfirmRestore, ui.ModalSpec{Width: 520}, func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-			ui.Column(c).FillWidth().Gap(Space1).PadX(Space3).PadY(Space2).
+	labels, theme := &a.S.Settings, ui.PageTheme()
+	ui.Modal(&s.confirm, labels.ConfirmRestore, ui.ModalSpec{Width: 520}, func() {
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
+			ui.Column().FillWidth().Gap(Space1).PadX(Space3).PadY(Space2).
 				Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
-				ui.Text(c, labels.RemoteTargetLabel).FontSize(theme.Metrics.FontSizeS).Muted()
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.Text(c, a.syncProviderLabel(s.config.Provider)).FontSize(10).Bold().Color(theme.Primary).
+				ui.Text(labels.RemoteTargetLabel).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Text(a.syncProviderLabel(s.config.Provider)).FontSize(10).Bold().Color(theme.Primary).
 						Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
 						Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
-					ui.Text(c, a.syncServerTarget(s.config)).Bold().Grow(1).MinWidth(0).Ellipsis()
+					ui.Text(a.syncServerTarget(s.config)).Bold().Grow(1).MinWidth(0).Ellipsis()
 				})
-				ui.Text(c, a.syncRemoteFileDisplay(s.config)).FontSize(theme.Metrics.FontSizeS).Muted().Mono().FillWidth().Ellipsis()
+				ui.Text(a.syncRemoteFileDisplay(s.config)).FontSize(theme.Metrics.FontSizeS).Muted().Mono().FillWidth().Ellipsis()
 			})
-			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
+			ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 				Background(a.palette.Warning.WithAlpha(0.10)).Border(1, a.palette.Warning.WithAlpha(0.35)).
 				Radius(theme.Metrics.RadiusControl).Children(func() {
-				ui.Icon(c, icons.TriangleAlert).Size(15, 15).Color(a.palette.Warning).Shrink(0)
-				ui.Wrap(c, labels.RestoreWarning).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
+				ui.Icon(icons.TriangleAlert).Size(15, 15).Color(a.palette.Warning).Shrink(0)
+				ui.Wrap(labels.RestoreWarning).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
 			})
 		})
 	}, func() {
-		if ui.Button(c, labels.Cancel).Outline().Clicked() {
+		if ui.Button(labels.Cancel).Outline().Clicked() {
 			s.confirm = false
 		}
-		if ui.Button(c, labels.RestoreRemoteConfirm).Icon(icons.Download).Destructive().Clicked() {
-			c.After(func() { s.confirm = false; a.startSync("remote-restore", "") })
+		if ui.Button(labels.RestoreRemoteConfirm).Icon(icons.Download).Danger().Clicked() {
+			ui.After(func() { s.confirm = false; a.startSync("remote-restore", "") })
 		}
 	})
 }
 
-func (a *App) syncDisconnectModal(c ui.C) {
+func (a *App) syncDisconnectModal() {
 	s := &a.settings.sync
 	if !s.disconnectConfirm {
 		return
 	}
 	labels := &a.S.Settings
-	ui.Modal(c, &s.disconnectConfirm, labels.DisconnectConfirmTitle, ui.ModalSpec{Width: 480, Description: labels.DisconnectConfirmDesc}, func() {}, func() {
-		if ui.Button(c, labels.Cancel).Outline().Clicked() {
+	ui.Modal(&s.disconnectConfirm, labels.DisconnectConfirmTitle, ui.ModalSpec{Width: 480, Description: labels.DisconnectConfirmDesc}, func() {}, func() {
+		if ui.Button(labels.Cancel).Outline().Clicked() {
 			s.disconnectConfirm = false
 		}
-		if ui.Button(c, labels.DisconnectConfirmBtn).Icon(icons.Trash2).Destructive().Clicked() {
-			c.After(func() { a.disconnectSync() })
+		if ui.Button(labels.DisconnectConfirmBtn).Icon(icons.Trash2).Danger().Clicked() {
+			ui.After(func() { a.disconnectSync() })
 		}
 	})
 }
@@ -1149,12 +1150,13 @@ func redactSyncSecret(message, secret string) string {
 	return message
 }
 
-func (a *App) declareSync(c ui.C) {
+func (a *App) declareSync() {
 	s := &a.settings.sync
-	a.scheduleAutoSync(c)
+	a.scheduleAutoSync()
 
 	if s.testing && s.testEffect != nil {
-		ui.Effect(c.Part("sync-test"), s.testEffect, s.testJob)
+		ui.Part("sync-test")
+		ui.Effect(s.testEffect, s.testJob)
 		if res, err, ok := s.testEffect.Take(); ok {
 			secret := ""
 			if s.testJob != nil {
@@ -1180,7 +1182,8 @@ func (a *App) declareSync(c ui.C) {
 	if !s.running || s.effect == nil {
 		return
 	}
-	ui.Effect(c.Part("sync-job"), s.effect, s.job)
+	ui.Part("sync-job")
+	ui.Effect(s.effect, s.job)
 	if result, err, ok := s.effect.Take(); ok {
 		job := s.job
 		s.running, s.effect = false, nil
@@ -1224,13 +1227,13 @@ func (a *App) declareSync(c ui.C) {
 	}
 }
 
-func (a *App) scheduleAutoSync(c ui.C) {
+func (a *App) scheduleAutoSync() {
 	s := &a.settings.sync
 	if !s.running && s.autoStarted && s.config.Auto && s.config.Provider != "" && len(s.backupPassword) >= 8 {
 		fingerprint := syncFingerprint(syncing.Shared(a.Svc))
 		if fingerprint != s.autoFingerprint {
 			s.autoFingerprint = fingerprint
-			c.After(func() { a.startSync("sync", "") })
+			ui.After(func() { a.startSync("sync", "") })
 		}
 	}
 }

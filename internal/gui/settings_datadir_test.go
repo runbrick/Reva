@@ -272,7 +272,7 @@ func TestSettingsDataDirValidationAndInUseErrors(t *testing.T) {
 
 	// Same directory rejected.
 	h.App.settings.dataDir.target = defaultDir
-	h.pump()
+	collectionsPaint(h)
 	h.click(h.App.S.Settings.DataDirApplyMigrate)
 	if h.App.settings.dataDir.errorText != h.App.S.Settings.DataDirErrSame {
 		t.Fatalf("same dir error = %q, want %q", h.App.settings.dataDir.errorText, h.App.S.Settings.DataDirErrSame)
@@ -280,7 +280,7 @@ func TestSettingsDataDirValidationAndInUseErrors(t *testing.T) {
 
 	// Nested directory rejected.
 	h.App.settings.dataDir.target = filepath.Join(defaultDir, "sub")
-	h.pump()
+	collectionsPaint(h)
 	h.click(h.App.S.Settings.DataDirApplyMigrate)
 	if h.App.settings.dataDir.errorText != h.App.S.Settings.DataDirErrNested {
 		t.Fatalf("nested dir error = %q, want %q", h.App.settings.dataDir.errorText, h.App.S.Settings.DataDirErrNested)
@@ -292,7 +292,7 @@ func TestSettingsDataDirValidationAndInUseErrors(t *testing.T) {
 		return nil, nil, singleinstance.ErrAlreadyRunning
 	})
 	h.App.settings.dataDir.target = busyDir
-	h.pump()
+	collectionsPaint(h)
 	h.click(h.App.S.Settings.DataDirApplyMigrate)
 	h.waitFor("in-use error", func() bool {
 		return !h.App.settings.dataDir.running && h.App.settings.dataDir.errorText != ""

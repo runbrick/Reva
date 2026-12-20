@@ -177,7 +177,7 @@ func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, 
 }
 
 // historyPane remains an alias for callers of the original pane.
-func (a *App) historyPane(c ui.C) { a.historyPage(c) }
+func (a *App) historyPane() { a.historyPage() }
 
 func (a *App) historyViewTabLabel(tab historyViewTab) string {
 	switch tab {
@@ -190,72 +190,72 @@ func (a *App) historyViewTabLabel(tab historyViewTab) string {
 	}
 }
 
-func (a *App) historyPage(c ui.C) {
-	s, text, theme := &a.history, a.S.History, c.Theme()
+func (a *App) historyPage() {
+	s, text, theme := &a.history, a.S.History, ui.PageTheme()
 	entries := a.Svc.History.List()
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
+	ui.Column().Fill().Children(func() {
+		ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
 			Background(a.palette.Sidebar).Children(func() {
-			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-			ui.Row(c).Size(34, 34).Center().Radius(Space2).
+			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+			ui.Row().Size(34, 34).Center().Radius(Space2).
 				Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
-				ui.Icon(c, icons.History).Size(17, 17).Color(theme.Primary)
+				ui.Icon(icons.History).Size(17, 17).Color(theme.Primary)
 			})
-			ui.Text(c, text.Title).Bold().FontSize(theme.Metrics.FontSizeL - 2)
-			ui.Choice(c, &a.p1.historyTab, historyViewTabs, a.historyViewTabLabel)
-			ui.Spacer(c)
+			ui.Text(text.Title).Bold().FontSize(theme.Metrics.FontSizeL - 2)
+			ui.Choice(&a.p1.historyTab, historyViewTabs, a.historyViewTabLabel)
+			ui.Spacer()
 			if a.p1.historyTab == historyTabList {
-				if ui.Button(c, text.Clear).Icon(icons.Trash2).Small().Destructive().Disabled(len(entries) == 0).Clicked() {
+				if ui.Button(text.Clear).Icon(icons.Trash2).Small().Danger().Disabled(len(entries) == 0).Clicked() {
 					s.confirmClear = true
 				}
 			}
 		})
-		ui.Column(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).Children(func() {
+		ui.Column().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).Children(func() {
 			if a.p1.historyTab == historyTabNetLog {
-				a.netlogView(c)
+				a.netlogView()
 				return
 			}
 			if a.p1.historyTab == historyTabStats {
-				a.statsView(c)
+				a.statsView()
 				return
 			}
-			field := ui.TextField(c, &s.search, text.Search, text.SearchPlaceholder).Icon(icons.Search).Action(icons.X, text.ClearSearch).FillWidth().Background(a.palette.InputBg)
+			field := ui.TextField(&s.search, text.Search, text.SearchPlaceholder).Icon(icons.Search).Action(icons.X, text.ClearSearch).FillWidth().Background(a.palette.InputBg)
 			if field.ActionClicked() {
 				s.search = ""
 			}
-			a.historyFilters(c)
+			a.historyFilters()
 			s.rebuild(entries, text, time.Now())
-			wide := c.Bounds().Width >= 75*Space4
-			s.list.RowWidth = max(42*Space4, c.Bounds().Width-RailWidth-2*Space4)
+			wide := ui.PageBounds().Width >= 75*Space4
+			s.list.RowWidth = max(42*Space4, ui.PageBounds().Width-RailWidth-2*Space4)
 			if wide {
 				s.list.RowWidth = max(42*Space4, s.list.RowWidth-21*Space4)
 			}
 			var content ui.Box
 			if wide {
-				content = ui.Row(c).FillWidth().Grow(1).MinHeight(0).Gap(Space4)
+				content = ui.Row().FillWidth().Grow(1).MinHeight(0).Gap(Space4)
 			} else {
-				content = ui.Column(c).FillWidth().Grow(1).MinHeight(0).Gap(Space4)
+				content = ui.Column().FillWidth().Grow(1).MinHeight(0).Gap(Space4)
 			}
 			content.Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).FillWidth().
+				ui.Column().Grow(1).MinWidth(0).MinHeight(0).FillWidth().
 					Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip().
-					Children(func() { a.historyTable(c) })
+					Children(func() { a.historyTable() })
 				var detail ui.Box
 				if wide {
-					detail = ui.Column(c).Width(20 * Space4).FillHeight()
+					detail = ui.Column().Width(20 * Space4).FillHeight()
 				} else {
-					detail = ui.Column(c).FillWidth().Height(15 * Space4)
+					detail = ui.Column().FillWidth().Height(15 * Space4)
 				}
-				detail.Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Pad(Space4).Gap(Space3).Children(func() { a.historyDetail(c) })
+				detail.Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Pad(Space4).Gap(Space3).Children(func() { a.historyDetail() })
 			})
 		})
 	})
-	ui.Modal(c, &s.confirmClear, text.ConfirmTitle, ui.ModalSpec{}, func() { ui.Paragraph(c, text.ConfirmBody, 0) }, func() {
-		if ui.Button(c, text.Cancel).Outline().Clicked() {
+	ui.Modal(&s.confirmClear, text.ConfirmTitle, ui.ModalSpec{}, func() { ui.Paragraph(text.ConfirmBody, 0) }, func() {
+		if ui.Button(text.Cancel).Outline().Clicked() {
 			s.confirmClear = false
 		}
-		if ui.Button(c, text.ConfirmClear).Destructive().Clicked() {
-			c.After(func() {
+		if ui.Button(text.ConfirmClear).Danger().Clicked() {
+			ui.After(func() {
 				if err := a.Svc.History.Clear(); err != nil {
 					a.Toast(text.Error, err.Error(), ui.ToastError)
 					return
@@ -266,10 +266,10 @@ func (a *App) historyPage(c ui.C) {
 	})
 }
 
-func (a *App) historyFilters(c ui.C) {
+func (a *App) historyFilters() {
 	s, text := &a.history, a.S.History
-	ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Text(c, text.Method).Muted().Width(4 * Space4)
+	ui.Flow().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Text(text.Method).Muted().Width(4 * Space4)
 		for i := range len(historyMethods) + 1 {
 			label := text.AllMethods
 			if i > 0 && i < len(historyMethods) {
@@ -277,7 +277,8 @@ func (a *App) historyFilters(c ui.C) {
 			} else if i == len(historyMethods) {
 				label = text.Other
 			}
-			chip := ui.Button(c.KeyInt(i), label).Small()
+			ui.KeyInt(i)
+			chip := ui.Button(label).Small()
 			if s.method != i {
 				chip.Outline()
 			}
@@ -286,10 +287,11 @@ func (a *App) historyFilters(c ui.C) {
 			}
 		}
 	})
-	ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Text(c, text.Status).Muted().Width(4 * Space4)
+	ui.Flow().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Text(text.Status).Muted().Width(4 * Space4)
 		for i, label := range [...]string{text.AllStatuses, text.Success, text.Redirect, text.ClientError, text.ServerError, text.Error} {
-			chip := ui.Button(c.KeyInt(i), label).Small()
+			ui.KeyInt(i)
+			chip := ui.Button(label).Small()
 			if s.status != i {
 				chip.Outline()
 			}
@@ -300,39 +302,39 @@ func (a *App) historyFilters(c ui.C) {
 	})
 }
 
-func (a *App) historyTable(c ui.C) {
-	s, text, theme := &a.history, a.S.History, c.Theme()
+func (a *App) historyTable() {
+	s, text, theme := &a.history, a.S.History, ui.PageTheme()
 	if len(s.rows) == 0 {
 		empty := text.Empty
 		if s.count > 0 {
 			empty = text.NoMatches
 		}
-		ui.Column(c).Fill().Center().Gap(Space3).Children(func() {
-			ui.Icon(c, icons.History).Size(2*Space6, 2*Space6).Color(theme.MutedForeground)
-			ui.Paragraph(c, empty, 0).Muted().FillWidth()
+		ui.Column().Fill().Center().Gap(Space3).Children(func() {
+			ui.Icon(icons.History).Size(2*Space6, 2*Space6).Color(theme.MutedForeground)
+			ui.Paragraph(empty, 0).Muted().FillWidth()
 		})
 		return
 	}
-	ui.Row(c).FillWidth().Height(theme.Metrics.ControlHeight).Clip().Children(func() {
-		ui.Row(c).Width(s.list.RowWidth).Height(theme.Metrics.ControlHeight).PadX(Space3).Gap(Space2).Background(a.palette.TableHeader).ScrollWith(&s.list).Children(func() {
-			ui.Text(c, text.Time).Width(5 * Space4).Muted()
-			ui.Text(c, text.Method).Width(4 * Space4).Muted()
-			ui.Text(c, text.URL).Grow(1).MinWidth(6 * Space4).Muted()
-			ui.Text(c, text.Status).Width(4 * Space4).Muted()
-			ui.Text(c, text.Duration).Width(5 * Space4).Muted()
-			ui.Text(c, text.Actions).Width(7 * Space4).Muted()
+	ui.Row().FillWidth().Height(theme.Metrics.ControlHeight).Clip().Children(func() {
+		ui.Row().Width(s.list.RowWidth).Height(theme.Metrics.ControlHeight).PadX(Space3).Gap(Space2).Background(a.palette.TableHeader).ScrollWith(&s.list).Children(func() {
+			ui.Text(text.Time).Width(5 * Space4).Muted()
+			ui.Text(text.Method).Width(4 * Space4).Muted()
+			ui.Text(text.URL).Grow(1).MinWidth(6 * Space4).Muted()
+			ui.Text(text.Status).Width(4 * Space4).Muted()
+			ui.Text(text.Duration).Width(5 * Space4).Muted()
+			ui.Text(text.Actions).Width(7 * Space4).Muted()
 		})
 	})
-	ui.List(c, &s.list, len(s.rows), a.historyRow).Label(text.Title).FillWidth().Grow(1)
+	ui.List(&s.list, len(s.rows), a.historyRow).Label(text.Title).FillWidth().Grow(1)
 	if i, ok := s.list.Submitted(); ok && i >= 0 && i < len(s.rows) && !s.rows[i].header {
 		a.openHistory(s.rows[i].entry, false)
 	}
 }
 
 func (a *App) historyRow(row ui.ListRow) {
-	item, theme, text := a.history.rows[row.Index], row.C.Theme(), a.S.History
+	item, theme, text := a.history.rows[row.Index], ui.PageTheme(), a.S.History
 	if row.Header {
-		row.Element.Background(a.palette.TableHeader).PadX(Space3).PadY(Space2).Children(func() { ui.Text(row.C, item.label).Muted().Bold().FontSize(theme.Metrics.FontSizeS) })
+		row.Element.Background(a.palette.TableHeader).PadX(Space3).PadY(Space2).Children(func() { ui.Text(item.label).Muted().Bold().FontSize(theme.Metrics.FontSizeS) })
 		return
 	}
 	entry := item.entry
@@ -342,88 +344,88 @@ func (a *App) historyRow(row ui.ListRow) {
 		box.Background(theme.Accent)
 	}
 	box.Children(func() {
-		ui.Text(row.C, item.at).Width(5 * Space4).Muted().FontSize(theme.Metrics.FontSizeS)
-		a.MethodBadge(row.C, entry.Request.Method).Width(4 * Space4)
-		ui.Text(row.C, entry.Request.URL).Grow(1).MinWidth(6 * Space4).Ellipsis()
+		ui.Text(item.at).Width(5 * Space4).Muted().FontSize(theme.Metrics.FontSizeS)
+		a.MethodBadge(entry.Request.Method).Width(4 * Space4)
+		ui.Text(entry.Request.URL).Grow(1).MinWidth(6 * Space4).Ellipsis()
 		code := entry.StatusCode
 		if entry.Error != "" {
 			code = 0
 		}
-		ui.Text(row.C, item.status).Width(4 * Space4).Color(a.palette.StatusColor(theme, code)).FontSize(theme.Metrics.FontSizeS)
-		ui.Text(row.C, item.duration).Width(5 * Space4).Muted().FontSize(theme.Metrics.FontSizeS)
-		actions := ui.Row(row.C).Width(7 * Space4).Gap(Space1).Opacity(0).StateFrom(box).Hover(ui.Look{}.Opacity(1)).Focused(ui.Look{}.Opacity(1))
+		ui.Text(item.status).Width(4 * Space4).Color(a.palette.StatusColor(theme, code)).FontSize(theme.Metrics.FontSizeS)
+		ui.Text(item.duration).Width(5 * Space4).Muted().FontSize(theme.Metrics.FontSizeS)
+		actions := ui.Row().Width(7 * Space4).Gap(Space1).Opacity(0).StateFrom(box).Hover(ui.Look{}.Opacity(1)).Focused(ui.Look{}.Opacity(1))
 		if row.Selected() {
 			actions.Opacity(1)
 		}
 		actions.Children(func() {
-			if ui.Button(row.C, text.Open).Icon(icons.ExternalLink).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
-				row.C.After(func() { a.openHistory(entry, false) })
+			if ui.Button(text.Open).Icon(icons.ExternalLink).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
+				ui.After(func() { a.openHistory(entry, false) })
 			}
-			if ui.Button(row.C, text.CopyURL).Icon(icons.Copy).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
-				row.C.After(func() { a.copyHistoryURL(entry.Request.URL) })
+			if ui.Button(text.CopyURL).Icon(icons.Copy).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
+				ui.After(func() { a.copyHistoryURL(entry.Request.URL) })
 			}
-			if ui.Button(row.C, text.Delete).Icon(icons.Trash2).Small().IconOnly().Ghost().Width(2 * Space4).Color(theme.Danger).Clicked() {
-				row.C.After(func() { a.deleteHistory(entry.ID) })
+			if ui.Button(text.Delete).Icon(icons.Trash2).Small().IconOnly().Ghost().Width(2 * Space4).Color(theme.Danger).Clicked() {
+				ui.After(func() { a.deleteHistory(entry.ID) })
 			}
 		})
 	})
-	ui.ContextMenu(row.C, box, func(menu *ui.MenuItems) {
+	ui.ContextMenu(box, func(menu *ui.MenuItems) {
 		if menu.Item(text.Open).Icon(icons.ExternalLink).Clicked() {
-			row.C.After(func() { a.openHistory(entry, false) })
+			ui.After(func() { a.openHistory(entry, false) })
 		}
 		if menu.Item(text.CopyURL).Icon(icons.Copy).Clicked() {
-			row.C.After(func() { a.copyHistoryURL(entry.Request.URL) })
+			ui.After(func() { a.copyHistoryURL(entry.Request.URL) })
 		}
 		if menu.Item(text.Delete).Icon(icons.Trash2).Destructive().Clicked() {
-			row.C.After(func() { a.deleteHistory(entry.ID) })
+			ui.After(func() { a.deleteHistory(entry.ID) })
 		}
 	})
 }
 
-func (a *App) historyDetail(c ui.C) {
-	s, text, theme := &a.history, a.S.History, c.Theme()
-	ui.Text(c, text.Detail).Bold()
+func (a *App) historyDetail() {
+	s, text, theme := &a.history, a.S.History, ui.PageTheme()
+	ui.Text(text.Detail).Bold()
 	i := s.list.Selected()
 	if i < 0 || i >= len(s.rows) || s.rows[i].header {
-		ui.Paragraph(c, text.SelectEntry, 0).Muted().FillWidth()
+		ui.Paragraph(text.SelectEntry, 0).Muted().FillWidth()
 		return
 	}
 	item := s.rows[i]
-	ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Scrollbars().Children(func() {
-		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-			a.MethodBadge(c, item.entry.Request.Method)
-			ui.Paragraph(c, item.entry.Request.URL, 3).FillWidth()
+	ui.Scroll().FillWidth().Grow(1).MinHeight(0).Scrollbars().Children(func() {
+		ui.Column().FillWidth().Gap(Space2).Children(func() {
+			a.MethodBadge(item.entry.Request.Method)
+			ui.Paragraph(item.entry.Request.URL, 3).FillWidth()
 			code := item.entry.StatusCode
 			if item.entry.Error != "" {
 				code = 0
 			}
-			ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-				ui.Text(c, text.Status).Muted().FontSize(theme.Metrics.FontSizeS)
-				ui.Text(c, item.status).Color(a.palette.StatusColor(theme, code))
-				ui.Spacer(c)
-				ui.Text(c, text.Duration).Muted().FontSize(theme.Metrics.FontSizeS)
-				ui.Text(c, item.duration)
+			ui.Row().FillWidth().Gap(Space2).Children(func() {
+				ui.Text(text.Status).Muted().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(item.status).Color(a.palette.StatusColor(theme, code))
+				ui.Spacer()
+				ui.Text(text.Duration).Muted().FontSize(theme.Metrics.FontSizeS)
+				ui.Text(item.duration)
 			})
 			if item.entry.Error != "" {
-				ui.Paragraph(c, item.entry.Error, 0).FillWidth().Color(theme.Danger)
+				ui.Paragraph(item.entry.Error, 0).FillWidth().Color(theme.Danger)
 			}
-			ui.Text(c, item.entry.At.Local().Format(text.DateFormat+" "+text.TimeFormat)).Muted().FontSize(theme.Metrics.FontSizeS)
-			ui.Divider(c)
-			ui.Text(c, text.Headers).Bold().FontSize(theme.Metrics.FontSizeS)
-			ui.Paragraph(c, item.headers, 8).FillWidth()
-			ui.Text(c, text.Body).Bold().FontSize(theme.Metrics.FontSizeS)
-			ui.Paragraph(c, item.body, 2).FillWidth().Muted()
+			ui.Text(item.entry.At.Local().Format(text.DateFormat + " " + text.TimeFormat)).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Divider()
+			ui.Text(text.Headers).Bold().FontSize(theme.Metrics.FontSizeS)
+			ui.Paragraph(item.headers, 8).FillWidth()
+			ui.Text(text.Body).Bold().FontSize(theme.Metrics.FontSizeS)
+			ui.Paragraph(item.body, 2).FillWidth().Muted()
 			if item.preview != "" {
-				ui.Paragraph(c, item.preview, 5).FillWidth().Mono()
+				ui.Paragraph(item.preview, 5).FillWidth().Mono()
 			}
 		})
 	})
-	ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-		if ui.Button(c, text.Open).Icon(icons.ExternalLink).Outline().Clicked() {
-			c.After(func() { a.openHistory(item.entry, false) })
+	ui.Row().FillWidth().Gap(Space2).Children(func() {
+		if ui.Button(text.Open).Icon(icons.ExternalLink).Outline().Clicked() {
+			ui.After(func() { a.openHistory(item.entry, false) })
 		}
-		if ui.Button(c, text.Resend).Icon(icons.Send).Clicked() {
-			c.After(func() { a.openHistory(item.entry, true) })
+		if ui.Button(text.Resend).Icon(icons.Send).Clicked() {
+			ui.After(func() { a.openHistory(item.entry, true) })
 		}
 	})
 }

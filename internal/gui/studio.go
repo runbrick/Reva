@@ -197,19 +197,19 @@ func (a *App) ensureVisibleMain() {
 	}
 }
 
-func (a *App) setRailItemHidden(c ui.C, id railItemID, hidden bool) {
+func (a *App) setRailItemHidden(id railItemID, hidden bool) {
 	current := a.Svc.Settings.Get()
 	id.setHidden(&current.HiddenRail, hidden)
-	a.saveSettingsAfter(c, current)
+	a.saveSettingsAfter(current)
 }
 
-func (a *App) resetRailVisibility(c ui.C) {
+func (a *App) resetRailVisibility() {
 	current := a.Svc.Settings.Get()
 	current.HiddenRail = model.RailHidden{}
-	a.saveSettingsAfter(c, current)
+	a.saveSettingsAfter(current)
 }
 
-func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
+func (a *App) studioRailContextMenu(menu *ui.MenuItems) {
 	for id := range railItemCount {
 		visible := !id.hidden(a.hiddenRail)
 		item := menu.Item(id.label(a.S))
@@ -217,15 +217,15 @@ func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
 			item.Icon(icons.Check)
 		}
 		if item.Clicked() {
-			a.setRailItemHidden(c, id, visible)
+			a.setRailItemHidden(id, visible)
 		}
 	}
 	menu.Separator()
 	if menu.Item(a.S.Settings.ResetRail).Disabled(!a.hiddenRail.AnyHidden()).Clicked() {
-		a.resetRailVisibility(c)
+		a.resetRailVisibility()
 	}
 	if menu.Item(a.S.Settings.CustomizeRail).Icon(icons.Settings).Clicked() {
-		c.After(func() {
+		ui.After(func() {
 			a.settings.section = studioAppearance
 			a.openSettings()
 		})
@@ -235,91 +235,95 @@ func (a *App) studioRailContextMenu(c ui.C, menu *ui.MenuItems) {
 var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemMockServer, railItemToolbox, railItemCollections}
 var railLabItems = [...]railItemID{railItemLoadTest, railItemCapture, railItemPlugins}
 
-func (a *App) studioRail(c ui.C) {
-	theme := c.Theme()
+func (a *App) studioRail() {
+	theme := ui.PageTheme()
 	mockRunning, _ := a.hasRunningMockServer()
 	hasVisibleLabs := false
 	for _, id := range railLabItems {
 		hasVisibleLabs = hasVisibleLabs || !id.hidden(a.hiddenRail)
 	}
-	rail := ui.Column(c).Width(RailWidth).FillHeight().Shrink(0).Background(a.palette.Rail).PadY(Space2).
+	rail := ui.Column().Width(RailWidth).FillHeight().Shrink(0).Background(a.palette.Rail).PadY(Space2).
 		Gap(Space1).Items(ui.Center).FocusGroup(ui.FocusVertical).
-		Hit(ui.ID(c.Key("rail")), a.S.Shell.RailLabel)
+		Hit(keyID("rail"), a.S.Shell.RailLabel)
 	rail.Children(func() {
-		a.studioRailButton(c.Key("requests"), railButton{
+		ui.Key("requests")
+		a.studioRailButton(railButton{
 			label: a.S.Shell.APIs, icon: icons.Send,
 			selected: a.Main == PageWorkbench && a.Section == SectionAPIs,
 		}, func() { a.SelectSection(SectionAPIs) })
-		a.studioRailItems(c, railCoreItems[:], mockRunning)
+		a.studioRailItems(railCoreItems[:], mockRunning)
 		if hasVisibleLabs {
-			ui.Row(c).Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
-			a.studioRailItems(c, railLabItems[:], mockRunning)
+			ui.Row().Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
+			a.studioRailItems(railLabItems[:], mockRunning)
 		}
-		if ui.Shortcut(c, ui.Primary, ",") {
-			c.After(a.openSettings)
+		if ui.Shortcut(ui.Primary, ",") {
+			ui.After(a.openSettings)
 		}
-		ui.Spacer(c)
-		ui.Row(c).Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
-		a.studioRailSyncButton(c.Key("sync"))
-		a.studioRailButton(c.Key("settings"), railButton{
+		ui.Spacer()
+		ui.Row().Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
+		ui.Key("sync")
+		a.studioRailSyncButton()
+		ui.Key("settings")
+		a.studioRailButton(railButton{
 			label: a.S.Settings.Title, icon: icons.Settings, selected: a.Main == PageSettings,
 		}, a.openSettings)
 		if a.showRailUpdateButton() {
-			a.studioRailUpdateButton(c.Key("update"))
+			ui.Key("update")
+			a.studioRailUpdateButton()
 		}
-		ui.Row(c).Size(40, 38).Center().Children(func() { a.titlebarThemeButton(c) })
+		ui.Row().Size(40, 38).Center().Children(func() { a.titlebarThemeButton() })
 	})
-	ui.ContextMenu(c, rail, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
-	ui.Divider(c).Vertical()
+	ui.ContextMenu(rail, func(menu *ui.MenuItems) { a.studioRailContextMenu(menu) })
+	ui.Divider().Vertical()
 }
 
-func (a *App) studioRailSyncButton(c ui.C) {
-	theme := c.Theme()
+func (a *App) studioRailSyncButton() {
+	theme := ui.PageTheme()
 	running := a.settings.sync.running
 	label := a.S.Settings.SyncNow
 	tooltip := label
 	if running {
 		tooltip = a.S.Settings.Working
 	}
-	ui.Row(c).FillWidth().Height(38).Center().Children(func() {
-		button := ui.Row(c).Size(40, 38).Center().Radius(Space2).
-			HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton, Disabled: running}).Tooltip(tooltip).
+	ui.Row().FillWidth().Height(38).Center().Children(func() {
+		button := ui.Row().Size(40, 38).Center().Radius(Space2).
+			HitWith(ui.ID(), label, gfx.HitOptions{Role: gfx.RoleButton, Disabled: running}).Tooltip(tooltip).
 			Hover(ui.Look{}.Background(theme.Hover)).
 			Pressed(ui.Look{}.Background(theme.Muted)).
 			Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 		button.Children(func() {
 			if running {
-				ui.Spinner(c)
+				ui.Spinner()
 				return
 			}
-			ui.Icon(c, icons.RefreshCw).Size(18, 18).Color(theme.MutedForeground).
+			ui.Icon(icons.RefreshCw).Size(18, 18).Color(theme.MutedForeground).
 				StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
 		})
 		if !running && button.Clicked() {
-			c.After(a.triggerRailSync)
+			ui.After(a.triggerRailSync)
 		}
-		ui.ContextMenu(c, button, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
+		ui.ContextMenu(button, func(menu *ui.MenuItems) { a.studioRailContextMenu(menu) })
 	})
 }
 
-func (a *App) studioRailUpdateButton(c ui.C) {
-	theme := c.Theme()
+func (a *App) studioRailUpdateButton() {
+	theme := ui.PageTheme()
 	label := a.S.Settings.DownloadUpdate
 	tooltip := label
 	if version := a.settings.latest.release.Version; version != "" {
 		tooltip = a.S.Settings.UpdateAvailable + " v" + version
 	}
-	button := ui.Row(c).Size(40, 38).Center().Radius(Space2).
+	button := ui.Row().Size(40, 38).Center().Radius(Space2).
 		Background(a.palette.RailActive).
-		HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(tooltip).
+		HitWith(ui.ID(), label, gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(tooltip).
 		Hover(ui.Look{}.Background(theme.Accent)).
 		Pressed(ui.Look{}.Background(theme.Muted)).
 		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 	button.Children(func() {
-		ui.Icon(c, icons.Download).Size(18, 18).Color(theme.Primary)
+		ui.Icon(icons.Download).Size(18, 18).Color(theme.Primary)
 	})
 	if button.Clicked() {
-		c.After(a.openUpdateDialog)
+		ui.After(a.openUpdateDialog)
 	}
 }
 
@@ -329,12 +333,13 @@ type railButton struct {
 	selected, experimental, running bool
 }
 
-func (a *App) studioRailItems(c ui.C, ids []railItemID, mockRunning bool) {
+func (a *App) studioRailItems(ids []railItemID, mockRunning bool) {
 	for _, id := range ids {
 		if id.hidden(a.hiddenRail) {
 			continue
 		}
-		a.studioRailButton(c.Key(id.key()), railButton{
+		ui.Key(id.key())
+		a.studioRailButton(railButton{
 			label: id.label(a.S), icon: id.icon(),
 			selected: id.selected(a), experimental: id.experimental(),
 			running: id == railItemMockServer && mockRunning,
@@ -342,12 +347,12 @@ func (a *App) studioRailItems(c ui.C, ids []railItemID, mockRunning bool) {
 	}
 }
 
-func (a *App) studioRailButton(c ui.C, item railButton, action func()) {
+func (a *App) studioRailButton(item railButton, action func()) {
 	tooltip := item.label
 	if item.experimental {
 		tooltip += " (" + a.S.Settings.Experimental + ")"
 	}
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	color := theme.MutedForeground
 	hover := ui.Look{}.Background(theme.Hover)
 	if item.selected {
@@ -355,47 +360,47 @@ func (a *App) studioRailButton(c ui.C, item railButton, action func()) {
 		hover = ui.Look{}.Background(theme.Accent)
 	}
 	width, height := Space6+Space4, Space6+Space3
-	ui.Row(c).FillWidth().Height(height).Center().Children(func() {
+	ui.Row().FillWidth().Height(height).Center().Children(func() {
 		if item.selected {
-			ui.Slot(c).Absolute().Left(0).Top(0).Bottom(0).Width(3).Radius(2).Background(theme.Primary)
+			ui.Slot().Absolute().Left(0).Top(0).Bottom(0).Width(3).Radius(2).Background(theme.Primary)
 		}
-		button := ui.Column(c).Size(width, height).Center().Gap(Space1).Radius(theme.Metrics.RadiusControl).
-			HitWith(ui.ID(c), item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: item.selected}).Tooltip(tooltip).
+		button := ui.Column().Size(width, height).Center().Gap(Space1).Radius(theme.Metrics.RadiusControl).
+			HitWith(ui.ID(), item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: item.selected}).Tooltip(tooltip).
 			Hover(hover).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 		if item.selected {
 			button.Background(a.palette.RailActive)
 		}
 		button.Children(func() {
-			glyph := ui.Icon(c, item.icon).Size(20, 20).Color(color)
+			glyph := ui.Icon(item.icon).Size(20, 20).Color(color)
 			if !item.selected {
 				glyph.StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))
 			}
 			if item.running {
-				ui.Slot(c).Size(6, 6).Radius(gfx.RadiusFull).Background(theme.Success).
+				ui.Slot().Size(6, 6).Radius(gfx.RadiusFull).Background(theme.Success).
 					Absolute().Top(6).Right(7)
 			} else if item.experimental {
-				ui.Slot(c).Size(5, 5).Radius(gfx.RadiusFull).Background(a.palette.Warning).
+				ui.Slot().Size(5, 5).Radius(gfx.RadiusFull).Background(a.palette.Warning).
 					Absolute().Top(6).Right(7)
 			}
 		})
 		if button.Clicked() {
-			c.After(action)
+			ui.After(action)
 		}
-		ui.ContextMenu(c, button, func(menu *ui.MenuItems) { a.studioRailContextMenu(c, menu) })
+		ui.ContextMenu(button, func(menu *ui.MenuItems) { a.studioRailContextMenu(menu) })
 	})
 }
 
-func studioCard(c ui.C, title string, icon gfx.Icon, body func()) {
-	studioCardWithAction(c, title, icon, nil, body)
+func studioCard(title string, icon gfx.Icon, body func()) {
+	studioCardWithAction(title, icon, nil, body)
 }
 
-func studioCardWithAction(c ui.C, title string, icon gfx.Icon, action, body func()) {
-	theme := c.Theme()
-	ui.Column(c).FillWidth().Shrink(0).PadX(Space4).PadY(Space3).Gap(Space3).Background(theme.Card).
+func studioCardWithAction(title string, icon gfx.Icon, action, body func()) {
+	theme := ui.PageTheme()
+	ui.Column().FillWidth().Shrink(0).PadX(Space4).PadY(Space3).Gap(Space3).Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Icon(c, icon).Size(15, 15).Color(theme.Primary)
-			ui.Text(c, title).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).Ellipsis()
+		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Icon(icon).Size(15, 15).Color(theme.Primary)
+			ui.Text(title).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).Ellipsis()
 			if action != nil {
 				action()
 			}
@@ -404,31 +409,31 @@ func studioCardWithAction(c ui.C, title string, icon gfx.Icon, action, body func
 	})
 }
 
-func studioDetail(c ui.C, label, value string) {
-	theme := c.Theme()
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Text(c, label).Width(Space6 * 3).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()
-		ui.Text(c, value).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
+func studioDetail(label, value string) {
+	theme := ui.PageTheme()
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Text(label).Width(Space6 * 3).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()
+		ui.Text(value).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
 	})
 }
 
-func labeledField(c ui.C, label string, body func()) {
-	ui.Column(c).FillWidth().Gap(Space1).Children(func() {
-		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Muted()
+func labeledField(label string, body func()) {
+	ui.Column().FillWidth().Gap(Space1).Children(func() {
+		ui.Text(label).FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
 		body()
 	})
 }
 
-func labeledFieldGrow(c ui.C, label string, grow float32, body func()) {
-	ui.Column(c).Grow(grow).MinWidth(0).Gap(Space1).Children(func() {
-		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Muted().Ellipsis()
+func labeledFieldGrow(label string, grow float32, body func()) {
+	ui.Column().Grow(grow).MinWidth(0).Gap(Space1).Children(func() {
+		ui.Text(label).FontSize(ui.PageTheme().Metrics.FontSizeS).Muted().Ellipsis()
 		body()
 	})
 }
 
-func labeledFieldWidth(c ui.C, label string, width float32, body func()) {
-	ui.Column(c).Width(width).Shrink(0).Gap(Space1).Children(func() {
-		ui.Text(c, label).FontSize(c.Theme().Metrics.FontSizeS).Muted().Ellipsis()
+func labeledFieldWidth(label string, width float32, body func()) {
+	ui.Column().Width(width).Shrink(0).Gap(Space1).Children(func() {
+		ui.Text(label).FontSize(ui.PageTheme().Metrics.FontSizeS).Muted().Ellipsis()
 		body()
 	})
 }

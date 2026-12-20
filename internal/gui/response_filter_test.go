@@ -12,6 +12,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func TestResponseFilterCopiesOrderIDsAndPreservesBodySearch(t *testing.T) {
@@ -155,10 +156,10 @@ func BenchmarkResponseFilterPaint(b *testing.B) {
 				view.filter.run(tab.Response.Body)
 				a.response.views = map[int]*responseView{tab.ID: view}
 			}
-			page := ui.NewPage(ui.PageConfig{Theme: &a.theme, View: func(c ui.C) {
-				ui.Column(c).Fill().Children(func() { a.responseResult(c, tab) })
+			page := ui.NewPage(ui.PageConfig{Theme: &a.theme, View: func() {
+				ui.Column().Fill().Children(func() { a.responseResult(tab) })
 			}})
-			driver, err := app.NewDriver(ui.Configure(page, app.Config{Width: 960, Height: 600}), nil)
+			driver, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 960, Height: 600}), nil)
 			if err != nil {
 				b.Fatal(err)
 			}

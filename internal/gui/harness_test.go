@@ -12,6 +12,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func TestMain(m *testing.M) {
@@ -72,7 +73,7 @@ func newHarness(t *testing.T, svc ...service.Services) *harness {
 	}
 	a := New(s)
 	page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
-	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -250,8 +250,8 @@ func (a *App) selectedCollectionsInOrder(cols []model.Collection) []model.Collec
 	return out
 }
 
-func (a *App) collectionsManagePage(c ui.C) {
-	s, text, theme := &a.collectionManage, &a.S.Collections, c.Theme()
+func (a *App) collectionsManagePage() {
+	s, text, theme := &a.collectionManage, &a.S.Collections, ui.PageTheme()
 	s.ensureReady()
 	cols := a.Svc.Collections.List()
 	s.allCount = len(cols)
@@ -267,40 +267,40 @@ func (a *App) collectionsManagePage(c ui.C) {
 	selectedCols := a.selectedCollectionsInOrder(cols)
 	selectedCount := len(selectedCols)
 
-	ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
+	ui.Column().Grow(1).MinWidth(0).FillHeight().Children(func() {
 		// Page header strip matching historyPage / studioSettingsPage.
-		ui.Row(c).FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
+		ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
 			Background(a.palette.Sidebar).Children(func() {
-			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-			ui.Row(c).Size(34, 34).Center().Radius(Space2).
+			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+			ui.Row().Size(34, 34).Center().Radius(Space2).
 				Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
-				ui.Icon(c, icons.FolderOpen).Size(17, 17).Color(theme.Primary)
+				ui.Icon(icons.FolderOpen).Size(17, 17).Color(theme.Primary)
 			})
-			ui.Text(c, text.ManageTitle).Bold().FontSize(theme.Metrics.FontSizeL - 2).Shrink(0)
-			ui.Text(c, fmt.Sprintf(text.ManageCount, s.allCount)).FontSize(theme.Metrics.FontSizeS).Muted().
+			ui.Text(text.ManageTitle).Bold().FontSize(theme.Metrics.FontSizeL - 2).Shrink(0)
+			ui.Text(fmt.Sprintf(text.ManageCount, s.allCount)).FontSize(theme.Metrics.FontSizeS).Muted().
 				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
-			ui.Spacer(c)
-			if ui.Button(c, a.S.Import.Title).Icon(icons.Download).Small().Outline().Shrink(0).Clicked() {
-				c.After(a.openImportDialog)
+			ui.Spacer()
+			if ui.Button(a.S.Import.Title).Icon(icons.Download).Small().Outline().Shrink(0).Clicked() {
+				ui.After(a.openImportDialog)
 			}
-			if ui.Button(c, text.NewCollection).Icon(icons.Plus).Small().Outline().Shrink(0).Clicked() {
-				c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
+			if ui.Button(text.NewCollection).Icon(icons.Plus).Small().Outline().Shrink(0).Clicked() {
+				ui.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
 			}
-			if ui.Button(c, text.ManageBack).Icon(icons.Send).Small().Ghost().Shrink(0).Clicked() {
-				c.After(func() { a.SelectSection(SectionAPIs) })
+			if ui.Button(text.ManageBack).Icon(icons.Send).Small().Ghost().Shrink(0).Clicked() {
+				ui.After(func() { a.SelectSection(SectionAPIs) })
 			}
 		})
 
 		// Main body.
-		ui.Column(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).Children(func() {
+		ui.Column().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).Children(func() {
 			// Filter & Sort row declared before rebuilding rows so text edits apply on the same frame.
-			ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-				field := ui.TextField(c, &s.filter, text.Filter, text.ManageSearchPlaceholder).
+			ui.Row().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+				field := ui.TextField(&s.filter, text.Filter, text.ManageSearchPlaceholder).
 					Icon(icons.Search).Grow(1).MinWidth(0).Background(a.palette.InputBg)
 				if s.filter != "" && field.Action(icons.X, text.ClearFilter).ActionClicked() {
 					s.filter = ""
 				}
-				ui.Select(c, &s.sort, collectionManageSorts, a.collectionManageSortLabel).
+				ui.Select(&s.sort, collectionManageSorts, a.collectionManageSortLabel).
 					Label(text.ManageSort).Width(Space6 * 7).Shrink(0)
 			})
 			a.rebuildCollectionManageRows(cols)
@@ -312,11 +312,11 @@ func (a *App) collectionsManagePage(c ui.C) {
 				barBg = a.palette.RailActive
 				barBorder = theme.Primary.WithAlpha(0.32)
 			}
-			ui.Flow(c).FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Items(ui.Center).
+			ui.Flow().FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Items(ui.Center).
 				Background(barBg).Border(1, barBorder).Radius(theme.Metrics.RadiusSurface).Children(func() {
-				if ui.Checkbox(c, &s.selectAll, text.ManageSelectAll).Disabled(len(s.rows) == 0).Changed() {
+				if ui.Checkbox(&s.selectAll, text.ManageSelectAll).Disabled(len(s.rows) == 0).Changed() {
 					want := s.selectAll
-					c.After(func() {
+					ui.After(func() {
 						for _, r := range s.rows {
 							if want {
 								s.selected[r.id] = true
@@ -326,15 +326,15 @@ func (a *App) collectionsManagePage(c ui.C) {
 						}
 					})
 				}
-				summary := ui.Text(c, fmt.Sprintf(text.ManageSelectedCount, selectedCount, s.allCount)).
+				summary := ui.Text(fmt.Sprintf(text.ManageSelectedCount, selectedCount, s.allCount)).
 					FontSize(theme.Metrics.FontSizeS).Shrink(0)
 				if selectedCount > 0 {
 					summary.Color(theme.Primary).Bold()
 				} else {
 					summary.Muted()
 				}
-				if ui.Button(c, text.ManageInvert).Small().Ghost().Disabled(len(s.rows) == 0).Clicked() {
-					c.After(func() {
+				if ui.Button(text.ManageInvert).Small().Ghost().Disabled(len(s.rows) == 0).Clicked() {
+					ui.After(func() {
 						for _, r := range s.rows {
 							if s.selected[r.id] {
 								delete(s.selected, r.id)
@@ -344,60 +344,60 @@ func (a *App) collectionsManagePage(c ui.C) {
 						}
 					})
 				}
-				if ui.Button(c, text.ManageClear).Small().Ghost().Disabled(selectedCount == 0).Clicked() {
-					c.After(func() { clear(s.selected) })
+				if ui.Button(text.ManageClear).Small().Ghost().Disabled(selectedCount == 0).Clicked() {
+					ui.After(func() { clear(s.selected) })
 				}
-				ui.Divider(c).Vertical().Height(18)
-				if ui.Button(c, text.ManageBatchExport).Icon(icons.Download).Small().Outline().Disabled(selectedCount == 0).Clicked() {
-					c.After(a.batchExportCollections)
+				ui.Divider().Vertical().Height(18)
+				if ui.Button(text.ManageBatchExport).Icon(icons.Download).Small().Outline().Disabled(selectedCount == 0).Clicked() {
+					ui.After(a.batchExportCollections)
 				}
-				if ui.Button(c, text.ManageBatchDuplicate).Icon(icons.Copy).Small().Outline().Disabled(selectedCount == 0).Clicked() {
-					c.After(a.batchDuplicateCollections)
+				if ui.Button(text.ManageBatchDuplicate).Icon(icons.Copy).Small().Outline().Disabled(selectedCount == 0).Clicked() {
+					ui.After(a.batchDuplicateCollections)
 				}
-				if ui.Button(c, text.ManageBatchMerge).Icon(icons.Layers).Small().Outline().Disabled(selectedCount == 0).Clicked() {
-					c.After(func() { a.openBatchMergeDialog(cols) })
+				if ui.Button(text.ManageBatchMerge).Icon(icons.Layers).Small().Outline().Disabled(selectedCount == 0).Clicked() {
+					ui.After(func() { a.openBatchMergeDialog(cols) })
 				}
-				if ui.Button(c, text.ManageBatchAuth).Icon(icons.LockKeyhole).Small().Outline().Disabled(selectedCount == 0).Clicked() {
-					c.After(a.openBatchAuthDialog)
+				if ui.Button(text.ManageBatchAuth).Icon(icons.LockKeyhole).Small().Outline().Disabled(selectedCount == 0).Clicked() {
+					ui.After(a.openBatchAuthDialog)
 				}
-				if ui.Button(c, text.ManageBatchDelete).Icon(icons.Trash2).Small().Destructive().Disabled(selectedCount == 0).Clicked() {
+				if ui.Button(text.ManageBatchDelete).Icon(icons.Trash2).Small().Danger().Disabled(selectedCount == 0).Clicked() {
 					s.confirmDelete = true
 				}
 			})
 
 			// Collections table card.
-			s.list.RowWidth = max(48*Space4, c.Bounds().Width-RailWidth-2*Space4-2)
-			ui.Column(c).FillWidth().Grow(1).MinHeight(0).
+			s.list.RowWidth = max(48*Space4, ui.PageBounds().Width-RailWidth-2*Space4-2)
+			ui.Column().FillWidth().Grow(1).MinHeight(0).
 				Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip().
-				Children(func() { a.collectionsManageTable(c) })
+				Children(func() { a.collectionsManageTable() })
 		})
 	})
 
-	a.collectionManageDialogs(c, cols, selectedCols)
+	a.collectionManageDialogs(cols, selectedCols)
 }
 
-func (a *App) collectionsManageTable(c ui.C) {
-	s, text, theme := &a.collectionManage, &a.S.Collections, c.Theme()
+func (a *App) collectionsManageTable() {
+	s, text, theme := &a.collectionManage, &a.S.Collections, ui.PageTheme()
 	if len(s.rows) == 0 {
 		filtering := strings.TrimSpace(s.filter) != ""
 		message, icon := text.ManageEmpty, icons.FolderOpen
 		if filtering {
 			message, icon = text.ManageNoMatches, icons.Search
 		}
-		ui.Column(c).Fill().Center().Pad(Space6).Gap(Space3).Children(func() {
-			ui.Icon(c, icon).Size(2*Space6, 2*Space6).Color(theme.MutedForeground)
-			ui.Paragraph(c, message, 0).FillWidth().TextCenter().Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Column().Fill().Center().Pad(Space6).Gap(Space3).Children(func() {
+			ui.Icon(icon).Size(2*Space6, 2*Space6).Color(theme.MutedForeground)
+			ui.Paragraph(message, 0).FillWidth().TextCenter().Muted().FontSize(theme.Metrics.FontSizeS)
 			if filtering {
-				if ui.Button(c, text.ClearFilter).Small().Outline().Clicked() {
+				if ui.Button(text.ClearFilter).Small().Outline().Clicked() {
 					s.filter = ""
 				}
 			} else {
-				ui.Row(c).Gap(Space2).Items(ui.Center).Children(func() {
-					if ui.Button(c, text.NewCollection).Icon(icons.Plus).Small().Outline().Clicked() {
-						c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
+				ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
+					if ui.Button(text.NewCollection).Icon(icons.Plus).Small().Outline().Clicked() {
+						ui.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
 					}
-					if ui.Button(c, a.S.Import.Title).Icon(icons.Download).Small().Ghost().Clicked() {
-						c.After(a.openImportDialog)
+					if ui.Button(a.S.Import.Title).Icon(icons.Download).Small().Ghost().Clicked() {
+						ui.After(a.openImportDialog)
 					}
 				})
 			}
@@ -405,28 +405,28 @@ func (a *App) collectionsManageTable(c ui.C) {
 		return
 	}
 
-	ui.Row(c).FillWidth().Height(theme.Metrics.ControlHeight).Clip().Children(func() {
-		ui.Row(c).Width(s.list.RowWidth).Height(theme.Metrics.ControlHeight).PadX(Space3).Gap(Space2).Items(ui.Center).
+	ui.Row().FillWidth().Height(theme.Metrics.ControlHeight).Clip().Children(func() {
+		ui.Row().Width(s.list.RowWidth).Height(theme.Metrics.ControlHeight).PadX(Space3).Gap(Space2).Items(ui.Center).
 			Background(a.palette.TableHeader).ScrollWith(&s.list).Children(func() {
-			ui.Row(c).Width(Space6 + Space4).Shrink(0)
-			ui.Text(c, text.ManageColName).Grow(1).MinWidth(180).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-			ui.Text(c, text.ManageColRequests).Width(Space6 * 3).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-			ui.Text(c, text.ManageColFolders).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-			ui.Text(c, text.ManageColVariables).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-			ui.Text(c, text.ManageColAuth).Width(Space6 * 4).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-			ui.Text(c, text.ManageColActions).Width(Space6 * 7).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+			ui.Row().Width(Space6 + Space4).Shrink(0)
+			ui.Text(text.ManageColName).Grow(1).MinWidth(180).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+			ui.Text(text.ManageColRequests).Width(Space6 * 3).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+			ui.Text(text.ManageColFolders).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+			ui.Text(text.ManageColVariables).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+			ui.Text(text.ManageColAuth).Width(Space6 * 4).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+			ui.Text(text.ManageColActions).Width(Space6 * 7).Shrink(0).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
 		})
 	})
-	ui.Row(c).FillWidth().Height(1).Background(theme.Border)
-	ui.List(c, &s.list, len(s.rows), a.collectionsManageRow).Label(text.ManageTitle).FillWidth().Grow(1)
+	ui.Row().FillWidth().Height(1).Background(theme.Border)
+	ui.List(&s.list, len(s.rows), a.collectionsManageRow).Label(text.ManageTitle).FillWidth().Grow(1)
 	if i, ok := s.list.Submitted(); ok && i >= 0 && i < len(s.rows) {
 		id := s.rows[i].id
-		c.After(func() { a.focusWorkspaceCollection(id) })
+		ui.After(func() { a.focusWorkspaceCollection(id) })
 	}
 }
 
 func (a *App) collectionsManageRow(row ui.ListRow) {
-	s, text, theme := &a.collectionManage, &a.S.Collections, row.C.Theme()
+	s, text, theme := &a.collectionManage, &a.S.Collections, ui.PageTheme()
 	item := s.rows[row.Index]
 	checked := s.selected[item.id]
 
@@ -438,11 +438,11 @@ func (a *App) collectionsManageRow(row ui.ListRow) {
 		box.Background(theme.Accent)
 	}
 	box.Children(func() {
-		ui.Row(row.C).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(a.palette.BorderSubtle)
-		ui.Row(row.C).Width(Space6 + Space4).Shrink(0).Center().Children(func() {
-			if ui.Checkbox(row.C, &checked, "").Label(item.selectLabel).Changed() {
+		ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(a.palette.BorderSubtle)
+		ui.Row().Width(Space6 + Space4).Shrink(0).Center().Children(func() {
+			if ui.Checkbox(&checked, "").Label(item.selectLabel).Changed() {
 				id, want := item.id, checked
-				row.C.After(func() {
+				ui.After(func() {
 					if want {
 						s.selected[id] = true
 					} else {
@@ -451,24 +451,24 @@ func (a *App) collectionsManageRow(row ui.ListRow) {
 				})
 			}
 		})
-		ui.Row(row.C).Grow(1).MinWidth(180).Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Icon(row.C, icons.Folder).Size(15, 15).Color(theme.Primary).Shrink(0)
-			ui.Text(row.C, item.name).Bold().Grow(1).MinWidth(0).Ellipsis()
+		ui.Row().Grow(1).MinWidth(180).Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Icon(icons.Folder).Size(15, 15).Color(theme.Primary).Shrink(0)
+			ui.Text(item.name).Bold().Grow(1).MinWidth(0).Ellipsis()
 			if item.active {
-				ui.Text(row.C, text.ManageActiveBadge).FontSize(10).Bold().Color(theme.Primary).
+				ui.Text(text.ManageActiveBadge).FontSize(10).Bold().Color(theme.Primary).
 					Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
 					Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 			}
 		})
-		reqCtx := row.C.Part("reqs")
-		ui.Row(reqCtx).Width(Space6*3).Shrink(0).Items(ui.Center).
-			Hit(ui.ID(reqCtx), item.breakdownTip).Tooltip(item.breakdownTip).Children(func() {
-			ui.Text(reqCtx, item.requestsText).FontSize(theme.Metrics.FontSizeS).Mono()
+		ui.Part("reqs")
+		ui.Row().Width(Space6*3).Shrink(0).Items(ui.Center).
+			Hit(ui.ID(), item.breakdownTip).Tooltip(item.breakdownTip).Children(func() {
+			ui.Text(item.requestsText).FontSize(theme.Metrics.FontSizeS).Mono()
 		})
-		ui.Text(row.C, item.foldersText).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Mono().Muted()
-		ui.Text(row.C, item.variablesText).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Mono().Muted()
-		ui.Row(row.C).Width(Space6 * 4).Shrink(0).Items(ui.Center).Children(func() {
-			authBadge := ui.Text(row.C, item.authText).FontSize(min(theme.Metrics.FontSizeS, 11)).
+		ui.Text(item.foldersText).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Mono().Muted()
+		ui.Text(item.variablesText).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Mono().Muted()
+		ui.Row().Width(Space6 * 4).Shrink(0).Items(ui.Center).Children(func() {
+			authBadge := ui.Text(item.authText).FontSize(min(theme.Metrics.FontSizeS, 11)).
 				Radius(gfx.RadiusFull).PadX(Space2).Ellipsis()
 			if item.authType != model.AuthNone {
 				authBadge.Color(theme.Primary).Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).Bold()
@@ -476,34 +476,34 @@ func (a *App) collectionsManageRow(row ui.ListRow) {
 				authBadge.Muted().Background(a.palette.Subtle).Border(1, theme.Border)
 			}
 		})
-		ui.Row(row.C).Width(Space6 * 7).Shrink(0).Gap(Space1).Items(ui.Center).Children(func() {
+		ui.Row().Width(Space6 * 7).Shrink(0).Gap(Space1).Items(ui.Center).Children(func() {
 			const btnSize float32 = 28
-			if ui.Button(row.C, item.openLabel).Icon(icons.ExternalLink).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.openLabel).Clicked() {
+			if ui.Button(item.openLabel).Icon(icons.ExternalLink).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.openLabel).Clicked() {
 				id := item.id
-				row.C.After(func() { a.focusWorkspaceCollection(id) })
+				ui.After(func() { a.focusWorkspaceCollection(id) })
 			}
-			if ui.Button(row.C, item.settingsLabel).Icon(icons.Settings).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.settingsLabel).Clicked() {
+			if ui.Button(item.settingsLabel).Icon(icons.Settings).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.settingsLabel).Clicked() {
 				n := collectionNode{collectionID: item.id, name: item.name, branch: true}
-				row.C.After(func() { a.openCollectionSettings(n, collectionSettingsGeneral) })
+				ui.After(func() { a.openCollectionSettings(n, collectionSettingsGeneral) })
 			}
-			if ui.Button(row.C, item.renameLabel).Icon(icons.Pencil).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.renameLabel).Clicked() {
+			if ui.Button(item.renameLabel).Icon(icons.Pencil).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.renameLabel).Clicked() {
 				n := collectionNode{collectionID: item.id, name: item.name, branch: true}
-				row.C.After(func() { a.collectionNameDialog(collectionRename, n) })
+				ui.After(func() { a.collectionNameDialog(collectionRename, n) })
 			}
-			if ui.Button(row.C, item.duplicateLabel).Icon(icons.Copy).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.duplicateLabel).Clicked() {
+			if ui.Button(item.duplicateLabel).Icon(icons.Copy).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.duplicateLabel).Clicked() {
 				id := item.id
-				row.C.After(func() { a.duplicateSingleCollection(id) })
+				ui.After(func() { a.duplicateSingleCollection(id) })
 			}
-			if ui.Button(row.C, item.deleteLabel).Icon(icons.Trash2).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.deleteLabel).Clicked() {
+			if ui.Button(item.deleteLabel).Icon(icons.Trash2).IconOnly().Ghost().Size(btnSize, btnSize).Tooltip(item.deleteLabel).Clicked() {
 				n := collectionNode{collectionID: item.id, name: item.name, branch: true}
-				row.C.After(func() { a.collectionNameDialog(collectionDelete, n) })
+				ui.After(func() { a.collectionNameDialog(collectionDelete, n) })
 			}
 		})
 	})
 }
 
-func (a *App) collectionManageDialogs(c ui.C, cols []model.Collection, selectedCols []model.Collection) {
-	s, text, theme := &a.collectionManage, &a.S.Collections, c.Theme()
+func (a *App) collectionManageDialogs(cols []model.Collection, selectedCols []model.Collection) {
+	s, text, theme := &a.collectionManage, &a.S.Collections, ui.PageTheme()
 
 	// 1. Batch Delete confirmation dialog.
 	if s.confirmDelete {
@@ -515,30 +515,31 @@ func (a *App) collectionManageDialogs(c ui.C, cols []model.Collection, selectedC
 				h, w, g := collectionRequestCounts(col.Items)
 				totalReqs += h + w + g
 			}
-			ui.Modal(c, &s.confirmDelete, text.ManageDeleteTitle, ui.ModalSpec{Width: Space6 * 20}, func() {
-				ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-					ui.Wrap(c, fmt.Sprintf(text.ManageDeletePrompt, len(selectedCols), totalReqs)).FillWidth()
-					ui.Column(c).FillWidth().Pad(Space2).Gap(Space1).
+			ui.Modal(&s.confirmDelete, text.ManageDeleteTitle, ui.ModalSpec{Width: Space6 * 20}, func() {
+				ui.Column().FillWidth().Gap(Space3).Children(func() {
+					ui.Wrap(fmt.Sprintf(text.ManageDeletePrompt, len(selectedCols), totalReqs)).FillWidth()
+					ui.Column().FillWidth().Pad(Space2).Gap(Space1).
 						Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
 						const maxPreview = 8
 						shown := min(len(selectedCols), maxPreview)
 						for i := range shown {
-							ui.Row(c.KeyInt(i)).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-								ui.Icon(c, icons.Folder).Size(13, 13).Color(theme.MutedForeground).Shrink(0)
-								ui.Text(c, selectedCols[i].Name).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
+							ui.KeyInt(i)
+							ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+								ui.Icon(icons.Folder).Size(13, 13).Color(theme.MutedForeground).Shrink(0)
+								ui.Text(selectedCols[i].Name).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
 							})
 						}
 						if extra := len(selectedCols) - shown; extra > 0 {
-							ui.Text(c, fmt.Sprintf(text.ManageDeleteMore, extra)).FontSize(theme.Metrics.FontSizeS).Muted()
+							ui.Text(fmt.Sprintf(text.ManageDeleteMore, extra)).FontSize(theme.Metrics.FontSizeS).Muted()
 						}
 					})
 				})
 			}, func() {
-				if ui.Button(c, text.Cancel).Outline().Clicked() {
+				if ui.Button(text.Cancel).Outline().Clicked() {
 					s.confirmDelete = false
 				}
-				if ui.Button(c, text.ManageBatchDelete).Destructive().Icon(icons.Trash2).Clicked() {
-					c.After(a.applyBatchDeleteCollections)
+				if ui.Button(text.ManageBatchDelete).Danger().Icon(icons.Trash2).Clicked() {
+					ui.After(a.applyBatchDeleteCollections)
 				}
 			})
 		}
@@ -556,36 +557,36 @@ func (a *App) collectionManageDialogs(c ui.C, cols []model.Collection, selectedC
 				h, w, g := collectionRequestCounts(col.Items)
 				sourceReqs += h + w + g
 			}
-			ui.Modal(c, &s.mergeOpen, text.ManageMergeTitle, ui.ModalSpec{Width: Space6 * 22}, func() {
-				ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-					ui.Wrap(c, fmt.Sprintf(text.ManageMergeSummary, len(sources), sourceReqs)).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-					labeledField(c, text.ManageMergeTarget, func() {
-						ui.Choice(c, &s.mergeTargetMode, collectionMergeTargets, a.collectionMergeTargetLabel).Label(text.ManageMergeTarget)
+			ui.Modal(&s.mergeOpen, text.ManageMergeTitle, ui.ModalSpec{Width: Space6 * 22}, func() {
+				ui.Column().FillWidth().Gap(Space3).Children(func() {
+					ui.Wrap(fmt.Sprintf(text.ManageMergeSummary, len(sources), sourceReqs)).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+					labeledField(text.ManageMergeTarget, func() {
+						ui.Choice(&s.mergeTargetMode, collectionMergeTargets, a.collectionMergeTargetLabel).Label(text.ManageMergeTarget)
 					})
 					if s.mergeTargetMode == collectionMergeToNew {
-						labeledField(c, text.ManageMergeName, func() {
-							ui.TextField(c, &s.mergeNewName, text.ManageMergeName, text.CollectionNamePlaceholder).FillWidth()
+						labeledField(text.ManageMergeName, func() {
+							ui.TextField(&s.mergeNewName, text.ManageMergeName, text.CollectionNamePlaceholder).FillWidth()
 						})
 					} else {
-						labeledField(c, text.ManageMergeTargetCollection, func() {
-							ui.Select(c, &s.mergeTargetID, s.mergeTargetIDs, s.mergeTargetLabel).
+						labeledField(text.ManageMergeTargetCollection, func() {
+							ui.Select(&s.mergeTargetID, s.mergeTargetIDs, s.mergeTargetLabel).
 								Label(text.ManageMergeTargetCollection).FillWidth()
 						})
 					}
-					ui.Checkbox(c, &s.mergeWrapFolders, text.ManageMergeWrapFolders)
-					ui.Checkbox(c, &s.mergeDeleteSources, text.ManageMergeDeleteSources)
+					ui.Checkbox(&s.mergeWrapFolders, text.ManageMergeWrapFolders)
+					ui.Checkbox(&s.mergeDeleteSources, text.ManageMergeDeleteSources)
 					if len(sources) == 0 {
-						ui.Wrap(c, text.ManageMergeNeedTarget).FillWidth().Color(theme.Danger).FontSize(theme.Metrics.FontSizeS)
+						ui.Wrap(text.ManageMergeNeedTarget).FillWidth().Color(theme.Danger).FontSize(theme.Metrics.FontSizeS)
 					}
 				})
 			}, func() {
-				if ui.Button(c, text.Cancel).Outline().Clicked() {
+				if ui.Button(text.Cancel).Outline().Clicked() {
 					s.mergeOpen = false
 				}
 				valid := len(sources) > 0 && ((s.mergeTargetMode == collectionMergeToNew && strings.TrimSpace(s.mergeNewName) != "") ||
 					(s.mergeTargetMode == collectionMergeToExisting && s.mergeTargetID != ""))
-				if ui.Button(c, text.ManageMergeConfirm).Disabled(!valid).Clicked() {
-					c.After(a.applyBatchMergeCollections)
+				if ui.Button(text.ManageMergeConfirm).Disabled(!valid).Clicked() {
+					ui.After(a.applyBatchMergeCollections)
 				}
 			})
 		}
@@ -596,17 +597,17 @@ func (a *App) collectionManageDialogs(c ui.C, cols []model.Collection, selectedC
 		if len(selectedCols) == 0 {
 			s.authOpen = false
 		} else {
-			ui.Modal(c, &s.authOpen, text.ManageAuthTitle, ui.ModalSpec{Width: Space6 * 22}, func() {
-				ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-					ui.Wrap(c, fmt.Sprintf(text.ManageAuthHelp, len(selectedCols))).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-					a.authEditor(c, &s.authDraft, &s.authEditor, false, false)
+			ui.Modal(&s.authOpen, text.ManageAuthTitle, ui.ModalSpec{Width: Space6 * 22}, func() {
+				ui.Column().FillWidth().Gap(Space3).Children(func() {
+					ui.Wrap(fmt.Sprintf(text.ManageAuthHelp, len(selectedCols))).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+					a.authEditor(&s.authDraft, &s.authEditor, false, false)
 				})
 			}, func() {
-				if ui.Button(c, text.Cancel).Outline().Clicked() {
+				if ui.Button(text.Cancel).Outline().Clicked() {
 					s.authOpen = false
 				}
-				if ui.Button(c, text.ManageAuthApply).Clicked() {
-					c.After(a.applyBatchAuthCollections)
+				if ui.Button(text.ManageAuthApply).Clicked() {
+					ui.After(a.applyBatchAuthCollections)
 				}
 			})
 		}

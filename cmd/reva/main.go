@@ -113,8 +113,9 @@ func startDesktopAppWithLocks(application *app.Application, newApp func() *gui.A
 	if err := a.AttachTray(application, win); err != nil {
 		log.Printf("system tray unavailable: %v", err)
 	}
+	activate := application.Delivery().NewLatest()
 	locks.SetOnActivate(func() {
-		application.Post(func() {
+		application.Delivery().PostLatest(activate, func() {
 			if !win.Closed() {
 				win.Show()
 			}

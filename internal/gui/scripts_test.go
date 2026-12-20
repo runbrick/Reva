@@ -13,6 +13,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func TestScriptPassesAfterSend(t *testing.T) {
@@ -561,13 +562,13 @@ func BenchmarkScriptSectionsPaint(b *testing.B) {
 	svc := fake.New()
 	a := New(svc)
 	a.Active().Tests = []TestResult{{Name: "status", Passed: true}, {Name: "body", Error: "missing field"}}
-	page := ui.NewPage(ui.PageConfig{Theme: &a.theme, View: func(c ui.C) {
-		ui.Column(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Height(300).Children(func() { a.scriptsSection(c, a.Active()) })
-			ui.Column(c).FillWidth().Grow(1).Children(func() { a.testsSection(c, a.Active()) })
+	page := ui.NewPage(ui.PageConfig{Theme: &a.theme, View: func() {
+		ui.Column().Fill().Children(func() {
+			ui.Column().FillWidth().Height(300).Children(func() { a.scriptsSection(a.Active()) })
+			ui.Column().FillWidth().Grow(1).Children(func() { a.testsSection(a.Active()) })
 		})
 	}})
-	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		b.Fatal(err)
 	}

@@ -31,35 +31,35 @@ func (a *App) beginEnvironmentHandoff(collection model.Collection) {
 	s.environmentHandoff = &importEnvironmentHandoff{collection: collection, activeURLs: importMissingURLNames(collection, active)}
 }
 
-func (a *App) importEnvironmentSetup(c ui.C, busy bool) {
+func (a *App) importEnvironmentSetup(busy bool) {
 	s, text := &a.importer, a.S.Import
-	a.importEnvironmentReadiness(c, false)
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		if ui.Button(c, text.LoadFile).Small().Outline().Icon(icons.Upload).Disabled(busy).Clicked() {
-			c.After(a.chooseImportFile)
+	a.importEnvironmentReadiness(false)
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		if ui.Button(text.LoadFile).Small().Outline().Icon(icons.Upload).Disabled(busy).Clicked() {
+			ui.After(a.chooseImportFile)
 		}
 		if s.fileName != "" {
-			ui.Text(c, s.fileName).Grow(1).MinWidth(0).Ellipsis().Muted()
+			ui.Text(s.fileName).Grow(1).MinWidth(0).Ellipsis().Muted()
 		}
 	})
-	if ui.TextArea(c, &s.input, text.Input, text.HandoffPlaceholder).FillWidth().Grow(1).
-		MinHeight(c.Theme().Metrics.ControlHeight).Disabled(busy).Changed() {
+	if ui.TextArea(&s.input, text.Input, text.HandoffPlaceholder).FillWidth().Grow(1).
+		MinHeight(ui.PageTheme().Metrics.ControlHeight).Disabled(busy).Changed() {
 		s.fileName = ""
 		s.invalidateReview()
 	}
 }
 
-func (a *App) importEnvironmentReadiness(c ui.C, reviewing bool) {
+func (a *App) importEnvironmentReadiness(reviewing bool) {
 	handoff, text := a.importer.environmentHandoff, a.S.Import
-	ui.Wrap(c, text.HandoffSelectionHelp).FillWidth().FontSize(c.Theme().Metrics.FontSizeS).Muted()
-	ui.Wrap(c, text.HandoffAdvisory).FillWidth().FontSize(c.Theme().Metrics.FontSizeS).Muted()
-	a.importURLReadinessLine(c, text.HandoffActiveScope, handoff.activeURLs)
+	ui.Wrap(text.HandoffSelectionHelp).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
+	ui.Wrap(text.HandoffAdvisory).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
+	a.importURLReadinessLine(text.HandoffActiveScope, handoff.activeURLs)
 	if reviewing {
-		a.importURLReadinessLine(c, text.HandoffCandidateScope, handoff.candidateURLs)
+		a.importURLReadinessLine(text.HandoffCandidateScope, handoff.candidateURLs)
 	}
 }
 
-func (a *App) importURLReadinessLine(c ui.C, scope string, readiness importURLReadiness) {
+func (a *App) importURLReadinessLine(scope string, readiness importURLReadiness) {
 	text := a.S.Import
 	status := strings.Join(readiness.names, ", ")
 	if readiness.omitted {
@@ -71,7 +71,7 @@ func (a *App) importURLReadinessLine(c ui.C, scope string, readiness importURLRe
 	} else if status == "" {
 		status = text.HandoffNoMissing
 	}
-	ui.Wrap(c, scope+" · "+status).FillWidth().FontSize(c.Theme().Metrics.FontSizeS)
+	ui.Wrap(scope + " · " + status).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS)
 }
 
 type importURLReadiness struct {

@@ -45,21 +45,21 @@ func graphQLFields(body string) (map[string]json.RawMessage, string, string, boo
 	return fields, query, variables, true
 }
 
-func (a *App) graphQLBodySection(c ui.C, t *Tab, s *requestTabState) bool {
+func (a *App) graphQLBodySection(t *Tab, s *requestTabState) bool {
 	fields, query, variables, ok := graphQLFields(t.Request.Body.Text)
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		if ok {
 			label := a.S.Request.GraphQLRaw
 			if s.graphQLRaw {
 				label = a.S.Request.GraphQLEdit
 			}
-			if ui.Button(c, label).Ghost().Small().Clicked() {
+			if ui.Button(label).Ghost().Small().Clicked() {
 				s.graphQLRaw = !s.graphQLRaw
 			}
 		}
-		a.graphQLSchemaAction(c, t, &s.graphQLSchema)
+		a.graphQLSchemaAction(t, &s.graphQLSchema)
 	})
-	a.graphQLSchemaResults(c, &s.graphQLSchema)
+	a.graphQLSchemaResults(&s.graphQLSchema)
 	if !ok {
 		s.graphQLError = false
 		return false
@@ -73,20 +73,20 @@ func (a *App) graphQLBodySection(c ui.C, t *Tab, s *requestTabState) bool {
 		return false
 	}
 	changed := false
-	ui.Text(c, a.S.Request.GraphQLQuery).Muted()
-	if variableArea(a, c, &s.graphQLQuery, a.S.Request.GraphQLQuery, a.S.Request.GraphQLQueryPlaceholder).Mono().FillWidth().Height(Space6 * 4).Changed() {
+	ui.Text(a.S.Request.GraphQLQuery).Muted()
+	if variableArea(a, &s.graphQLQuery, a.S.Request.GraphQLQuery, a.S.Request.GraphQLQueryPlaceholder).Mono().FillWidth().Height(Space6 * 4).Changed() {
 		t.Dirty = true
 		changed = true
 	}
-	ui.Text(c, a.S.Request.GraphQLVariables).Muted()
-	if variableArea(a, c, &s.graphQLVariables, a.S.Request.GraphQLVariables, "{}").Mono().FillWidth().Height(Space6 * 3).Changed() {
+	ui.Text(a.S.Request.GraphQLVariables).Muted()
+	if variableArea(a, &s.graphQLVariables, a.S.Request.GraphQLVariables, "{}").Mono().FillWidth().Height(Space6 * 3).Changed() {
 		t.Dirty = true
 		changed = true
 	}
 	var values map[string]json.RawMessage
 	s.graphQLError = json.Unmarshal([]byte(s.graphQLVariables), &values) != nil || values == nil
 	if s.graphQLError {
-		ui.Text(c, a.S.Request.InvalidJSON).Color(c.Theme().Danger)
+		ui.Text(a.S.Request.InvalidJSON).Color(ui.PageTheme().Danger)
 		return true
 	}
 	encodedQuery, _ := json.Marshal(s.graphQLQuery)

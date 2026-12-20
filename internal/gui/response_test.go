@@ -18,6 +18,7 @@ import (
 	"github.com/runbrick/reva/internal/service/request"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 // A Pump applies only pending effect wakes. Resize explicitly repaints fixture
@@ -382,7 +383,7 @@ func BenchmarkResponseRepaint(b *testing.B) {
 	a := New(fake.New())
 	a.Active().Response = &model.Response{Status: "200 OK", StatusCode: 200, Body: []byte(`{"ok":true}`)}
 	page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
-	config := ui.Configure(page, app.Config{Width: 1280, Height: 800})
+	config := desktop.Configure(page, app.Config{Width: 1280, Height: 800})
 	driver, err := app.NewDriver(config, nil)
 	if err != nil {
 		b.Fatal(err)
@@ -494,10 +495,10 @@ func benchmarkResponse5000Lines(b *testing.B, paneOnly bool) {
 	a.Active().Response = &model.Response{Status: "200 OK", StatusCode: 200, Body: []byte("[" + strings.Repeat("1,", 4997) + "0]")}
 	view := a.Page
 	if paneOnly {
-		view = func(c ui.C) { a.responsePane(c, a.Active()) }
+		view = func() { a.responsePane(a.Active()) }
 	}
 	page := ui.NewPage(ui.PageConfig{View: view, Theme: &a.theme})
-	config := ui.Configure(page, app.Config{Width: 1280, Height: 800})
+	config := desktop.Configure(page, app.Config{Width: 1280, Height: 800})
 	driver, err := app.NewDriver(config, nil)
 	if err != nil {
 		b.Fatal(err)

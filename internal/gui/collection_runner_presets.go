@@ -68,12 +68,12 @@ func (a *App) writeCollectionRunnerPreset(remove bool) {
 	})
 }
 
-func (a *App) declareCollectionRunnerPresets(c ui.C) {
+func (a *App) declareCollectionRunnerPresets() {
 	panel := &a.collections.runner.presets
 	if panel.effect == nil {
 		return
 	}
-	ui.Effect(c, panel.effect, struct{}{})
+	ui.Effect(panel.effect, struct{}{})
 	result, err, ready := panel.effect.Take()
 	if !ready {
 		return
@@ -111,40 +111,40 @@ func (a *App) applyCollectionRunnerPreset() {
 	a.collectionRunnerChoices()
 }
 
-func (a *App) collectionRunnerPresetControls(c ui.C, labels i18n.Runner) {
+func (a *App) collectionRunnerPresetControls(labels i18n.Runner) {
 	panel := &a.collections.runner.presets
 	switch {
 	case panel.writing:
-		ui.Text(c, labels.WritingPresets).Muted()
+		ui.Text(labels.WritingPresets).Muted()
 		return
 	case panel.effect != nil:
-		ui.Text(c, labels.LoadingPresets).Muted()
+		ui.Text(labels.LoadingPresets).Muted()
 		return
 	case panel.choices == nil:
-		a.collectionRunnerPresetRetry(c, labels, labels.PresetLoadError)
+		a.collectionRunnerPresetRetry(labels, labels.PresetLoadError)
 		return
 	}
-	control := ui.Select(c, &panel.value, panel.choices, func(preset runner.Preset) string {
+	control := ui.Select(&panel.value, panel.choices, func(preset runner.Preset) string {
 		if preset.ID == "" {
 			return labels.CustomPreset
 		}
 		return preset.Name
 	}).FillWidth().Label(labels.Preset)
 	if _, picked := control.Picked(); picked {
-		c.After(a.applyCollectionRunnerPreset)
+		ui.After(a.applyCollectionRunnerPreset)
 	}
 	editing := panel.value.ID != ""
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.TextField(c, &panel.name, labels.PresetName, labels.PresetName).Grow(1).MinWidth(0)
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.TextField(&panel.name, labels.PresetName, labels.PresetName).Grow(1).MinWidth(0)
 		save := labels.SavePreset
 		if editing {
 			save = labels.UpdatePreset
 		}
-		if ui.Button(c, save).Outline().Clicked() {
-			c.After(func() { a.writeCollectionRunnerPreset(false) })
+		if ui.Button(save).Outline().Clicked() {
+			ui.After(func() { a.writeCollectionRunnerPreset(false) })
 		}
-		if editing && ui.Button(c, labels.DeletePreset).Outline().Clicked() {
-			c.After(func() { a.writeCollectionRunnerPreset(true) })
+		if editing && ui.Button(labels.DeletePreset).Outline().Clicked() {
+			ui.After(func() { a.writeCollectionRunnerPreset(true) })
 		}
 	})
 	var message string
@@ -156,19 +156,19 @@ func (a *App) collectionRunnerPresetControls(c ui.C, labels i18n.Runner) {
 	case errors.Is(panel.err, runner.ErrDuplicatePresetName):
 		message = labels.DuplicatePresetName
 	case errors.Is(panel.err, runner.ErrPresetNotFound):
-		a.collectionRunnerPresetRetry(c, labels, labels.PresetUnavailable)
+		a.collectionRunnerPresetRetry(labels, labels.PresetUnavailable)
 		return
 	default:
 		message = labels.PresetWriteError
 	}
-	ui.Wrap(c, message).Color(c.Theme().Danger)
+	ui.Wrap(message).Color(ui.PageTheme().Danger)
 }
 
-func (a *App) collectionRunnerPresetRetry(c ui.C, labels i18n.Runner, message string) {
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Wrap(c, message).Grow(1).MinWidth(0).Color(c.Theme().Danger)
-		if ui.Button(c, labels.RetryPresets).Outline().Clicked() {
-			c.After(a.loadCollectionRunnerPresets)
+func (a *App) collectionRunnerPresetRetry(labels i18n.Runner, message string) {
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Wrap(message).Grow(1).MinWidth(0).Color(ui.PageTheme().Danger)
+		if ui.Button(labels.RetryPresets).Outline().Clicked() {
+			ui.After(a.loadCollectionRunnerPresets)
 		}
 	})
 }

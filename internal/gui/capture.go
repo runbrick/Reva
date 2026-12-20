@@ -34,30 +34,30 @@ func (a *App) ensureCaptureProxy() *capture.Proxy {
 	return s.proxy
 }
 
-func (a *App) capturePage(c ui.C) {
-	c = c.Key("capture-page")
+func (a *App) capturePage() {
+	ui.Key("capture-page")
 	proxy := a.ensureCaptureProxy()
-	s, theme, l := &a.capture, c.Theme(), a.S.P3
+	s, theme, l := &a.capture, ui.PageTheme(), a.S.P3
 	running := proxy.Running()
 
-	ui.Column(c).Grow(1).MinWidth(0).FillHeight().Pad(Space4).Gap(Space3).Children(func() {
+	ui.Column().Grow(1).MinWidth(0).FillHeight().Pad(Space4).Gap(Space3).Children(func() {
 		// Top proxy controls
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Icon(c, icons.Radio).Size(Space6, Space6).Color(theme.Primary)
-			ui.Text(c, l.CaptureTitle).FontSize(theme.Metrics.FontSizeL).Bold()
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Icon(icons.Radio).Size(Space6, Space6).Color(theme.Primary)
+			ui.Text(l.CaptureTitle).FontSize(theme.Metrics.FontSizeL).Bold()
 			statusText := l.CaptureStopped
 			statusCol := theme.MutedForeground
 			if running {
 				statusText = l.CaptureRunning + " (" + proxy.Addr() + ")"
 				statusCol = theme.Primary
 			}
-			ui.Text(c, statusText).Color(statusCol).FontSize(theme.Metrics.FontSizeS).Bold()
-			ui.Spacer(c)
-			ui.Text(c, l.CaptureListenAddr).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
-			ui.TextField(c, &s.listenAddr, l.CaptureListenAddr, "127.0.0.1:8888").Mono().Width(Space6 * 8).Disabled(running)
+			ui.Text(statusText).Color(statusCol).FontSize(theme.Metrics.FontSizeS).Bold()
+			ui.Spacer()
+			ui.Text(l.CaptureListenAddr).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+			ui.TextField(&s.listenAddr, l.CaptureListenAddr, "127.0.0.1:8888").Mono().Width(Space6 * 8).Disabled(running)
 			if !running {
-				if ui.Button(c, l.CaptureStart).Icon(icons.Play).Clicked() {
-					c.After(func() {
+				if ui.Button(l.CaptureStart).Icon(icons.Play).Clicked() {
+					ui.After(func() {
 						addr, err := proxy.Start(strings.TrimSpace(s.listenAddr))
 						if err != nil {
 							s.lastErr = err.Error()
@@ -68,8 +68,8 @@ func (a *App) capturePage(c ui.C) {
 					})
 				}
 			} else {
-				if ui.Button(c, l.CaptureStop).Destructive().Clicked() {
-					c.After(func() {
+				if ui.Button(l.CaptureStop).Danger().Clicked() {
+					ui.After(func() {
 						ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 						defer cancel()
 						_ = proxy.Stop(ctx)
@@ -78,26 +78,26 @@ func (a *App) capturePage(c ui.C) {
 			}
 		})
 		if s.lastErr != "" {
-			ui.Wrap(c, s.lastErr).Color(theme.Danger)
+			ui.Wrap(s.lastErr).Color(theme.Danger)
 		}
 
 		// Filter bar
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.TextField(c, &s.filterQuery, l.CaptureFilter, l.CaptureFilter).Grow(1)
-			ui.TextField(c, &s.filterMeth, l.CaptureMethod, "ALL / GET / POST").Width(Space6 * 5)
-			if ui.Button(c, l.CaptureRefresh).Icon(icons.RefreshCw).Outline().Clicked() {
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.TextField(&s.filterQuery, l.CaptureFilter, l.CaptureFilter).Grow(1)
+			ui.TextField(&s.filterMeth, l.CaptureMethod, "ALL / GET / POST").Width(Space6 * 5)
+			if ui.Button(l.CaptureRefresh).Icon(icons.RefreshCw).Outline().Clicked() {
 				// Clicking triggers repaint, refreshing entries from the ring buffer.
 			}
-			if ui.Button(c, l.CaptureSendAllLoadTest).Icon(icons.Activity).Outline().Clicked() {
-				c.After(func() {
+			if ui.Button(l.CaptureSendAllLoadTest).Icon(icons.Activity).Outline().Clicked() {
+				ui.After(func() {
 					filtered := proxy.Buffer().Filter(s.filterQuery, s.filterMeth)
 					if len(filtered) > 0 {
 						a.sendCapturedToLoadTest(filtered, true)
 					}
 				})
 			}
-			if ui.Button(c, l.CaptureClear).Icon(icons.Trash2).Outline().Clicked() {
-				c.After(func() {
+			if ui.Button(l.CaptureClear).Icon(icons.Trash2).Outline().Clicked() {
+				ui.After(func() {
 					proxy.Buffer().Clear()
 					s.selectedID = ""
 				})
@@ -106,7 +106,7 @@ func (a *App) capturePage(c ui.C) {
 
 		entries := proxy.Buffer().Filter(s.filterQuery, s.filterMeth)
 		if len(entries) == 0 {
-			ui.Wrap(c, l.CaptureEmpty).Muted()
+			ui.Wrap(l.CaptureEmpty).Muted()
 			return
 		}
 
@@ -123,73 +123,75 @@ func (a *App) capturePage(c ui.C) {
 		}
 
 		// Split list + inspector
-		ui.Row(c).FillWidth().Grow(1).MinHeight(0).Gap(Space3).Children(func() {
+		ui.Row().FillWidth().Grow(1).MinHeight(0).Gap(Space3).Children(func() {
 			// Captured traffic list
-			ui.Scroll(c).Width(Space6 * 18).Shrink(0).FillHeight().Scrollbars().Children(func() {
-				ui.Column(c).FillWidth().Gap(Space1).Children(func() {
+			ui.Scroll().Width(Space6 * 18).Shrink(0).FillHeight().Scrollbars().Children(func() {
+				ui.Column().FillWidth().Gap(Space1).Children(func() {
 					limit := min(len(entries), 100)
 					for i := 0; i < limit; i++ {
 						e := entries[i]
-						rc := c.Key(e.ID)
+						ui.Key(e.ID)
 						isSel := e.ID == s.selectedID
 						bg := theme.Card
 						if isSel {
 							bg = a.palette.RailActive
 						}
 						statusCol := a.palette.StatusColor(theme, e.StatusCode)
-						row := ui.Row(rc).FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
+						row := ui.Row().FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
 							Background(bg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
-							HitWith(ui.ID(rc), e.Method+" "+e.URL, gfx.HitOptions{Role: gfx.RoleButton, Selected: isSel}).
+							HitWith(ui.ID(), e.Method+" "+e.URL, gfx.HitOptions{Role: gfx.RoleButton, Selected: isSel}).
 							Hover(ui.Look{}.Background(theme.Hover)).Children(func() {
-							ui.Text(rc, e.Method).Width(Space6 * 2).Bold().FontSize(theme.Metrics.FontSizeS)
-							ui.Text(rc, strconv.Itoa(e.StatusCode)).Width(Space6 * 2).Bold().Color(statusCol).FontSize(theme.Metrics.FontSizeS)
-							ui.Text(rc, e.URL).Grow(1).Ellipsis().FontSize(theme.Metrics.FontSizeS)
-							ui.Text(rc, fmt.Sprintf("%dms", e.Duration.Milliseconds())).Muted().FontSize(theme.Metrics.FontSizeS)
+							ui.Text(e.Method).Width(Space6 * 2).Bold().FontSize(theme.Metrics.FontSizeS)
+							ui.Text(strconv.Itoa(e.StatusCode)).Width(Space6 * 2).Bold().Color(statusCol).FontSize(theme.Metrics.FontSizeS)
+							ui.Text(e.URL).Grow(1).Ellipsis().FontSize(theme.Metrics.FontSizeS)
+							ui.Text(fmt.Sprintf("%dms", e.Duration.Milliseconds())).Muted().FontSize(theme.Metrics.FontSizeS)
 						})
 						if row.Clicked() {
 							id := e.ID
-							rc.After(func() { s.selectedID = id })
+							ui.After(func() { s.selectedID = id })
 						}
 					}
 				})
 			})
 
 			// Detail inspector
-			ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
+			ui.Scroll().Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
 				entry := *selected
-				ui.Column(c).FillWidth().Pad(Space3).Gap(Space3).Background(theme.Card).
+				ui.Column().FillWidth().Pad(Space3).Gap(Space3).Background(theme.Card).
 					Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-					ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-						ui.Text(c, entry.Method+" "+entry.URL).Bold().Grow(1).Ellipsis()
-						if ui.Button(c, l.CaptureOpenTab).Icon(icons.ExternalLink).Small().Clicked() {
-							c.After(func() {
+					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+						ui.Text(entry.Method + " " + entry.URL).Bold().Grow(1).Ellipsis()
+						if ui.Button(l.CaptureOpenTab).Icon(icons.ExternalLink).Small().Clicked() {
+							ui.After(func() {
 								a.OpenRequest(entry.ToRequest(), "")
 							})
 						}
-						if ui.Button(c, l.CaptureSaveCol).Icon(icons.Save).Small().Outline().Clicked() {
-							c.After(func() {
+						if ui.Button(l.CaptureSaveCol).Icon(icons.Save).Small().Outline().Clicked() {
+							ui.After(func() {
 								a.saveCapturedToCollection(entry)
 							})
 						}
-						if ui.Button(c, l.CaptureSendLoadTest).Icon(icons.Activity).Small().Outline().Clicked() {
-							c.After(func() {
+						if ui.Button(l.CaptureSendLoadTest).Icon(icons.Activity).Small().Outline().Clicked() {
+							ui.After(func() {
 								a.sendCapturedToLoadTest([]capture.Entry{entry}, false)
 							})
 						}
 					})
-					ui.Divider(c)
-					ui.Text(c, l.CaptureReqHeaders).Bold()
-					a.captureKVBlock(c.Key("req-hdr"), entry.RequestHeaders)
+					ui.Divider()
+					ui.Text(l.CaptureReqHeaders).Bold()
+					ui.Key("req-hdr")
+					a.captureKVBlock(entry.RequestHeaders)
 					if entry.RequestBody != "" {
-						ui.Text(c, l.CaptureReqBody).Bold()
-						ui.Paragraph(c, entry.RequestBody, 16).Mono().FillWidth().Pad(Space2).
+						ui.Text(l.CaptureReqBody).Bold()
+						ui.Paragraph(entry.RequestBody, 16).Mono().FillWidth().Pad(Space2).
 							Background(theme.Muted).Radius(theme.Metrics.RadiusControl)
 					}
-					ui.Text(c, l.CaptureResHeaders).Bold()
-					a.captureKVBlock(c.Key("res-hdr"), entry.ResponseHeaders)
+					ui.Text(l.CaptureResHeaders).Bold()
+					ui.Key("res-hdr")
+					a.captureKVBlock(entry.ResponseHeaders)
 					if entry.ResponseBody != "" {
-						ui.Text(c, l.CaptureResBody).Bold()
-						ui.Paragraph(c, entry.ResponseBody, 16).Mono().FillWidth().Pad(Space2).
+						ui.Text(l.CaptureResBody).Bold()
+						ui.Paragraph(entry.ResponseBody, 16).Mono().FillWidth().Pad(Space2).
 							Background(theme.Muted).Radius(theme.Metrics.RadiusControl)
 					}
 				})
@@ -198,17 +200,17 @@ func (a *App) capturePage(c ui.C) {
 	})
 }
 
-func (a *App) captureKVBlock(c ui.C, kvs []model.KV) {
-	theme := c.Theme()
+func (a *App) captureKVBlock(kvs []model.KV) {
+	theme := ui.PageTheme()
 	if len(kvs) == 0 {
-		ui.Text(c, "—").Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Text("—").Muted().FontSize(theme.Metrics.FontSizeS)
 		return
 	}
 	var lines []string
 	for _, kv := range kvs {
 		lines = append(lines, kv.Key+": "+kv.Value)
 	}
-	ui.Paragraph(c, strings.Join(lines, "\n"), 12).Mono().FillWidth().Pad(Space2).
+	ui.Paragraph(strings.Join(lines, "\n"), 12).Mono().FillWidth().Pad(Space2).
 		FontSize(theme.Metrics.FontSizeS).Background(theme.Muted).Radius(theme.Metrics.RadiusControl)
 }
 

@@ -25,15 +25,15 @@ const (
 	soap12
 )
 
-func (a *App) soapMenuItems(c ui.C, menu *ui.MenuItems, node collectionNode) {
+func (a *App) soapMenuItems(menu *ui.MenuItems, node collectionNode) {
 	if !node.branch {
 		node.id = node.parentID
 	}
 	if menu.Item(a.S.SOAP.NewRequest).Icon(icons.Package).Clicked() {
-		c.After(func() { a.newSOAPRequest(node, soap11) })
+		ui.After(func() { a.newSOAPRequest(node, soap11) })
 	}
 	if menu.Item(a.S.SOAP.New12Request).Icon(icons.Package).Clicked() {
-		c.After(func() { a.newSOAPRequest(node, soap12) })
+		ui.After(func() { a.newSOAPRequest(node, soap12) })
 	}
 }
 
@@ -104,13 +104,13 @@ func soapActionHeaderIndex(headers []model.KV) int {
 	return disabled
 }
 
-func (a *App) soapBodyControls(c ui.C, tab *Tab) {
+func (a *App) soapBodyControls(tab *Tab) {
 	req := &tab.Request
 	labels := a.S.SOAP
 	version, params := soapBodyInfo(req)
 	switch version {
 	case soap11:
-		ui.Text(c, "SOAP 1.1").Bold()
+		ui.Text("SOAP 1.1").Bold()
 		header := &req.Headers[soapActionHeaderIndex(req.Headers)]
 		var action string
 		if !header.Disabled {
@@ -119,23 +119,25 @@ func (a *App) soapBodyControls(c ui.C, tab *Tab) {
 				action = value
 			}
 		}
-		labeledField(c, labels.Action, func() {
-			if variableField(a, c.Key("soap11-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
+		labeledField(labels.Action, func() {
+			ui.Key("soap11-action")
+			if variableField(a, &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
 				header.Value, header.Disabled = strconv.Quote(strings.TrimSpace(action)), false
 				tab.Dirty = true
 			}
 		})
 	case soap12:
-		ui.Text(c, "SOAP 1.2").Bold()
+		ui.Text("SOAP 1.2").Bold()
 		for _, header := range req.Headers {
 			if !header.Disabled && strings.EqualFold(header.Key, "Content-Type") {
-				ui.Wrap(c, labels.ActionOverridden).Color(a.palette.Warning)
+				ui.Wrap(labels.ActionOverridden).Color(a.palette.Warning)
 				return
 			}
 		}
 		action := params["action"]
-		labeledField(c, labels.Action, func() {
-			if variableField(a, c.Key("soap12-action"), &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
+		labeledField(labels.Action, func() {
+			ui.Key("soap12-action")
+			if variableField(a, &action, labels.Action, labels.ActionPlaceholder).FillWidth().Changed() {
 				delete(params, "action")
 				req.Body.ContentType = mime.FormatMediaType(soap12MediaType, params)
 				if action = strings.TrimSpace(action); action != "" {

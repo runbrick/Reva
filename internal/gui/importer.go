@@ -309,34 +309,34 @@ func clipboardCurlPreviewSnippet(raw string) string {
 	return string(runes[:maxRunes]) + "…"
 }
 
-func (a *App) clipboardCurlPromptDialog(c ui.C) {
+func (a *App) clipboardCurlPromptDialog() {
 	s := &a.importer
 	if !s.clipPromptOpen {
 		return
 	}
-	theme, text := c.Theme(), a.S.Import
-	ui.Modal(c, &s.clipPromptOpen, text.ClipboardDetectedTitle, ui.ModalSpec{
+	theme, text := ui.PageTheme(), a.S.Import
+	ui.Modal(&s.clipPromptOpen, text.ClipboardDetectedTitle, ui.ModalSpec{
 		Description: text.ClipboardDetectedDescription,
 		Width:       Space6 * 22,
 	}, func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Pad(Space3).
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
+			ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Pad(Space3).
 				Radius(theme.Metrics.RadiusControl).Background(a.palette.Surface).Border(1, theme.Border).Children(func() {
-				a.MethodBadge(c, s.clipPromptMethod)
-				ui.Text(c, s.clipPromptURL).Grow(1).MinWidth(0).Ellipsis()
+				a.MethodBadge(s.clipPromptMethod)
+				ui.Text(s.clipPromptURL).Grow(1).MinWidth(0).Ellipsis()
 			})
-			ui.Column(c).FillWidth().Pad(Space3).Radius(theme.Metrics.RadiusControl).
+			ui.Column().FillWidth().Pad(Space3).Radius(theme.Metrics.RadiusControl).
 				Background(theme.Muted).Border(1, theme.Border).Children(func() {
-				ui.Wrap(c, clipboardCurlPreviewSnippet(s.clipPromptRaw)).FillWidth().
+				ui.Wrap(clipboardCurlPreviewSnippet(s.clipPromptRaw)).FillWidth().
 					FontSize(theme.Metrics.FontSizeS).Color(theme.MutedForeground)
 			})
 		})
 	}, func() {
-		if ui.Button(c, text.ClipboardDetectedIgnore).Outline().Clicked() {
+		if ui.Button(text.ClipboardDetectedIgnore).Outline().Clicked() {
 			s.dismissClipboardPrompt()
 		}
-		if ui.Button(c, text.ClipboardDetectedImport).Clicked() {
-			c.After(a.confirmClipboardCurlPrompt)
+		if ui.Button(text.ClipboardDetectedImport).Clicked() {
+			ui.After(a.confirmClipboardCurlPrompt)
 		}
 	})
 	if !s.clipPromptOpen {
@@ -389,19 +389,19 @@ func (a *App) readImportClipboard() {
 	s.fileName = ""
 }
 
-func (a *App) importDialog(c ui.C) {
+func (a *App) importDialog() {
 	s := &a.importer
 	s.fileDropTarget = gfx.ID{}
 	if !s.open {
 		s.dismiss()
-		a.clipboardCurlPromptDialog(c)
+		a.clipboardCurlPromptDialog()
 		return
 	}
 	if s.preview != nil && s.reviewedInput != s.content() {
 		s.invalidateReview()
 	}
 	if s.loading {
-		ui.Effect(c, s.read, s.file)
+		ui.Effect(s.read, s.file)
 		if text, err, ok := s.read.Take(); ok {
 			s.loading = false
 			if err != nil {
@@ -414,7 +414,7 @@ func (a *App) importDialog(c ui.C) {
 		}
 	}
 	if s.parsing {
-		ui.Effect(c, s.parse, s.job)
+		ui.Effect(s.parse, s.job)
 		if result, err, ok := s.parse.Take(); ok {
 			s.parsing = false
 			// Even a programmatic edit cannot apply a result for older input.
@@ -447,52 +447,53 @@ func (a *App) importDialog(c ui.C) {
 	if s.environmentHandoff != nil {
 		title, description = a.S.Import.HandoffTitle, a.S.Import.HandoffDescription
 	}
-	ui.Modal(c, &s.open, title, ui.ModalSpec{
-		Description: description, Width: Space6 * 44, Height: min(Space6*31, c.Bounds().Height-Space4*2),
+	ui.Modal(&s.open, title, ui.ModalSpec{
+		Description: description, Width: Space6 * 44, Height: min(Space6*31, ui.PageBounds().Height-Space4*2),
 	}, func() {
 		gap := Space2
-		if c.Bounds().Height < Space6*30 {
+		if ui.PageBounds().Height <= Space6*30 {
 			gap = Space1
 		}
-		ui.Column(c).Fill().Gap(gap).Children(func() {
+		ui.Column().Fill().Gap(gap).Children(func() {
 			if s.preview != nil {
-				a.importReview(c)
+				a.importReview()
 			} else if s.environmentHandoff != nil {
-				a.importEnvironmentSetup(c.Key("environment-handoff"), busy)
+				ui.Key("environment-handoff")
+				a.importEnvironmentSetup(busy)
 			} else {
-				a.importSetup(c, busy)
+				a.importSetup(busy)
 			}
 			if s.loading {
-				ui.Text(c, a.S.Import.Loading).Muted()
+				ui.Text(a.S.Import.Loading).Muted()
 			}
 			if s.parsing {
-				ui.Text(c, a.S.Import.Parsing).Muted()
+				ui.Text(a.S.Import.Parsing).Muted()
 			}
 			if s.err != "" {
-				ui.Scroll(c).FillWidth().Height(Space6 * 3).Shrink(0).Scrollbars().Children(func() {
-					ui.Wrap(c, s.err).Color(c.Theme().Danger).FillWidth()
+				ui.Scroll().FillWidth().Height(Space6 * 3).Shrink(0).Scrollbars().Children(func() {
+					ui.Wrap(s.err).Color(ui.PageTheme().Danger).FillWidth()
 				})
 			}
 		})
 	}, func() {
-		if ui.Button(c, a.S.Import.Cancel).Outline().Clicked() {
+		if ui.Button(a.S.Import.Cancel).Outline().Clicked() {
 			s.dismiss()
 		}
 		if s.preview == nil {
-			if ui.Button(c, a.S.Import.Review).Disabled(busy || strings.TrimSpace(s.content()) == "").Clicked() {
+			if ui.Button(a.S.Import.Review).Disabled(busy || strings.TrimSpace(s.content()) == "").Clicked() {
 				a.reviewImport()
 			}
 		} else {
-			if ui.Button(c, a.S.Import.Back).Outline().Disabled(busy).Clicked() {
+			if ui.Button(a.S.Import.Back).Outline().Disabled(busy).Clicked() {
 				s.invalidateReview()
 				if s.environmentHandoff == nil {
 					s.paste = true
 				}
 			}
 			allowed := s.preview != nil && (len(s.preview.Warnings) == 0 || s.acknowledged)
-			if ui.Button(c, a.S.Import.Submit).Disabled(busy || !allowed).Clicked() {
+			if ui.Button(a.S.Import.Submit).Disabled(busy || !allowed).Clicked() {
 				s.committing = true
-				c.After(func() { a.performImport() })
+				ui.After(func() { a.performImport() })
 			}
 		}
 	})
@@ -556,105 +557,105 @@ func (a *App) importSourceHelp() string {
 	}
 }
 
-func (a *App) importSetup(c ui.C, busy bool) {
-	s, text, theme := &a.importer, a.S.Import, c.Theme()
-	compact := c.Bounds().Height < Space6*30
-	ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
-		ui.Text(c, text.Sources)
-		ui.Spacer(c).Grow(1)
+func (a *App) importSetup(busy bool) {
+	s, text, theme := &a.importer, a.S.Import, ui.PageTheme()
+	compact := ui.PageBounds().Height <= Space6*30
+	ui.Row().FillWidth().Items(ui.Center).Children(func() {
+		ui.Text(text.Sources)
+		ui.Spacer().Grow(1)
 		if compact {
-			ui.Text(c, text.MoreSources).FontSize(theme.Metrics.FontSizeS).Muted()
+			ui.Text(text.MoreSources).FontSize(theme.Metrics.FontSizeS).Muted()
 		}
 	})
 	if compact {
-		ui.Scroll(c).FillWidth().Height(theme.Metrics.ControlHeight + Space2).Shrink(0).Scrollbars().Children(func() { a.importSources(c, busy, compact) })
+		ui.Scroll().FillWidth().Height(theme.Metrics.ControlHeight + Space2).Shrink(0).Scrollbars().Children(func() { a.importSources(busy, compact) })
 	} else {
-		a.importSources(c, busy, compact)
+		a.importSources(busy, compact)
 	}
-	ui.Divider(c)
-	ui.Flow(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-		ui.Text(c, text.Location).Width(Space6 * 4).Shrink(0)
-		a.importLocationOption(c, true, text.CurrentCollection, busy || len(s.collectionIDs) == 0)
-		a.importLocationOption(c, false, text.NewCollection, busy)
+	ui.Divider()
+	ui.Flow().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+		ui.Text(text.Location).Width(Space6 * 4).Shrink(0)
+		a.importLocationOption(true, text.CurrentCollection, busy || len(s.collectionIDs) == 0)
+		a.importLocationOption(false, text.NewCollection, busy)
 		if s.appendToCollection {
 			if busy {
-				ui.Text(c, s.collectionNames[s.collectionID]).Ellipsis().MaxWidth(Space6 * 10)
-			} else if ui.Select(c, &s.collectionID, s.collectionIDs, s.collectionLabel).Label(text.SelectCollection).Width(Space6 * 10).Changed() {
+				ui.Text(s.collectionNames[s.collectionID]).Ellipsis().MaxWidth(Space6 * 10)
+			} else if ui.Select(&s.collectionID, s.collectionIDs, s.collectionLabel).Label(text.SelectCollection).Width(Space6 * 10).Changed() {
 				s.locationChosen = true
 				s.invalidateReview()
 			}
 		}
 	})
-	ui.Divider(c)
-	ui.Flow(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-		ui.Text(c, text.PathHandling).Width(Space6 * 4).Shrink(0)
+	ui.Divider()
+	ui.Flow().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+		ui.Text(text.PathHandling).Width(Space6 * 4).Shrink(0)
 		pathDisabled := busy || s.source != importSwagger && s.source != importSwaggerURL && s.source != importApiPost && s.source != importAuto
-		ui.Row(c).Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, text.AddBasePath).Muted()
-			if ui.Switch(c, &s.basePath, "").Label(text.AddBasePath).Disabled(pathDisabled).Changed() {
+		ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(text.AddBasePath).Muted()
+			if ui.Switch(&s.basePath, "").Label(text.AddBasePath).Disabled(pathDisabled).Changed() {
 				s.invalidateReview()
 			}
 		})
-		ui.Row(c).Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, text.AddHost).Muted()
-			if ui.Switch(c, &s.host, "").Label(text.AddHost).Disabled(pathDisabled).Changed() {
+		ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(text.AddHost).Muted()
+			if ui.Switch(&s.host, "").Label(text.AddHost).Disabled(pathDisabled).Changed() {
 				s.invalidateReview()
 			}
 		})
-		ui.Button(c, text.KeepPaths).Icon(icons.Info).IconOnly().Ghost().Tooltip(text.KeepPaths)
+		ui.Button(text.KeepPaths).Icon(icons.Info).IconOnly().Ghost().Tooltip(text.KeepPaths)
 	})
-	ui.Divider(c)
+	ui.Divider()
 	if s.source == importSwaggerURL {
-		ui.Wrap(c, text.SwaggerURLHelp).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
-		if ui.TextField(c, &s.url, text.SchemaURL, text.SchemaURLPlaceholder).FillWidth().Disabled(busy).Changed() {
+		ui.Wrap(text.SwaggerURLHelp).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+		if ui.TextField(&s.url, text.SchemaURL, text.SchemaURLPlaceholder).FillWidth().Disabled(busy).Changed() {
 			s.invalidateReview()
 		}
-		ui.Spacer(c).Grow(1)
+		ui.Spacer().Grow(1)
 		return
 	}
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		file := ui.Button(c, text.SelectFile).Small().Ghost().Disabled(busy)
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		file := ui.Button(text.SelectFile).Small().Ghost().Disabled(busy)
 		if !s.paste {
 			file.Secondary()
 		}
 		if file.Clicked() {
 			s.paste = false
 		}
-		paste := ui.Button(c, text.PasteContent).Small().Ghost().Disabled(busy)
+		paste := ui.Button(text.PasteContent).Small().Ghost().Disabled(busy)
 		if s.paste {
 			paste.Secondary()
 		}
 		if paste.Clicked() {
 			s.paste = true
 		}
-		ui.Spacer(c).Grow(1)
-		if ui.Button(c, text.ReadClipboard).Small().Outline().Icon(icons.Copy).Disabled(busy).Clicked() {
-			c.After(a.readImportClipboard)
+		ui.Spacer().Grow(1)
+		if ui.Button(text.ReadClipboard).Small().Outline().Icon(icons.Copy).Disabled(busy).Clicked() {
+			ui.After(a.readImportClipboard)
 		}
 		if s.paste {
-			if ui.Button(c, text.LoadFile).Small().Outline().Icon(icons.Upload).Disabled(busy).Clicked() {
-				c.After(func() { a.chooseImportFile() })
+			if ui.Button(text.LoadFile).Small().Outline().Icon(icons.Upload).Disabled(busy).Clicked() {
+				ui.After(func() { a.chooseImportFile() })
 			}
 		}
-		if ui.Button(c, text.Details).Small().Link().Clicked() {
+		if ui.Button(text.Details).Small().Link().Clicked() {
 			s.details = !s.details
 		}
 	})
 	if s.details {
-		ui.Scroll(c).FillWidth().Height(Space6 * 3).Shrink(1).MinHeight(0).Scrollbars().Children(func() {
-			ui.Wrap(c, text.Help).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+		ui.Scroll().FillWidth().Height(Space6 * 3).Shrink(1).MinHeight(0).Scrollbars().Children(func() {
+			ui.Wrap(text.Help).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 		})
 	}
 	if s.paste {
-		if ui.TextArea(c, &s.input, text.Input, text.Placeholder).FillWidth().Grow(1).MinHeight(theme.Metrics.ControlHeight).Disabled(busy).Changed() {
+		if ui.TextArea(&s.input, text.Input, text.Placeholder).FillWidth().Grow(1).MinHeight(theme.Metrics.ControlHeight).Disabled(busy).Changed() {
 			s.fileName = ""
 			s.invalidateReview()
 		}
 	} else {
-		panel := ui.ButtonBase(c, text.LoadFile).FillWidth().Grow(1).MinHeight(theme.Metrics.ControlHeight*2).
+		panel := ui.ButtonBase(text.LoadFile).FillWidth().Grow(1).MinHeight(theme.Metrics.ControlHeight*2).
 			Background(a.palette.TableHeader).Border(Space1/4, theme.Border).Radius(theme.Metrics.RadiusControl).
 			Hover(ui.Look{}.Border(theme.Primary).Background(theme.Hover)).Focus(ui.Look{}.Ring(Space1/2, theme.Ring)).Disabled(busy)
-		panelID := ui.ID(c)
+		panelID := ui.ID()
 		panel.HitWith(panelID, text.LoadFile, gfx.HitOptions{Role: gfx.RoleButton, Disabled: busy})
 		if !busy {
 			s.fileDropTarget = panelID
@@ -663,34 +664,34 @@ func (a *App) importSetup(c ui.C, busy bool) {
 			}
 		}
 		panel.Children(func() {
-			ui.Column(c).FillWidth().Center().Pad(Space3).Gap(Space2).Children(func() {
+			ui.Column().FillWidth().Center().Pad(Space3).Gap(Space2).Children(func() {
 				large := !compact && !s.details && s.err == "" && !busy
 				if large {
-					ui.Row(c).Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusSurface).Background(theme.Secondary).Children(func() {
-						ui.Icon(c, icons.Upload).Size(Space6, Space6).Color(theme.MutedForeground)
+					ui.Row().Size(Space6*2, Space6*2).Center().Radius(theme.Metrics.RadiusSurface).Background(theme.Secondary).Children(func() {
+						ui.Icon(icons.Upload).Size(Space6, Space6).Color(theme.MutedForeground)
 					})
 				}
 				if s.fileName != "" {
-					ui.Text(c, fmt.Sprintf(text.FileLoaded, s.fileName, float64(len(s.input))/1024)).Ellipsis().FillWidth().TextCenter().Color(theme.Primary)
+					ui.Text(fmt.Sprintf(text.FileLoaded, s.fileName, float64(len(s.input))/1024)).Ellipsis().FillWidth().TextCenter().Color(theme.Primary)
 				} else {
-					ui.Text(c, text.LoadFile).Color(theme.Primary)
+					ui.Text(text.LoadFile).Color(theme.Primary)
 				}
-				ui.Wrap(c, a.importSourceHelp()).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Wrap(a.importSourceHelp()).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
 				if large {
-					ui.Wrap(c, text.UploadHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
+					ui.Wrap(text.UploadHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
 				}
 			})
 		})
 		if !busy && panel.Clicked() {
-			c.After(func() { a.chooseImportFile() })
+			ui.After(func() { a.chooseImportFile() })
 		}
 	}
 }
 
-func (a *App) importLocationOption(c ui.C, appendToCollection bool, label string, disabled bool) {
-	s, theme := &a.importer, c.Theme()
-	b := ui.ButtonBase(c, label).Height(theme.Metrics.ControlHeight).Gap(Space2).Disabled(disabled).
-		HitWith(ui.ID(c), label, gfx.HitOptions{Role: gfx.RoleRadio, Disabled: disabled, Checked: s.appendToCollection == appendToCollection})
+func (a *App) importLocationOption(appendToCollection bool, label string, disabled bool) {
+	s, theme := &a.importer, ui.PageTheme()
+	b := ui.ButtonBase(label).Height(theme.Metrics.ControlHeight).Gap(Space2).Disabled(disabled).
+		HitWith(ui.ID(), label, gfx.HitOptions{Role: gfx.RoleRadio, Disabled: disabled, Checked: s.appendToCollection == appendToCollection})
 	if disabled {
 		b.Opacity(0.5)
 	}
@@ -699,8 +700,8 @@ func (a *App) importLocationOption(c ui.C, appendToCollection bool, label string
 		if s.appendToCollection == appendToCollection {
 			icon, color = icons.CircleCheck, theme.Primary
 		}
-		ui.Icon(c, icon).Size(Space4, Space4).Color(color)
-		ui.Text(c, label)
+		ui.Icon(icon).Size(Space4, Space4).Color(color)
+		ui.Text(label)
 	})
 	if appendToCollection {
 		b.Tooltip(a.S.Import.CurrentHelp)
@@ -715,8 +716,8 @@ func (a *App) importLocationOption(c ui.C, appendToCollection bool, label string
 	}
 }
 
-func (a *App) importSources(c ui.C, busy, compact bool) {
-	s, text, theme := &a.importer, a.S.Import, c.Theme()
+func (a *App) importSources(busy, compact bool) {
+	s, text, theme := &a.importer, a.S.Import, ui.PageTheme()
 	sources := [...]struct {
 		label  string
 		source importSource
@@ -750,23 +751,24 @@ func (a *App) importSources(c ui.C, busy, compact bool) {
 		}
 		sources = ordered
 	}
-	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+	ui.Column().FillWidth().Gap(Space2).Children(func() {
 		for row := range 4 {
-			rowC := c.KeyInt(row)
-			ui.Row(rowC).FillWidth().Gap(Space3).Children(func() {
+			ui.KeyInt(row)
+			ui.Row().FillWidth().Gap(Space3).Children(func() {
 				for col := range 4 {
 					i := row*4 + col
-					entry, cardC := sources[i], rowC.KeyInt(col)
+					entry := sources[i]
+					ui.KeyInt(col)
 					selected := s.source == entry.source
 					border, background := theme.Border, a.palette.Surface
 					if selected {
 						border, background = theme.Primary, theme.Accent
 					}
 					height, pad := theme.Metrics.ControlHeight+Space2, Space2
-					card := ui.ButtonBase(cardC, entry.label).Width(0).Grow(1).MinWidth(0).Height(height).Pad(pad).Gap(Space2).
+					card := ui.ButtonBase(entry.label).Width(0).Grow(1).MinWidth(0).Height(height).Pad(pad).Gap(Space2).
 						Background(background).Border(Space1/4, border).Radius(theme.Metrics.RadiusControl).
 						Hover(ui.Look{}.Border(theme.Primary)).Focus(ui.Look{}.Ring(Space1/2, theme.Ring)).Disabled(busy || entry.source == importUnsupported).
-						HitWith(ui.ID(cardC), entry.label, gfx.HitOptions{Role: gfx.RoleRadio, Disabled: busy || entry.source == importUnsupported, Checked: selected})
+						HitWith(ui.ID(), entry.label, gfx.HitOptions{Role: gfx.RoleRadio, Disabled: busy || entry.source == importUnsupported, Checked: selected})
 					if entry.source == importUnsupported || busy {
 						card.Opacity(0.5)
 					}
@@ -786,8 +788,8 @@ func (a *App) importSources(c ui.C, busy, compact bool) {
 						case importUnsupported:
 							color = theme.MutedForeground
 						}
-						ui.Icon(cardC, icon).Size(Space4, Space4).Color(color).Shrink(0)
-						label := ui.Text(cardC, entry.label).Grow(1).MinWidth(0)
+						ui.Icon(icon).Size(Space4, Space4).Color(color).Shrink(0)
+						label := ui.Text(entry.label).Grow(1).MinWidth(0)
 						if compact {
 							label.FontSize(theme.Metrics.FontSizeS)
 						}
@@ -795,7 +797,7 @@ func (a *App) importSources(c ui.C, busy, compact bool) {
 						if selected {
 							indicator, tint = icons.CircleCheck, theme.Primary
 						}
-						ui.Icon(cardC, indicator).Size(Space4, Space4).Color(tint).Shrink(0)
+						ui.Icon(indicator).Size(Space4, Space4).Color(tint).Shrink(0)
 					})
 					if entry.source == importUnsupported {
 						card.Tooltip(text.UnsupportedSource)
@@ -916,7 +918,7 @@ func (a *App) reviewImport() {
 	s.parsing = true
 }
 
-func (a *App) importReview(c ui.C) {
+func (a *App) importReview() {
 	s, text := &a.importer, a.S.Import
 	r := s.preview
 	format := text.Curl
@@ -957,46 +959,46 @@ func (a *App) importReview(c ui.C) {
 			name = a.defaultRequestName(*r.Request)
 		}
 	}
-	ui.Text(c, fmt.Sprintf(text.Format, format)).Bold()
-	ui.Wrap(c, fmt.Sprintf(text.Destination, name)).FillWidth().MaxLines(2)
-	ui.Text(c, fmt.Sprintf(text.Counts, requests, folders, variables))
+	ui.Text(fmt.Sprintf(text.Format, format)).Bold()
+	ui.Wrap(fmt.Sprintf(text.Destination, name)).FillWidth().MaxLines(2)
+	ui.Text(fmt.Sprintf(text.Counts, requests, folders, variables))
 	if s.environmentHandoff != nil {
-		a.importEnvironmentReadiness(c, true)
+		a.importEnvironmentReadiness(true)
 	} else if s.appendToCollection {
 		if r.Request != nil {
-			ui.Wrap(c, fmt.Sprintf(text.AppendRequestDestination, s.collectionNames[s.collectionID])).FillWidth()
+			ui.Wrap(fmt.Sprintf(text.AppendRequestDestination, s.collectionNames[s.collectionID])).FillWidth()
 		} else {
-			ui.Wrap(c, fmt.Sprintf(text.AppendDestination, s.collectionNames[s.collectionID])).FillWidth()
-			ui.Wrap(c, text.CurrentHelp).FillWidth().FontSize(c.Theme().Metrics.FontSizeS).Muted()
+			ui.Wrap(fmt.Sprintf(text.AppendDestination, s.collectionNames[s.collectionID])).FillWidth()
+			ui.Wrap(text.CurrentHelp).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
 		}
 	} else {
-		ui.Wrap(c, text.NewEntity).FillWidth().FontSize(c.Theme().Metrics.FontSizeS).Muted()
+		ui.Wrap(text.NewEntity).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
 	}
 	if s.canContinueWithEnvironment(r.Kind) {
-		ui.Checkbox(c, &s.continueWithEnvironment, text.HandoffOptIn).Changed()
+		ui.Checkbox(&s.continueWithEnvironment, text.HandoffOptIn).Changed()
 	}
 	if len(r.Warnings) == 0 {
-		ui.Wrap(c, text.NoWarnings).Color(c.Theme().Success).FillWidth()
-		ui.Spacer(c).Grow(1)
+		ui.Wrap(text.NoWarnings).Color(ui.PageTheme().Success).FillWidth()
+		ui.Spacer().Grow(1)
 		return
 	}
-	ui.Text(c, fmt.Sprintf(text.Warnings, len(r.Warnings))).Color(a.palette.Warning)
+	ui.Text(fmt.Sprintf(text.Warnings, len(r.Warnings))).Color(a.palette.Warning)
 	if s.warnings == nil {
 		s.warnings = &ui.ListState{NoTypeahead: true}
 	}
 	s.warnings.Label = func(i int) string { return text.WarningMessage(r.Warnings[i].Code) + " " + r.Warnings[i].Path }
 	// List declares only visible rows, including when a bounded input produces
 	// thousands of diagnostics. Each row has the list's stable index identity.
-	ui.List(c, s.warnings, len(r.Warnings), func(row ui.ListRow) {
+	ui.List(s.warnings, len(r.Warnings), func(row ui.ListRow) {
 		warning := r.Warnings[row.Index]
 		row.Element.PadY(Space1).Children(func() {
-			ui.Column(row.C).FillWidth().Pad(Space2).Gap(Space1).Background(a.palette.TableHeader).Radius(c.Theme().Metrics.RadiusControl).Children(func() {
-				ui.Wrap(row.C, text.WarningMessage(warning.Code)).FillWidth()
-				ui.Wrap(row.C, warning.Path).FillWidth().FontSize(c.Theme().Metrics.FontSizeS).Muted()
+			ui.Column().FillWidth().Pad(Space2).Gap(Space1).Background(a.palette.TableHeader).Radius(ui.PageTheme().Metrics.RadiusControl).Children(func() {
+				ui.Wrap(text.WarningMessage(warning.Code)).FillWidth()
+				ui.Wrap(warning.Path).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
 			})
 		})
 	}).Label(fmt.Sprintf(text.Warnings, len(r.Warnings))).FillWidth().Grow(1).MinHeight(0).Scrollbars()
-	ui.Checkbox(c, &s.acknowledged, text.Acknowledge).Changed()
+	ui.Checkbox(&s.acknowledged, text.Acknowledge).Changed()
 }
 
 func importCounts(items []model.Item) (requests, folders int) {

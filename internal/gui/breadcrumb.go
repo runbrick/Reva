@@ -157,83 +157,87 @@ func breadcrumbPathText(segments []breadcrumbSegment) string {
 	return b.String()
 }
 
-func (a *App) breadcrumbBar(c ui.C, t *Tab) {
+func (a *App) breadcrumbBar(t *Tab) (ui.Box, bool) {
 	if t == nil {
-		return
+		return ui.Box{}, false
 	}
 	s := &a.breadcrumb
 	if s.editingTabID != 0 && s.editingTabID != t.ID {
 		s.editingTabID = 0
 	}
 	segments, saved := a.resolveBreadcrumb(t)
-	theme, labels := c.Theme(), a.S.Breadcrumb
+	theme, labels := ui.PageTheme(), a.S.Breadcrumb
 
-	ui.Column(c.Key("breadcrumb-strip")).FillWidth().Shrink(0).Background(theme.Card).Children(func() {
-		ui.Row(c).FillWidth().Height(BreadcrumbBarHeight-1).PadX(Space3).Gap(Space2).Items(ui.Center).
-			HitWith(ui.ID(c.Part("breadcrumb-region")), labels.Region, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
+	var saveBtn ui.Box
+	ui.Key("breadcrumb-strip")
+	ui.Column().FillWidth().Shrink(0).Background(theme.Card).Children(func() {
+		ui.Row().FillWidth().Height(BreadcrumbBarHeight-1).PadX(Space3).Gap(Space2).Items(ui.Center).
+			HitWith(partID("breadcrumb-region"), labels.Region, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 			Children(func() {
-				a.breadcrumbTrail(c, t, segments)
-				a.breadcrumbActions(c, t, segments, saved)
+				a.breadcrumbTrail(t, segments)
+				saveBtn = a.breadcrumbActions(t, segments, saved)
 			})
-		ui.Row(c).FillWidth().Height(1).Background(theme.Border)
+		ui.Row().FillWidth().Height(1).Background(theme.Border)
 	})
+	return saveBtn, saved
 }
 
-func (a *App) breadcrumbTrail(c ui.C, t *Tab, segments []breadcrumbSegment) {
-	s, theme := &a.breadcrumb, c.Theme()
+func (a *App) breadcrumbTrail(t *Tab, segments []breadcrumbSegment) {
+	s, theme := &a.breadcrumb, ui.PageTheme()
 	last := len(segments) - 1
 	hideFrom, hideTo := 0, 0
 	if len(segments) > breadcrumbMaxVisible {
 		hideFrom, hideTo = 1, len(segments)-(breadcrumbMaxVisible-1)
 	}
 
-	ui.Row(c).Grow(1).MinWidth(0).Items(ui.Center).Gap(Space1).Children(func() {
+	ui.Row().Grow(1).MinWidth(0).Items(ui.Center).Gap(Space1).Children(func() {
 		for i, seg := range segments {
 			if i >= hideFrom && i < hideTo {
 				if i == hideFrom {
-					a.breadcrumbEllipsis(c, segments[hideFrom:hideTo])
-					ui.Text(c, "/").FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+					a.breadcrumbEllipsis(segments[hideFrom:hideTo])
+					ui.Text("/").FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
 				}
 				continue
 			}
 			if i == last {
-				a.breadcrumbCurrentSegment(c, t, seg)
+				a.breadcrumbCurrentSegment(t, seg)
 			} else {
-				a.breadcrumbAncestorSegment(c, i, t, seg)
-				ui.Text(c, "/").FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+				a.breadcrumbAncestorSegment(i, t, seg)
+				ui.Text("/").FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
 			}
 		}
 		if s.editingTabID == t.ID {
-			if ui.Shortcut(c, 0, "escape") {
+			if ui.Shortcut(0, "escape") {
 				s.editingTabID = 0
 			}
 		}
 	})
 }
 
-func (a *App) breadcrumbEllipsis(c ui.C, hidden []breadcrumbSegment) {
+func (a *App) breadcrumbEllipsis(hidden []breadcrumbSegment) {
 	s, labels := &a.breadcrumb, a.S.Breadcrumb
-	trigger := ui.Button(c.Key("breadcrumb-ellipsis"), labels.MoreSegments).
+	ui.Key("breadcrumb-ellipsis")
+	trigger := ui.Button(labels.MoreSegments).
 		Icon(icons.Ellipsis).IconOnly().Ghost().
 		Size(breadcrumbSegmentHeight, breadcrumbSegmentHeight).
 		Tooltip(labels.MoreSegments).Shrink(0)
 	if trigger.Clicked() {
 		s.ellipsisOpen = !s.ellipsisOpen
 	}
-	ui.Menu(c, trigger, &s.ellipsisOpen, func(menu *ui.MenuItems) {
+	ui.Menu(trigger, &s.ellipsisOpen, func(menu *ui.MenuItems) {
 		for _, seg := range hidden {
 			seg := seg
 			if menu.Item(seg.label).Icon(icons.Folder).Clicked() {
-				c.After(func() { a.navigateBreadcrumb(seg.collectionID, seg.itemID) })
+				ui.After(func() { a.navigateBreadcrumb(seg.collectionID, seg.itemID) })
 			}
 		}
 	})
 }
 
-func (a *App) breadcrumbAncestorSegment(c ui.C, index int, t *Tab, seg breadcrumbSegment) {
-	theme := c.Theme()
-	id := ui.ID(c.KeyInt(index))
-	link := ui.Row(c).MinWidth(0).MaxWidth(breadcrumbAncestorMaxWidth).Height(breadcrumbSegmentHeight).
+func (a *App) breadcrumbAncestorSegment(index int, t *Tab, seg breadcrumbSegment) {
+	theme := ui.PageTheme()
+	id := keyIntID(index)
+	link := ui.Row().MinWidth(0).MaxWidth(breadcrumbAncestorMaxWidth).Height(breadcrumbSegmentHeight).
 		PadX(Space1).Items(ui.Center).Radius(theme.Metrics.RadiusControl).
 		HitWith(id, seg.label, gfx.HitOptions{Role: gfx.RoleLink}).
 		Hover(ui.Look{}.Background(theme.Hover)).
@@ -243,85 +247,110 @@ func (a *App) breadcrumbAncestorSegment(c ui.C, index int, t *Tab, seg breadcrum
 		link.Tooltip(seg.tooltip)
 	}
 	link.Children(func() {
-		ui.Text(c, seg.label).FontSize(theme.Metrics.FontSizeS).
+		ui.Text(seg.label).FontSize(theme.Metrics.FontSizeS).
 			Color(theme.MutedForeground).MinWidth(0).Ellipsis().
 			StateFrom(link).Hover(ui.Look{}.Color(theme.Foreground))
 	})
 	if link.Clicked() {
 		switch seg.kind {
 		case breadcrumbUnsaved:
-			c.After(func() { a.RequestSave(t) })
+			ui.After(func() { a.RequestSave(t) })
 		case breadcrumbCollection, breadcrumbFolder:
 			colID, itemID := seg.collectionID, seg.itemID
-			c.After(func() { a.navigateBreadcrumb(colID, itemID) })
+			ui.After(func() { a.navigateBreadcrumb(colID, itemID) })
 		}
 	}
 }
 
-func (a *App) breadcrumbCurrentSegment(c ui.C, t *Tab, seg breadcrumbSegment) {
-	s, theme, labels := &a.breadcrumb, c.Theme(), a.S.Breadcrumb
+func (a *App) breadcrumbCurrentSegment(t *Tab, seg breadcrumbSegment) {
+	s, theme, labels := &a.breadcrumb, ui.PageTheme(), a.S.Breadcrumb
 	if t.Kind == requestTabKind && s.editingTabID == t.ID {
 		if s.renameKey == nil {
 			s.renameKey = s.onRenameKey
 		}
-		ui.Row(c.Key("rename-row")).MinWidth(0).Gap(Space1).Items(ui.Center).Children(func() {
-			field := ui.TextField(c.Key("rename-input"), &s.editingName, labels.Rename, a.S.Collections.RequestNamePlaceholder).
+		ui.Key("rename-row")
+		ui.Row().MinWidth(0).Gap(Space1).Items(ui.Center).Children(func() {
+			ui.Key("rename-input")
+			field := ui.TextField(&s.editingName, labels.Rename, a.S.Collections.RequestNamePlaceholder).
 				Height(28).Width(220).AutoFocus().OnKey(s.renameKey)
 			if field.Submitted() {
-				c.After(func() { a.commitBreadcrumbRename(t) })
+				ui.After(func() { a.commitBreadcrumbRename(t) })
 			}
-			if ui.Button(c.Key("rename-ok"), labels.ConfirmRename).Icon(icons.Check).IconOnly().Ghost().
+			ui.Key("rename-ok")
+			if ui.Button(labels.ConfirmRename).Icon(icons.Check).IconOnly().Ghost().
 				Size(breadcrumbSegmentHeight, breadcrumbSegmentHeight).Tooltip(labels.ConfirmRename).Shrink(0).Clicked() {
-				c.After(func() { a.commitBreadcrumbRename(t) })
+				ui.After(func() { a.commitBreadcrumbRename(t) })
 			}
-			if ui.Button(c.Key("rename-cancel"), labels.CancelRename).Icon(icons.X).IconOnly().Ghost().
+			ui.Key("rename-cancel")
+			if ui.Button(labels.CancelRename).Icon(icons.X).IconOnly().Ghost().
 				Size(breadcrumbSegmentHeight, breadcrumbSegmentHeight).Tooltip(labels.CancelRename).Shrink(0).Clicked() {
-				c.After(func() { s.editingTabID = 0 })
+				ui.After(func() { s.editingTabID = 0 })
 			}
 		})
 		return
 	}
 	if t.Kind == requestTabKind {
-		btn := ui.Row(c).MinWidth(0).MaxWidth(breadcrumbCurrentMaxWidth).Height(breadcrumbSegmentHeight).
+		btn := ui.Row().MinWidth(0).MaxWidth(breadcrumbCurrentMaxWidth).Height(breadcrumbSegmentHeight).
 			PadX(Space1).Items(ui.Center).Radius(theme.Metrics.RadiusControl).
-			HitWith(ui.ID(c.Part("current")), seg.label, gfx.HitOptions{Role: gfx.RoleButton}).
+			HitWith(partID("current"), seg.label, gfx.HitOptions{Role: gfx.RoleButton}).
 			Hover(ui.Look{}.Background(theme.Hover)).
 			Pressed(ui.Look{}.Background(theme.Muted)).
 			Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().
 			Tooltip(labels.RenameTooltip)
 		btn.Children(func() {
-			ui.Text(c, seg.label).FontSize(theme.Metrics.FontSizeS).
+			ui.Text(seg.label).FontSize(theme.Metrics.FontSizeS).
 				Color(theme.Foreground).Weight(gfx.WeightMedium).MinWidth(0).Ellipsis()
 		})
 		if btn.Clicked() {
-			c.After(func() { a.startBreadcrumbRename(t) })
+			ui.After(func() { a.startBreadcrumbRename(t) })
 		}
 		return
 	}
-	ui.Row(c).MinWidth(0).MaxWidth(breadcrumbCurrentMaxWidth).Height(breadcrumbSegmentHeight).
+	ui.Row().MinWidth(0).MaxWidth(breadcrumbCurrentMaxWidth).Height(breadcrumbSegmentHeight).
 		PadX(Space1).Items(ui.Center).Children(func() {
-		ui.Text(c, seg.label).FontSize(theme.Metrics.FontSizeS).
+		ui.Text(seg.label).FontSize(theme.Metrics.FontSizeS).
 			Color(theme.Foreground).Weight(gfx.WeightMedium).MinWidth(0).Ellipsis()
 	})
 }
 
-func (a *App) breadcrumbActions(c ui.C, t *Tab, segments []breadcrumbSegment, saved bool) {
-	s, labels := &a.breadcrumb, a.S.Breadcrumb
-	saveLabel := labels.Save
-	canSave := t.Dirty || !saved
+func (a *App) breadcrumbCanSave(t *Tab, saved bool) bool {
+	if t == nil {
+		return false
+	}
 	if t.Kind == collectionSettingsTabKind {
 		d := a.collections.settings[t.ID]
-		saveLabel = labels.SaveSettings
-		canSave = d != nil && !d.missing && t.Dirty && d.valid(t.TargetID == "")
+		return d != nil && !d.missing && t.Dirty && d.valid(t.TargetID == "")
 	}
-	ui.Row(c.Key("breadcrumb-actions")).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
-		if ui.Button(c.Key("breadcrumb-save"), saveLabel).
+	return t.Dirty || !saved
+}
+
+func (a *App) syncBreadcrumbSave(t *Tab, saveBtn ui.Box, saved bool) {
+	if t == nil || saveBtn.N() == nil {
+		return
+	}
+	saveBtn.Disabled(!a.breadcrumbCanSave(t, saved))
+}
+
+func (a *App) breadcrumbActions(t *Tab, segments []breadcrumbSegment, saved bool) ui.Box {
+	s, labels := &a.breadcrumb, a.S.Breadcrumb
+	saveLabel := labels.Save
+	if t.Kind == collectionSettingsTabKind {
+		saveLabel = labels.SaveSettings
+	}
+	canSave := a.breadcrumbCanSave(t, saved)
+	var saveBtn ui.Box
+	ui.Key("breadcrumb-actions")
+	ui.Row().Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Key("breadcrumb-save")
+		saveBtn = ui.Button(saveLabel).
 			Icon(icons.Save).IconOnly().Ghost().
 			Size(breadcrumbActionSize, breadcrumbActionSize).
-			Tooltip(saveLabel).Disabled(!canSave).Clicked() {
-			c.After(func() { a.RequestSave(t) })
+			Tooltip(saveLabel).Disabled(!canSave)
+		if saveBtn.Clicked() {
+			ui.After(func() { a.RequestSave(t) })
 		}
-		more := ui.Button(c.Key("breadcrumb-more"), labels.More).
+		ui.Key("breadcrumb-more")
+		more := ui.Button(labels.More).
 			Icon(icons.Ellipsis).IconOnly().Ghost().
 			Size(breadcrumbActionSize, breadcrumbActionSize).
 			Tooltip(labels.More)
@@ -329,34 +358,34 @@ func (a *App) breadcrumbActions(c ui.C, t *Tab, segments []breadcrumbSegment, sa
 			s.moreOpen = !s.moreOpen
 		}
 		pathText := breadcrumbPathText(segments)
-		ui.Menu(c, more, &s.moreOpen, func(menu *ui.MenuItems) {
+		ui.Menu(more, &s.moreOpen, func(menu *ui.MenuItems) {
 			if t.Kind == requestTabKind {
 				if menu.Item(labels.Rename).Icon(icons.Pencil).Clicked() {
-					c.After(func() { a.startBreadcrumbRename(t) })
+					ui.After(func() { a.startBreadcrumbRename(t) })
 				}
 				if saved && menu.Item(labels.Locate).Icon(icons.FolderOpen).Clicked() {
 					colID, reqID := t.CollectionID, t.Request.ID
-					c.After(func() { a.revealCollectionNode(colID, reqID) })
+					ui.After(func() { a.revealCollectionNode(colID, reqID) })
 				}
 				if menu.Item(labels.CopyPath).Icon(icons.Copy).Disabled(pathText == "").Clicked() {
-					c.After(func() { a.copyBreadcrumbPath(pathText) })
+					ui.After(func() { a.copyBreadcrumbPath(pathText) })
 				}
 				menu.Separator()
 				if !isWebSocket(t.Request) && t.Request.Method != model.MethodGRPC {
 					if menu.Item(a.S.Request.CopyCURL).Icon(icons.SquareTerminal).Clicked() {
-						c.After(func() { a.copyRequestCURL(t) })
+						ui.After(func() { a.copyRequestCURL(t) })
 					}
 				}
 				if menu.Item(a.S.Tabs.CopyURL).Icon(icons.Link).Disabled(t.Request.URL == "").Clicked() {
 					rawURL := t.Request.URL
-					c.After(func() {
+					ui.After(func() {
 						if err := app.SetClipboardText(rawURL); err != nil {
 							a.Toast(a.S.Tabs.CopyError, err.Error(), ui.ToastError)
 						}
 					})
 				}
 				if menu.Item(a.S.Tabs.Duplicate).Icon(icons.FilePlus).Clicked() {
-					c.After(func() {
+					ui.After(func() {
 						dup := a.NewTab()
 						dup.Request = t.Request.Clone()
 						dup.Request.ID = storage.NewID()
@@ -367,27 +396,28 @@ func (a *App) breadcrumbActions(c ui.C, t *Tab, segments []breadcrumbSegment, sa
 					menu.Separator()
 					if menu.Item(labels.OpenCollection).Icon(icons.Settings).Clicked() {
 						colID := t.CollectionID
-						c.After(func() { a.navigateBreadcrumb(colID, "") })
+						ui.After(func() { a.navigateBreadcrumb(colID, "") })
 					}
 				}
 				return
 			}
 			if saved && menu.Item(labels.Locate).Icon(icons.FolderOpen).Clicked() {
 				colID, targetID := t.CollectionID, t.TargetID
-				c.After(func() { a.revealCollectionNode(colID, targetID) })
+				ui.After(func() { a.revealCollectionNode(colID, targetID) })
 			}
 			if menu.Item(labels.CopyPath).Icon(icons.Copy).Disabled(pathText == "").Clicked() {
-				c.After(func() { a.copyBreadcrumbPath(pathText) })
+				ui.After(func() { a.copyBreadcrumbPath(pathText) })
 			}
 			if saved && t.TargetID == "" {
 				menu.Separator()
 				if menu.Item(a.S.Collections.RunCollection).Icon(icons.Play).Clicked() {
 					colID := t.CollectionID
-					c.After(func() { a.openCollectionRunner(colID) })
+					ui.After(func() { a.openCollectionRunner(colID) })
 				}
 			}
 		})
 	})
+	return saveBtn
 }
 
 func (a *App) startBreadcrumbRename(t *Tab) {

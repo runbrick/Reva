@@ -491,9 +491,12 @@ func TestCollectionOverviewScrollsOnSmallScreens(t *testing.T) {
 			s := h.App.S.Collections
 			viewportBottom := float32(tc.h) - StatusBarHeight
 			api := collectionLayoutText(t, h, s.APISection, true)
-			guide := collectionLayoutText(t, h, s.GuideSection, true)
-			if tc.twoColumn && (api.Y != guide.Y || guide.X <= api.X+Space6) {
-				t.Fatalf("expected two-column overview at %dx%d: api=%+v guide=%+v", tc.w, tc.h, api, guide)
+			var guide gfx.Rect
+			if tc.twoColumn {
+				guide = collectionLayoutText(t, h, s.GuideSection, true)
+				if api.Y != guide.Y || guide.X <= api.X+Space6 {
+					t.Fatalf("expected two-column overview at %dx%d: api=%+v guide=%+v", tc.w, tc.h, api, guide)
+				}
 			}
 
 			// Before scrolling on a short screen, DeleteCollection is clipped below the scroll viewport.

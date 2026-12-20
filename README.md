@@ -309,7 +309,7 @@ snippets from **Settings > Backup & sync**.
 Requirements:
 
 - Go 1.26 or newer.
-- The project-pinned `go tool viva` (Viva `v0.6.7`, resolved automatically from
+- The project-pinned `go tool viva` (Viva `v0.7.1`, resolved automatically from
   `go.mod`).
 - Platform toolchains for packaging:
   - Windows: NSIS (`makensis`, e.g. `winget install --id NSIS.NSIS --exact`, or

@@ -12,7 +12,6 @@ import (
 	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/netlog"
 	"github.com/runbrick/reva/internal/storage"
-	"github.com/vivaui/viva/ui"
 )
 
 type historyViewTab uint8
@@ -180,7 +179,7 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 	}
 }
 
-func (a *App) p1Dialogs(c ui.C) {
-	a.cookieManagerDialog(c)
-	a.mtlsAddDialog(c)
+func (a *App) p1Dialogs() {
+	a.cookieManagerDialog()
+	a.mtlsAddDialog()
 }

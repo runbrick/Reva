@@ -76,13 +76,14 @@ func (a *App) ensurePluginRegistry() *plugin.Registry {
 	return reg
 }
 
-func (a *App) declarePlugins(c ui.C) {
+func (a *App) declarePlugins() {
 	s := &a.plugins
 	if s.runJob != nil {
 		if s.runState == nil {
 			s.runState = ui.NewEffectKeyed(runPluginWork).Sequential()
 		}
-		ui.Effect(c.Key("plugins-run"), s.runState, s.runJob)
+		ui.Key("plugins-run")
+		ui.Effect(s.runState, s.runJob)
 		if out, err, ok := s.runState.Take(); ok {
 			s.runJob = nil
 			if err != nil {
@@ -100,52 +101,52 @@ func runPluginWork(ctx context.Context, work *pluginRunWork) (string, error) {
 	return work.registry.Invoke(ctx, work.id, work.action, work.input)
 }
 
-func (a *App) pluginsPage(c ui.C) {
-	c = c.Key("plugins-page")
+func (a *App) pluginsPage() {
+	ui.Key("plugins-page")
 	reg := a.ensurePluginRegistry()
-	s, theme, l := &a.plugins, c.Theme(), a.S.P3
+	s, theme, l := &a.plugins, ui.PageTheme(), a.S.P3
 	list := reg.List()
 
 	if s.selectedID == "" && len(list) > 0 {
 		s.selectedID = list[0].ID
 	}
 
-	ui.Row(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
+	ui.Row().Grow(1).MinWidth(0).FillHeight().Children(func() {
 		// Left installed plugins list
-		ui.Column(c).Width(Space6 * 12).Shrink(0).FillHeight().Background(a.palette.Sidebar).Pad(Space3).Gap(Space2).Children(func() {
-			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-				ui.Icon(c, icons.Rocket).Size(Space4, Space4).Color(theme.Primary)
-				ui.Text(c, l.PluginsTitle).FontSize(theme.Metrics.FontSizeL).Bold().Grow(1)
+		ui.Column().Width(Space6 * 12).Shrink(0).FillHeight().Background(a.palette.Sidebar).Pad(Space3).Gap(Space2).Children(func() {
+			ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+				ui.Icon(icons.Rocket).Size(Space4, Space4).Color(theme.Primary)
+				ui.Text(l.PluginsTitle).FontSize(theme.Metrics.FontSizeL).Bold().Grow(1)
 			})
-			ui.Divider(c)
-			ui.Scroll(c).Grow(1).FillWidth().Scrollbars().Children(func() {
-				ui.Column(c).FillWidth().Gap(Space1).Children(func() {
+			ui.Divider()
+			ui.Scroll().Grow(1).FillWidth().Scrollbars().Children(func() {
+				ui.Column().FillWidth().Gap(Space1).Children(func() {
 					if len(list) == 0 {
-						ui.Text(c, l.PluginsEmpty).Muted()
+						ui.Text(l.PluginsEmpty).Muted()
 					}
 					for _, m := range list {
-						rc := c.Key(m.ID)
+						ui.Key(m.ID)
 						selected := m.ID == s.selectedID
 						bg := a.palette.Sidebar
 						if selected {
 							bg = a.palette.RailActive
 						}
-						item := ui.Row(rc).FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
+						item := ui.Row().FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
 							Radius(theme.Metrics.RadiusControl).Background(bg).
-							HitWith(ui.ID(rc), m.Name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
+							HitWith(ui.ID(), m.Name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
 							Hover(ui.Look{}.Background(theme.Hover)).Children(func() {
-							ui.Text(rc, m.Name).Grow(1).Ellipsis()
+							ui.Text(m.Name).Grow(1).Ellipsis()
 							status := l.PluginsDisabled
 							col := theme.MutedForeground
 							if m.Enabled {
 								status = l.PluginsEnabled
 								col = theme.Primary
 							}
-							ui.Text(rc, status).FontSize(theme.Metrics.FontSizeS).Color(col)
+							ui.Text(status).FontSize(theme.Metrics.FontSizeS).Color(col)
 						})
 						if item.Clicked() {
 							id := m.ID
-							rc.After(func() {
+							ui.After(func() {
 								if s.selectedID != id {
 									s.selectedID = id
 									s.output = ""
@@ -157,11 +158,11 @@ func (a *App) pluginsPage(c ui.C) {
 				})
 			})
 		})
-		ui.Divider(c).Vertical()
+		ui.Divider().Vertical()
 
 		// Right details + invocation + register external plugin form
-		ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
-			ui.Column(c).FillWidth().Pad(Space4).Gap(Space3).Children(func() {
+		ui.Scroll().Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
+			ui.Column().FillWidth().Pad(Space4).Gap(Space3).Children(func() {
 				var current *plugin.Manifest
 				for i := range list {
 					if list[i].ID == s.selectedID {
@@ -171,45 +172,45 @@ func (a *App) pluginsPage(c ui.C) {
 				}
 				if current != nil {
 					m := *current
-					studioCard(c, m.Name+" ("+m.Version+")", icons.Package, func() {
+					studioCard(m.Name+" ("+m.Version+")", icons.Package, func() {
 						if m.Description != "" {
-							ui.Wrap(c, m.Description).Muted()
+							ui.Wrap(m.Description).Muted()
 						}
 						var caps []string
 						for _, cap := range m.Capabilities {
 							caps = append(caps, string(cap))
 						}
-						studioDetail(c, l.PluginsCapabilities, strings.Join(caps, ", "))
+						studioDetail(l.PluginsCapabilities, strings.Join(caps, ", "))
 						if m.Command != "" {
-							studioDetail(c, l.PluginsCommand, m.Command+" "+strings.Join(m.Args, " "))
+							studioDetail(l.PluginsCommand, m.Command+" "+strings.Join(m.Args, " "))
 						}
-						ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+						ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 							enabled := m.Enabled
-							if ui.Checkbox(c, &enabled, l.PluginsEnabled).Changed() {
-								c.After(func() {
+							if ui.Checkbox(&enabled, l.PluginsEnabled).Changed() {
+								ui.After(func() {
 									_ = reg.SetEnabled(m.ID, enabled)
 									_ = plugin.SaveManifests("", reg.List())
 								})
 							}
-							if !m.Builtin && ui.Button(c, l.PluginsRemove).Icon(icons.Trash2).Small().Destructive().Clicked() {
-								c.After(func() {
+							if !m.Builtin && ui.Button(l.PluginsRemove).Icon(icons.Trash2).Small().Danger().Clicked() {
+								ui.After(func() {
 									_ = reg.Remove(m.ID)
 									_ = plugin.SaveManifests("", reg.List())
 									s.selectedID = ""
 								})
 							}
 						})
-						ui.Divider(c)
-						ui.Row(c).FillWidth().Gap(Space2).Items(ui.End).Children(func() {
-							labeledFieldWidth(c, l.PluginsAction, Space6*6, func() {
-								ui.TextField(c, &s.action, l.PluginsAction, "upper").FillWidth()
+						ui.Divider()
+						ui.Row().FillWidth().Gap(Space2).Items(ui.End).Children(func() {
+							labeledFieldWidth(l.PluginsAction, Space6*6, func() {
+								ui.TextField(&s.action, l.PluginsAction, "upper").FillWidth()
 							})
-							labeledFieldGrow(c, l.PluginsInput, 1, func() {
-								ui.TextField(c, &s.input, l.PluginsInput, "hello reva").FillWidth()
+							labeledFieldGrow(l.PluginsInput, 1, func() {
+								ui.TextField(&s.input, l.PluginsInput, "hello reva").FillWidth()
 							})
 							busy := s.runJob != nil
-							if ui.Button(c, l.PluginsRun).Icon(icons.Play).Disabled(busy || !m.Enabled).Clicked() {
-								c.After(func() {
+							if ui.Button(l.PluginsRun).Icon(icons.Play).Disabled(busy || !m.Enabled).Clicked() {
+								ui.After(func() {
 									s.lastErr = ""
 									s.runJob = &pluginRunWork{
 										registry: reg,
@@ -221,39 +222,39 @@ func (a *App) pluginsPage(c ui.C) {
 							}
 						})
 						if s.lastErr != "" {
-							ui.Wrap(c, s.lastErr).Color(theme.Danger)
+							ui.Wrap(s.lastErr).Color(theme.Danger)
 						}
 						if s.output != "" {
-							ui.Text(c, l.PluginsResult).Bold()
-							ui.Paragraph(c, s.output, 10).Mono().FillWidth().Pad(Space2).
+							ui.Text(l.PluginsResult).Bold()
+							ui.Paragraph(s.output, 10).Mono().FillWidth().Pad(Space2).
 								Background(theme.Muted).Radius(theme.Metrics.RadiusControl)
 						}
 					})
 				}
 
 				// Register new external JSON-RPC plugin card
-				studioCard(c, l.PluginsAdd, icons.Plus, func() {
-					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						labeledFieldGrow(c, l.PluginsID, 1, func() {
-							ui.TextField(c, &s.newID, l.PluginsID, "custom.my-plugin").FillWidth()
+				studioCard(l.PluginsAdd, icons.Plus, func() {
+					ui.Row().FillWidth().Gap(Space2).Children(func() {
+						labeledFieldGrow(l.PluginsID, 1, func() {
+							ui.TextField(&s.newID, l.PluginsID, "custom.my-plugin").FillWidth()
 						})
-						labeledFieldGrow(c, l.PluginsName, 1, func() {
-							ui.TextField(c, &s.newName, l.PluginsName, "My Plugin").FillWidth()
+						labeledFieldGrow(l.PluginsName, 1, func() {
+							ui.TextField(&s.newName, l.PluginsName, "My Plugin").FillWidth()
 						})
-						labeledFieldWidth(c, l.PluginsVersion, Space6*4, func() {
-							ui.TextField(c, &s.newVersion, l.PluginsVersion, "1.0.0").FillWidth()
-						})
-					})
-					ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-						labeledFieldGrow(c, l.PluginsCommand, 1, func() {
-							ui.TextField(c, &s.newCommand, l.PluginsCommand, "/usr/local/bin/reva-plugin").FillWidth()
-						})
-						labeledFieldGrow(c, l.PluginsArgs, 1, func() {
-							ui.TextField(c, &s.newArgs, l.PluginsArgs, "--mode rpc").FillWidth()
+						labeledFieldWidth(l.PluginsVersion, Space6*4, func() {
+							ui.TextField(&s.newVersion, l.PluginsVersion, "1.0.0").FillWidth()
 						})
 					})
-					if ui.Button(c, l.PluginsAdd).Icon(icons.Plus).Clicked() {
-						c.After(func() {
+					ui.Row().FillWidth().Gap(Space2).Children(func() {
+						labeledFieldGrow(l.PluginsCommand, 1, func() {
+							ui.TextField(&s.newCommand, l.PluginsCommand, "/usr/local/bin/reva-plugin").FillWidth()
+						})
+						labeledFieldGrow(l.PluginsArgs, 1, func() {
+							ui.TextField(&s.newArgs, l.PluginsArgs, "--mode rpc").FillWidth()
+						})
+					})
+					if ui.Button(l.PluginsAdd).Icon(icons.Plus).Clicked() {
+						ui.After(func() {
 							ver := strings.TrimSpace(s.newVersion)
 							if ver == "" {
 								ver = "1.0.0"

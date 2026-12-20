@@ -74,12 +74,12 @@ func (s *variableCompletion) key(e gfx.KeyEvent) gfx.EventResult {
 	return gfx.EventResult{Handled: true, Repaint: true}
 }
 
-func (a *App) suggestVariables(c ui.C, box ui.Box, doc *text.Editor) bool {
+func (a *App) suggestVariables(box ui.Box, doc *text.Editor) bool {
 	id := box.N().ID
-	if a.request.completion.id == id && c.Canvas().Focused() != id {
+	if a.request.completion.id == id && ui.Canvas().Focused() != id {
 		a.request.completion = variableCompletion{}
 	}
-	if id.IsZero() || doc == nil || c.Canvas().Focused() != id {
+	if id.IsZero() || doc == nil || ui.Canvas().Focused() != id {
 		return false
 	}
 	s := &a.request.completion
@@ -111,28 +111,29 @@ func (a *App) suggestVariables(c ui.C, box ui.Box, doc *text.Editor) bool {
 	if s.dismissed || len(s.names) == 0 {
 		return false
 	}
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	const visible = 6
 	first := max(0, s.selected-visible+1)
-	popup := c.GetF().Popup().BelowBox(box, Space1, ui.Start).Width(Space6*11).Pad(Space1).
-		Within(c.Bounds().Inset(gfx.All(Space2))).Background(theme.Popover).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl)
+	popup := ui.CurrentFrame().Popup().BelowBox(box, Space1, ui.Start).Width(Space6*11).Pad(Space1).
+		Within(ui.PageBounds().Inset(gfx.All(Space2))).Background(theme.Popover).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl)
 	popup.Children(func() {
 		for i := first; i < min(first+visible, len(s.names)); i++ {
 			label := "{{" + s.names[i] + "}}"
-			row := ui.Row(c.Part("variable-choice").KeyInt(i)).FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Items(ui.Center).
+			ui.KeyInt(i)
+			row := ui.Row().FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Items(ui.Center).
 				Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover))
-			row.HitWith(ui.ID(c.Key(label)), label, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
+			row.HitWith(keyID(label), label, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
 			fg := theme.PopoverForeground
 			if i == s.selected {
 				row.Background(a.palette.RailActive)
 				fg = theme.Primary
 			}
-			row.Children(func() { ui.Text(c, label).Mono().Color(fg).Grow(1).Ellipsis() })
+			row.Children(func() { ui.Text(label).Mono().Color(fg).Grow(1).Ellipsis() })
 			if row.Clicked() {
 				s.selected = i
 				s.accept()
-				c.Canvas().RequestFocus(id)
-				c.Canvas().RequestFrame()
+				ui.Canvas().RequestFocus(id)
+				ui.Canvas().RequestFrame()
 				break
 			}
 		}
@@ -140,11 +141,11 @@ func (a *App) suggestVariables(c ui.C, box ui.Box, doc *text.Editor) bool {
 	return len(s.names) > 0
 }
 
-func variableField[T ui.TextValue](a *App, c ui.C, value T, label, hint string) ui.Box {
-	box := ui.TextField(c, value, label, hint)
-	if id := box.N().ID; id == c.Canvas().Focused() {
-		input := c.GetPage().TextInput(app.TextInputContext{ID: id})
-		if input != nil && a.suggestVariables(c, box, input.Editor) {
+func variableField[T ui.TextValue](a *App, value T, label, hint string) ui.Box {
+	box := ui.TextField(value, label, hint)
+	if id := box.N().ID; id == ui.Canvas().Focused() {
+		input := ui.CurrentPage().TextInput(app.TextInputContext{ID: id})
+		if input != nil && a.suggestVariables(box, input.Editor) {
 			box.OnKey(a.request.completion.key)
 		}
 	}
@@ -153,13 +154,13 @@ func variableField[T ui.TextValue](a *App, c ui.C, value T, label, hint string) 
 
 // TextArea reserves Enter for newlines and has no TextField.OnKey.
 // Offer a focused shortcut alongside pointer selection.
-func variableArea[T ui.TextValue](a *App, c ui.C, value T, label, hint string) ui.Box {
-	box := ui.TextArea(c, value, label, hint)
-	if id := box.N().ID; id == c.Canvas().Focused() {
-		input := c.GetPage().TextInput(app.TextInputContext{ID: id})
-		if input != nil && a.suggestVariables(c, box, input.Editor) && box.Shortcut(ui.Primary, "j") {
+func variableArea[T ui.TextValue](a *App, value T, label, hint string) ui.Box {
+	box := ui.TextArea(value, label, hint)
+	if id := box.N().ID; id == ui.Canvas().Focused() {
+		input := ui.CurrentPage().TextInput(app.TextInputContext{ID: id})
+		if input != nil && a.suggestVariables(box, input.Editor) && box.Shortcut(ui.Primary, "j") {
 			a.request.completion.accept()
-			c.Canvas().RequestFrame()
+			ui.Canvas().RequestFrame()
 		}
 	}
 	return box

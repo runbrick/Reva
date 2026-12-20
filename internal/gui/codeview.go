@@ -251,13 +251,13 @@ func (v *responseCodeView) foldLabel(index int, collapsed bool) string {
 	return v.collapseLabels[index]
 }
 
-func (v *responseCodeView) declare(c ui.C, label string, palette Palette, wrap bool, marks []text.Span) {
+func (v *responseCodeView) declare(label string, palette Palette, wrap bool, marks []text.Span) {
 	v.palette = palette
 	v.snapshot.Wrap = wrap
 	// Viva's Marks use fixed yellow colors. SelectionRanges uses the theme's
 	// Selection instead, keeping search highlights correct in both themes.
 	v.snapshot.SelectionRanges = marks
-	b := ui.Control(c, label, &v.input).FillWidth().Grow(1).MinHeight(Space6 * 3)
+	b := ui.Control(label, &v.input).FillWidth().Grow(1).MinHeight(Space6 * 3)
 	// These identities are allocated by the page, and routed back to this control.
 	v.snapshot.ScrollbarID = v.input.Parts().At(0)
 	v.snapshot.HorizontalScrollbarID = v.input.Parts().At(1)

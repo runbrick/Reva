@@ -75,34 +75,35 @@ func resolveResponseTrace(r *model.Response, explicit *model.RequestTrace) (*mod
 	return nil, nil
 }
 
-func (a *App) responseTraceSection(c ui.C, r *model.Response) {
+func (a *App) responseTraceSection(r *model.Response) {
 	trace, hops := resolveResponseTrace(r, nil)
 	if len(hops) == 0 {
-		a.responseEmpty(c, icons.Activity, a.S.Response.TraceDetail.Empty)
+		a.responseEmpty(icons.Activity, a.S.Response.TraceDetail.Empty)
 		return
 	}
-	ui.Scroll(c).FillWidth().Grow(1).Scrollbars().Children(func() {
-		a.responseTraceContent(c.Key("trace-scroll"), r, trace)
+	ui.Scroll().FillWidth().Grow(1).Scrollbars().Children(func() {
+		ui.Key("trace-scroll")
+		a.responseTraceContent(r, trace)
 	})
 }
 
-func (a *App) responseTraceContent(c ui.C, r *model.Response, explicit *model.RequestTrace) {
+func (a *App) responseTraceContent(r *model.Response, explicit *model.RequestTrace) {
 	trace, hops := resolveResponseTrace(r, explicit)
 	if len(hops) == 0 {
-		a.responseEmpty(c, icons.Activity, a.S.Response.TraceDetail.Empty)
+		a.responseEmpty(icons.Activity, a.S.Response.TraceDetail.Empty)
 		return
 	}
 	fallbackURL := ""
 	if r != nil {
 		fallbackURL = r.URL
 	}
-	state := ui.State[responseTraceState](c, "trace")
+	state := ui.State[responseTraceState]("trace")
 	state.sync(trace, fallbackURL, hops)
 
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	labels := &a.S.Response.TraceDetail
 	finalHop := hops[len(hops)-1]
-	narrow := a.responsePaneWidth(c) < 520
+	narrow := a.responsePaneWidth() < 520
 
 	summaryText := labels.SummarySingle
 	if len(hops) > 1 {
@@ -111,7 +112,7 @@ func (a *App) responseTraceContent(c ui.C, r *model.Response, explicit *model.Re
 
 	copyURL := func() {
 		target := finalHop.URL
-		c.After(func() {
+		ui.After(func() {
 			if err := app.SetClipboardText(target); err != nil {
 				a.Toast(labels.CopyError, err.Error(), ui.ToastError)
 				return
@@ -121,7 +122,7 @@ func (a *App) responseTraceContent(c ui.C, r *model.Response, explicit *model.Re
 	}
 	copyAll := func() {
 		report := formatTracePlainText(trace, *labels)
-		c.After(func() {
+		ui.After(func() {
 			if err := app.SetClipboardText(report); err != nil {
 				a.Toast(labels.CopyError, err.Error(), ui.ToastError)
 				return
@@ -130,39 +131,41 @@ func (a *App) responseTraceContent(c ui.C, r *model.Response, explicit *model.Re
 		})
 	}
 
-	ui.TextSelectionArea(c, &state.selection).FillWidth().Gap(Space3).Pad(Space1).Children(func() {
+	ui.TextSelectionArea(&state.selection).FillWidth().Gap(Space3).Pad(Space1).Children(func() {
 		// Overview card: final resolved URL, network route, and copy actions.
-		ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).
+		ui.Column().FillWidth().Pad(Space3).Gap(Space2).
 			Background(theme.Card).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusSurface).Children(func() {
 			renderActions := func() {
 				if finalHop.URL != "" {
-					if ui.Button(c.Key("copy-url"), labels.CopyURL).Icon(icons.Copy).Small().Outline().Clicked() {
+					ui.Key("copy-url")
+					if ui.Button(labels.CopyURL).Icon(icons.Copy).Small().Outline().Clicked() {
 						copyURL()
 					}
 				}
-				if ui.Button(c.Key("copy-trace"), labels.CopyTrace).Icon(icons.Copy).Small().Outline().Clicked() {
+				ui.Key("copy-trace")
+				if ui.Button(labels.CopyTrace).Icon(icons.Copy).Small().Outline().Clicked() {
 					copyAll()
 				}
 			}
 			if narrow {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.Text(c, labels.Title).Bold().Shrink(0)
-					ui.Text(c, summaryText).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Text(labels.Title).Bold().Shrink(0)
+					ui.Text(summaryText).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
 				})
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(renderActions)
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(renderActions)
 			} else {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.Text(c, labels.Title).Bold().Shrink(0)
-					ui.Text(c, summaryText).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Text(labels.Title).Bold().Shrink(0)
+					ui.Text(summaryText).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
 					renderActions()
 				})
 			}
 
 			if finalHop.URL != "" {
-				ui.Column(c).FillWidth().Gap(Space1).Pad(Space2).
+				ui.Column().FillWidth().Gap(Space1).Pad(Space2).
 					Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Text(c, labels.FinalURL).Muted().FontSize(theme.Metrics.FontSizeS)
-					ui.Wrap(c, finalHop.URL).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
+					ui.Text(labels.FinalURL).Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Wrap(finalHop.URL).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
 				})
 			}
 
@@ -171,11 +174,11 @@ func (a *App) responseTraceContent(c ui.C, r *model.Response, explicit *model.Re
 			if trace.Proxy != "" {
 				proxyLabel = trace.Proxy
 			}
-			a.traceMetaLine(c, labels.RemoteAddr, finalHop.RemoteAddr)
-			a.traceMetaLine(c, labels.Protocol, finalHop.Proto)
-			a.traceMetaLine(c, labels.Proxy, proxyLabel)
+			a.traceMetaLine(labels.RemoteAddr, finalHop.RemoteAddr)
+			a.traceMetaLine(labels.Protocol, finalHop.Proto)
+			a.traceMetaLine(labels.Proxy, proxyLabel)
 			if tlsSummary := formatTraceTLS(finalHop.TLSVersion, finalHop.TLSServerName, !trace.VerifyTLS, labels.TLSInsecure); tlsSummary != "" {
-				a.traceMetaLine(c, labels.TLS, tlsSummary)
+				a.traceMetaLine(labels.TLS, tlsSummary)
 			}
 		})
 
@@ -183,21 +186,22 @@ func (a *App) responseTraceContent(c ui.C, r *model.Response, explicit *model.Re
 		for i, hop := range hops {
 			hopIdx := i
 			isLast := hopIdx == len(hops)-1
-			ui.Column(c.KeyInt(hopIdx)).FillWidth().Pad(Space3).Gap(Space2).
+			ui.KeyInt(hopIdx)
+			ui.Column().FillWidth().Pad(Space3).Gap(Space2).
 				Background(theme.Card).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-				a.responseTraceHopCard(c, state, trace, hop, hopIdx, isLast)
+				a.responseTraceHopCard(state, trace, hop, hopIdx, isLast)
 			})
 		}
 	})
 }
 
-func (a *App) responseTraceHopCard(c ui.C, state *responseTraceState, trace *model.RequestTrace, hop model.TraceHop, index int, isLast bool) {
-	theme := c.Theme()
+func (a *App) responseTraceHopCard(state *responseTraceState, trace *model.RequestTrace, hop model.TraceHop, index int, isLast bool) {
+	theme := ui.PageTheme()
 	labels := &a.S.Response.TraceDetail
 
 	// Hop header row: step number + role badge + method + status/error + proto + duration.
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Text(c, fmt.Sprintf(labels.HopTitle, index+1)).Bold().FontSize(theme.Metrics.FontSizeS).Shrink(0)
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Text(fmt.Sprintf(labels.HopTitle, index+1)).Bold().FontSize(theme.Metrics.FontSizeS).Shrink(0)
 		roleLabel, roleColor := labels.FinalHop, theme.Primary
 		switch {
 		case hop.Error != "":
@@ -205,11 +209,11 @@ func (a *App) responseTraceHopCard(c ui.C, state *responseTraceState, trace *mod
 		case !isLast || hop.Location != "":
 			roleLabel, roleColor = labels.RedirectHop, a.palette.Options
 		}
-		ui.Row(c).Shrink(0).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).Background(roleColor.WithAlpha(0.14)).Children(func() {
-			ui.Text(c, roleLabel).FontSize(theme.Metrics.FontSizeS).Color(roleColor).Bold()
+		ui.Row().Shrink(0).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).Background(roleColor.WithAlpha(0.14)).Children(func() {
+			ui.Text(roleLabel).FontSize(theme.Metrics.FontSizeS).Color(roleColor).Bold()
 		})
 		if hop.Method != "" {
-			a.MethodBadge(c, hop.Method).Shrink(0)
+			a.MethodBadge(hop.Method).Shrink(0)
 		}
 		if hop.StatusCode > 0 {
 			sc := a.palette.StatusColor(theme, hop.StatusCode)
@@ -217,87 +221,88 @@ func (a *App) responseTraceHopCard(c ui.C, state *responseTraceState, trace *mod
 			if statusText == "" {
 				statusText = fmt.Sprintf("%d", hop.StatusCode)
 			}
-			ui.Row(c).Shrink(0).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).Background(sc.WithAlpha(0.14)).Children(func() {
-				ui.Text(c, statusText).FontSize(theme.Metrics.FontSizeS).Color(sc).Bold()
+			ui.Row().Shrink(0).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).Background(sc.WithAlpha(0.14)).Children(func() {
+				ui.Text(statusText).FontSize(theme.Metrics.FontSizeS).Color(sc).Bold()
 			})
 		}
 		if hop.Proto != "" {
-			ui.Text(c, hop.Proto).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
+			ui.Text(hop.Proto).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		if hop.Duration > 0 {
-			ui.Text(c, format.Duration(hop.Duration)).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
+			ui.Text(format.Duration(hop.Duration)).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		}
 	})
 
 	// Actual wire URL sent on this hop.
 	if hop.URL != "" {
-		ui.Column(c).FillWidth().Gap(Space1).Pad(Space2).
+		ui.Column().FillWidth().Gap(Space1).Pad(Space2).
 			Background(a.palette.Subtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-			ui.Text(c, labels.RequestURL).Muted().FontSize(theme.Metrics.FontSizeS)
-			ui.Wrap(c, hop.URL).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
+			ui.Text(labels.RequestURL).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Wrap(hop.URL).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
 		})
 	}
 
 	// Redirect Location header if present.
 	if hop.Location != "" {
-		ui.Column(c).FillWidth().Gap(Space1).Pad(Space2).
+		ui.Column().FillWidth().Gap(Space1).Pad(Space2).
 			Background(a.palette.Options.WithAlpha(0.08)).Border(1, a.palette.Options.WithAlpha(0.28)).
 			Radius(theme.Metrics.RadiusControl).Children(func() {
-			ui.Text(c, labels.RedirectTo).Color(a.palette.Options).Bold().FontSize(theme.Metrics.FontSizeS)
-			ui.Wrap(c, hop.Location).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
+			ui.Text(labels.RedirectTo).Color(a.palette.Options).Bold().FontSize(theme.Metrics.FontSizeS)
+			ui.Wrap(hop.Location).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
 		})
 	}
 
 	// Transport error if this hop failed.
 	if hop.Error != "" {
-		ui.Column(c).FillWidth().Gap(Space1).Pad(Space2).
+		ui.Column().FillWidth().Gap(Space1).Pad(Space2).
 			Background(theme.Danger.WithAlpha(0.08)).Border(1, theme.Danger.WithAlpha(0.28)).
 			Radius(theme.Metrics.RadiusControl).Children(func() {
-			ui.Text(c, labels.Error).Color(theme.Danger).Bold().FontSize(theme.Metrics.FontSizeS)
-			ui.Wrap(c, hop.Error).FillWidth().Color(theme.Danger).Mono().FontSize(theme.Metrics.FontSizeS)
+			ui.Text(labels.Error).Color(theme.Danger).Bold().FontSize(theme.Metrics.FontSizeS)
+			ui.Wrap(hop.Error).FillWidth().Color(theme.Danger).Mono().FontSize(theme.Metrics.FontSizeS)
 		})
 	}
 
 	// Per-hop network metadata.
-	a.traceMetaLine(c, labels.Host, hop.Host)
-	a.traceMetaLine(c, labels.RemoteAddr, hop.RemoteAddr)
+	a.traceMetaLine(labels.Host, hop.Host)
+	a.traceMetaLine(labels.RemoteAddr, hop.RemoteAddr)
 	if len(hop.DNSAddrs) > 0 {
-		a.traceMetaLine(c, labels.DNS, strings.Join(hop.DNSAddrs, ", "))
+		a.traceMetaLine(labels.DNS, strings.Join(hop.DNSAddrs, ", "))
 	}
 	if hop.RemoteAddr != "" || hop.ReusedConn {
 		connLabel := labels.ConnNew
 		if hop.ReusedConn {
 			connLabel = labels.ConnReused
 		}
-		a.traceMetaLine(c, labels.Connection, connLabel)
+		a.traceMetaLine(labels.Connection, connLabel)
 	}
 	if hop.Proxy != "" {
-		a.traceMetaLine(c, labels.Proxy, hop.Proxy)
+		a.traceMetaLine(labels.Proxy, hop.Proxy)
 	}
 	if tlsSummary := formatTraceTLS(hop.TLSVersion, hop.TLSServerName, !trace.VerifyTLS, labels.TLSInsecure); tlsSummary != "" {
-		a.traceMetaLine(c, labels.TLS, tlsSummary)
+		a.traceMetaLine(labels.TLS, tlsSummary)
 	}
 
 	// Actual wire request headers sent on this hop.
 	if len(hop.RequestHeaders) > 0 {
-		ui.Text(c, fmt.Sprintf(labels.RequestHeaders, len(hop.RequestHeaders))).Bold().FontSize(theme.Metrics.FontSizeS)
-		a.traceHeaderBlock(c.Key("req-headers"), hop.RequestHeaders)
+		ui.Text(fmt.Sprintf(labels.RequestHeaders, len(hop.RequestHeaders))).Bold().FontSize(theme.Metrics.FontSizeS)
+		ui.Key("req-headers")
+		a.traceHeaderBlock(hop.RequestHeaders)
 	}
 
 	// Actual request body preview/summary when present.
 	if hop.RequestBodyMode != "" && hop.RequestBodyMode != model.BodyNone {
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf(labels.RequestBody, string(hop.RequestBodyMode), format.ByteSize(hop.RequestBodySize))).
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(fmt.Sprintf(labels.RequestBody, string(hop.RequestBodyMode), format.ByteSize(hop.RequestBodySize))).
 				Bold().FontSize(theme.Metrics.FontSizeS).Shrink(0)
 			if hop.RequestBodyCut {
-				ui.Text(c, labels.BodyTruncated).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
+				ui.Text(labels.BodyTruncated).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
 			}
 		})
 		if hop.RequestBody != "" {
-			ui.Column(c).FillWidth().Pad(Space2).
+			ui.Column().FillWidth().Pad(Space2).
 				Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-				ui.Wrap(c, hop.RequestBody).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
+				ui.Wrap(hop.RequestBody).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
 			})
 		}
 	}
@@ -311,36 +316,39 @@ func (a *App) responseTraceHopCard(c ui.C, state *responseTraceState, trace *mod
 			toggleLabel = fmt.Sprintf(labels.HideResponseHeaders, len(hop.ResponseHeaders))
 			toggleIcon = icons.ChevronDown
 		}
-		ui.Row(c).FillWidth().Children(func() {
-			if ui.Button(c.Key("toggle-resp-headers"), toggleLabel).Icon(toggleIcon).Small().Ghost().Clicked() {
+		ui.Row().FillWidth().Children(func() {
+			ui.Key("toggle-resp-headers")
+			if ui.Button(toggleLabel).Icon(toggleIcon).Small().Ghost().Clicked() {
 				state.expandedRespHeaders[index] = !expanded
 			}
 		})
 		if expanded {
-			a.traceHeaderBlock(c.Key("resp-headers"), hop.ResponseHeaders)
+			ui.Key("resp-headers")
+			a.traceHeaderBlock(hop.ResponseHeaders)
 		}
 	}
 }
 
-func (a *App) traceMetaLine(c ui.C, key, value string) {
+func (a *App) traceMetaLine(key, value string) {
 	if value == "" {
 		return
 	}
-	theme := c.Theme()
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Start).Children(func() {
-		ui.Text(c, key).Width(Space6 * 4).Muted().FontSize(theme.Metrics.FontSizeS).Shrink(0)
-		ui.Wrap(c, value).Grow(1).MinWidth(0).Mono().FontSize(theme.Metrics.FontSizeS)
+	theme := ui.PageTheme()
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Start).Children(func() {
+		ui.Text(key).Width(Space6 * 4).Muted().FontSize(theme.Metrics.FontSizeS).Shrink(0)
+		ui.Wrap(value).Grow(1).MinWidth(0).Mono().FontSize(theme.Metrics.FontSizeS)
 	})
 }
 
-func (a *App) traceHeaderBlock(c ui.C, headers []model.KV) {
-	theme := c.Theme()
-	ui.Column(c).FillWidth().Pad(Space2).Gap(Space1).
+func (a *App) traceHeaderBlock(headers []model.KV) {
+	theme := ui.PageTheme()
+	ui.Column().FillWidth().Pad(Space2).Gap(Space1).
 		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
 		for i, h := range headers {
-			ui.Row(c.KeyInt(i)).FillWidth().Gap(Space2).Items(ui.Start).Children(func() {
-				ui.Wrap(c, h.Key+":").Width(Space6 * 7).Bold().Mono().FontSize(theme.Metrics.FontSizeS).Shrink(0)
-				ui.Wrap(c, h.Value).Grow(1).MinWidth(0).Mono().FontSize(theme.Metrics.FontSizeS)
+			ui.KeyInt(i)
+			ui.Row().FillWidth().Gap(Space2).Items(ui.Start).Children(func() {
+				ui.Wrap(h.Key + ":").Width(Space6 * 7).Bold().Mono().FontSize(theme.Metrics.FontSizeS).Shrink(0)
+				ui.Wrap(h.Value).Grow(1).MinWidth(0).Mono().FontSize(theme.Metrics.FontSizeS)
 			})
 		}
 	})

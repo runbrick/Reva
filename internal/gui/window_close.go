@@ -110,7 +110,7 @@ func (a *App) openWindowCloseDialog(allow func(), chooseAction bool) {
 	a.invalidateTray()
 }
 
-func (a *App) windowCloseDialog(c ui.C) {
+func (a *App) windowCloseDialog() {
 	s := &a.windowClose
 	if !s.open {
 		if s.savingTabID != 0 {
@@ -124,44 +124,45 @@ func (a *App) windowCloseDialog(c ui.C) {
 	}
 	items := a.unsavedItems()
 	if s.chooseAction {
-		a.windowCloseActions(c, len(items) > 0)
+		a.windowCloseActions(len(items) > 0)
 		return
 	}
 	if len(items) == 0 {
 		allow := s.allow
 		s.reset()
 		if allow != nil {
-			c.After(allow)
+			ui.After(allow)
 		}
 		return
 	}
-	theme, text := c.Theme(), a.S.Titlebar
-	ui.Modal(c, &s.open, text.CloseConfirmTitle, ui.ModalSpec{Width: Space6 * 22}, func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-			ui.Wrap(c, text.CloseConfirmMessage).FillWidth()
-			ui.Column(c).FillWidth().Pad(Space3).Gap(Space1).
+	theme, text := ui.PageTheme(), a.S.Titlebar
+	ui.Modal(&s.open, text.CloseConfirmTitle, ui.ModalSpec{Width: Space6 * 22}, func() {
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
+			ui.Wrap(text.CloseConfirmMessage).FillWidth()
+			ui.Column().FillWidth().Pad(Space3).Gap(Space1).
 				Radius(theme.Metrics.RadiusControl).Background(theme.Muted).Border(1, theme.Border).Children(func() {
 				shown := min(len(items), maxWindowClosePreviewItems)
 				for i := range shown {
-					ui.Row(c.KeyInt(i)).FillWidth().Children(func() {
-						ui.Text(c, "• "+items[i].label).FillWidth().Ellipsis().FontSize(theme.Metrics.FontSizeS)
+					ui.KeyInt(i)
+					ui.Row().FillWidth().Children(func() {
+						ui.Text("• " + items[i].label).FillWidth().Ellipsis().FontSize(theme.Metrics.FontSizeS)
 					})
 				}
 				if len(items) > shown {
-					ui.Text(c, fmt.Sprintf(text.CloseConfirmMore, len(items)-shown)).
+					ui.Text(fmt.Sprintf(text.CloseConfirmMore, len(items)-shown)).
 						FontSize(theme.Metrics.FontSizeS).Muted()
 				}
 			})
 		})
 	}, func() {
-		if ui.Button(c, text.CloseCancel).Outline().Clicked() {
+		if ui.Button(text.CloseCancel).Outline().Clicked() {
 			s.reset()
 		}
-		if ui.Button(c, text.CloseDiscardExit).Destructive().Clicked() {
-			c.After(a.discardAndExit)
+		if ui.Button(text.CloseDiscardExit).Danger().Clicked() {
+			ui.After(a.discardAndExit)
 		}
-		if ui.Button(c, text.CloseSaveExit).Clicked() {
-			c.After(a.saveAndExit)
+		if ui.Button(text.CloseSaveExit).Clicked() {
+			ui.After(a.saveAndExit)
 		}
 	})
 	if !s.open && s.savingTabID == 0 {
@@ -169,7 +170,7 @@ func (a *App) windowCloseDialog(c ui.C) {
 	}
 }
 
-func (a *App) windowCloseActions(c ui.C, unsaved bool) {
+func (a *App) windowCloseActions(unsaved bool) {
 	s, labels := &a.windowClose, a.S.Titlebar
 	background := a.canCloseToTray()
 	description := labels.CloseExitDescription
@@ -180,22 +181,22 @@ func (a *App) windowCloseActions(c ui.C, unsaved bool) {
 	if unsaved {
 		status = labels.CloseUnsavedChanges
 	}
-	ui.Modal(c, &s.open, labels.CloseWindowTitle, ui.ModalSpec{Description: description, Width: Space6 * 22}, func() {
-		ui.Wrap(c, status).FillWidth().Muted()
+	ui.Modal(&s.open, labels.CloseWindowTitle, ui.ModalSpec{Description: description, Width: Space6 * 22}, func() {
+		ui.Wrap(status).FillWidth().Muted()
 	}, func() {
-		if ui.Button(c, labels.CloseCancel).Outline().Clicked() {
+		if ui.Button(labels.CloseCancel).Outline().Clicked() {
 			s.reset()
 		}
-		ui.Spacer(c).Grow(1)
-		if background && ui.Button(c, labels.CloseKeepRunning).Outline().Clicked() {
+		ui.Spacer().Grow(1)
+		if background && ui.Button(labels.CloseKeepRunning).Outline().Clicked() {
 			s.reset()
-			c.After(a.hideToTray)
+			ui.After(a.hideToTray)
 		}
-		if ui.Button(c, labels.CloseExit).Destructive().Clicked() {
+		if ui.Button(labels.CloseExit).Danger().Clicked() {
 			if unsaved {
 				s.chooseAction = false
 			} else {
-				c.After(a.discardAndExit)
+				ui.After(a.discardAndExit)
 			}
 		}
 	})

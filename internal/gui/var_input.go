@@ -311,7 +311,7 @@ func rectContains(r gfx.Rect, p gfx.Point) bool {
 	return r.Width > 0 && r.Height > 0 && p.X >= r.X && p.Y >= r.Y && p.X < r.X+r.Width && p.Y < r.Y+r.Height
 }
 
-func (a *App) varTextField(c ui.C, t *Tab, s *varFieldState, source *string, label, placeholder string, st varFieldStyle) *varFieldState {
+func (a *App) varTextField(t *Tab, s *varFieldState, source *string, label, placeholder string, st varFieldStyle) *varFieldState {
 	ed := s.ensureEditor(*source)
 	value := ed.CommittedString()
 	s.changed = false
@@ -344,10 +344,10 @@ func (a *App) varTextField(c ui.C, t *Tab, s *varFieldState, source *string, lab
 	s.placeholder = placeholder
 	s.style = st
 
-	box := ui.Control(c, label, &s.input)
+	box := ui.Control(label, &s.input)
 	id := box.N().ID
 	s.id = id
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	hitOpts := gfx.HitOptions{
 		Role:               gfx.RoleTextField,
 		Cursor:             gfx.PointerCursorText,
@@ -376,17 +376,17 @@ func (a *App) varTextField(c ui.C, t *Tab, s *varFieldState, source *string, lab
 	box.Draw(s.paint)
 
 	// Report submission for this paint only (matching ui.TextField.Submitted).
-	s.submitted = c.Canvas().ClickedByKey(id)
+	s.submitted = ui.Canvas().ClickedByKey(id)
 
 	// Settle hover card timing and declare popup if open.
-	if a.suggestVariables(c, box, ed) {
+	if a.suggestVariables(box, ed) {
 		s.input.Key = a.request.completion.key
 		s.native.NavigationKeys = true
 		s.cardOpen = false
 	} else {
 		s.input.Key = nil
 		s.native.NavigationKeys = false
-		a.settleVarHover(c, t, s)
+		a.settleVarHover(t, s)
 	}
 	return s
 }
@@ -543,11 +543,11 @@ func (s *varFieldState) draw(d *ui.DrawContext) {
 	}
 }
 
-func (a *App) settleVarHover(c ui.C, t *Tab, s *varFieldState) {
-	canvas := c.Canvas()
-	page := c.GetPage()
+func (a *App) settleVarHover(t *Tab, s *varFieldState) {
+	canvas := ui.Canvas()
+	page := ui.CurrentPage()
 	pointerIn, pointer := page.GetPointerIn(), page.GetPointer()
-	cardID := ui.ID(c.Part("var-hover-card"))
+	cardID := partID("var-hover-card")
 
 	// If the currently open token no longer exists in the text, close the card.
 	if s.cardOpen {
@@ -629,7 +629,7 @@ func (a *App) settleVarHover(c ui.C, t *Tab, s *varFieldState) {
 	if !s.cardOpen {
 		return
 	}
-	a.declareVarHoverCard(c, t, s, cardID)
+	a.declareVarHoverCard(t, s, cardID)
 }
 
 func (s *varFieldState) drawCard(d *ui.DrawContext) {
@@ -647,7 +647,7 @@ func (s *varFieldState) drawCard(d *ui.DrawContext) {
 	}).Paint("", "")
 }
 
-func (a *App) declareVarHoverCard(c ui.C, t *Tab, s *varFieldState, cardID gfx.ID) {
+func (a *App) declareVarHoverCard(t *Tab, s *varFieldState, cardID gfx.ID) {
 	info := a.resolveVarInfo(t, s.openToken.token.Name)
 	if info.Status == varStatusDynamic {
 		if s.dynamicCacheName == info.Name && s.dynamicCacheValue != "" {
@@ -658,51 +658,51 @@ func (a *App) declareVarHoverCard(c ui.C, t *Tab, s *varFieldState, cardID gfx.I
 		}
 	}
 
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	labels := &a.S.Request
 	fg, badgeBg, _ := varStatusColors(theme, info.Status)
 
-	popup := c.GetF().Popup().
+	popup := ui.CurrentFrame().Popup().
 		Below(s.openToken.rect, Space1, ui.Start).
 		Width(Space6 * 12).
 		Pad(Space3).
 		Gap(Space2).
-		Within(c.Bounds().Inset(gfx.All(Space2)))
+		Within(ui.PageBounds().Inset(gfx.All(Space2)))
 	popup.HitWith(cardID, "{{"+info.Name+"}}", gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true})
 	popup.Draw(s.paintCard)
 	popup.Children(func() {
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, "{{"+info.Name+"}}").Mono().Bold().Color(fg).Grow(1).Ellipsis()
-			ui.Text(c, info.Scope).FontSize(theme.Metrics.FontSizeS).Color(fg).Background(badgeBg).
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text("{{" + info.Name + "}}").Mono().Bold().Color(fg).Grow(1).Ellipsis()
+			ui.Text(info.Scope).FontSize(theme.Metrics.FontSizeS).Color(fg).Background(badgeBg).
 				PadX(Space2).PadY(Space1 / 2).Radius(theme.Metrics.RadiusControl).Shrink(0)
 		})
-		ui.Divider(c)
+		ui.Divider()
 		if info.Status == varStatusUnresolved {
 			hint := labels.VarUnresolvedHint
 			if !info.HasEnv {
 				hint = labels.VarUnresolvedNoEnv
 			}
-			ui.Wrap(c, hint).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger).FillWidth()
+			ui.Wrap(hint).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger).FillWidth()
 			return
 		}
-		ui.Column(c).FillWidth().Gap(Space1).Children(func() {
-			ui.Text(c, labels.VarValue).FontSize(theme.Metrics.FontSizeS).Muted()
+		ui.Column().FillWidth().Gap(Space1).Children(func() {
+			ui.Text(labels.VarValue).FontSize(theme.Metrics.FontSizeS).Muted()
 			if info.Value == "" {
-				ui.Text(c, labels.VarEmptyValue).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Text(labels.VarEmptyValue).FontSize(theme.Metrics.FontSizeS).Muted()
 			} else {
-				ui.Wrap(c, info.Value).Mono().FontSize(theme.Metrics.FontSizeS).Color(theme.PopoverForeground).FillWidth()
+				ui.Wrap(info.Value).Mono().FontSize(theme.Metrics.FontSizeS).Color(theme.PopoverForeground).FillWidth()
 			}
 		})
 		if info.RawValue != "" && info.RawValue != info.Value {
-			ui.Column(c).FillWidth().Gap(Space1).Children(func() {
-				ui.Text(c, labels.VarRawValue).FontSize(theme.Metrics.FontSizeS).Muted()
-				ui.Wrap(c, info.RawValue).Mono().FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
+			ui.Column().FillWidth().Gap(Space1).Children(func() {
+				ui.Text(labels.VarRawValue).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Wrap(info.RawValue).Mono().FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
 			})
 		}
 		if info.Description != "" {
-			ui.Column(c).FillWidth().Gap(Space1).Children(func() {
-				ui.Text(c, labels.Description).FontSize(theme.Metrics.FontSizeS).Muted()
-				ui.Wrap(c, info.Description).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
+			ui.Column().FillWidth().Gap(Space1).Children(func() {
+				ui.Text(labels.Description).FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Wrap(info.Description).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
 			})
 		}
 	})

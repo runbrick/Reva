@@ -15,6 +15,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func TestResponseTimelineRedirectDiagnosticsAndClipboard(t *testing.T) {
@@ -168,8 +169,8 @@ func BenchmarkResponseRedirectTimelineRepaint(b *testing.B) {
 		},
 	}
 	view := &responseView{source: response, duration: "1 ms", phaseTimes: []string{"1.00 ms"}, phaseShares: []float32{1}}
-	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) { application.responseTimelineChart(c, view) }, Theme: &application.theme})
-	config := ui.Configure(page, app.Config{Width: 900, Height: 500})
+	page := ui.NewPage(ui.PageConfig{View: func() { application.responseTimelineChart(view) }, Theme: &application.theme})
+	config := desktop.Configure(page, app.Config{Width: 900, Height: 500})
 	driver, err := app.NewDriver(config, nil)
 	if err != nil {
 		b.Fatal(err)

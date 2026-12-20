@@ -60,7 +60,7 @@ func (a *App) grpcTab(tab *Tab) *grpcTab {
 	return state
 }
 
-func (a *App) declareGRPC(c ui.C) {
+func (a *App) declareGRPC() {
 	for id, state := range a.grpc.tabs {
 		index := a.requestTabIndex(id)
 		if index < 0 || a.tabs[index].Request.Method != model.MethodGRPC || a.tabs[index].Request.ID != state.requestID {
@@ -70,7 +70,8 @@ func (a *App) declareGRPC(c ui.C) {
 		if state.job == nil {
 			continue
 		}
-		ui.Effect(c.KeyInt(id), state.effect, state.job)
+		ui.KeyInt(id)
+		ui.Effect(state.effect, state.job)
 		if result, err, ok := state.effect.Take(); ok {
 			state.job, state.result, state.err = nil, &result, err
 			if len(result.Message) != 0 {
@@ -106,110 +107,112 @@ func (a *App) invokeGRPC(tab *Tab, state *grpcTab) {
 	state.err, state.result, state.output = nil, nil, responseCodeView{}
 }
 
-func (a *App) grpcPane(c ui.C, tab *Tab) {
+func (a *App) grpcPane(tab *Tab) {
 	state, labels := a.grpcTab(tab), a.S.GRPC
-	theme := c.Theme()
-	ui.Column(c).Fill().Pad(Space4).Gap(Space3).Children(func() {
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			a.MethodBadge(c, tab.Request.Method)
-			urlField := variableField(a, c, &tab.Request.URL, labels.URL, labels.URLHint).Grow(1).MinWidth(0)
+	theme := ui.PageTheme()
+	ui.Column().Fill().Pad(Space4).Gap(Space3).Children(func() {
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			a.MethodBadge(tab.Request.Method)
+			urlField := variableField(a, &tab.Request.URL, labels.URL, labels.URLHint).Grow(1).MinWidth(0)
 			if urlField.Changed() {
 				tab.Dirty = true
 			}
 			if state.job != nil {
-				if ui.Button(c, labels.Cancel).Icon(icons.X).Shrink(0).Clicked() {
+				if ui.Button(labels.Cancel).Icon(icons.X).Shrink(0).Clicked() {
 					a.Cancel(tab)
 				}
-			} else if ui.Button(c, labels.Invoke).Icon(icons.Play).Shrink(0).Disabled(strings.TrimSpace(tab.Request.URL) == "").Clicked() || urlField.Submitted() && strings.TrimSpace(tab.Request.URL) != "" {
+			} else if ui.Button(labels.Invoke).Icon(icons.Play).Shrink(0).Disabled(strings.TrimSpace(tab.Request.URL) == "").Clicked() || urlField.Submitted() && strings.TrimSpace(tab.Request.URL) != "" {
 				a.invokeGRPC(tab, state)
 			}
-			if ui.Button(c, labels.Save).Icon(icons.Save).Ghost().Shrink(0).Clicked() {
-				c.After(func() { a.RequestSave(tab) })
+			if ui.Button(labels.Save).Icon(icons.Save).Ghost().Shrink(0).Clicked() {
+				ui.After(func() { a.RequestSave(tab) })
 			}
 		})
-		ui.Tabs(c, &state.section, []int{0, 1}, func(section int) string {
+		ui.Tabs(&state.section, []int{0, 1}, func(section int) string {
 			return [...]string{labels.Payload, labels.Metadata}[section]
 		})
-		ui.Scroll(c.KeyInt(state.section)).FillWidth().Grow(1).MinHeight(0).Scrollbars().Label(labels.RequestContent).Children(func() {
-			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+		ui.KeyInt(state.section)
+		ui.Scroll().FillWidth().Grow(1).MinHeight(0).Scrollbars().Label(labels.RequestContent).Children(func() {
+			ui.Column().FillWidth().Gap(Space2).Children(func() {
 				if state.section == 1 {
-					ui.Wrap(c, labels.MetadataHint).Muted().FontSize(theme.Metrics.FontSizeS)
-					if a.kvTableWithLabels(c, &state.metadata, &tab.Request.Headers, "", labels.MetadataKey, labels.MetadataValue, a.S.Request.Description, labels.AddMetadata) {
+					ui.Wrap(labels.MetadataHint).Muted().FontSize(theme.Metrics.FontSizeS)
+					if a.kvTableWithLabels(&state.metadata, &tab.Request.Headers, "", labels.MetadataKey, labels.MetadataValue, a.S.Request.Description, labels.AddMetadata) {
 						tab.Dirty = true
 					}
 					return
 				}
-				ui.Text(c, labels.Input).Bold()
-				ui.Wrap(c, labels.InputHint).Muted().FontSize(theme.Metrics.FontSizeS)
-				if variableArea(a, c, &tab.Request.Body.Text, labels.Input, labels.InputPlaceholder).Mono().FillWidth().Height(4 * Space6).Changed() {
+				ui.Text(labels.Input).Bold()
+				ui.Wrap(labels.InputHint).Muted().FontSize(theme.Metrics.FontSizeS)
+				if variableArea(a, &tab.Request.Body.Text, labels.Input, labels.InputPlaceholder).Mono().FillWidth().Height(4 * Space6).Changed() {
 					tab.Dirty = true
 				}
 			})
 		})
-		ui.Divider(c)
-		a.grpcResponse(c, state)
+		ui.Divider()
+		a.grpcResponse(state)
 	})
-	if ui.Shortcut(c, ui.Primary, "s") {
-		c.After(func() { a.RequestSave(tab) })
+	if ui.Shortcut(ui.Primary, "s") {
+		ui.After(func() { a.RequestSave(tab) })
 	}
 }
 
-func (a *App) grpcResponse(c ui.C, state *grpcTab) {
-	labels, theme := a.S.GRPC, c.Theme()
-	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Gap(Space2).Children(func() {
-		ui.Text(c, labels.Response).Bold()
+func (a *App) grpcResponse(state *grpcTab) {
+	labels, theme := a.S.GRPC, ui.PageTheme()
+	ui.Column().FillWidth().Grow(1).MinHeight(0).Gap(Space2).Children(func() {
+		ui.Text(labels.Response).Bold()
 		if state.job != nil {
-			ui.Text(c, labels.Calling).Muted()
+			ui.Text(labels.Calling).Muted()
 			return
 		}
 		result := state.result
 		if state.err != nil {
-			ui.Wrap(c, a.grpcError(state.err, result)).Color(theme.Danger)
+			ui.Wrap(a.grpcError(state.err, result)).Color(theme.Danger)
 			if result != nil {
-				ui.Text(c, fmt.Sprintf(labels.Time, result.Duration.Round(time.Millisecond))).Muted()
+				ui.Text(fmt.Sprintf(labels.Time, result.Duration.Round(time.Millisecond))).Muted()
 			}
 			return
 		}
 		if result == nil {
-			ui.Text(c, labels.Waiting).Muted()
+			ui.Text(labels.Waiting).Muted()
 			return
 		}
-		ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+		ui.Row().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
 			color := theme.Success
 			if result.Status != 0 {
 				color = theme.Danger
 			}
-			ui.Text(c, fmt.Sprintf(labels.Status, result.Status)).Bold().Color(color)
-			ui.Text(c, fmt.Sprintf(labels.Time, result.Duration.Round(time.Millisecond))).Muted()
+			ui.Text(fmt.Sprintf(labels.Status, result.Status)).Bold().Color(color)
+			ui.Text(fmt.Sprintf(labels.Time, result.Duration.Round(time.Millisecond))).Muted()
 			if result.Message != nil {
-				ui.Text(c, fmt.Sprintf(labels.Size, len(result.Message))).Muted()
+				ui.Text(fmt.Sprintf(labels.Size, len(result.Message))).Muted()
 			}
 		})
 		if result.StatusMessage != "" {
-			ui.Scroll(c.Key("status-message")).FillWidth().MaxHeight(3 * Space6).Shrink(0).Scrollbars().Children(func() {
-				ui.Wrap(c, result.StatusMessage)
+			ui.Key("status-message")
+			ui.Scroll().FillWidth().MaxHeight(3 * Space6).Shrink(0).Scrollbars().Children(func() {
+				ui.Wrap(result.StatusMessage)
 			})
 		}
 		if result.Message == nil {
-			ui.Text(c, labels.NoPayload).Muted()
+			ui.Text(labels.NoPayload).Muted()
 			return
 		}
 		if len(result.Message) == 0 {
-			ui.Text(c, labels.EmptyPayload).Muted()
+			ui.Text(labels.EmptyPayload).Muted()
 			return
 		}
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, labels.Output).Grow(1).MinWidth(0).Ellipsis()
-			if ui.Button(c, labels.CopyHex).Icon(icons.Copy).Ghost().Shrink(0).Clicked() {
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(labels.Output).Grow(1).MinWidth(0).Ellipsis()
+			if ui.Button(labels.CopyHex).Icon(icons.Copy).Ghost().Shrink(0).Clicked() {
 				if err := app.SetClipboardText(hex.EncodeToString(result.Message)); err != nil {
 					a.Toast(a.S.Response.CopyError, "", ui.ToastError)
 				}
 			}
 		})
 		if len(result.Message) > grpcPreviewBytes {
-			ui.Text(c, labels.PreviewLimit).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Text(labels.PreviewLimit).Muted().FontSize(theme.Metrics.FontSizeS)
 		}
-		state.output.declare(c, labels.Output, a.palette, true, nil)
+		state.output.declare(labels.Output, a.palette, true, nil)
 	})
 }
 

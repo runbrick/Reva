@@ -64,9 +64,9 @@ func (a *App) windowConfig(base app.Config) app.Config {
 // titlebarInsets uses Viva's live window insets on the host and its platform
 // defaults when previewing another platform. macOS reserves 70 px; Windows and
 // Linux reserve three buttons.
-func (a *App) titlebarInsets(c ui.C) (leading, trailing float32) {
+func (a *App) titlebarInsets() (leading, trailing float32) {
 	if a.Platform == runtime.GOOS {
-		return c.TitlebarInsets()
+		return ui.TitlebarInsets()
 	}
 	if a.Platform == "darwin" {
 		return 70, 0
@@ -76,60 +76,63 @@ func (a *App) titlebarInsets(c ui.C) (leading, trailing float32) {
 
 // titlebarStrip keeps content clear of native controls. Only the flexible empty
 // space moves the window; Viva supplies dragging and double-click maximize/zoom.
-func (a *App) titlebarStrip(c ui.C) {
-	theme := c.Theme()
-	leading, trailing := a.titlebarInsets(c)
-	width := c.Bounds().Width
-	ui.Row(c).FillWidth().Height(TitlebarHeight).Shrink(0).Background(a.palette.Rail).
+func (a *App) titlebarStrip() {
+	theme := ui.PageTheme()
+	leading, trailing := a.titlebarInsets()
+	width := ui.PageBounds().Width
+	ui.Row().FillWidth().Height(TitlebarHeight).Shrink(0).Background(a.palette.Rail).
 		PadLeft(leading + Space3).PadRight(trailing + Space3).Gap(Space2).Items(ui.Center).
 		Children(func() {
-			ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-			a.titlebarBrand(c, width)
-			a.studioCollectionPicker(c, width)
-			a.envSelector(c)
-			ui.Row(c).Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
-			ui.Row(c).Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox(c) })
-			ui.Row(c).Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
-			a.titlebarRightControls(c, width)
-			a.declareSettingsEffects(c)
+			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+			a.titlebarBrand(width)
+			a.studioCollectionPicker(width)
+			a.envSelector()
+			ui.Row().Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
+			ui.Row().Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox() })
+			ui.Row().Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
+			a.titlebarRightControls(width)
+			a.declareSettingsEffects()
 		})
 }
 
-func (a *App) titlebarRightControls(c ui.C, width float32) {
-	theme, labels := c.Theme(), &a.S.Titlebar
+func (a *App) titlebarRightControls(width float32) {
+	theme, labels := ui.PageTheme(), &a.S.Titlebar
 	const controlH float32 = 30
-	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
-		githubBtn := ui.ButtonBase(c.Key("tb-github"), labels.GitHub).Size(controlH, controlH).Shrink(0).
+	ui.Row().Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Key("tb-github")
+		githubBtn := ui.ButtonBase(labels.GitHub).Size(controlH, controlH).Shrink(0).
 			Radius(theme.Metrics.RadiusControl).Tooltip(labels.GitHub).
 			Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
 			Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-			ui.Icon(c, icons.Github).Size(15, 15).Color(theme.MutedForeground)
+			ui.Icon(icons.Github).Size(15, 15).Color(theme.MutedForeground)
 		})
 		if githubBtn.Clicked() {
-			c.After(func() { a.openAboutURL(aboutRepoURL) })
+			ui.After(func() { a.openAboutURL(aboutRepoURL) })
 		}
 
-		paletteBtn := ui.ButtonBase(c.Key("tb-theme"), labels.ThemePicker).Size(controlH, controlH).Shrink(0).
+		ui.Key("tb-theme")
+		paletteBtn := ui.ButtonBase(labels.ThemePicker).Size(controlH, controlH).Shrink(0).
 			Radius(theme.Metrics.RadiusControl).Tooltip(labels.ThemePicker).
 			Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
 			Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-			ui.Icon(c, icons.Palette).Size(15, 15).Color(theme.MutedForeground)
+			ui.Icon(icons.Palette).Size(15, 15).Color(theme.MutedForeground)
 		})
 		if paletteBtn.Clicked() {
 			a.titlebar.themeMenuOpen = !a.titlebar.themeMenuOpen
 		}
-		ui.Menu(c, paletteBtn, &a.titlebar.themeMenuOpen, func(menu *ui.MenuItems) {
-			a.themeMenuItems(c, menu)
+		ui.Menu(paletteBtn, &a.titlebar.themeMenuOpen, func(menu *ui.MenuItems) {
+			a.themeMenuItems(menu)
 		})
 
 		if width >= 1300 {
-			langBtn := ui.ButtonBase(c.Key("tb-lang"), labels.SwitchLanguage).Height(controlH-2).Shrink(0).
+			ui.Key("tb-lang")
+			langBtn := ui.ButtonBase(labels.SwitchLanguage).Height(controlH-2).Shrink(0).
 				Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).
 				PadX(Space2).Tooltip(labels.SwitchLanguage).
 				Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 				Pressed(ui.Look{}.Background(theme.Muted)).
 				Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-				ui.Text(c, labels.LangToggle).FontSize(min(theme.Metrics.FontSizeS, 11)).Bold()
+				ui.Text(labels.LangToggle).FontSize(min(theme.Metrics.FontSizeS, 11)).Bold()
 			})
 			if langBtn.Clicked() {
 				current := a.Svc.Settings.Get()
@@ -138,14 +141,14 @@ func (a *App) titlebarRightControls(c ui.C, width float32) {
 				} else {
 					current.Language = string(i18n.En)
 				}
-				a.saveSettingsAfter(c, current)
+				a.saveSettingsAfter(current)
 			}
 		}
 	})
 }
 
-func (a *App) studioCollectionPicker(c ui.C, width float32) {
-	theme, labels := c.Theme(), a.S.Collections
+func (a *App) studioCollectionPicker(width float32) {
+	theme, labels := ui.PageTheme(), a.S.Collections
 	activeID := a.workspaceCollectionID()
 	name := labels.Title
 	if collection, found := a.Svc.Collections.Get(activeID); found {
@@ -155,29 +158,29 @@ func (a *App) studioCollectionPicker(c ui.C, width float32) {
 	if width < 1100 {
 		pickerWidth = Space6 * 6
 	}
-	trigger := ui.ButtonBase(c, labels.Collection).Width(pickerWidth).Height(30).Shrink(0).
+	trigger := ui.ButtonBase(labels.Collection).Width(pickerWidth).Height(30).Shrink(0).
 		Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).
 		PadX(Space2).Gap(Space2).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 		Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-		ui.Text(c, name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
-		ui.Icon(c, icons.ChevronDown).Size(12, 12).Color(theme.MutedForeground)
+		ui.Text(name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
+		ui.Icon(icons.ChevronDown).Size(12, 12).Color(theme.MutedForeground)
 	})
 	if trigger.Clicked() {
 		a.titlebar.collectionsOpen = !a.titlebar.collectionsOpen
 	}
-	ui.Menu(c, trigger, &a.titlebar.collectionsOpen, func(menu *ui.MenuItems) {
+	ui.Menu(trigger, &a.titlebar.collectionsOpen, func(menu *ui.MenuItems) {
 		menu.WidthRange(Space6*7, Space6*16)
 		collections := a.Svc.Collections.List()
 		for _, collection := range collections {
 			if menu.Item(collection.Name).Chosen(collection.ID == activeID).Clicked() {
-				c.After(func() { a.focusWorkspaceCollection(collection.ID) })
+				ui.After(func() { a.focusWorkspaceCollection(collection.ID) })
 			}
 		}
 		if len(collections) > 0 {
 			menu.Separator()
 		}
 		if menu.Item(labels.NewCollection).Icon(icons.Plus).Clicked() {
-			c.After(func() {
+			ui.After(func() {
 				a.SelectSection(SectionAPIs)
 				a.collectionNameDialog(collectionCreate, collectionNode{})
 			})
@@ -185,30 +188,30 @@ func (a *App) studioCollectionPicker(c ui.C, width float32) {
 	})
 }
 
-func (a *App) titlebarBrand(c ui.C, width float32) {
-	theme := c.Theme()
-	ui.Row(c).Gap(Space2).Items(ui.Center).Shrink(0).PadRight(Space1).Children(func() {
-		ui.Row(c).Size(26, 26).Radius(theme.Metrics.RadiusControl).
+func (a *App) titlebarBrand(width float32) {
+	theme := ui.PageTheme()
+	ui.Row().Gap(Space2).Items(ui.Center).Shrink(0).PadRight(Space1).Children(func() {
+		ui.Row().Size(26, 26).Radius(theme.Metrics.RadiusControl).
 			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).
 			Center().Children(func() {
-			ui.Icon(c, icons.Reva).Size(16, 16).Color(theme.Primary)
+			ui.Icon(icons.Reva).Size(16, 16).Color(theme.Primary)
 		})
-		ui.Text(c, a.S.Common.AppName).Bold().FontSize(theme.Metrics.FontSizeM)
+		ui.Text(a.S.Common.AppName).Bold().FontSize(theme.Metrics.FontSizeM)
 		if width >= 1200 {
-			ui.Text(c, "v"+settingsVersion).Mono().FontSize(10).Muted().
+			ui.Text("v"+settingsVersion).Mono().FontSize(10).Muted().
 				Background(a.palette.Subtle).Border(1, theme.Border).
 				Radius(Space1).PadX(Space1).Shrink(0)
 		}
-		ui.Divider(c).Vertical().Height(18)
+		ui.Divider().Vertical().Height(18)
 	})
 }
 
-func (a *App) titlebarThemeButton(c ui.C) {
+func (a *App) titlebarThemeButton() {
 	label, icon := a.S.Titlebar.DarkTheme, icons.Moon
 	if a.Dark() {
 		label, icon = a.S.Titlebar.LightTheme, icons.Sun
 	}
-	if ui.Button(c, label).Icon(icon).IconOnly().Ghost().Tooltip(label).Clicked() {
-		c.After(a.toggleTheme)
+	if ui.Button(label).Icon(icon).IconOnly().Ghost().Tooltip(label).Clicked() {
+		ui.After(a.toggleTheme)
 	}
 }

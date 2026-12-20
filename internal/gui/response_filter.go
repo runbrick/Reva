@@ -30,7 +30,7 @@ func (state *responseFilterState) run(body []byte) {
 	}
 }
 
-func (a *App) responseFilterModal(c ui.C, v *responseView) {
+func (a *App) responseFilterModal(v *responseView) {
 	state := &v.filter
 	if !state.open {
 		return
@@ -47,36 +47,36 @@ func (a *App) responseFilterModal(c ui.C, v *responseView) {
 	}
 	labels := i18n.ResponseFilterFor(a.S.Lang)
 	truncated := v.source.Truncated
-	ui.Modal(c, &state.open, labels.Title, ui.ModalSpec{
+	ui.Modal(&state.open, labels.Title, ui.ModalSpec{
 		Description: labels.Syntax, Width: Space6 * 28, Height: Space6 * 19,
 	}, func() {
-		ui.Column(c).Fill().Gap(Space2).Children(func() {
-			ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Column().Fill().Gap(Space2).Children(func() {
+			ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 				previous := state.query
-				field := ui.TextField(c, &state.query, labels.Query, labels.Placeholder).Grow(1).MinWidth(0).Disabled(truncated)
+				field := ui.TextField(&state.query, labels.Query, labels.Placeholder).Grow(1).MinWidth(0).Disabled(truncated)
 				if state.query != previous {
 					state.clearResult()
 				}
-				run := ui.Button(c, labels.Run).Shrink(0).Disabled(truncated)
+				run := ui.Button(labels.Run).Shrink(0).Disabled(truncated)
 				if !truncated && (run.Clicked() || field.Submitted()) {
-					c.After(func() { state.run(v.source.Body) })
+					ui.After(func() { state.run(v.source.Body) })
 				}
 			})
-			ui.Paragraph(c, labels.Limits, 0).FillWidth().Muted()
+			ui.Paragraph(labels.Limits, 0).FillWidth().Muted()
 			if message := state.message(labels, truncated); message != "" {
-				ui.Paragraph(c, message, 0).FillWidth().Color(c.Theme().MutedForeground)
+				ui.Paragraph(message, 0).FillWidth().Color(ui.PageTheme().MutedForeground)
 			}
 			if state.result.Matches > 0 {
 				state.code.setFoldLabels(a.S.Response.CollapseLine, a.S.Response.ExpandLine)
 				state.code.setLinkLabels(a.S.Response.OpenLink, a.S.Response.OpenLinkHint)
-				state.code.declare(c, labels.Result, a.palette, true, nil)
+				state.code.declare(labels.Result, a.palette, true, nil)
 			}
 		})
 	}, func() {
-		if ui.Button(c, labels.Copy).Outline().Disabled(state.result.Matches == 0).Clicked() {
-			a.responseCopy(c, state.result.JSON)
+		if ui.Button(labels.Copy).Outline().Disabled(state.result.Matches == 0).Clicked() {
+			a.responseCopy(state.result.JSON)
 		}
-		if ui.Button(c, a.S.Common.Close).Outline().Clicked() {
+		if ui.Button(a.S.Common.Close).Outline().Clicked() {
 			state.open = false
 		}
 	})

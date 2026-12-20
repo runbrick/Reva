@@ -31,15 +31,15 @@ func (a *App) manualCookieSessionFor(t *Tab) *request.CookieSession {
 	return state.sessions[scope]
 }
 
-func (a *App) requestCookieControls(c ui.C) {
+func (a *App) requestCookieControls() {
 	state := &a.request.cookies
-	ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		if ui.Checkbox(c, &state.enabled, a.S.Request.CookieSessionEnabled).Grow(1).Changed() && !state.enabled {
+	ui.Flow().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		if ui.Checkbox(&state.enabled, a.S.Request.CookieSessionEnabled).Grow(1).Changed() && !state.enabled {
 			state.sessions = nil
 		}
-		if ui.Button(c, a.S.Request.CookieSessionClear).Small().Outline().Disabled(!state.enabled).Clicked() {
+		if ui.Button(a.S.Request.CookieSessionClear).Small().Outline().Disabled(!state.enabled).Clicked() {
 			state.sessions = nil
 		}
-		a.cookieManagerButton(c)
+		a.cookieManagerButton()
 	})
 }

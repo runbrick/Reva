@@ -8,6 +8,7 @@ import (
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 // These benchmarks repaint the actual shared editor and configuration page after warming
@@ -18,8 +19,8 @@ func BenchmarkAuthEditorPaint(b *testing.B) {
 			a, _ := authBenchmarkApp(b)
 			tab := a.Active()
 			tab.Request.Auth = authBenchmarkConfig(kind)
-			authBenchmarkPaint(b, a, func(c ui.C) {
-				ui.Column(c).Fill().Pad(Space4).Gap(Space2).Children(func() { a.requestAuthSection(c, tab) })
+			authBenchmarkPaint(b, a, func() {
+				ui.Column().Fill().Pad(Space4).Gap(Space2).Children(func() { a.requestAuthSection(tab) })
 			}, 800, 400)
 		})
 	}
@@ -40,7 +41,7 @@ func BenchmarkAuthSettingsPaint(b *testing.B) {
 				}
 				a.openCollectionAuth(node)
 				a.collections.settings[a.Active().ID].auth = authBenchmarkConfig(kind)
-				authBenchmarkPaint(b, a, func(c ui.C) { a.collectionSettingsPane(c, a.Active()) }, 1280, 800)
+				authBenchmarkPaint(b, a, func() { a.collectionSettingsPane(a.Active()) }, 1280, 800)
 			})
 		}
 	}
@@ -67,10 +68,10 @@ func authBenchmarkApp(b *testing.B) (*App, model.Collection) {
 	return a, col
 }
 
-func authBenchmarkPaint(b *testing.B, a *App, view func(ui.C), width, height int) {
+func authBenchmarkPaint(b *testing.B, a *App, view func(), width, height int) {
 	b.Helper()
 	page := ui.NewPage(ui.PageConfig{View: view, Theme: &a.theme})
-	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: width, Height: height}), nil)
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: width, Height: height}), nil)
 	if err != nil {
 		b.Fatal(err)
 	}

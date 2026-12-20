@@ -155,52 +155,52 @@ type kvTableHooks struct {
 
 // kvTable reports edits, including deferred insertions and deletions. Callers
 // deriving the URL also schedule their update with c.After.
-func (a *App) kvTable(c ui.C, s *kvTableState, rows *[]model.KV) bool {
+func (a *App) kvTable(s *kvTableState, rows *[]model.KV) bool {
 	labels := &a.S.Request
 	key, value, add := labels.ParamName, labels.ParamValue, labels.AddParam
 	if s.headers {
 		key, value, add = labels.HeaderName, labels.HeaderValue, labels.AddHeader
 	}
-	return a.kvTableWithLabels(c, s, rows, "", key, value, labels.Description, add)
+	return a.kvTableWithLabels(s, rows, "", key, value, labels.Description, add)
 }
 
-func (a *App) kvTableWithLabels(c ui.C, s *kvTableState, rows *[]model.KV, title, key, value, description, add string) bool {
-	return a.kvTableWithHooks(c, s, rows, title, key, value, description, add, kvTableHooks{})
+func (a *App) kvTableWithLabels(s *kvTableState, rows *[]model.KV, title, key, value, description, add string) bool {
+	return a.kvTableWithHooks(s, rows, title, key, value, description, add, kvTableHooks{})
 }
 
-func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title, key, value, description, add string, hooks kvTableHooks) bool {
+func (a *App) kvTableWithHooks(s *kvTableState, rows *[]model.KV, title, key, value, description, add string, hooks kvTableHooks) bool {
 	changed := s.syncBulk(rows)
 	changed = s.sync(*rows) || changed
-	theme, labels := c.Theme(), &a.S.Request
+	theme, labels := ui.PageTheme(), &a.S.Request
 	rowH := theme.Metrics.ControlHeight
-	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+	ui.Column().FillWidth().Gap(Space2).Children(func() {
 		toggle := labels.BulkEdit
 		if s.bulk {
 			toggle = labels.TableEdit
 		}
-		ui.Flow(c).FillWidth().Gap(Space2).Items(ui.Center).Justify(ui.Between).Children(func() {
+		ui.Flow().FillWidth().Gap(Space2).Items(ui.Center).Justify(ui.Between).Children(func() {
 			if hooks.toolbarLeft != nil && !s.bulk {
 				hooks.toolbarLeft()
 			} else if title != "" {
-				ui.Text(c, title).FontSize(theme.Metrics.FontSizeS).Bold()
+				ui.Text(title).FontSize(theme.Metrics.FontSizeS).Bold()
 			} else {
-				ui.Spacer(c)
+				ui.Spacer()
 			}
-			ui.Row(c).Gap(Space1).Items(ui.Center).Children(func() {
+			ui.Row().Gap(Space1).Items(ui.Center).Children(func() {
 				if !s.bulk {
-					addBtn := ui.ButtonBase(c, a.S.Common.Add).Height(rowH - Space1).PadX(Space2).Gap(Space1).
+					addBtn := ui.ButtonBase(a.S.Common.Add).Height(rowH - Space1).PadX(Space2).Gap(Space1).
 						Radius(theme.Metrics.RadiusControl).Shrink(0).
 						Hover(ui.Look{}.Background(theme.Accent).Border(theme.Primary)).
 						Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-						ui.Icon(c, icons.Plus).Size(Space3, Space3).Color(theme.Primary)
-						ui.Text(c, add).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary).Bold()
+						ui.Icon(icons.Plus).Size(Space3, Space3).Color(theme.Primary)
+						ui.Text(add).FontSize(theme.Metrics.FontSizeS).Color(theme.Primary).Bold()
 					})
 					if addBtn.Clicked() {
 						changed = true
-						c.After(func() { *rows = append(*rows, model.KV{}) })
+						ui.After(func() { *rows = append(*rows, model.KV{}) })
 					}
 				}
-				if ui.Button(c, toggle).Small().Ghost().PadX(Space2).Shrink(0).Clicked() {
+				if ui.Button(toggle).Small().Ghost().PadX(Space2).Shrink(0).Clicked() {
 					if !s.bulk {
 						s.syncedBulk = requestBulkText(*rows)
 						s.bulkText.SetText(s.syncedBulk)
@@ -210,22 +210,22 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 			})
 		})
 		if s.bulk {
-			ui.Paragraph(c, labels.BulkHelp, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-			if variableArea(a, c, &s.bulkText, labels.BulkContent, labels.BulkPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
+			ui.Paragraph(labels.BulkHelp, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+			if variableArea(a, &s.bulkText, labels.BulkContent, labels.BulkPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
 				changed = s.syncBulk(rows) || changed
 			}
 			return
 		}
 		const checkColW float32 = 44
-		ui.Column(c).FillWidth().Children(func() {
-			ui.Row(c).FillWidth().Height(Space6 + Space2).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
-				ui.Row(c).Width(checkColW).Shrink(0)
-				ui.Text(c, key).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-				ui.Text(c, value).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-				ui.Text(c, description).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
-				ui.Row(c).Width(28).Shrink(0)
+		ui.Column().FillWidth().Children(func() {
+			ui.Row().FillWidth().Height(Space6 + Space2).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
+				ui.Row().Width(checkColW).Shrink(0)
+				ui.Text(key).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+				ui.Text(value).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+				ui.Text(description).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()
+				ui.Row().Width(28).Shrink(0)
 			})
-			ui.Row(c).FillWidth().Height(1).Background(theme.Border)
+			ui.Row().FillWidth().Height(1).Background(theme.Border)
 			if hooks.prependRows != nil {
 				if hooks.prependRows() {
 					changed = true
@@ -238,12 +238,12 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 				}
 				r, state := &(*rows)[i], s.rows[i]
 				state.enabled = !r.Disabled
-				rowContext := c.KeyInt(state.id)
-				row := ui.Row(rowContext).FillWidth().Height(rowH).Items(ui.Center).
-					Hit(ui.ID(rowContext.Part("row")), key).Hover(ui.Look{}.Background(theme.Hover))
+				ui.KeyInt(state.id)
+				row := ui.Row().FillWidth().Height(rowH).Items(ui.Center).
+					Hit(partID("row"), key).Hover(ui.Look{}.Background(theme.Hover))
 				row.Children(func() {
-					ui.Row(c).Width(checkColW).Shrink(0).Center().Children(func() {
-						if ui.Checkbox(c, &state.enabled, "").Label(a.S.Common.Key).Changed() {
+					ui.Row().Width(checkColW).Shrink(0).Center().Children(func() {
+						if ui.Checkbox(&state.enabled, "").Label(a.S.Common.Key).Changed() {
 							r.Disabled = !state.enabled
 							changed = true
 						}
@@ -257,35 +257,37 @@ func (a *App) kvTableWithHooks(c ui.C, s *kvTableState, rows *[]model.KV, title,
 							hasBasis: true,
 							basis:    0,
 						}
-						if a.varTextField(c.Part("kv-key"), a.Active(), &state.varKey, &r.Key, a.S.Common.Key, key, cellStyle).Changed() {
+						ui.Part("kv-key")
+						if a.varTextField(a.Active(), &state.varKey, &r.Key, a.S.Common.Key, key, cellStyle).Changed() {
 							state.syncedKey = r.Key
 							changed = true
 						}
-						if a.varTextField(c.Part("kv-val"), a.Active(), &state.varValue, &r.Value, a.S.Common.Value, value, cellStyle).Changed() {
+						ui.Part("kv-val")
+						if a.varTextField(a.Active(), &state.varValue, &r.Value, a.S.Common.Value, value, cellStyle).Changed() {
 							state.syncedValue = r.Value
 							changed = true
 						}
 					} else {
-						if ui.TextField(c, &state.key, a.S.Common.Key, key).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
+						if ui.TextField(&state.key, a.S.Common.Key, key).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
 							r.Key, state.syncedKey = state.key.Text(), state.key.Text()
 							changed = true
 						}
-						if variableField(a, c, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
+						if variableField(a, &state.value, a.S.Common.Value, value).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
 							r.Value, state.syncedValue = state.value.Text(), state.value.Text()
 							changed = true
 						}
 					}
-					if ui.TextField(c, &state.description, labels.Description, labels.Description).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
+					if ui.TextField(&state.description, labels.Description, labels.Description).Basis(0).Grow(1).Height(rowH-2).Border(0, theme.Border).Radius(0).Background(theme.Card).PadX(Space2).Changed() {
 						r.Description, state.syncedDescription = state.description.Text(), state.description.Text()
 						changed = true
 					}
-					if ui.Button(c, a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Size(28, 28).
+					if ui.Button(a.S.Common.Delete).Icon(icons.Trash2).IconOnly().Ghost().Size(28, 28).
 						Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focused(ui.Look{}.Opacity(1)).Clicked() {
 						changed = true
-						c.After(func() { *rows = slices.Delete(*rows, i, i+1); s.rows = slices.Delete(s.rows, i, i+1) })
+						ui.After(func() { *rows = slices.Delete(*rows, i, i+1); s.rows = slices.Delete(s.rows, i, i+1) })
 					}
 				})
-				ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
+				ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
 			}
 		})
 	})

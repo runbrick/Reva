@@ -29,15 +29,15 @@ type requestJSONEditor struct {
 	varScratch      []varToken
 }
 
-func (editor *requestJSONEditor) declare(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
-	return editor.declareWithSyntax(c, a, t, source, label, palette, false, folded, "json-body")
+func (editor *requestJSONEditor) declare(a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
+	return editor.declareWithSyntax(a, t, source, label, palette, false, folded, "json-body")
 }
 
-func (editor *requestJSONEditor) declareXML(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
-	return editor.declareWithSyntax(c, a, t, source, label, palette, true, folded, "xml-body")
+func (editor *requestJSONEditor) declareXML(a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
+	return editor.declareWithSyntax(a, t, source, label, palette, true, folded, "xml-body")
 }
 
-func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, source *string, label string, palette Palette, xmlMode, folded bool, part string) bool {
+func (editor *requestJSONEditor) declareWithSyntax(a *App, t *Tab, source *string, label string, palette Palette, xmlMode, folded bool, part string) bool {
 	if editor.native.Editor == nil {
 		editor.native = app.TextInput{Editor: text.NewEditor(*source), HideNativeOverlays: true, NavigationKeys: true}
 		editor.native.Editor.MoveTo(0, false)
@@ -77,18 +77,19 @@ func (editor *requestJSONEditor) declareWithSyntax(c ui.C, a *App, t *Tab, sourc
 		}
 	}
 	editor.palette = palette
-	editor.theme = *c.Theme()
+	editor.theme = *ui.PageTheme()
 	editor.app = a
 	editor.tab = t
-	id := ui.ID(c.Part(part))
-	box := ui.Control(c.Part(part), label, &editor.input).
+	id := partID(part)
+	ui.Part(part)
+	box := ui.Control(label, &editor.input).
 		HitWith(id, label, gfx.HitOptions{
 			Role: gfx.RoleTextField, Cursor: gfx.PointerCursorText, Value: editor.snapshot.Value,
 			Multiline: true, Placement: &editor.view, HideNativeOverlays: true,
 		}).FillWidth().Height(Space6 * 6)
 	editor.snapshot.ScrollbarID = editor.input.Parts().At(0)
 	box.Draw(editor.paint)
-	a.suggestVariables(c, box, doc)
+	a.suggestVariables(box, doc)
 	return changed
 }
 

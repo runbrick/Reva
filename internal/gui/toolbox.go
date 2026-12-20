@@ -112,46 +112,47 @@ func (a *App) toolboxGroupName(tool toolbox.Tool) string {
 	}
 }
 
-func (a *App) toolboxPage(c ui.C) {
-	c = c.Key("toolbox-page")
-	ui.Column(c).Fill().Children(func() {
-		a.toolboxPageHeader(c)
-		ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Clip().Children(func() {
-			a.toolboxNavigation(c)
-			ui.Divider(c).Vertical()
-			a.toolboxEditor(c.KeyInt(int(a.toolbox.selected)))
+func (a *App) toolboxPage() {
+	ui.Key("toolbox-page")
+	ui.Column().Fill().Children(func() {
+		a.toolboxPageHeader()
+		ui.Row().FillWidth().Basis(0).Grow(1).MinHeight(0).Clip().Children(func() {
+			a.toolboxNavigation()
+			ui.Divider().Vertical()
+			ui.KeyInt(int(a.toolbox.selected))
+			a.toolboxEditor()
 		})
 	})
 }
 
-func (a *App) toolboxPageHeader(c ui.C) {
-	state, theme, labels := &a.toolbox, c.Theme(), a.S.Toolbox
+func (a *App) toolboxPageHeader() {
+	state, theme, labels := &a.toolbox, ui.PageTheme(), a.S.Toolbox
 	tool := state.selected
 	draft := &state.drafts[tool]
-	ui.Row(c).FillWidth().Height(46).PadX(Space4 + Space1).Gap(Space3).Items(ui.Center).
+	ui.Row().FillWidth().Height(46).PadX(Space4 + Space1).Gap(Space3).Items(ui.Center).
 		Background(a.palette.Sidebar).Children(func() {
-		ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-		ui.Row(c).Size(30, 30).Shrink(0).Center().Radius(Space2).
+		ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+		ui.Row().Size(30, 30).Shrink(0).Center().Radius(Space2).
 			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
-			ui.Icon(c, icons.Package).Size(15, 15).Color(theme.Primary)
+			ui.Icon(icons.Package).Size(15, 15).Color(theme.Primary)
 		})
-		ui.Text(c, labels.Title).FontSize(theme.Metrics.FontSizeM + 4).Bold().Shrink(0)
-		ui.Text(c, toolboxTotalCount).FontSize(10).Mono().Muted().
+		ui.Text(labels.Title).FontSize(theme.Metrics.FontSizeM + 4).Bold().Shrink(0)
+		ui.Text(toolboxTotalCount).FontSize(10).Mono().Muted().
 			Background(a.palette.Subtle).Border(1, theme.Border).
 			Radius(gfx.RadiusFull).PadX(6).Shrink(0)
-		ui.Row(c).Width(1).Height(18).Background(theme.Border).Shrink(0)
-		ui.Row(c).Grow(1).MinWidth(0).Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Row(c).Size(26, 26).Shrink(0).Center().Radius(theme.Metrics.RadiusControl).
+		ui.Row().Width(1).Height(18).Background(theme.Border).Shrink(0)
+		ui.Row().Grow(1).MinWidth(0).Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Row().Size(26, 26).Shrink(0).Center().Radius(theme.Metrics.RadiusControl).
 				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).Children(func() {
-				ui.Icon(c, toolboxIcons[tool]).Size(14, 14).Color(theme.Primary)
+				ui.Icon(toolboxIcons[tool]).Size(14, 14).Color(theme.Primary)
 			})
-			ui.Text(c, a.toolboxName(tool)).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
-			ui.Text(c, a.toolboxGroupName(tool)).FontSize(10).Muted().
+			ui.Text(a.toolboxName(tool)).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
+			ui.Text(a.toolboxGroupName(tool)).FontSize(10).Muted().
 				Background(a.palette.Subtle).Border(1, theme.Border).
 				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 		})
 		busy := state.job != nil && state.job.job.Tool == tool
-		if ui.Button(c, labels.Clear).Small().Icon(icons.Trash2).Outline().
+		if ui.Button(labels.Clear).Small().Icon(icons.Trash2).Outline().
 			Disabled(draft.input == "" && draft.aux == "" && !draft.ready && draft.err == nil && !busy).Clicked() {
 			draft.input, draft.aux = "", ""
 			state.invalidate(tool)
@@ -159,47 +160,49 @@ func (a *App) toolboxPageHeader(c ui.C) {
 	})
 }
 
-func (a *App) toolboxNavigation(c ui.C) {
-	state, theme, labels := &a.toolbox, c.Theme(), a.S.Toolbox
+func (a *App) toolboxNavigation() {
+	state, theme, labels := &a.toolbox, ui.PageTheme(), a.S.Toolbox
 	groupNames := [...]string{labels.Encoding, labels.Crypto, labels.Views, labels.Other}
-	ui.Column(c).Width(356).Shrink(0).FillHeight().Background(a.palette.Sidebar).Children(func() {
-		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Scrollbars().Children(func() {
-			ui.Column(c).FillWidth().PadX(Space3).PadY(Space2 + 2).Gap(Space2 + 2).Children(func() {
+	ui.Column().Width(356).Shrink(0).FillHeight().Background(a.palette.Sidebar).Children(func() {
+		ui.Scroll().Grow(1).MinHeight(0).FillWidth().Scrollbars().Children(func() {
+			ui.Column().FillWidth().PadX(Space3).PadY(Space2 + 2).Gap(Space2 + 2).Children(func() {
 				for index, tools := range toolboxGroups {
-					group := c.KeyInt(index)
-					ui.Column(group).FillWidth().Gap(Space1 + 2).Children(func() {
+					ui.KeyInt(index)
+					ui.Column().FillWidth().Gap(Space1 + 2).Children(func() {
 						open := !state.closed[index]
 						chevron := icons.ChevronRight
 						if open {
 							chevron = icons.ChevronDown
 						}
-						header := ui.Row(group).FillWidth().Height(24).Items(ui.Center).PadX(Space2).Gap(Space1+2).
+						header := ui.Row().FillWidth().Height(24).Items(ui.Center).PadX(Space2).Gap(Space1+2).
 							Radius(theme.Metrics.RadiusControl).
-							HitWith(ui.ID(group), groupNames[index], gfx.HitOptions{Role: gfx.RoleButton, Expandable: true, Expanded: open}).
+							HitWith(ui.ID(), groupNames[index], gfx.HitOptions{Role: gfx.RoleButton, Expandable: true, Expanded: open}).
 							Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
 							Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
-							ui.Text(group, groupNames[index]).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Grow(1).Ellipsis()
-							ui.Text(group, toolboxGroupCounts[index]).FontSize(10).Mono().Muted().
+							ui.Text(groupNames[index]).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Grow(1).Ellipsis()
+							ui.Text(toolboxGroupCounts[index]).FontSize(10).Mono().Muted().
 								Background(a.palette.Subtle).Border(1, theme.Border).
 								Radius(gfx.RadiusFull).PadX(5).Shrink(0)
-							ui.Icon(group, chevron).Size(14, 14).Color(theme.MutedForeground).Shrink(0)
+							ui.Icon(chevron).Size(14, 14).Color(theme.MutedForeground).Shrink(0)
 						})
 						if header.Clicked() {
-							group.After(func() { state.closed[index] = open })
+							ui.After(func() { state.closed[index] = open })
 						}
 						if open {
 							const cols = 4
 							for start := 0; start < len(tools); start += cols {
-								row := group.KeyInt(start)
-								ui.Row(row).FillWidth().Gap(Space1 + 2).Children(func() {
+								ui.KeyInt(start)
+								ui.Row().FillWidth().Gap(Space1 + 2).Children(func() {
 									for col := 0; col < cols; col++ {
 										idx := start + col
 										if idx >= len(tools) {
-											ui.Row(row.KeyInt(100 + col)).Basis(0).Grow(1).MinWidth(0)
+											ui.KeyInt(100 + col)
+											ui.Row().Basis(0).Grow(1).MinWidth(0)
 											continue
 										}
 										tool := tools[idx]
-										a.toolboxTile(row.KeyInt(int(tool)), tool)
+										ui.KeyInt(int(tool))
+										a.toolboxTile(tool)
 									}
 								})
 							}
@@ -211,14 +214,14 @@ func (a *App) toolboxNavigation(c ui.C) {
 	})
 }
 
-func (a *App) toolboxTile(c ui.C, tool toolbox.Tool) {
-	state, theme, name := &a.toolbox, c.Theme(), a.toolboxName(tool)
+func (a *App) toolboxTile(tool toolbox.Tool) {
+	state, theme, name := &a.toolbox, ui.PageTheme(), a.toolboxName(tool)
 	selected := state.selected == tool
 	iconColor := theme.MutedForeground
 	textColor := theme.Foreground
-	tile := ui.Column(c).Basis(0).Grow(1).MinWidth(0).Height(50).PadX(Space1).Gap(Space1).Center().
+	tile := ui.Column().Basis(0).Grow(1).MinWidth(0).Height(50).PadX(Space1).Gap(Space1).Center().
 		Background(theme.Card).Border(1, a.palette.BorderSubtle).Radius(Space2).
-		HitWith(ui.ID(c), name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(name).
+		HitWith(ui.ID(), name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(name).
 		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 		Pressed(ui.Look{}.Background(theme.Muted)).
 		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
@@ -228,51 +231,51 @@ func (a *App) toolboxTile(c ui.C, tool toolbox.Tool) {
 		textColor = theme.AccentForeground
 	}
 	tile.Children(func() {
-		ui.Icon(c, toolboxIcons[tool]).Size(16, 16).Color(iconColor)
-		lbl := ui.Text(c, name).FontSize(min(theme.Metrics.FontSizeS, 11)).Color(textColor).Ellipsis()
+		ui.Icon(toolboxIcons[tool]).Size(16, 16).Color(iconColor)
+		lbl := ui.Text(name).FontSize(min(theme.Metrics.FontSizeS, 11)).Color(textColor).Ellipsis()
 		if selected {
 			lbl.Bold()
 		}
 	})
 	if tile.Clicked() {
-		c.After(func() {
+		ui.After(func() {
 			state.selected = tool
 		})
 	}
 }
 
-func (a *App) toolboxEditor(c ui.C) {
+func (a *App) toolboxEditor() {
 	state := &a.toolbox
 	tool := state.selected
 	draft := &state.drafts[tool]
-	ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
-		ui.Column(c).FillWidth().MaxWidth(Space6 * 40).Pad(Space4).Gap(Space3).Children(func() {
-			a.toolboxInputCard(c, tool, draft)
-			a.toolboxOutputCard(c, tool, draft)
+	ui.Scroll().Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
+		ui.Column().FillWidth().MaxWidth(Space6 * 40).Pad(Space4).Gap(Space3).Children(func() {
+			a.toolboxInputCard(tool, draft)
+			a.toolboxOutputCard(tool, draft)
 		})
 	})
 }
 
-func (a *App) toolboxInputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
-	state, labels, theme := &a.toolbox, a.S.Toolbox, c.Theme()
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space2+2).Background(theme.Card).
+func (a *App) toolboxInputCard(tool toolbox.Tool, draft *toolboxDraft) {
+	state, labels, theme := &a.toolbox, a.S.Toolbox, ui.PageTheme()
+	ui.Column().FillWidth().PadX(Space4).PadY(Space3).Gap(Space2+2).Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 		if tool == toolbox.TOTP {
-			ui.Text(c, labels.TOTPKey).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
-			if ui.TextField(c, &draft.input, labels.TOTPKey, "").Secure().FillWidth().Background(a.palette.InputBg).Changed() {
+			ui.Text(labels.TOTPKey).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
+			if ui.TextField(&draft.input, labels.TOTPKey, "").Secure().FillWidth().Background(a.palette.InputBg).Changed() {
 				state.invalidate(tool)
 			}
-			a.toolboxCallout(c, labels.TOTPHint, false, false)
+			a.toolboxCallout(labels.TOTPHint, false, false)
 			if draft.input != "" {
 				now := time.Now()
 				state.updateTOTP(now)
 				if draft.ready {
-					c.Canvas().RequestFrameIn(state.totpStart.Add(toolbox.TOTPPeriod).Sub(now))
+					ui.Canvas().RequestFrameIn(state.totpStart.Add(toolbox.TOTPPeriod).Sub(now))
 				}
 			}
 			return
 		}
-		a.toolboxOptions(c, tool, draft)
+		a.toolboxOptions(tool, draft)
 		if tool != toolbox.UUID {
 			height := Space6 * 6
 			switch tool {
@@ -281,15 +284,15 @@ func (a *App) toolboxInputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 			case toolbox.AES, toolbox.HMAC, toolbox.Regex:
 				height = Space6 * 5
 			}
-			ui.Column(c).FillWidth().Gap(Space1 + 2).Children(func() {
-				ui.Text(c, labels.Input).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
-				if ui.TextArea(c, &draft.input, labels.Input, a.toolboxPlaceholder(tool)).Mono().
+			ui.Column().FillWidth().Gap(Space1 + 2).Children(func() {
+				ui.Text(labels.Input).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
+				if ui.TextArea(&draft.input, labels.Input, a.toolboxPlaceholder(tool)).Mono().
 					FillWidth().Height(height).Background(a.palette.InputBg).Changed() {
 					state.invalidate(tool)
 				}
 			})
 		}
-		a.toolboxActions(c, tool, draft)
+		a.toolboxActions(tool, draft)
 	})
 }
 
@@ -305,11 +308,11 @@ func (state *toolboxState) updateTOTP(now time.Time) {
 	draft.ready = draft.err == nil
 }
 
-func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
-	labels, theme := a.S.Toolbox, c.Theme()
+func (a *App) toolboxOptions(tool toolbox.Tool, draft *toolboxDraft) {
+	labels, theme := a.S.Toolbox, ui.PageTheme()
 	toggle := func(falseLabel, trueLabel string, value *bool) {
-		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
-			if ui.Choice(c, value, toolboxToggle, func(selected bool) string {
+		ui.Row().FillWidth().Items(ui.Center).Children(func() {
+			if ui.Choice(value, toolboxToggle, func(selected bool) string {
 				if selected {
 					return trueLabel
 				}
@@ -331,17 +334,17 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		if tool == toolbox.HMAC {
 			choices = choices[:2]
 		}
-		ui.Row(c).FillWidth().Items(ui.Center).Children(func() {
-			if ui.Choice(c, &draft.algorithm, choices, toolbox.Algorithm.String).Changed() {
+		ui.Row().FillWidth().Items(ui.Center).Children(func() {
+			if ui.Choice(&draft.algorithm, choices, toolbox.Algorithm.String).Changed() {
 				a.toolbox.invalidate(tool)
 			}
 		})
 	case toolbox.Timestamp:
 		toggle(labels.Seconds, labels.Millis, &draft.alternate)
 	case toolbox.QRCode:
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Text(c, labels.QRLevel).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Shrink(0)
-			if ui.Choice(c, &draft.qrLevel, toolboxQRLevels, toolbox.QRLevel.String).Changed() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Text(labels.QRLevel).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Shrink(0)
+			if ui.Choice(&draft.qrLevel, toolboxQRLevels, toolbox.QRLevel.String).Changed() {
 				a.toolbox.invalidate(tool)
 			}
 		})
@@ -362,7 +365,7 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		case toolbox.Gzip:
 			hint = labels.GzipHint
 		}
-		a.toolboxCallout(c, hint, warning, false)
+		a.toolboxCallout(hint, warning, false)
 	}
 	var auxLabel, auxPlaceholder string
 	switch tool {
@@ -374,9 +377,9 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 		auxLabel, auxPlaceholder = labels.Pattern, labels.PatternPlaceholder
 	}
 	if auxLabel != "" {
-		ui.Column(c).FillWidth().Gap(Space1 + 2).Children(func() {
-			ui.Text(c, auxLabel).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
-			field := ui.TextField(c, &draft.aux, auxLabel, auxPlaceholder).Mono().FillWidth().Background(a.palette.InputBg)
+		ui.Column().FillWidth().Gap(Space1 + 2).Children(func() {
+			ui.Text(auxLabel).FontSize(theme.Metrics.FontSizeS).Bold().Muted()
+			field := ui.TextField(&draft.aux, auxLabel, auxPlaceholder).Mono().FillWidth().Background(a.palette.InputBg)
 			if tool != toolbox.Regex {
 				field.Secure()
 			}
@@ -387,8 +390,8 @@ func (a *App) toolboxOptions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	}
 }
 
-func (a *App) toolboxCallout(c ui.C, text string, warning, danger bool) {
-	theme := c.Theme()
+func (a *App) toolboxCallout(text string, warning, danger bool) {
+	theme := ui.PageTheme()
 	icon := icons.Info
 	fg := theme.MutedForeground
 	bg := a.palette.Subtle
@@ -405,10 +408,10 @@ func (a *App) toolboxCallout(c ui.C, text string, warning, danger bool) {
 		bg = a.palette.Warning.WithAlpha(0.10)
 		border = a.palette.Warning.WithAlpha(0.32)
 	}
-	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).PadX(Space3).PadY(Space2).
+	ui.Row().FillWidth().Items(ui.Center).Gap(Space2).PadX(Space3).PadY(Space2).
 		Background(bg).Border(1, border).Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.Icon(c, icon).Size(14, 14).Color(fg).Shrink(0)
-		ui.Wrap(c, text).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(fg)
+		ui.Icon(icon).Size(14, 14).Color(fg).Shrink(0)
+		ui.Wrap(text).Grow(1).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Color(fg)
 	})
 }
 
@@ -436,8 +439,8 @@ func (a *App) toolboxPlaceholder(tool toolbox.Tool) string {
 	}
 }
 
-func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
-	labels, state, theme := a.S.Toolbox, &a.toolbox, c.Theme()
+func (a *App) toolboxActions(tool toolbox.Tool, draft *toolboxDraft) {
+	labels, state, theme := a.S.Toolbox, &a.toolbox, ui.PageTheme()
 	primary, secondary := labels.Run, ""
 	switch tool {
 	case toolbox.Base64, toolbox.URL, toolbox.JSONEscape, toolbox.Unicode, toolbox.Hex:
@@ -453,16 +456,16 @@ func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 	case toolbox.UUID, toolbox.QRCode:
 		primary = labels.Generate
 	}
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		busy := state.job != nil && state.job.job.Tool == tool
-		if ui.Button(c, primary).Disabled(busy).Clicked() {
+		if ui.Button(primary).Disabled(busy).Clicked() {
 			state.start(tool, draft, false, "")
 		}
-		if secondary != "" && ui.Button(c, secondary).Outline().Disabled(busy).Clicked() {
+		if secondary != "" && ui.Button(secondary).Outline().Disabled(busy).Clicked() {
 			state.start(tool, draft, true, "")
 		}
-		if tool == toolbox.Image && ui.Button(c, labels.ImageFile).Icon(icons.FolderOpen).Outline().Disabled(busy).Clicked() {
-			c.After(func() {
+		if tool == toolbox.Image && ui.Button(labels.ImageFile).Icon(icons.FolderOpen).Outline().Disabled(busy).Clicked() {
+			ui.After(func() {
 				paths, err := app.OpenFiles(app.OpenFileOptions{Title: labels.ImageFile})
 				if errors.Is(err, app.ErrCanceled) {
 					return
@@ -477,13 +480,13 @@ func (a *App) toolboxActions(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
 			})
 		}
 		if busy {
-			ui.Text(c, labels.Working).FontSize(theme.Metrics.FontSizeS).Muted()
+			ui.Text(labels.Working).FontSize(theme.Metrics.FontSizeS).Muted()
 		}
 	})
 }
 
-func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) {
-	labels, theme := a.S.Toolbox, c.Theme()
+func (a *App) toolboxOutputCard(tool toolbox.Tool, draft *toolboxDraft) {
+	labels, theme := a.S.Toolbox, ui.PageTheme()
 	dotColor := theme.MutedForeground
 	switch {
 	case draft.err != nil && draft.err != toolbox.ErrNoMatch:
@@ -491,20 +494,20 @@ func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) 
 	case draft.ready:
 		dotColor = theme.Success
 	}
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space2+2).Background(theme.Card).
+	ui.Column().FillWidth().PadX(Space4).PadY(Space3).Gap(Space2+2).Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			statusDot(c, dotColor)
-			ui.Text(c, labels.Output).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1)
+		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			statusDot(dotColor)
+			ui.Text(labels.Output).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1)
 			if tool == toolbox.QRCode {
-				if ui.Button(c, labels.SavePNG).Small().Icon(icons.Download).Outline().Disabled(!draft.ready || len(draft.result.png) == 0 || a.toolbox.saveJob != nil).Clicked() {
+				if ui.Button(labels.SavePNG).Small().Icon(icons.Download).Outline().Disabled(!draft.ready || len(draft.result.png) == 0 || a.toolbox.saveJob != nil).Clicked() {
 					pngBytes := draft.result.png
-					c.After(func() {
+					ui.After(func() {
 						a.saveToolboxPNG(pngBytes)
 					})
 				}
-				if ui.Button(c, labels.CopyDataURL).Small().Icon(icons.Copy).Outline().Disabled(!draft.ready || draft.result.text == "").Clicked() {
-					c.After(func() {
+				if ui.Button(labels.CopyDataURL).Small().Icon(icons.Copy).Outline().Disabled(!draft.ready || draft.result.text == "").Clicked() {
+					ui.After(func() {
 						if err := app.SetClipboardText(draft.result.text); err != nil {
 							a.Toast(a.S.Common.Error, labels.CopyError, ui.ToastError)
 						} else {
@@ -512,8 +515,8 @@ func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) 
 						}
 					})
 				}
-			} else if tool != toolbox.Image && ui.Button(c, labels.Copy).Small().Icon(icons.Copy).Outline().Disabled(!draft.ready).Clicked() {
-				c.After(func() {
+			} else if tool != toolbox.Image && ui.Button(labels.Copy).Small().Icon(icons.Copy).Outline().Disabled(!draft.ready).Clicked() {
+				ui.After(func() {
 					if err := app.SetClipboardText(draft.result.text); err != nil {
 						a.Toast(a.S.Common.Error, labels.CopyError, ui.ToastError)
 					} else {
@@ -524,7 +527,7 @@ func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) 
 		})
 		if draft.err != nil {
 			if draft.err == toolbox.ErrNoMatch {
-				a.toolboxCallout(c, labels.NoMatch, false, false)
+				a.toolboxCallout(labels.NoMatch, false, false)
 				return
 			}
 			message := labels.Invalid
@@ -540,13 +543,13 @@ func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) 
 			case toolbox.ErrImage:
 				message = labels.BadImage
 			}
-			a.toolboxCallout(c, message, false, true)
+			a.toolboxCallout(message, false, true)
 			return
 		}
 		if tool == toolbox.TOTP {
 			if draft.ready {
-				ui.Text(c, draft.result.text).Mono().Bold().FontSize(theme.Metrics.FontSizeM * 2).Color(theme.Primary)
-				ui.Text(c, fmt.Sprintf(labels.TOTPExpiry, a.toolbox.totpExpiry)).Muted()
+				ui.Text(draft.result.text).Mono().Bold().FontSize(theme.Metrics.FontSizeM * 2).Color(theme.Primary)
+				ui.Text(fmt.Sprintf(labels.TOTPExpiry, a.toolbox.totpExpiry)).Muted()
 			}
 			return
 		}
@@ -557,13 +560,13 @@ func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) 
 			}
 			scale := min(1, maxSide/float32(max(bitmap.Width, bitmap.Height)))
 			w, h := float32(bitmap.Width)*scale, float32(bitmap.Height)*scale
-			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Center().
+			ui.Column().FillWidth().Pad(Space3).Gap(Space2).Center().
 				Background(a.palette.InputBg).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-				ui.Column(c).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
-					ui.Image(c, bitmap).Size(w, h)
+				ui.Column().Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
+					ui.Image(bitmap).Size(w, h)
 				})
 				if tool == toolbox.QRCode && draft.result.qrMeta != "" {
-					ui.Text(c, draft.result.qrMeta).FontSize(theme.Metrics.FontSizeS).Mono().Muted().
+					ui.Text(draft.result.qrMeta).FontSize(theme.Metrics.FontSizeS).Mono().Muted().
 						Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2)
 				}
 			})
@@ -571,17 +574,17 @@ func (a *App) toolboxOutputCard(c ui.C, tool toolbox.Tool, draft *toolboxDraft) 
 		}
 		if draft.result.swatch {
 			channels := draft.result.color
-			ui.Slot(c).FillWidth().Height(Space6*2).Background(gfx.RGBA(channels[0], channels[1], channels[2], float32(channels[3])/255)).
+			ui.Slot().FillWidth().Height(Space6*2).Background(gfx.RGBA(channels[0], channels[1], channels[2], float32(channels[3])/255)).
 				Radius(theme.Metrics.RadiusControl).Border(1, theme.Border)
 		}
 		height := Space6 * 7
 		if tool == toolbox.UUID || tool == toolbox.Hash || tool == toolbox.HMAC || tool == toolbox.Color || tool == toolbox.Timestamp {
 			height = Space6 * 4
 		}
-		ui.Column(c).FillWidth().Height(height).Background(a.palette.InputBg).
+		ui.Column().FillWidth().Height(height).Background(a.palette.InputBg).
 			Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
 			if draft.ready {
-				draft.view.declare(c, labels.Output, a.palette, true, nil)
+				draft.view.declare(labels.Output, a.palette, true, nil)
 			}
 		})
 	})
@@ -631,13 +634,13 @@ func (a *App) saveToolboxPNG(data []byte) {
 	a.toolbox.saveJob = &toolboxSaveWork{path: path, data: data}
 }
 
-func (a *App) declareToolbox(c ui.C) {
+func (a *App) declareToolbox() {
 	state := &a.toolbox
 	if state.job != nil {
 		if state.effect == nil {
 			state.effect = ui.NewEffectKeyed(runToolbox).Sequential()
 		}
-		ui.Effect(c, state.effect, state.job)
+		ui.Effect(state.effect, state.job)
 		if result, err, ok := state.effect.Take(); ok {
 			draft := &state.drafts[state.job.job.Tool]
 			state.job = nil
@@ -651,7 +654,7 @@ func (a *App) declareToolbox(c ui.C) {
 		if state.saveEffect == nil {
 			state.saveEffect = ui.NewEffectKeyed(saveToolboxFile).Sequential()
 		}
-		ui.Effect(c, state.saveEffect, state.saveJob)
+		ui.Effect(state.saveEffect, state.saveJob)
 		if _, err, ok := state.saveEffect.Take(); ok {
 			state.saveJob = nil
 			if err != nil {

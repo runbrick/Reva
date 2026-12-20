@@ -267,10 +267,10 @@ func runesEqualFold(a, b []rune) bool {
 	return true
 }
 
-func (a *App) editorActionChip(c ui.C, label string, icon gfx.Icon, active bool) ui.Box {
-	theme := c.Theme()
+func (a *App) editorActionChip(label string, icon gfx.Icon, active bool) ui.Box {
+	theme := ui.PageTheme()
 	fg := theme.MutedForeground
-	btn := ui.ButtonBase(c, label).Height(24).PadX(Space2).Gap(Space1).Shrink(0).
+	btn := ui.ButtonBase(label).Height(24).PadX(Space2).Gap(Space1).Shrink(0).
 		Radius(theme.Metrics.RadiusControl).
 		Hover(ui.Look{}.Background(theme.Hover)).
 		Pressed(ui.Look{}.Background(theme.Muted)).
@@ -280,8 +280,8 @@ func (a *App) editorActionChip(c ui.C, label string, icon gfx.Icon, active bool)
 		btn.Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28))
 	}
 	btn.Children(func() {
-		ic := ui.Icon(c, icon).Size(13, 13).Color(fg).Shrink(0)
-		txt := ui.Text(c, label).FontSize(theme.Metrics.FontSizeS).Color(fg)
+		ic := ui.Icon(icon).Size(13, 13).Color(fg).Shrink(0)
+		txt := ui.Text(label).FontSize(theme.Metrics.FontSizeS).Color(fg)
 		if active {
 			txt.Weight(gfx.WeightMedium)
 		} else {
@@ -294,32 +294,35 @@ func (a *App) editorActionChip(c ui.C, label string, icon gfx.Icon, active bool)
 
 // editorEnhanceToolbar renders a unified compact toolbar for Format, non-destructive
 // Fold/Unfold, and collapsible Find/Replace controls above a text/code body editor.
-func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *string, badge string, canFold bool, onFormat, onChange func()) {
-	theme, l := c.Theme(), a.S.P3
-	ui.Row(c).FillWidth().Height(32).PadX(Space2).Gap(Space1).Items(ui.Center).
+func (a *App) editorEnhanceToolbar(state *EditorEnhanceState, source *string, badge string, canFold bool, onFormat, onChange func()) {
+	theme, l := ui.PageTheme(), a.S.P3
+	ui.Row().FillWidth().Height(32).PadX(Space2).Gap(Space1).Items(ui.Center).
 		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
 		if badge != "" {
-			ui.Text(c, badge).FontSize(10).Mono().Bold().Muted().PadX(6).
+			ui.Text(badge).FontSize(10).Mono().Bold().Muted().PadX(6).
 				Background(theme.Card).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		if onFormat != nil {
-			if a.editorActionChip(c.Key("format"), a.S.Request.Format, icons.Braces, false).Clicked() {
+			ui.Key("format")
+			if a.editorActionChip(a.S.Request.Format, icons.Braces, false).Clicked() {
 				onFormat()
 			}
-			ui.Slot(c).Size(1, 14).Background(theme.Border).Shrink(0)
+			ui.Slot().Size(1, 14).Background(theme.Border).Shrink(0)
 		}
 		if canFold {
 			foldLabel, foldIcon := l.EditorFoldAll, icons.ChevronsDownUp
 			if state.Folded {
 				foldLabel, foldIcon = l.EditorUnfoldAll, icons.ChevronsUpDown
 			}
-			if a.editorActionChip(c.Key("fold"), foldLabel, foldIcon, state.Folded).Clicked() {
+			ui.Key("fold")
+			if a.editorActionChip(foldLabel, foldIcon, state.Folded).Clicked() {
 				next := !state.Folded
-				c.After(func() { state.Folded = next })
+				ui.After(func() { state.Folded = next })
 			}
 		}
-		if a.editorActionChip(c.Key("find"), l.EditorFind, icons.Search, state.FindOpen).Clicked() {
+		ui.Key("find")
+		if a.editorActionChip(l.EditorFind, icons.Search, state.FindOpen).Clicked() {
 			state.FindOpen = !state.FindOpen
 		}
 	})
@@ -327,18 +330,18 @@ func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *st
 		return
 	}
 	matches := CountEditorMatches(*source, state.FindQuery, state.CaseSensitive)
-	ui.Column(c).FillWidth().Gap(Space1+2).Pad(Space2).
+	ui.Column().FillWidth().Gap(Space1+2).Pad(Space2).
 		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.TextField(c, &state.FindQuery, l.EditorFind, l.EditorFind).Height(28).Grow(1).MinWidth(0)
-			ui.TextField(c, &state.ReplaceText, l.EditorReplace, l.EditorReplace).Height(28).Grow(1).MinWidth(0)
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.TextField(&state.FindQuery, l.EditorFind, l.EditorFind).Height(28).Grow(1).MinWidth(0)
+			ui.TextField(&state.ReplaceText, l.EditorReplace, l.EditorReplace).Height(28).Grow(1).MinWidth(0)
 		})
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Checkbox(c, &state.CaseSensitive, l.EditorCase)
-			ui.Text(c, fmt.Sprintf("%s: %d", l.EditorMatches, matches)).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
-			ui.Spacer(c)
-			if ui.Button(c, l.EditorReplaceOne).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
-				c.After(func() {
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Checkbox(&state.CaseSensitive, l.EditorCase)
+			ui.Text(fmt.Sprintf("%s: %d", l.EditorMatches, matches)).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
+			ui.Spacer()
+			if ui.Button(l.EditorReplaceOne).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
+				ui.After(func() {
 					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, false)
 					if n > 0 {
 						*source = next
@@ -346,8 +349,8 @@ func (a *App) editorEnhanceToolbar(c ui.C, state *EditorEnhanceState, source *st
 					}
 				})
 			}
-			if ui.Button(c, l.EditorReplaceAll).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
-				c.After(func() {
+			if ui.Button(l.EditorReplaceAll).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
+				ui.After(func() {
 					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, true)
 					if n > 0 {
 						*source = next
@@ -394,9 +397,9 @@ func (a *App) AttachDroppedFiles(t *Tab, paths []string) int {
 }
 
 // requestFileDropBar renders a drop-zone / file-picker bar for file uploads.
-func (a *App) requestFileDropBar(c ui.C, t *Tab) {
-	theme, l := c.Theme(), a.S.P3
-	dropID := ui.ID(c.Part("file-drop"))
+func (a *App) requestFileDropBar(t *Tab) {
+	theme, l := ui.PageTheme(), a.S.P3
+	dropID := partID("file-drop")
 	a.request.fileDropTarget = dropID
 	borderColor := theme.Border
 	bgColor := theme.Muted
@@ -404,13 +407,13 @@ func (a *App) requestFileDropBar(c ui.C, t *Tab) {
 		borderColor = theme.Primary
 		bgColor = theme.Accent
 	}
-	ui.Row(c).FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
+	ui.Row().FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
 		Hit(dropID, l.EditorDropHint).
 		Background(bgColor).Border(1, borderColor).Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.Icon(c, icons.Upload).Size(Space4, Space4).Color(theme.Primary)
-		ui.Text(c, l.EditorDropHint).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1)
-		if ui.Button(c, l.EditorDropFiles).Icon(icons.FolderOpen).Small().Outline().Clicked() {
-			c.After(func() {
+		ui.Icon(icons.Upload).Size(Space4, Space4).Color(theme.Primary)
+		ui.Text(l.EditorDropHint).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1)
+		if ui.Button(l.EditorDropFiles).Icon(icons.FolderOpen).Small().Outline().Clicked() {
+			ui.After(func() {
 				paths, err := app.OpenFiles(app.OpenFileOptions{Title: l.EditorDropFiles})
 				if err == nil && len(paths) > 0 {
 					if n := a.AttachDroppedFiles(t, paths); n > 0 {

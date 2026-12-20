@@ -10,17 +10,17 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
-func (a *App) statsView(c ui.C) {
+func (a *App) statsView() {
 	p := a.ensureP1()
 	s := &a.S.P1
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	summary := stats.Compute(a.Svc.History.List(), p.netlog.List())
 
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Text(c, s.StatsTitle).Bold()
-		ui.Spacer(c)
-		if ui.Button(c, s.StatsExportJSON).Icon(icons.Copy).Small().Outline().Disabled(summary.Total == 0).Clicked() {
-			c.After(func() {
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Text(s.StatsTitle).Bold()
+		ui.Spacer()
+		if ui.Button(s.StatsExportJSON).Icon(icons.Copy).Small().Outline().Disabled(summary.Total == 0).Clicked() {
+			ui.After(func() {
 				raw, err := stats.ExportJSON(summary)
 				if err != nil {
 					a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
@@ -33,8 +33,8 @@ func (a *App) statsView(c ui.C) {
 				a.Toast(s.StatsExportCopied, "", ui.ToastSuccess)
 			})
 		}
-		if ui.Button(c, s.StatsExportCSV).Icon(icons.Download).Small().Outline().Disabled(summary.Total == 0).Clicked() {
-			c.After(func() {
+		if ui.Button(s.StatsExportCSV).Icon(icons.Download).Small().Outline().Disabled(summary.Total == 0).Clicked() {
+			ui.After(func() {
 				csvText, err := stats.ExportCSV(summary)
 				if err != nil {
 					a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
@@ -50,69 +50,76 @@ func (a *App) statsView(c ui.C) {
 	})
 
 	if summary.Total == 0 {
-		ui.Column(c).FillWidth().Grow(1).Center().Gap(Space3).Children(func() {
-			ui.Icon(c, icons.Activity).Size(2*Space6, 2*Space6).Color(theme.MutedForeground)
-			ui.Paragraph(c, s.StatsEmpty, 0).Muted()
+		ui.Column().FillWidth().Grow(1).Center().Gap(Space3).Children(func() {
+			ui.Icon(icons.Activity).Size(2*Space6, 2*Space6).Color(theme.MutedForeground)
+			ui.Paragraph(s.StatsEmpty, 0).Muted()
 		})
 		return
 	}
 
-	ui.Scroll(c).FillWidth().Grow(1).Scrollbars().Children(func() {
-		ui.Column(c).FillWidth().Gap(Space4).Children(func() {
+	ui.Scroll().FillWidth().Grow(1).Scrollbars().Children(func() {
+		ui.Column().FillWidth().Gap(Space4).Children(func() {
 			// KPI cards row
-			ui.Row(c).FillWidth().Gap(Space3).Children(func() {
-				statsMetricCard(c.Key("kpi-total"), s.StatsTotal, strconv.Itoa(summary.Total), theme.Foreground)
-				statsMetricCard(c.Key("kpi-rate"), s.StatsSuccessRate, fmt.Sprintf("%.1f%%", summary.SuccessRate), theme.Success)
-				statsMetricCard(c.Key("kpi-avg"), s.StatsAvgLatency, fmt.Sprintf("%.1f ms", summary.AvgMs), theme.Primary)
-				statsMetricCard(c.Key("kpi-p95"), s.StatsP95, fmt.Sprintf("%.1f ms", summary.P95Ms), theme.Primary)
-				statsMetricCard(c.Key("kpi-size"), s.StatsTotalSize, formatStatsBytes(summary.TotalBytes), theme.Foreground)
+			ui.Row().FillWidth().Gap(Space3).Children(func() {
+				ui.Key("kpi-total")
+				statsMetricCard(s.StatsTotal, strconv.Itoa(summary.Total), theme.Foreground)
+				ui.Key("kpi-rate")
+				statsMetricCard(s.StatsSuccessRate, fmt.Sprintf("%.1f%%", summary.SuccessRate), theme.Success)
+				ui.Key("kpi-avg")
+				statsMetricCard(s.StatsAvgLatency, fmt.Sprintf("%.1f ms", summary.AvgMs), theme.Primary)
+				ui.Key("kpi-p95")
+				statsMetricCard(s.StatsP95, fmt.Sprintf("%.1f ms", summary.P95Ms), theme.Primary)
+				ui.Key("kpi-size")
+				statsMetricCard(s.StatsTotalSize, formatStatsBytes(summary.TotalBytes), theme.Foreground)
 			})
 
 			// Status distribution & latency percentiles
-			ui.Row(c).FillWidth().Gap(Space4).Children(func() {
-				ui.Column(c).Basis(0).Grow(1).MinWidth(0).Children(func() {
-					studioCard(c, s.StatsStatusDist, icons.Layers, func() {
-						studioDetail(c, "2xx", strconv.Itoa(summary.Success2xx))
-						studioDetail(c, "3xx", strconv.Itoa(summary.Redirect3xx))
-						studioDetail(c, "4xx", strconv.Itoa(summary.Client4xx))
-						studioDetail(c, "5xx", strconv.Itoa(summary.Server5xx))
-						studioDetail(c, a.S.History.Error, strconv.Itoa(summary.NetworkErr))
+			ui.Row().FillWidth().Gap(Space4).Children(func() {
+				ui.Column().Basis(0).Grow(1).MinWidth(0).Children(func() {
+					studioCard(s.StatsStatusDist, icons.Layers, func() {
+						studioDetail("2xx", strconv.Itoa(summary.Success2xx))
+						studioDetail("3xx", strconv.Itoa(summary.Redirect3xx))
+						studioDetail("4xx", strconv.Itoa(summary.Client4xx))
+						studioDetail("5xx", strconv.Itoa(summary.Server5xx))
+						studioDetail(a.S.History.Error, strconv.Itoa(summary.NetworkErr))
 					})
 				})
-				ui.Column(c).Basis(0).Grow(1).MinWidth(0).Children(func() {
-					studioCard(c, s.StatsLatencyDist, icons.Timer, func() {
-						studioDetail(c, s.StatsMinMax, fmt.Sprintf("%.1f / %.1f ms", summary.MinMs, summary.MaxMs))
-						studioDetail(c, s.StatsP50, fmt.Sprintf("%.1f ms", summary.P50Ms))
-						studioDetail(c, s.StatsP90, fmt.Sprintf("%.1f ms", summary.P90Ms))
-						studioDetail(c, s.StatsP95, fmt.Sprintf("%.1f ms", summary.P95Ms))
-						studioDetail(c, s.StatsP99, fmt.Sprintf("%.1f ms", summary.P99Ms))
-						studioDetail(c, s.StatsAvgSize, formatStatsBytes(summary.AvgBytes))
+				ui.Column().Basis(0).Grow(1).MinWidth(0).Children(func() {
+					studioCard(s.StatsLatencyDist, icons.Timer, func() {
+						studioDetail(s.StatsMinMax, fmt.Sprintf("%.1f / %.1f ms", summary.MinMs, summary.MaxMs))
+						studioDetail(s.StatsP50, fmt.Sprintf("%.1f ms", summary.P50Ms))
+						studioDetail(s.StatsP90, fmt.Sprintf("%.1f ms", summary.P90Ms))
+						studioDetail(s.StatsP95, fmt.Sprintf("%.1f ms", summary.P95Ms))
+						studioDetail(s.StatsP99, fmt.Sprintf("%.1f ms", summary.P99Ms))
+						studioDetail(s.StatsAvgSize, formatStatsBytes(summary.AvgBytes))
 					})
 				})
 			})
 
 			// Latency buckets & error categories
-			ui.Row(c).FillWidth().Gap(Space4).Children(func() {
-				ui.Column(c).Basis(0).Grow(1).MinWidth(0).Children(func() {
-					studioCard(c, s.StatsLatencyDist, icons.Clock, func() {
+			ui.Row().FillWidth().Gap(Space4).Children(func() {
+				ui.Column().Basis(0).Grow(1).MinWidth(0).Children(func() {
+					studioCard(s.StatsLatencyDist, icons.Clock, func() {
 						for i, b := range summary.Buckets {
-							ui.Row(c.KeyInt(i)).FillWidth().Gap(Space2).Children(func() {
-								ui.Text(c, b.Label).Muted().Width(6 * Space4)
-								ui.Text(c, strconv.Itoa(b.Count)).Bold()
+							ui.KeyInt(i)
+							ui.Row().FillWidth().Gap(Space2).Children(func() {
+								ui.Text(b.Label).Muted().Width(6 * Space4)
+								ui.Text(strconv.Itoa(b.Count)).Bold()
 							})
 						}
 					})
 				})
-				ui.Column(c).Basis(0).Grow(1).MinWidth(0).Children(func() {
-					studioCard(c, s.StatsErrorCats, icons.TriangleAlert, func() {
+				ui.Column().Basis(0).Grow(1).MinWidth(0).Children(func() {
+					studioCard(s.StatsErrorCats, icons.TriangleAlert, func() {
 						if len(summary.Errors) == 0 {
-							ui.Text(c, s.StatsNoErrors).Muted()
+							ui.Text(s.StatsNoErrors).Muted()
 							return
 						}
 						for i, e := range summary.Errors {
-							ui.Row(c.KeyInt(i)).FillWidth().Gap(Space2).Children(func() {
-								ui.Text(c, e.Category).Color(theme.Danger).Width(6 * Space4)
-								ui.Text(c, strconv.Itoa(e.Count)).Bold()
+							ui.KeyInt(i)
+							ui.Row().FillWidth().Gap(Space2).Children(func() {
+								ui.Text(e.Category).Color(theme.Danger).Width(6 * Space4)
+								ui.Text(strconv.Itoa(e.Count)).Bold()
 							})
 						}
 					})
@@ -122,12 +129,12 @@ func (a *App) statsView(c ui.C) {
 	})
 }
 
-func statsMetricCard(c ui.C, label, value string, color ui.Color) {
-	theme := c.Theme()
-	ui.Column(c).Basis(0).Grow(1).MinWidth(0).Pad(Space3).Gap(Space1).
+func statsMetricCard(label, value string, color ui.Color) {
+	theme := ui.PageTheme()
+	ui.Column().Basis(0).Grow(1).MinWidth(0).Pad(Space3).Gap(Space1).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Text(c, label).Muted().FontSize(theme.Metrics.FontSizeS).Ellipsis()
-		ui.Text(c, value).Bold().FontSize(theme.Metrics.FontSizeL).Color(color).Ellipsis()
+		ui.Text(label).Muted().FontSize(theme.Metrics.FontSizeS).Ellipsis()
+		ui.Text(value).Bold().FontSize(theme.Metrics.FontSizeL).Color(color).Ellipsis()
 	})
 }
 

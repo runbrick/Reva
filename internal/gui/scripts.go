@@ -83,41 +83,41 @@ func (a *App) applyScripts(t *Tab, result execution.Result) {
 
 // scriptFailurePane makes pre-script diagnostics available without inventing a
 // response/status or a successful history entry for an aborted send.
-func (a *App) scriptFailurePane(c ui.C, t *Tab) {
-	ui.Column(c).Fill().Pad(Space3).Gap(Space2).Children(func() {
+func (a *App) scriptFailurePane(t *Tab) {
+	ui.Column().Fill().Pad(Space3).Gap(Space2).Children(func() {
 		if t.Err != "" {
-			ui.Wrap(c, t.Err).FillWidth().Bold().Color(c.Theme().Danger)
+			ui.Wrap(t.Err).FillWidth().Bold().Color(ui.PageTheme().Danger)
 		}
-		a.testsSection(c, t)
+		a.testsSection(t)
 	})
 }
 
 // scriptsSection declares the editors for t's pre-request and test
 // scripts; the request editor shows it as one of its sections.
-func (a *App) scriptsSection(c ui.C, t *Tab) {
+func (a *App) scriptsSection(t *Tab) {
 	s := a.scriptTab(t)
-	ui.Column(c).Fill().Children(func() {
-		a.scriptEditors(c, &s.scriptEditorsState, &t.Request.PreScript, &t.Request.TestScript, a.S.Scripts.Help, func() { t.Dirty = true })
+	ui.Column().Fill().Children(func() {
+		a.scriptEditors(&s.scriptEditorsState, &t.Request.PreScript, &t.Request.TestScript, a.S.Scripts.Help, func() { t.Dirty = true })
 	})
 }
 
 // scriptEditors declares the shared pre-request/test editor pair for a request
 // or collection draft.
-func (a *App) scriptEditors(c ui.C, st *scriptEditorsState, pre, test *string, help string, markDirty func()) {
-	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-		ui.Row(c).FillWidth().Gap(Space2).Children(func() {
-			ui.Choice(c, &st.testsEditor, scriptEditorChoices, func(tests bool) string {
+func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, help string, markDirty func()) {
+	ui.Column().FillWidth().Gap(Space2).Children(func() {
+		ui.Row().FillWidth().Gap(Space2).Children(func() {
+			ui.Choice(&st.testsEditor, scriptEditorChoices, func(tests bool) string {
 				if tests {
 					return a.S.Scripts.Tests
 				}
 				return a.S.Scripts.PreRequest
 			})
-			ui.Spacer(c)
-			button := ui.Button(c, a.S.Scripts.Snippets).Outline()
+			ui.Spacer()
+			button := ui.Button(a.S.Scripts.Snippets).Outline()
 			if button.Clicked() {
 				st.menuOpen = !st.menuOpen
 			}
-			ui.Menu(c, button, &st.menuOpen, func(menu *ui.MenuItems) {
+			ui.Menu(button, &st.menuOpen, func(menu *ui.MenuItems) {
 				if menu.Item(a.S.Scripts.StatusSnippetLabel).Clicked() {
 					insertScriptInto(st, test, a.S.Scripts.StatusSnippet)
 					markDirty()
@@ -132,14 +132,14 @@ func (a *App) scriptEditors(c ui.C, st *scriptEditorsState, pre, test *string, h
 				}
 			})
 		})
-		ui.Wrap(c, help).Muted()
+		ui.Wrap(help).Muted()
 		text, label := pre, a.S.Scripts.PreRequest
 		editor := &st.preEditor
 		if st.testsEditor {
 			text, label = test, a.S.Scripts.Tests
 			editor = &st.testEditor
 		}
-		if editor.declare(c, a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
+		if editor.declare(a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
 			markDirty()
 		}
 	})
@@ -161,7 +161,7 @@ func (a *App) insertScript(t *Tab, s *scriptTabState, source string) {
 
 // testsSection declares t.Tests; the response viewer shows it as one of
 // its sections.
-func (a *App) testsSection(c ui.C, t *Tab) {
+func (a *App) testsSection(t *Tab) {
 	s := a.scriptTab(t)
 	passed := 0
 	for _, result := range t.Tests {
@@ -173,40 +173,40 @@ func (a *App) testsSection(c ui.C, t *Tab) {
 		s.passed, s.total, s.summaryFormat = passed, len(t.Tests), a.S.Scripts.PassedSummary
 		s.summary = fmt.Sprintf(s.summaryFormat, passed, len(t.Tests))
 	}
-	theme := c.Theme()
-	ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Scrollbars().Children(func() {
-		ui.TextSelectionArea(c, &s.selection).FillWidth().Gap(Space2).Children(func() {
-			ui.Text(c, s.summary).Bold()
+	theme := ui.PageTheme()
+	ui.Scroll().FillWidth().Grow(1).MinHeight(0).Scrollbars().Children(func() {
+		ui.TextSelectionArea(&s.selection).FillWidth().Gap(Space2).Children(func() {
+			ui.Text(s.summary).Bold()
 			if len(t.Tests) == 0 {
-				ui.Wrap(c, a.S.Scripts.Empty).FillWidth().Muted()
+				ui.Wrap(a.S.Scripts.Empty).FillWidth().Muted()
 			}
 			for i, result := range t.Tests {
-				row := c.KeyInt(i)
-				ui.Column(row).FillWidth().Gap(Space1).Children(func() {
-					ui.Row(row).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.KeyInt(i)
+				ui.Column().FillWidth().Gap(Space1).Children(func() {
+					ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 						marker, color := a.S.Scripts.FailMarker, theme.Danger
 						if result.Passed {
 							marker, color = a.S.Scripts.PassMarker, theme.Success
 						}
-						ui.Text(row, marker).Color(color).Shrink(0)
-						ui.Wrap(row, result.Name).Grow(1).MinWidth(0)
+						ui.Text(marker).Color(color).Shrink(0)
+						ui.Wrap(result.Name).Grow(1).MinWidth(0)
 					})
 					if result.Error != "" {
-						ui.Column(row).FillWidth().Pad(Space2).Gap(Space1).
+						ui.Column().FillWidth().Pad(Space2).Gap(Space1).
 							Background(theme.Muted).Border(1, theme.Danger.WithAlpha(0.35)).
 							Radius(theme.Metrics.RadiusControl).Children(func() {
 							for _, line := range strings.Split(result.Error, "\n") {
-								ui.Wrap(row, line).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+								ui.Wrap(line).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
 							}
 						})
 					}
 				})
 			}
 			if len(s.logs) > 0 {
-				ui.Divider(c)
-				ui.Text(c, a.S.Scripts.Console).Bold()
+				ui.Divider()
+				ui.Text(a.S.Scripts.Console).Bold()
 				for _, line := range s.logs {
-					ui.Wrap(c, line).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
+					ui.Wrap(line).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
 				}
 			}
 		})

@@ -267,13 +267,13 @@ func (a *App) validateCollectionRunTargets() (model.Collection, model.Environmen
 	return collection, environment, true
 }
 
-func (a *App) declareCollectionRunner(c ui.C) {
+func (a *App) declareCollectionRunner() {
 	state := &a.collections.runner
-	a.declareCollectionRunnerPresets(c)
+	a.declareCollectionRunnerPresets()
 	if state.job == nil {
 		return
 	}
-	ui.Effect(c, state.effect, state.job)
+	ui.Effect(state.effect, state.job)
 	report, err, ready := state.effect.Take()
 	started, results := state.job.takeUpdate()
 	if started {
@@ -323,61 +323,61 @@ func (a *App) viewCollectionRunTabs() {
 	}
 }
 
-func (a *App) collectionRunnerDialog(c ui.C) {
-	state, text, theme := &a.collections.runner, a.S.Collections, c.Theme()
+func (a *App) collectionRunnerDialog() {
+	state, text, theme := &a.collections.runner, a.S.Collections, ui.PageTheme()
 	spec := ui.ModalSpec{Width: 27 * Space6, Height: 17 * Space6, NoClose: state.job != nil || state.presets.writing}
 	if state.job == nil && state.report.Version == 0 {
 		spec.Height = 21 * Space6
 	}
-	dismissed := ui.Modal(c, &state.open, text.RunCollection, spec, func() {
-		ui.Column(c).Fill().Gap(Space3).Children(func() {
+	dismissed := ui.Modal(&state.open, text.RunCollection, spec, func() {
+		ui.Column().Fill().Gap(Space3).Children(func() {
 			switch {
 			case state.report.Version != 0:
-				a.collectionRunnerSummary(c, state)
+				a.collectionRunnerSummary(state)
 			case state.job != nil:
 				status := text.RunRunning
 				if state.cancelling {
 					status = text.RunCancelling
 				}
-				ui.Text(c, status).Bold().Color(theme.Primary)
+				ui.Text(status).Bold().Color(theme.Primary)
 			default:
-				a.collectionRunnerSetup(c)
+				a.collectionRunnerSetup()
 			}
 		})
 	}, func() {
 		if state.job != nil {
-			if ui.Button(c, text.RunCancel).Outline().Icon(icons.X).Disabled(state.cancelling).Clicked() {
-				c.After(a.dismissCollectionRunner)
+			if ui.Button(text.RunCancel).Outline().Icon(icons.X).Disabled(state.cancelling).Clicked() {
+				ui.After(a.dismissCollectionRunner)
 			}
-		} else if ui.Button(c, text.RunClose).Outline().Disabled(state.presets.writing).Clicked() {
-			c.After(a.dismissCollectionRunner)
+		} else if ui.Button(text.RunClose).Outline().Disabled(state.presets.writing).Clicked() {
+			ui.After(a.dismissCollectionRunner)
 		}
-		if state.hasTabs && ui.Button(c, text.RunViewRequests).Clicked() {
-			c.After(a.viewCollectionRunTabs)
+		if state.hasTabs && ui.Button(text.RunViewRequests).Clicked() {
+			ui.After(a.viewCollectionRunTabs)
 		}
-		if state.job == nil && state.report.Version == 0 && ui.Button(c, text.RunStart).Icon(icons.Play).Disabled(state.presets.writing).Clicked() {
-			wake := c.GetPage().GetInvalidator()
-			c.After(func() { a.startCollectionRun(wake.Invalidate) })
+		if state.job == nil && state.report.Version == 0 && ui.Button(text.RunStart).Icon(icons.Play).Disabled(state.presets.writing).Clicked() {
+			wake := ui.CurrentPage().GetInvalidator()
+			ui.After(func() { a.startCollectionRun(wake.Invalidate) })
 		}
 	})
 	if dismissed {
-		c.After(a.dismissCollectionRunner)
+		ui.After(a.dismissCollectionRunner)
 	}
 }
 
-func (a *App) collectionRunnerSetup(c ui.C) {
-	state, text, theme := &a.collections.runner, a.S.Collections, c.Theme()
+func (a *App) collectionRunnerSetup() {
+	state, text, theme := &a.collections.runner, a.S.Collections, ui.PageTheme()
 	labels := i18n.RunnerFor(a.S.Lang)
-	ui.Scroll(c).Fill().Scrollbars().Children(func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+	ui.Scroll().Fill().Scrollbars().Children(func() {
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
 			if state.collectionHeading != "" {
-				ui.Wrap(c, state.collectionHeading).Bold()
+				ui.Wrap(state.collectionHeading).Bold()
 			}
-			ui.Wrap(c, text.RunSetup).Muted()
-			ui.Row(c).FillWidth().Gap(Space3).Children(func() {
-				ui.Column(c).Basis(0).Grow(1).MinWidth(0).Gap(Space2).Children(func() {
-					ui.Text(c, labels.Scope).Bold()
-					control := ui.Select(c, &state.folderID, state.folderIDs, func(id string) string {
+			ui.Wrap(text.RunSetup).Muted()
+			ui.Row().FillWidth().Gap(Space3).Children(func() {
+				ui.Column().Basis(0).Grow(1).MinWidth(0).Gap(Space2).Children(func() {
+					ui.Text(labels.Scope).Bold()
+					control := ui.Select(&state.folderID, state.folderIDs, func(id string) string {
 						if id == "" {
 							return labels.WholeCollection
 						}
@@ -387,9 +387,9 @@ func (a *App) collectionRunnerSetup(c ui.C) {
 						state.folderUnavailable = false
 					}
 				})
-				ui.Column(c).Basis(0).Grow(1).MinWidth(0).Gap(Space2).Children(func() {
-					ui.Text(c, text.RunEnvironment).Bold()
-					control := ui.Select(c, &state.environmentID, state.environmentIDs, func(id string) string {
+				ui.Column().Basis(0).Grow(1).MinWidth(0).Gap(Space2).Children(func() {
+					ui.Text(text.RunEnvironment).Bold()
+					control := ui.Select(&state.environmentID, state.environmentIDs, func(id string) string {
 						if id == "" {
 							return text.RunNoEnvironment
 						}
@@ -401,58 +401,58 @@ func (a *App) collectionRunnerSetup(c ui.C) {
 				})
 			})
 			if state.folderUnavailable {
-				ui.Wrap(c, labels.MissingFolder).Color(theme.Danger)
+				ui.Wrap(labels.MissingFolder).Color(theme.Danger)
 			}
 			if state.environmentUnavailable {
-				ui.Wrap(c, text.RunMissingEnvironment).Color(theme.Danger)
+				ui.Wrap(text.RunMissingEnvironment).Color(theme.Danger)
 			}
-			ui.Row(c).FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-				if ui.Button(c, labels.BrowseData).Outline().Clicked() {
-					c.After(a.chooseCollectionRunData)
+			ui.Row().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+				if ui.Button(labels.BrowseData).Outline().Clicked() {
+					ui.After(a.chooseCollectionRunData)
 				}
 				if state.dataFile != "" {
-					ui.Text(c, labels.DataSelected).Muted().Grow(1)
-					if ui.Button(c, labels.ClearData).Outline().Clicked() {
+					ui.Text(labels.DataSelected).Muted().Grow(1)
+					if ui.Button(labels.ClearData).Outline().Clicked() {
 						state.dataFile, state.problem = "", collectionRunReady
 					}
 				}
 			})
-			ui.Row(c).FillWidth().Gap(Space4).Items(ui.Center).Children(func() {
-				ui.Checkbox(c, &state.stopOnFailure, text.RunStopOnFailure)
-				ui.Checkbox(c, &state.useCookieSession, text.RunUseCookieSession)
+			ui.Row().FillWidth().Gap(Space4).Items(ui.Center).Children(func() {
+				ui.Checkbox(&state.stopOnFailure, text.RunStopOnFailure)
+				ui.Checkbox(&state.useCookieSession, text.RunUseCookieSession)
 			})
 			switch state.problem {
 			case collectionRunMissingCollection:
-				ui.Wrap(c, text.RunMissingCollection).Color(theme.Danger)
+				ui.Wrap(text.RunMissingCollection).Color(theme.Danger)
 			case collectionRunTargetChanged:
-				ui.Wrap(c, labels.TargetChanged).Color(a.palette.Warning)
+				ui.Wrap(labels.TargetChanged).Color(a.palette.Warning)
 			case collectionRunInvalidData:
-				ui.Wrap(c, labels.InvalidData).Color(theme.Danger)
+				ui.Wrap(labels.InvalidData).Color(theme.Danger)
 			case collectionRunIterationLimit:
-				ui.Wrap(c, labels.IterationLimit).Color(theme.Danger)
+				ui.Wrap(labels.IterationLimit).Color(theme.Danger)
 			}
-			a.collectionRunnerPresetControls(c, labels)
+			a.collectionRunnerPresetControls(labels)
 		})
 	})
 }
 
-func (a *App) collectionRunnerSummary(c ui.C, state *collectionRunnerState) {
-	text, theme, report := a.S.Collections, c.Theme(), state.report
+func (a *App) collectionRunnerSummary(state *collectionRunnerState) {
+	text, theme, report := a.S.Collections, ui.PageTheme(), state.report
 	labels := i18n.RunnerFor(a.S.Lang)
-	label, color := a.collectionRunOutcome(c, report.Outcome)
-	ui.Text(c, label).Bold().Color(color)
+	label, color := a.collectionRunOutcome(report.Outcome)
+	ui.Text(label).Bold().Color(color)
 	counts := report.Counts
-	ui.Wrap(c, fmt.Sprintf(text.RunCounts, counts.Total, counts.Passed, counts.Failed, counts.Cancelled, counts.Skipped))
-	ui.Wrap(c, fmt.Sprintf(text.RunAssertions, report.Assertions.Passed, report.Assertions.Failed)).Muted()
+	ui.Wrap(fmt.Sprintf(text.RunCounts, counts.Total, counts.Passed, counts.Failed, counts.Cancelled, counts.Skipped))
+	ui.Wrap(fmt.Sprintf(text.RunAssertions, report.Assertions.Passed, report.Assertions.Failed)).Muted()
 	if report.Iterations > 0 {
-		ui.Text(c, fmt.Sprintf(labels.Iterations, report.Iterations)).Muted()
+		ui.Text(fmt.Sprintf(labels.Iterations, report.Iterations)).Muted()
 	}
 	if len(report.Requests) == 0 {
 		empty := text.RunEmpty
 		if state.scopedEmpty {
 			empty = labels.EmptyScope
 		}
-		ui.Wrap(c, empty).Muted()
+		ui.Wrap(empty).Muted()
 		return
 	}
 	rowsLabel := text.RunRows
@@ -468,19 +468,19 @@ func (a *App) collectionRunnerSummary(c ui.C, state *collectionRunnerState) {
 		}
 		return name
 	}
-	ui.Row(c).FillWidth().Shrink(0).Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space3).Items(ui.Center).
+	ui.Row().FillWidth().Shrink(0).Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space3).Items(ui.Center).
 		Background(a.palette.TableHeader).Children(func() {
 		if report.Iterations > 0 {
-			ui.Text(c, labels.Iteration).Width(3 * Space6).Muted()
+			ui.Text(labels.Iteration).Width(3 * Space6).Muted()
 		}
-		ui.Text(c, text.RunOrdinal).Width(4 * Space6).Muted()
-		ui.Text(c, text.RunStatus).Width(5 * Space6).Muted()
-		ui.Text(c, text.RunOutcome).Width(5 * Space6).Muted()
-		ui.Text(c, text.RunAssertionColumn).Muted()
+		ui.Text(text.RunOrdinal).Width(4 * Space6).Muted()
+		ui.Text(text.RunStatus).Width(5 * Space6).Muted()
+		ui.Text(text.RunOutcome).Width(5 * Space6).Muted()
+		ui.Text(text.RunAssertionColumn).Muted()
 	})
-	ui.List(c, &state.list, len(report.Requests), func(row ui.ListRow) {
+	ui.List(&state.list, len(report.Requests), func(row ui.ListRow) {
 		entry := report.Requests[row.Index]
-		label, outcomeColor := a.collectionRunOutcome(c, entry.Outcome)
+		label, outcomeColor := a.collectionRunOutcome(entry.Outcome)
 		status := a.collectionRunStatus(entry)
 		statusColor := theme.MutedForeground
 		if entry.StatusCode != 0 {
@@ -489,12 +489,12 @@ func (a *App) collectionRunnerSummary(c ui.C, state *collectionRunnerState) {
 		row.Element.Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space3).Items(ui.Center).
 			Focus(ui.Look{}.Ring(1, theme.Ring)).Children(func() {
 			if report.Iterations > 0 {
-				ui.Text(row.C, strconv.Itoa(entry.Iteration)).Width(3 * Space6)
+				ui.Text(strconv.Itoa(entry.Iteration)).Width(3 * Space6)
 			}
-			ui.Text(row.C, strconv.Itoa(entry.Ordinal)).Width(4 * Space6)
-			ui.Text(row.C, status).Width(5 * Space6).Color(statusColor)
-			ui.Text(row.C, label).Width(5 * Space6).Color(outcomeColor)
-			ui.Text(row.C, fmt.Sprintf(text.RunAssertions, entry.Assertions.Passed, entry.Assertions.Failed)).Ellipsis().Grow(1).MinWidth(0)
+			ui.Text(strconv.Itoa(entry.Ordinal)).Width(4 * Space6)
+			ui.Text(status).Width(5 * Space6).Color(statusColor)
+			ui.Text(label).Width(5 * Space6).Color(outcomeColor)
+			ui.Text(fmt.Sprintf(text.RunAssertions, entry.Assertions.Passed, entry.Assertions.Failed)).Ellipsis().Grow(1).MinWidth(0)
 		})
 	}).FillWidth().Grow(1).MinHeight(0).Label(rowsLabel).Scrollbars()
 }
@@ -520,8 +520,8 @@ func (a *App) collectionRunOutcomeLabel(outcome runner.Outcome) string {
 	}
 }
 
-func (a *App) collectionRunOutcome(c ui.C, outcome runner.Outcome) (string, ui.Color) {
-	theme := c.Theme()
+func (a *App) collectionRunOutcome(outcome runner.Outcome) (string, ui.Color) {
+	theme := ui.PageTheme()
 	color := theme.MutedForeground
 	switch outcome {
 	case runner.Passed:

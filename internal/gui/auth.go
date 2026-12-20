@@ -23,7 +23,7 @@ var inheritedAuthTypes = []model.AuthType{model.AuthInherit, model.AuthNone, mod
 
 // authEditor edits a value draft, retaining inactive fields when the type changes.
 // Empty legacy requests/root configs display None; empty folders display Inherit.
-func (a *App) authEditor(c ui.C, cfg *model.Auth, s *authEditorState, inherit, emptyInherits bool) bool {
+func (a *App) authEditor(cfg *model.Auth, s *authEditorState, inherit, emptyInherits bool) bool {
 	s.kind = cfg.Type
 	if s.kind == "" {
 		s.kind = model.AuthNone
@@ -35,7 +35,7 @@ func (a *App) authEditor(c ui.C, cfg *model.Auth, s *authEditorState, inherit, e
 	if inherit {
 		choices = inheritedAuthTypes
 	}
-	changed := ui.Choice(c, &s.kind, choices, a.requestAuthTypeLabel).Label(a.S.Request.Auth).Changed()
+	changed := ui.Choice(&s.kind, choices, a.requestAuthTypeLabel).Label(a.S.Request.Auth).Changed()
 	if changed {
 		cfg.Type = s.kind
 		if cfg.Type == model.AuthAPIKey && cfg.In == "" {
@@ -45,29 +45,29 @@ func (a *App) authEditor(c ui.C, cfg *model.Auth, s *authEditorState, inherit, e
 	labels := &a.S.Request
 	switch s.kind {
 	case model.AuthBearer:
-		labeledField(c, labels.Token, func() {
-			changed = variableField(a, c, &cfg.Token, labels.Token, labels.TokenPlaceholder).Secure().FillWidth().Changed() || changed
+		labeledField(labels.Token, func() {
+			changed = variableField(a, &cfg.Token, labels.Token, labels.TokenPlaceholder).Secure().FillWidth().Changed() || changed
 		})
 	case model.AuthBasic:
-		labeledField(c, labels.Username, func() {
-			changed = variableField(a, c, &cfg.Username, labels.Username, labels.UsernamePlaceholder).FillWidth().Changed() || changed
+		labeledField(labels.Username, func() {
+			changed = variableField(a, &cfg.Username, labels.Username, labels.UsernamePlaceholder).FillWidth().Changed() || changed
 		})
-		labeledField(c, labels.Password, func() {
-			changed = variableField(a, c, &cfg.Password, labels.Password, labels.PasswordPlaceholder).Secure().FillWidth().Changed() || changed
+		labeledField(labels.Password, func() {
+			changed = variableField(a, &cfg.Password, labels.Password, labels.PasswordPlaceholder).Secure().FillWidth().Changed() || changed
 		})
 	case model.AuthAPIKey:
-		labeledField(c, labels.APIKeyName, func() {
-			changed = variableField(a, c, &cfg.Key, labels.APIKeyName, labels.APIKeyNamePlaceholder).FillWidth().Changed() || changed
+		labeledField(labels.APIKeyName, func() {
+			changed = variableField(a, &cfg.Key, labels.APIKeyName, labels.APIKeyNamePlaceholder).FillWidth().Changed() || changed
 		})
-		labeledField(c, labels.APIKeyValue, func() {
-			changed = variableField(a, c, &cfg.Value, labels.APIKeyValue, labels.APIKeyValuePlaceholder).Secure().FillWidth().Changed() || changed
+		labeledField(labels.APIKeyValue, func() {
+			changed = variableField(a, &cfg.Value, labels.APIKeyValue, labels.APIKeyValuePlaceholder).Secure().FillWidth().Changed() || changed
 		})
 		s.location = cfg.In
 		if s.location == "" {
 			s.location = model.APIKeyInHeader
 		}
-		labeledField(c, labels.APIKeyLocation, func() {
-			if ui.Choice(c, &s.location, requestAPIKeyLocations, a.requestAPIKeyInLabel).Label(labels.APIKeyLocation).Changed() {
+		labeledField(labels.APIKeyLocation, func() {
+			if ui.Choice(&s.location, requestAPIKeyLocations, a.requestAPIKeyInLabel).Label(labels.APIKeyLocation).Changed() {
 				cfg.In, changed = s.location, true
 			}
 		})
@@ -85,10 +85,10 @@ func (a *App) effectiveAuth(t *Tab) (model.Auth, auth.Source, error) {
 	return auth.Resolve(col, t.Request.ID, t.Request.Auth)
 }
 
-func (a *App) authPreview(c ui.C, s *authEditorState, col model.Collection, itemID string) {
+func (a *App) authPreview(s *authEditorState, col model.Collection, itemID string) {
 	cfg, source, err := auth.Resolve(col, itemID, model.Auth{Type: model.AuthInherit})
 	if err != nil {
-		ui.Wrap(c, a.S.Request.AuthMissingContext).Color(c.Theme().Danger)
+		ui.Wrap(a.S.Request.AuthMissingContext).Color(ui.PageTheme().Danger)
 		return
 	}
 	scheme := a.requestAuthTypeLabel(cfg.Type)
@@ -100,9 +100,9 @@ func (a *App) authPreview(c ui.C, s *authEditorState, col model.Collection, item
 		s.previewKind, s.source, s.scheme, s.format = cfg.Type, source, scheme, format
 		s.description = fmt.Sprintf(format, scheme, source.Name)
 	}
-	ui.Wrap(c, s.description).Muted()
+	ui.Wrap(s.description).Muted()
 	if cfg.Type == model.AuthNone || cfg.Type == "" {
-		ui.Wrap(c, a.S.Request.AuthParentNone).Muted()
+		ui.Wrap(a.S.Request.AuthParentNone).Muted()
 	}
 }
 

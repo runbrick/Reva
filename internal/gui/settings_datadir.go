@@ -64,44 +64,44 @@ func (a *App) ConfigureDataDirLock(prepare DataDirLockPrepare) {
 	a.settings.dataDir.prepareLock = prepare
 }
 
-func (a *App) dataDirectoryCard(c ui.C) {
-	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
+func (a *App) dataDirectoryCard() {
+	state, s, theme := &a.settings, &a.S.Settings, ui.PageTheme()
 	dd := &state.dataDir
 	envOverridden := storage.IsEnvOverridden()
 	customActive := !envOverridden && state.dirError == nil && dd.defaultDir != "" &&
 		!storage.SamePath(state.dir, dd.defaultDir)
 
-	settingsCard(c, s.Data, func() {
+	settingsCard(s.Data, func() {
 		directory := state.dir
 		if state.dirError != nil {
 			directory = state.dirError.Error()
 		}
-		ui.Row(c).FillWidth().Gap(Space4).PadY(Space1 + 2).Items(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.Text(c, s.DataDirectory).Shrink(0)
+		ui.Row().FillWidth().Gap(Space4).PadY(Space1 + 2).Items(ui.Center).Children(func() {
+			ui.Column().Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.Text(s.DataDirectory).Shrink(0)
 					if customActive {
-						ui.Text(c, s.DataDirCustomBadge).FontSize(10).Bold().Color(theme.Primary).
+						ui.Text(s.DataDirCustomBadge).FontSize(10).Bold().Color(theme.Primary).
 							Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
 							Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
 					}
 				})
 				if directory != "" {
-					ui.Wrap(c, directory).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Wrap(directory).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
 				}
 				if envOverridden {
-					ui.Wrap(c, s.DataDirEnvOverride).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Wrap(s.DataDirEnvOverride).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
 				}
 			})
-			ui.Row(c).Shrink(0).Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Row().Shrink(0).Gap(Space2).Items(ui.Center).Children(func() {
 				if !envOverridden {
 					changeDisabled := dd.running || state.sync.running
-					if ui.Button(c, s.ChangeFolder).Icon(icons.Folder).Outline().Disabled(changeDisabled).Clicked() {
+					if ui.Button(s.ChangeFolder).Icon(icons.Folder).Outline().Disabled(changeDisabled).Clicked() {
 						a.openDataDirDialog()
 					}
 				}
-				if state.dirError == nil && ui.Button(c, s.OpenFolder).Outline().Disabled(state.reveal != nil || dd.running).Clicked() {
-					c.After(func() { state.reveal = ui.NewEffectKeyed[struct{}, string](revealSettingsFolder) })
+				if state.dirError == nil && ui.Button(s.OpenFolder).Outline().Disabled(state.reveal != nil || dd.running).Clicked() {
+					ui.After(func() { state.reveal = ui.NewEffectKeyed[struct{}, string](revealSettingsFolder) })
 				}
 			})
 		})
@@ -144,53 +144,53 @@ func (a *App) dataDirModeLabel(mode dataDirMode) string {
 	return a.S.Settings.DataDirModeMigrate
 }
 
-func (a *App) dataDirDialog(c ui.C) {
+func (a *App) dataDirDialog() {
 	dd := &a.settings.dataDir
 	if !dd.open {
 		return
 	}
-	s, theme := &a.S.Settings, c.Theme()
+	s, theme := &a.S.Settings, ui.PageTheme()
 	a.inspectDataDirTarget()
 
 	busy := dd.running
 	canUseDefault := dd.defaultDir != "" && (a.settings.dirError != nil || !storage.SamePath(a.settings.dir, dd.defaultDir))
 
-	ui.Modal(c, &dd.open, s.DataDirDialogTitle, ui.ModalSpec{Width: 560, NoClose: busy}, func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+	ui.Modal(&dd.open, s.DataDirDialogTitle, ui.ModalSpec{Width: 560, NoClose: busy}, func() {
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
 			if busy {
 				statusText := s.DataDirMigrating
 				if dd.job != nil && dd.job.mode == dataDirModeSwitch {
 					statusText = s.DataDirSwitching
 				}
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).PadY(Space2).Children(func() {
-					ui.Spinner(c)
-					ui.Wrap(c, statusText).Grow(1).MinWidth(0)
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadY(Space2).Children(func() {
+					ui.Spinner()
+					ui.Wrap(statusText).Grow(1).MinWidth(0)
 				})
 				return
 			}
 
-			labeledField(c, s.DataDirCurrent, func() {
+			labeledField(s.DataDirCurrent, func() {
 				current := a.settings.dir
 				if a.settings.dirError != nil {
 					current = a.settings.dirError.Error()
 				}
-				ui.Column(c).FillWidth().PadX(Space2).PadY(Space2).
+				ui.Column().FillWidth().PadX(Space2).PadY(Space2).
 					Background(theme.Muted).Radius(theme.Metrics.RadiusControl).Children(func() {
-					ui.Wrap(c, current).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS).Muted()
+					ui.Wrap(current).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS).Muted()
 				})
 			})
 
-			labeledField(c, s.DataDirTarget, func() {
-				ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-					ui.TextField(c, &dd.target, s.DataDirTarget, s.DataDirTargetPlaceholder).Grow(1).MinWidth(0)
-					if ui.Button(c, s.DataDirBrowse).Icon(icons.FolderOpen).Outline().Clicked() {
-						c.After(func() { a.browseDataDirTarget() })
+			labeledField(s.DataDirTarget, func() {
+				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+					ui.TextField(&dd.target, s.DataDirTarget, s.DataDirTargetPlaceholder).Grow(1).MinWidth(0)
+					if ui.Button(s.DataDirBrowse).Icon(icons.FolderOpen).Outline().Clicked() {
+						ui.After(func() { a.browseDataDirTarget() })
 					}
 				})
 				if canUseDefault {
-					ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).MarginTop(Space1).Children(func() {
-						ui.Text(c, dd.defaultDir).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
-						if ui.Button(c, s.DataDirUseDefault).Small().Outline().Clicked() {
+					ui.Row().FillWidth().Gap(Space2).Items(ui.Center).MarginTop(Space1).Children(func() {
+						ui.Text(dd.defaultDir).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+						if ui.Button(s.DataDirUseDefault).Small().Outline().Clicked() {
 							dd.target = dd.defaultDir
 							dd.errorText = ""
 							dd.inspectedPath = ""
@@ -199,10 +199,10 @@ func (a *App) dataDirDialog(c ui.C) {
 				}
 			})
 
-			labeledField(c, s.DataDirMode, func() {
-				ui.Column(c).FillWidth().Gap(Space2).Children(func() {
+			labeledField(s.DataDirMode, func() {
+				ui.Column().FillWidth().Gap(Space2).Children(func() {
 					if a.settings.dirError == nil {
-						if ui.Choice(c, &dd.mode, dataDirModes, a.dataDirModeLabel).Changed() {
+						if ui.Choice(&dd.mode, dataDirModes, a.dataDirModeLabel).Changed() {
 							dd.errorText = ""
 						}
 					} else {
@@ -212,34 +212,34 @@ func (a *App) dataDirDialog(c ui.C) {
 					if dd.mode == dataDirModeSwitch {
 						modeDesc = s.DataDirModeSwitchDesc
 					}
-					ui.Wrap(c, modeDesc).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+					ui.Wrap(modeDesc).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 					if dd.mode == dataDirModeMigrate {
-						ui.Checkbox(c, &dd.removeOld, s.DataDirRemoveOld)
+						ui.Checkbox(&dd.removeOld, s.DataDirRemoveOld)
 					}
 				})
 			})
 
 			if trimmed := strings.TrimSpace(dd.target); trimmed != "" && filepath.IsAbs(trimmed) && !dd.inspected.IsFile {
 				if dd.mode == dataDirModeMigrate && dd.inspected.HasRevaData {
-					ui.Wrap(c, s.DataDirWarnOverwrite).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
+					ui.Wrap(s.DataDirWarnOverwrite).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
 				} else if dd.mode == dataDirModeSwitch {
 					if dd.inspected.HasRevaData {
-						ui.Wrap(c, s.DataDirHintExisting).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(theme.Primary)
+						ui.Wrap(s.DataDirHintExisting).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(theme.Primary)
 					} else {
-						ui.Wrap(c, s.DataDirHintEmpty).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+						ui.Wrap(s.DataDirHintEmpty).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 					}
 				}
 			}
 
 			if dd.errorText != "" {
-				ui.Wrap(c, dd.errorText).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+				ui.Wrap(dd.errorText).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
 			}
 		})
 	}, func() {
 		if busy {
 			return
 		}
-		if ui.Button(c, s.Cancel).Outline().Clicked() {
+		if ui.Button(s.Cancel).Outline().Clicked() {
 			dd.open = false
 			dd.errorText = ""
 		}
@@ -247,8 +247,8 @@ func (a *App) dataDirDialog(c ui.C) {
 		if dd.mode == dataDirModeSwitch {
 			applyLabel = s.DataDirApplySwitch
 		}
-		if ui.Button(c, applyLabel).Disabled(strings.TrimSpace(dd.target) == "").Clicked() {
-			c.After(func() { a.startDataDirChange() })
+		if ui.Button(applyLabel).Disabled(strings.TrimSpace(dd.target) == "").Clicked() {
+			ui.After(func() { a.startDataDirChange() })
 		}
 	})
 }
@@ -360,12 +360,13 @@ func runDataDirJob(ctx context.Context, job *dataDirJob) (dataDirResult, error) 
 	}, nil
 }
 
-func (a *App) declareDataDirEffects(c ui.C) {
+func (a *App) declareDataDirEffects() {
 	dd := &a.settings.dataDir
 	if !dd.running || dd.effect == nil {
 		return
 	}
-	ui.Effect(c.Part("data-dir-change"), dd.effect, dd.job)
+	ui.Part("data-dir-change")
+	ui.Effect(dd.effect, dd.job)
 	if result, err, ok := dd.effect.Take(); ok {
 		dd.running = false
 		dd.effect = nil

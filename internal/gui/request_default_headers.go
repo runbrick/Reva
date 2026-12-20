@@ -124,9 +124,9 @@ func findEnabledHeaderIndex(headers []model.KV, key string) int {
 	return -1
 }
 
-func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
+func (a *App) requestHeadersSection(t *Tab, s *requestTabState) bool {
 	labels := &a.S.Request
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	specs := defaultHeadersForRequest(t.Request, labels)
 
 	hiddenCount := 0
@@ -150,7 +150,8 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 
 	hooks := kvTableHooks{
 		toolbarLeft: func() {
-			btn := ui.ButtonBase(c.Key("toggle-default-headers"), toggleLabel).Height(26).PadX(Space2).Gap(Space1).
+			ui.Key("toggle-default-headers")
+			btn := ui.ButtonBase(toggleLabel).Height(26).PadX(Space2).Gap(Space1).
 				Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).Shrink(0).
 				Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 				Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
@@ -162,8 +163,8 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 				if s.defaultHeaders.show {
 					iconColor = theme.Primary
 				}
-				ui.Icon(c, icons.Eye).Size(12, 12).Color(iconColor)
-				txt := ui.Text(c, toggleLabel).FontSize(theme.Metrics.FontSizeS)
+				ui.Icon(icons.Eye).Size(12, 12).Color(iconColor)
+				txt := ui.Text(toggleLabel).FontSize(theme.Metrics.FontSizeS)
 				if s.defaultHeaders.show {
 					txt.Color(theme.Primary)
 				} else {
@@ -190,16 +191,16 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 				editValue := currentValue
 				fieldState := s.defaultHeaders.field(headerSpec.key)
 
-				rowCtx := c.Key("default-header-" + headerSpec.key)
-				row := ui.Row(rowCtx).FillWidth().Height(rowH).Items(ui.Center).Background(a.palette.Subtle)
+				ui.Key("default-header-" + headerSpec.key)
+				row := ui.Row().FillWidth().Height(rowH).Items(ui.Center).Background(a.palette.Subtle)
 				row.Children(func() {
-					ui.Row(c).Width(checkColW).Shrink(0).Center().Children(func() {
+					ui.Row().Width(checkColW).Shrink(0).Center().Children(func() {
 						checked := true
-						cb := ui.Checkbox(c, &checked, "").Label(labels.Enabled + " " + headerSpec.key).Disabled(true)
+						cb := ui.Checkbox(&checked, "").Label(labels.Enabled + " " + headerSpec.key).Disabled(true)
 						_ = cb
 					})
-					ui.Row(c).Basis(0).Grow(1).MinWidth(0).PadX(Space2).Items(ui.Center).Children(func() {
-						ui.Text(c, headerSpec.key).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
+					ui.Row().Basis(0).Grow(1).MinWidth(0).PadX(Space2).Items(ui.Center).Children(func() {
+						ui.Text(headerSpec.key).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis()
 					})
 					cellStyle := varFieldStyle{
 						height:   rowH - 2,
@@ -209,7 +210,8 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 						hasBasis: true,
 						basis:    0,
 					}
-					if a.varTextField(c.Part("def-val"), t, fieldState, &editValue, headerSpec.key, headerSpec.placeholder, cellStyle).Changed() {
+					ui.Part("def-val")
+					if a.varTextField(t, fieldState, &editValue, headerSpec.key, headerSpec.placeholder, cellStyle).Changed() {
 						if overrideIdx >= 0 {
 							t.Request.Headers[overrideIdx].Value = editValue
 						} else {
@@ -223,7 +225,7 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 						}
 						edited = true
 					}
-					ui.Row(c).Basis(0).Grow(1).MinWidth(0).PadX(Space2).Gap(Space1).Items(ui.Center).Children(func() {
+					ui.Row().Basis(0).Grow(1).MinWidth(0).PadX(Space2).Gap(Space1).Items(ui.Center).Children(func() {
 						badgeText := labels.DefaultHeaderBadge
 						badgeBg := theme.Muted
 						badgeFg := theme.MutedForeground
@@ -232,17 +234,18 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 							badgeBg = theme.Primary.WithAlpha(0.14)
 							badgeFg = theme.Primary
 						}
-						ui.Row(c).Shrink(0).PadX(Space1 + 2).PadY(1).Radius(gfx.RadiusFull).Background(badgeBg).Children(func() {
-							ui.Text(c, badgeText).FontSize(10).Color(badgeFg).Bold()
+						ui.Row().Shrink(0).PadX(Space1 + 2).PadY(1).Radius(gfx.RadiusFull).Background(badgeBg).Children(func() {
+							ui.Text(badgeText).FontSize(10).Color(badgeFg).Bold()
 						})
-						ui.Text(c, headerSpec.description).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+						ui.Text(headerSpec.description).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
 					})
-					ui.Row(c).Width(28).Shrink(0).Center().Children(func() {
+					ui.Row().Width(28).Shrink(0).Center().Children(func() {
 						if overridden {
 							resetIdx := overrideIdx
-							if ui.Button(c.Key("reset"), labels.DefaultHeaderReset).Icon(icons.RefreshCw).IconOnly().Ghost().Size(28, 28).Tooltip(labels.DefaultHeaderReset).Clicked() {
+							ui.Key("reset")
+							if ui.Button(labels.DefaultHeaderReset).Icon(icons.RefreshCw).IconOnly().Ghost().Size(28, 28).Tooltip(labels.DefaultHeaderReset).Clicked() {
 								edited = true
-								c.After(func() {
+								ui.After(func() {
 									if resetIdx >= 0 && resetIdx < len(t.Request.Headers) &&
 										!t.Request.Headers[resetIdx].Disabled &&
 										strings.EqualFold(strings.TrimSpace(t.Request.Headers[resetIdx].Key), headerSpec.key) {
@@ -257,7 +260,7 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 						}
 					})
 				})
-				ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
+				ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
 			}
 			return edited
 		}
@@ -274,5 +277,5 @@ func (a *App) requestHeadersSection(c ui.C, t *Tab, s *requestTabState) bool {
 		}
 	}
 
-	return a.kvTableWithHooks(c, &s.headers, &t.Request.Headers, "", labels.HeaderName, labels.HeaderValue, labels.Description, labels.AddHeader, hooks)
+	return a.kvTableWithHooks(&s.headers, &t.Request.Headers, "", labels.HeaderName, labels.HeaderValue, labels.Description, labels.AddHeader, hooks)
 }

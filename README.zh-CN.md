@@ -257,7 +257,7 @@ Hex、本地图片预览（支持本地 PNG/JPEG/GIF、Base64 和 data URL，绝
 环境要求：
 
 - Go 1.26 或更高版本。
-- 项目锁定的 `go tool viva`（Viva `v0.6.7`，由 `go.mod` 自动管理）。
+- 项目锁定的 `go tool viva`（Viva `v0.7.1`，由 `go.mod` 自动管理）。
 - 各平台打包工具链：
   - Windows：NSIS（`makensis`，例如 `winget install --id NSIS.NSIS --exact`，或将
     `NSIS_HOME` 指向其 `Bin` 目录）。

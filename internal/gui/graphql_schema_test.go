@@ -284,8 +284,8 @@ func BenchmarkGraphQLSchemaPaint(b *testing.B) {
 				}
 				state.graphQLSchema.updateMatches()
 			}
-			authBenchmarkPaint(b, app, func(c ui.C) {
-				ui.Column(c).Fill().Pad(Space4).Gap(Space2).Children(func() { app.graphQLBodySection(c, tab, state) })
+			authBenchmarkPaint(b, app, func() {
+				ui.Column().Fill().Pad(Space4).Gap(Space2).Children(func() { app.graphQLBodySection(tab, state) })
 			}, 800, 400)
 		})
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func TestTitlebarKeepsPlatformInsetsClear(t *testing.T) {
@@ -21,7 +22,7 @@ func TestTitlebarKeepsPlatformInsetsClear(t *testing.T) {
 					settings.Language = lang
 					a.ApplySettings(settings)
 					page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
-					d, err := app.NewDriver(ui.Configure(page, a.windowConfig(app.Config{Width: width, Height: 800})), nil)
+					d, err := app.NewDriver(desktop.Configure(page, a.windowConfig(app.Config{Width: width, Height: 800})), nil)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -177,7 +178,7 @@ func titlebarClick(t *testing.T, h *harness, label string) {
 func BenchmarkTitlebarPaint(b *testing.B) {
 	a := New(fake.New())
 	page := ui.NewPage(ui.PageConfig{View: a.titlebarStrip, Theme: &a.theme})
-	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		b.Fatal(err)
 	}

@@ -83,18 +83,18 @@ func responseRedirectReason(reason model.RedirectReason, labels i18n.ResponseRed
 	}
 }
 
-func (a *App) responseRedirects(c ui.C, response *model.Response) {
+func (a *App) responseRedirects(response *model.Response) {
 	lang := a.S.Lang
 	labels := i18n.ResponseRedirectsFor(lang)
-	state := ui.State[responseRedirectState](c, "redirects")
+	state := ui.State[responseRedirectState]("redirects")
 	state.prepare(response, lang, labels)
-	theme := c.Theme()
-	ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, labels.Title).Bold().Grow(1).Ellipsis()
-			if ui.Button(c, labels.Copy).Icon(icons.Copy).Small().Outline().Clicked() {
+	theme := ui.PageTheme()
+	ui.Column().FillWidth().Gap(Space2).Children(func() {
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(labels.Title).Bold().Grow(1).Ellipsis()
+			if ui.Button(labels.Copy).Icon(icons.Copy).Small().Outline().Clicked() {
 				summary := state.summary
-				c.After(func() {
+				ui.After(func() {
 					if err := app.SetClipboardText(summary); err != nil {
 						a.Toast(labels.CopyError, "", ui.ToastError)
 					}
@@ -102,11 +102,12 @@ func (a *App) responseRedirects(c ui.C, response *model.Response) {
 			}
 		})
 		for index, row := range state.rows {
-			ui.Column(c.KeyInt(index)).FillWidth().Pad(Space2).Gap(Space1).
+			ui.KeyInt(index)
+			ui.Column().FillWidth().Pad(Space2).Gap(Space1).
 				Radius(theme.Metrics.RadiusControl).Background(theme.Card).Children(func() {
-				ui.Wrap(c, row.heading).Bold().FillWidth()
-				ui.Wrap(c, row.target).Mono().FillWidth()
-				ui.Wrap(c, row.outcome).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
+				ui.Wrap(row.heading).Bold().FillWidth()
+				ui.Wrap(row.target).Mono().FillWidth()
+				ui.Wrap(row.outcome).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
 			})
 		}
 	})

@@ -44,7 +44,7 @@ type scriptCodeEditor struct {
 	refocus     bool
 }
 
-func (v *scriptCodeEditor) declare(c ui.C, a *App, source *string, label, resizeLabel string, palette Palette, tests bool) bool {
+func (v *scriptCodeEditor) declare(a *App, source *string, label, resizeLabel string, palette Palette, tests bool) bool {
 	if v.editor == nil {
 		v.height = Space6 * 6
 		v.editor = text.NewEditor(*source)
@@ -81,12 +81,12 @@ func (v *scriptCodeEditor) declare(c ui.C, a *App, source *string, label, resize
 	v.snapshot.Label = label
 	v.resizeLabel = resizeLabel
 	v.updateCompletions(tests)
-	box := ui.Control(c, label, &v.input).FillWidth().Height(v.height)
+	box := ui.Control(label, &v.input).FillWidth().Height(v.height)
 	v.snapshot.ScrollbarID = v.input.Parts().At(0)
 	v.snapshot.HorizontalScrollbarID = v.input.Parts().At(1)
 	box.Draw(v.paint)
 	v.variables = &a.request.completion
-	if a.suggestVariables(c, box, v.editor) {
+	if a.suggestVariables(box, v.editor) {
 		v.completions = v.completions[:0]
 	}
 	return changed

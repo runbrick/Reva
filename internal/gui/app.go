@@ -37,6 +37,7 @@ import (
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 type tabKind uint8
@@ -244,7 +245,7 @@ func (a *App) syncTheme() {
 // titlebar the app paints itself (titlebar.go), on every platform.
 func (a *App) Config() app.Config {
 	page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
-	return ui.Configure(page, a.configureTrayWindow(a.configureClipboardWatch(a.windowConfig(app.Config{
+	return desktop.Configure(page, a.configureTrayWindow(a.configureClipboardWatch(a.windowConfig(app.Config{
 		Title: a.S.Common.AppName, Width: 1440, Height: 900, MinWidth: 960, MinHeight: 600,
 	}))))
 }
@@ -388,15 +389,15 @@ func (a *App) run(ctx context.Context, key sendKey) (sendResult, error) {
 }
 
 // declareSends declares each sending tab's effect and applies results.
-func (a *App) declareSends(c ui.C) {
+func (a *App) declareSends() {
 	a.pruneResponseViews()
 	for _, t := range a.tabs {
 		if !t.Sending {
 			continue
 		}
-		tabContext := c.KeyInt(t.ID)
-		key := sendKey{job: t.job, stream: a.declareSSE(tabContext, t)}
-		ui.Effect(tabContext, t.send, key)
+		ui.KeyInt(t.ID)
+		key := sendKey{job: t.job, stream: a.declareSSE(t)}
+		ui.Effect(t.send, key)
 		res, _, ok := t.send.Take()
 		if !ok || res.job != t.job {
 			continue
@@ -454,57 +455,60 @@ func (a *App) declareSends(c ui.C) {
 //	| rail | sidebar (list)  | main: tabs / request / response       |
 //	|      |                 |   or the History / Settings page      |
 //	+------+-----------------+---------------------------------------+
-func (a *App) Page(c ui.C) {
+func (a *App) Page() {
 	if a.themeMode == "system" && (!a.themeSynced || a.Dark() != a.syncedDark) {
 		a.syncTheme()
 	}
-	a.declareSends(c)
-	a.requestDownloads(c.Key("request-downloads"))
-	a.declareWebSockets(c)
-	a.declareGRPC(c.Key("grpc"))
-	a.declareCollectionRunner(c)
-	a.declareToolbox(c)
-	a.declareMockServer(c)
-	a.declareLoadTest(c)
-	a.declarePlugins(c)
-	height := c.Bounds().Height - TitlebarHeight - StatusBarHeight
-	ui.Column(c).Fill().Background(a.palette.Surface).Children(func() {
-		a.titlebarStrip(c)
-		ui.Row(c).FillWidth().Height(max(0, height)).Shrink(0).Children(func() {
-			a.studioRail(c)
+	a.declareSends()
+	ui.Key("request-downloads")
+	a.requestDownloads()
+	a.declareWebSockets()
+	ui.Key("grpc")
+	a.declareGRPC()
+	a.declareCollectionRunner()
+	a.declareToolbox()
+	a.declareMockServer()
+	a.declareLoadTest()
+	a.declarePlugins()
+	height := ui.PageBounds().Height - TitlebarHeight - StatusBarHeight
+	ui.Column().Fill().Background(a.palette.Surface).Children(func() {
+		a.titlebarStrip()
+		ui.Row().FillWidth().Height(max(0, height)).Shrink(0).Children(func() {
+			a.studioRail()
 			switch a.Main {
 			case PageHistory:
-				ui.Column(c).Grow(1).FillHeight().Children(func() { a.historyPage(c) })
+				ui.Column().Grow(1).FillHeight().Children(func() { a.historyPage() })
 			case PageSettings:
-				ui.Column(c).Grow(1).FillHeight().Children(func() { a.settingsPage(c) })
+				ui.Column().Grow(1).FillHeight().Children(func() { a.settingsPage() })
 			case PageToolbox:
-				a.toolboxPage(c)
+				a.toolboxPage()
 			case PageMockServer:
-				a.mockServerPage(c)
+				a.mockServerPage()
 			case PageLoadTest:
-				a.loadtestPage(c)
+				a.loadtestPage()
 			case PageCapture:
-				a.capturePage(c)
+				a.capturePage()
 			case PagePlugins:
-				a.pluginsPage(c)
+				a.pluginsPage()
 			case PageCollections:
-				a.collectionsManagePage(c)
+				a.collectionsManagePage()
 			default:
-				a.sideSplitPane.declare(c.Key("workbench-sidebar-split"), &a.sideSplit, false, 220, 640).
+				ui.Key("workbench-sidebar-split")
+				a.sideSplitPane.declare(&a.sideSplit, false, 220, 640).
 					Basis(0).Grow(1).MinWidth(0).FillHeight().Children(func() {
-					ui.Column(c).Fill().Background(a.palette.Sidebar).Children(func() {
-						a.sidebar(c)
+					ui.Column().Fill().Background(a.palette.Sidebar).Children(func() {
+						a.sidebar()
 					})
-					a.sideSplitPane.divider(c, a.S.Shell.SidebarLabel)
-					a.workbench(c)
+					a.sideSplitPane.divider(a.S.Shell.SidebarLabel)
+					a.workbench()
 				})
 			}
 		})
-		a.statusBarStrip(c)
+		a.statusBarStrip()
 	})
-	a.dialogs(c)
-	a.searchPalette(c)
-	ui.Toasts(c, &a.toaster)
+	a.dialogs()
+	a.searchPalette()
+	ui.Toasts(&a.toaster)
 }
 
 // SelectSection shows section s: the Settings item opens the Settings page,
@@ -528,13 +532,13 @@ func (a *App) sectionLabel(s Section) string {
 }
 
 // sidebar shows the selected section's list.
-func (a *App) sidebar(c ui.C) {
-	ui.Column(c).Fill().Children(func() {
+func (a *App) sidebar() {
+	ui.Column().Fill().Children(func() {
 		switch a.Section {
 		case SectionEnvironments:
-			a.envSidebar(c)
+			a.envSidebar()
 		default:
-			a.collectionsPane(c)
+			a.collectionsPane()
 		}
 	})
 }
@@ -542,66 +546,72 @@ func (a *App) sidebar(c ui.C) {
 // workbench is the tab bar over the request editor and the response. While
 // the Environments section is selected, the env PR's editor may take the
 // whole area instead.
-func (a *App) workbench(c ui.C) {
+func (a *App) workbench() {
 	if a.Section == SectionEnvironments && a.envReady() {
-		ui.Column(c).Grow(1).FillHeight().Background(a.palette.Surface).Children(func() { a.envMain(c) })
+		ui.Column().Grow(1).FillHeight().Background(a.palette.Surface).Children(func() { a.envMain() })
 		return
 	}
-	ui.Column(c).Grow(1).FillHeight().Background(a.palette.Surface).Children(func() {
-		a.tabBar(c)
+	ui.Column().Grow(1).FillHeight().Background(a.palette.Surface).Children(func() {
+		a.tabBar()
 		t := a.Active()
-		a.breadcrumbBar(c, t)
-		if t.Kind == collectionSettingsTabKind {
-			a.collectionSettingsPane(c.KeyInt(t.ID), t)
-			return
+		saveBtn, saved := a.breadcrumbBar(t)
+		switch {
+		case t.Kind == collectionSettingsTabKind:
+			ui.KeyInt(t.ID)
+			a.collectionSettingsPane(t)
+		case isWebSocket(t.Request):
+			ui.KeyInt(t.ID)
+			a.websocketPane(t)
+		case t.Request.Method == model.MethodGRPC:
+			ui.KeyInt(t.ID)
+			a.grpcPane(t)
+		default:
+			ui.Row().FillWidth().Basis(0).Grow(1).MinHeight(0).Children(func() {
+				ui.Column().Basis(0).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(t) })
+			})
 		}
-		if isWebSocket(t.Request) {
-			a.websocketPane(c.KeyInt(t.ID), t)
-			return
-		}
-		if t.Request.Method == model.MethodGRPC {
-			a.grpcPane(c.KeyInt(t.ID), t)
-			return
-		}
-		ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Basis(0).Grow(1).MinWidth(0).FillHeight().Children(func() { a.httpWorkbench(c, t) })
-		})
+		a.syncBreadcrumbSave(t, saveBtn, saved)
 	})
 }
 
-func (a *App) httpWorkbench(c ui.C, t *Tab) {
+func (a *App) httpWorkbench(t *Tab) {
 	s, pastedCurl := a.prepareRequestTab(t)
-	ui.Column(c).FillWidth().PadX(Space4).PadTop(Space3).PadBottom(Space2).Background(c.Theme().Card).Shrink(0).Children(func() {
-		a.requestURLBar(c.KeyInt(t.ID), t, s, pastedCurl)
+	ui.Column().FillWidth().PadX(Space4).PadTop(Space3).PadBottom(Space2).Background(ui.PageTheme().Card).Shrink(0).Children(func() {
+		ui.KeyInt(t.ID)
+		a.requestURLBar(t, s, pastedCurl)
 	})
 	vertical := a.workbenchLayout == model.WorkbenchLayoutVertical
 	pane, state, key, minimum := &a.mainSplitHPane, &a.mainSplitH, "workbench-horizontal", float32(240)
 	if vertical {
 		pane, state, key, minimum = &a.mainSplitPane, &a.mainSplit, "workbench-vertical", 160
 	}
-	pane.declare(c.Key(key), state, vertical, minimum, minimum).
-		FillWidth().Basis(0).Grow(1).MinHeight(0).Background(c.Theme().Card).Children(func() {
-		ui.Column(c).Clip().Children(func() {
-			a.requestBodyPane(c.KeyInt(t.ID), t, s)
+	ui.Key(key)
+	pane.declare(state, vertical, minimum, minimum).
+		FillWidth().Basis(0).Grow(1).MinHeight(0).Background(ui.PageTheme().Card).Children(func() {
+		ui.Column().Clip().Children(func() {
+			ui.KeyInt(t.ID)
+			a.requestBodyPane(t, s)
 		})
-		pane.divider(c, a.S.Shell.SplitLabel)
-		ui.Column(c).Clip().Children(func() {
-			a.responseContentPane(c, t)
+		pane.divider(a.S.Shell.SplitLabel)
+		ui.Column().Clip().Children(func() {
+			a.responseContentPane(t)
 		})
 	})
-	if ui.Shortcut(c, ui.Primary, "enter") && !t.Sending && !s.graphQLError {
+	if ui.Shortcut(ui.Primary, "enter") && !t.Sending && !s.graphQLError {
 		a.Send(t)
 	}
-	if ui.Shortcut(c, ui.Primary, "s") {
-		c.After(func() { a.RequestSave(t) })
+	if ui.Shortcut(ui.Primary, "s") {
+		ui.After(func() { a.RequestSave(t) })
 	}
 }
 
-func (a *App) responseContentPane(c ui.C, t *Tab) {
+func (a *App) responseContentPane(t *Tab) {
 	if t.Response == nil && !t.Sending && (len(t.Tests) > 0 || len(a.scriptTab(t).logs) > 0) {
-		a.scriptFailurePane(c.KeyInt(t.ID), t)
+		ui.KeyInt(t.ID)
+		a.scriptFailurePane(t)
 	} else {
-		a.responsePane(c.KeyInt(t.ID), t)
+		ui.KeyInt(t.ID)
+		a.responsePane(t)
 	}
 }
 
@@ -632,12 +642,12 @@ func isTLSCertError(err error) bool {
 }
 
 // dialogs declares every feature's modal dialogs; each returns at once when closed.
-func (a *App) dialogs(c ui.C) {
-	a.collectionsDialogs(c)
-	a.envDialog(c)
-	a.importDialog(c)
-	a.settingsDialog(c)
-	a.p1Dialogs(c)
-	a.collectionRunnerDialog(c)
-	a.windowCloseDialog(c)
+func (a *App) dialogs() {
+	a.collectionsDialogs()
+	a.envDialog()
+	a.importDialog()
+	a.settingsDialog()
+	a.p1Dialogs()
+	a.collectionRunnerDialog()
+	a.windowCloseDialog()
 }

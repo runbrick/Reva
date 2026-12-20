@@ -168,14 +168,14 @@ var settingsFolderClickModes = []bool{true, false}
 var settingsHistoryLimits = []int{50, 100, 200, 500, 1000}
 var settingsTimeouts = []int{10, 30, 60, 120, 300, model.NoTimeout}
 
-func (a *App) declareSettingsEffects(c ui.C) {
+func (a *App) declareSettingsEffects() {
 	state := &a.settings
 	if state.startupCheckEnabled && !state.startupCheckStarted {
 		state.startupCheckStarted = true
 		a.startUpdateCheck(true)
 	}
 	if state.reveal != nil {
-		ui.Effect(c, state.reveal, state.dir)
+		ui.Effect(state.reveal, state.dir)
 		if _, err, ok := state.reveal.Take(); ok {
 			state.reveal = nil
 			if err != nil {
@@ -184,7 +184,7 @@ func (a *App) declareSettingsEffects(c ui.C) {
 		}
 	}
 	if state.checking != nil {
-		ui.Effect(c, state.checking, update.Feed)
+		ui.Effect(state.checking, update.Feed)
 		if release, err, ok := state.checking.Take(); ok {
 			auto := state.checkingAuto
 			state.checking = nil
@@ -196,7 +196,7 @@ func (a *App) declareSettingsEffects(c ui.C) {
 		}
 	}
 	if state.installing != nil {
-		ui.Effect(c, state.installing, state.latest.release.Version)
+		ui.Effect(state.installing, state.latest.release.Version)
 		if _, err, ok := state.installing.Take(); ok {
 			if state.installMailbox != nil {
 				if progress, changed := state.installMailbox.drain(true); changed {
@@ -217,60 +217,62 @@ func (a *App) declareSettingsEffects(c ui.C) {
 				}
 				state.installProgressSeq++
 			}
-			ui.Effect(c.Part("update-progress"), state.installWake, state.installProgressSeq)
+			ui.Part("update-progress")
+			ui.Effect(state.installWake, state.installProgressSeq)
 		}
 	}
 	if state.restartFailed {
 		state.restartFailed = false
 		a.Toast(a.S.Settings.InstallFailed, a.S.Settings.UpdateRestored, ui.ToastError)
 	}
-	a.declareSync(c)
-	a.declareDataDirEffects(c)
+	a.declareSync()
+	a.declareDataDirEffects()
 }
 
 func (a *App) openSettings() { a.Main = PageSettings }
 
 // settingsDialog declares the settings page's optional dialogs.
-func (a *App) settingsDialog(c ui.C) {
-	a.syncDialog(c)
-	a.updateDialog(c)
-	a.dataDirDialog(c)
+func (a *App) settingsDialog() {
+	a.syncDialog()
+	a.updateDialog()
+	a.dataDirDialog()
 }
 
-func (a *App) updateDialog(c ui.C) {
-	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
+func (a *App) updateDialog() {
+	state, s, theme := &a.settings, &a.S.Settings, ui.PageTheme()
 	busy := state.installing != nil
 	canInstall := a.canInstallUpdate()
-	ui.Modal(c, &state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{Width: Space6 * 25, NoClose: busy}, func() {
+	ui.Modal(&state.updateConfirm, s.UpdateConfirm, ui.ModalSpec{Width: Space6 * 25, NoClose: busy}, func() {
 		switch {
 		case busy:
-			a.updateInstallProgress(c)
+			a.updateInstallProgress()
 		case state.installError != nil:
-			ui.Wrap(c, s.InstallFailed+": "+state.installError.Error()).Color(theme.Danger)
+			ui.Wrap(s.InstallFailed + ": " + state.installError.Error()).Color(theme.Danger)
 		default:
 			if version := state.latest.release.Version; version != "" {
-				ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-					ui.Text(c, s.UpdateAvailable+" v"+version).Bold().Color(theme.Success).Shrink(0)
-					ui.Text(c, fmt.Sprintf(s.UpdateCurrentVersion, settingsVersion)).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+				ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+					ui.Text(s.UpdateAvailable + " v" + version).Bold().Color(theme.Success).Shrink(0)
+					ui.Text(fmt.Sprintf(s.UpdateCurrentVersion, settingsVersion)).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
 				})
 			}
-			a.updateNotesBox(c.Key("update-notes"), state.latest.release.Notes)
+			ui.Key("update-notes")
+			a.updateNotesBox(state.latest.release.Notes)
 			if canInstall {
-				ui.Wrap(c, s.RestartWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Wrap(s.RestartWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 			} else {
-				ui.Wrap(c, s.UpdateManualOnly).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
+				ui.Wrap(s.UpdateManualOnly).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
 			}
 		}
 	}, func() {
 		if busy {
 			return
 		}
-		if ui.Button(c, s.Cancel).Outline().Clicked() {
+		if ui.Button(s.Cancel).Outline().Clicked() {
 			state.updateConfirm = false
 		}
 		if canInstall {
-			if ui.Button(c, s.InstallUpdate).Icon(icons.Download).Clicked() {
-				c.After(func() {
+			if ui.Button(s.InstallUpdate).Icon(icons.Download).Clicked() {
+				ui.After(func() {
 					install := state.install
 					if install == nil {
 						install = state.latest.offer.InstallWithProgress
@@ -301,8 +303,8 @@ func (a *App) updateDialog(c ui.C) {
 				})
 			}
 		} else if state.latest.release.URL != "" {
-			if ui.Button(c, s.OpenRelease).Icon(icons.ExternalLink).Clicked() {
-				c.After(func() {
+			if ui.Button(s.OpenRelease).Icon(icons.ExternalLink).Clicked() {
+				ui.After(func() {
 					state.updateConfirm = false
 					if err := app.OpenURL(state.latest.release.URL); err != nil {
 						a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
@@ -347,39 +349,40 @@ func (a *App) updateInstallDisplay() updateInstallDisplay {
 	return view
 }
 
-func (a *App) statusBarUpdateProgress(c ui.C) {
-	theme, s := c.Theme(), &a.S.Settings
+func (a *App) statusBarUpdateProgress() {
+	theme, s := ui.PageTheme(), &a.S.Settings
 	view := a.updateInstallDisplay()
 	fontSize := min(theme.Metrics.FontSizeS, 11)
-	ui.Row(c.Key("sb-update-progress")).Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
-		ui.Icon(c, icons.Download).Size(12, 12).Color(theme.Primary).Shrink(0)
-		ui.Text(c, view.stage).FontSize(fontSize).Muted().Shrink(0)
-		bar := ui.Progress(c, view.fraction).Width(Space6 * 3).Height(4).Label(s.UpdateProgress)
+	ui.Key("sb-update-progress")
+	ui.Row().Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Icon(icons.Download).Size(12, 12).Color(theme.Primary).Shrink(0)
+		ui.Text(view.stage).FontSize(fontSize).Muted().Shrink(0)
+		bar := ui.Progress(view.fraction).Width(Space6 * 3).Height(4).Label(s.UpdateProgress)
 		if !view.determinate {
 			bar.Indeterminate()
 		}
 		if view.detail != "" {
-			ui.Text(c, view.detail).FontSize(fontSize).Muted().Mono().Shrink(0)
+			ui.Text(view.detail).FontSize(fontSize).Muted().Mono().Shrink(0)
 		}
 	})
 }
 
-func (a *App) updateInstallProgress(c ui.C) {
-	s, theme := &a.S.Settings, c.Theme()
+func (a *App) updateInstallProgress() {
+	s, theme := &a.S.Settings, ui.PageTheme()
 	view := a.updateInstallDisplay()
-	ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-		ui.Wrap(c, s.InstallingUpdate).FillWidth()
-		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+	ui.Column().FillWidth().Gap(Space3).Children(func() {
+		ui.Wrap(s.InstallingUpdate).FillWidth()
+		ui.Column().FillWidth().Gap(Space2).Children(func() {
+			ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 				if a.settings.installHasProgress && a.settings.installProgress.Stage == update.StagePreparing {
-					ui.Spinner(c)
+					ui.Spinner()
 				}
-				ui.Text(c, view.stage).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+				ui.Text(view.stage).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
 				if view.detail != "" {
-					ui.Text(c, view.detail).FontSize(theme.Metrics.FontSizeS).Muted().Mono().Shrink(0)
+					ui.Text(view.detail).FontSize(theme.Metrics.FontSizeS).Muted().Mono().Shrink(0)
 				}
 			})
-			bar := ui.Progress(c, view.fraction).FillWidth().Label(s.UpdateProgress)
+			bar := ui.Progress(view.fraction).FillWidth().Label(s.UpdateProgress)
 			if !view.determinate {
 				bar.Indeterminate()
 			}
@@ -398,7 +401,7 @@ func (a *App) ensureSettingsInitialized() {
 	state.initialized = true
 }
 
-func (a *App) settingsPage(c ui.C) {
+func (a *App) settingsPage() {
 	state := &a.settings
 	a.ensureSettingsInitialized()
 	state.current = a.Svc.Settings.Get()
@@ -424,204 +427,208 @@ func (a *App) settingsPage(c ui.C) {
 		state.timeout = 60
 	}
 	s := &a.S.Settings
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	appearance := func() {
-		settingsCard(c, s.Appearance, func() {
-			settingsRow(c, s.Theme, s.ThemeDescription, func() {
-				a.themeModeControl(c, mode)
+		settingsCard(s.Appearance, func() {
+			settingsRow(s.Theme, s.ThemeDescription, func() {
+				a.themeModeControl(mode)
 			})
-			ui.Divider(c)
-			settingsRow(c, s.FontSize, s.FontSizeDescription, func() {
-				if ui.Choice(c, &fontSize, settingsFontSizes, a.settingsFontSizeLabel).Changed() {
+			ui.Divider()
+			settingsRow(s.FontSize, s.FontSizeDescription, func() {
+				if ui.Choice(&fontSize, settingsFontSizes, a.settingsFontSizeLabel).Changed() {
 					state.current.FontSize = fontSize
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
-			ui.Divider(c)
-			settingsRow(c, s.WorkbenchLayout, s.WorkbenchLayoutDescription, func() {
-				if ui.Choice(c, &workbenchLayout, settingsWorkbenchLayouts, a.settingsWorkbenchLayoutLabel).Changed() {
+			ui.Divider()
+			settingsRow(s.WorkbenchLayout, s.WorkbenchLayoutDescription, func() {
+				if ui.Choice(&workbenchLayout, settingsWorkbenchLayouts, a.settingsWorkbenchLayoutLabel).Changed() {
 					state.current.WorkbenchLayout = workbenchLayout
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
-			ui.Divider(c)
-			settingsRow(c, s.FolderClickMode, "", func() {
-				if ui.Choice(c, &state.current.SingleClickFolders, settingsFolderClickModes, a.settingsFolderClickLabel).Changed() {
-					a.saveSettingsAfter(c, state.current)
+			ui.Divider()
+			settingsRow(s.FolderClickMode, "", func() {
+				if ui.Choice(&state.current.SingleClickFolders, settingsFolderClickModes, a.settingsFolderClickLabel).Changed() {
+					a.saveSettingsAfter(state.current)
 				}
 			})
-			ui.Divider(c)
-			settingsRow(c, s.Language, s.LanguageDescription, func() {
-				if ui.Choice(c, &state.language, i18n.Langs, a.settingsLanguageLabel).Changed() {
+			ui.Divider()
+			settingsRow(s.Language, s.LanguageDescription, func() {
+				if ui.Choice(&state.language, i18n.Langs, a.settingsLanguageLabel).Changed() {
 					state.current.Language = string(state.language)
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
-			ui.Divider(c)
-			settingsRow(c, s.AllowMultipleInstances, s.AllowMultipleInstancesDescription, func() {
-				if ui.Switch(c, &state.allowMultipleInstances, "").Label(s.AllowMultipleInstances).Changed() {
+			ui.Divider()
+			settingsRow(s.AllowMultipleInstances, s.AllowMultipleInstancesDescription, func() {
+				if ui.Switch(&state.allowMultipleInstances, "").Label(s.AllowMultipleInstances).Changed() {
 					state.current.AllowMultipleInstances = state.allowMultipleInstances
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
 		})
 	}
 	requests := func() {
-		settingsCard(c, s.Requests, func() {
-			settingsRow(c, s.Timeout, s.TimeoutDescription, func() {
-				if ui.Select(c, &state.timeout, settingsTimeouts, a.settingsTimeoutLabel).
+		settingsCard(s.Requests, func() {
+			settingsRow(s.Timeout, s.TimeoutDescription, func() {
+				if ui.Select(&state.timeout, settingsTimeouts, a.settingsTimeoutLabel).
 					Label(s.Timeout).Width(Space6 * 6).Changed() {
 					state.current.RequestTimeoutSec = state.timeout
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
-			ui.Divider(c)
-			settingsRow(c, s.FollowRedirects, s.FollowRedirectsDescription, func() {
-				if ui.Switch(c, &state.followRedirects, "").Label(s.FollowRedirects).Changed() {
+			ui.Divider()
+			settingsRow(s.FollowRedirects, s.FollowRedirectsDescription, func() {
+				if ui.Switch(&state.followRedirects, "").Label(s.FollowRedirects).Changed() {
 					state.current.NoFollowRedirects = !state.followRedirects
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
-			ui.Divider(c)
-			settingsRow(c, s.VerifyTLS, s.VerifyTLSDescription, func() {
-				if ui.Switch(c, &state.verifyTLS, "").Label(s.VerifyTLS).Changed() {
+			ui.Divider()
+			settingsRow(s.VerifyTLS, s.VerifyTLSDescription, func() {
+				if ui.Switch(&state.verifyTLS, "").Label(s.VerifyTLS).Changed() {
 					state.current.InsecureTLS = !state.verifyTLS
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
 			if state.current.InsecureTLS {
-				ui.Wrap(c, s.TLSWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
+				ui.Wrap(s.TLSWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
 			}
-			ui.Divider(c)
-			settingsRow(c, s.ModuleURLs, s.ModuleURLsDescription, func() {
+			ui.Divider()
+			settingsRow(s.ModuleURLs, s.ModuleURLsDescription, func() {
 				enabled := !state.current.DisableModuleURLs
-				if ui.Switch(c, &enabled, "").Label(s.ModuleURLs).Changed() {
+				if ui.Switch(&enabled, "").Label(s.ModuleURLs).Changed() {
 					state.current.DisableModuleURLs = !enabled
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
 		})
-		settingsCard(c, s.History, func() {
-			settingsRow(c, s.HistoryLimit, s.HistoryDescription, func() {
-				if ui.Select(c, &state.current.HistoryLimit, settingsHistoryLimits, a.settingsHistoryLabel).
+		settingsCard(s.History, func() {
+			settingsRow(s.HistoryLimit, s.HistoryDescription, func() {
+				if ui.Select(&state.current.HistoryLimit, settingsHistoryLimits, a.settingsHistoryLabel).
 					Label(s.HistoryLimit).Width(Space6 * 6).Changed() {
-					a.saveSettingsAfter(c, state.current)
+					a.saveSettingsAfter(state.current)
 				}
 			})
 		})
-		a.p1RequestSettings(c)
+		a.p1RequestSettings()
 	}
 	data := func() {
-		a.dataDirectoryCard(c)
-		a.mcpSettingsCard(c)
-		a.syncSettings(c)
+		a.dataDirectoryCard()
+		a.mcpSettingsCard()
+		a.syncSettings()
 	}
 	about := func() {
-		a.aboutSection(c)
+		a.aboutSection()
 	}
-	a.studioSettingsPage(c, mode, appearance, requests, data, about)
+	a.studioSettingsPage(mode, appearance, requests, data, about)
 }
 
-func (a *App) traySettingsCard(c ui.C) {
+func (a *App) traySettingsCard() {
 	state, s := &a.settings, &a.S.Settings
-	settingsCard(c, s.SystemTray, func() {
-		settingsRow(c, s.CloseToTray, s.CloseToTrayDescription, func() {
-			if ui.Switch(c, &state.closeToTray, "").Label(s.CloseToTray).Changed() {
+	settingsCard(s.SystemTray, func() {
+		settingsRow(s.CloseToTray, s.CloseToTrayDescription, func() {
+			if ui.Switch(&state.closeToTray, "").Label(s.CloseToTray).Changed() {
 				state.current.DisableCloseToTray = !state.closeToTray
-				a.saveSettingsAfter(c, state.current)
+				a.saveSettingsAfter(state.current)
 			}
 		})
 	})
 }
 
-func (a *App) railVisibilitySettingsCard(c ui.C) {
-	state, s, theme := &a.settings, &a.S.Settings, c.Theme()
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space3).Gap(Space1).
+func (a *App) railVisibilitySettingsCard() {
+	state, s, theme := &a.settings, &a.S.Settings, ui.PageTheme()
+	ui.Column().FillWidth().PadX(Space4).PadY(Space3).Gap(Space1).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Text(c, s.NavigationRail).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).Ellipsis()
-			if ui.Button(c, s.ResetRail).Small().Outline().Disabled(!state.current.HiddenRail.AnyHidden()).Clicked() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Text(s.NavigationRail).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).Ellipsis()
+			if ui.Button(s.ResetRail).Small().Outline().Disabled(!state.current.HiddenRail.AnyHidden()).Clicked() {
 				state.current.HiddenRail = model.RailHidden{}
-				a.saveSettingsAfter(c, state.current)
+				a.saveSettingsAfter(state.current)
 			}
 		})
-		ui.Wrap(c, s.NavigationRailDescription).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Wrap(s.NavigationRailDescription).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
 		for rowStart := railItemID(0); rowStart < railItemCount; rowStart += 2 {
-			ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
-			ui.Row(c.KeyInt(int(rowStart))).FillWidth().Gap(Space4).PadY(Space1).Items(ui.Center).Children(func() {
-				a.railVisibilityToggleCell(c, rowStart)
+			ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
+			ui.KeyInt(int(rowStart))
+			ui.Row().FillWidth().Gap(Space4).PadY(Space1).Items(ui.Center).Children(func() {
+				a.railVisibilityToggleCell(rowStart)
 				if next := rowStart + 1; next < railItemCount {
-					a.railVisibilityToggleCell(c, next)
+					a.railVisibilityToggleCell(next)
 				} else {
-					ui.Row(c).Basis(0).Grow(1).MinWidth(0)
+					ui.Row().Basis(0).Grow(1).MinWidth(0)
 				}
 			})
 		}
 	})
 }
 
-func (a *App) railVisibilityToggleCell(c ui.C, id railItemID) {
-	state, theme := &a.settings, c.Theme()
+func (a *App) railVisibilityToggleCell(id railItemID) {
+	state, theme := &a.settings, ui.PageTheme()
 	label := id.label(a.S)
 	experimental := id.experimental()
-	ui.Row(c.Key(id.key())).Basis(0).Grow(1).MinWidth(0).Gap(Space2).Items(ui.Center).Children(func() {
-		info := ui.Row(c.Key("label")).Grow(1).MinWidth(0).Gap(Space2).Items(ui.Center)
+	ui.Key(id.key())
+	ui.Row().Basis(0).Grow(1).MinWidth(0).Gap(Space2).Items(ui.Center).Children(func() {
+		ui.Key("label")
+		info := ui.Row().Grow(1).MinWidth(0).Gap(Space2).Items(ui.Center)
 		if experimental {
-			info.Hit(ui.ID(c.Key("info")), label).Tooltip(a.S.Settings.Experimental)
+			info.Hit(keyID("info"), label).Tooltip(a.S.Settings.Experimental)
 		}
 		info.Children(func() {
-			ui.Icon(c, id.icon()).Size(Space4, Space4).Color(theme.MutedForeground)
-			ui.Text(c, label).MinWidth(0).Ellipsis()
+			ui.Icon(id.icon()).Size(Space4, Space4).Color(theme.MutedForeground)
+			ui.Text(label).MinWidth(0).Ellipsis()
 			if experimental {
-				a.experimentalBadge(c.Key("badge"))
+				ui.Key("badge")
+				a.experimentalBadge()
 			}
-			ui.Spacer(c)
+			ui.Spacer()
 		})
-		sw := ui.Switch(c, &state.railVisible[id], "").Label(state.railSwitchLabels[id])
+		sw := ui.Switch(&state.railVisible[id], "").Label(state.railSwitchLabels[id])
 		if experimental {
 			sw.Tooltip(a.S.Settings.Experimental)
 		}
 		if sw.Changed() {
 			id.setHidden(&state.current.HiddenRail, !state.railVisible[id])
-			a.saveSettingsAfter(c, state.current)
+			a.saveSettingsAfter(state.current)
 		}
 	})
 }
 
-func (a *App) experimentalBadge(c ui.C) {
-	theme := c.Theme()
+func (a *App) experimentalBadge() {
+	theme := ui.PageTheme()
 	color := a.palette.Warning
-	ui.Row(c).Shrink(0).Items(ui.Center).PadX(Space2).Radius(gfx.RadiusFull).
+	ui.Row().Shrink(0).Items(ui.Center).PadX(Space2).Radius(gfx.RadiusFull).
 		Background(color.WithAlpha(0.16)).Border(1, color.WithAlpha(0.45)).Children(func() {
-		ui.Text(c, a.S.Settings.Experimental).FontSize(theme.Metrics.FontSizeS).Bold().Color(color)
+		ui.Text(a.S.Settings.Experimental).FontSize(theme.Metrics.FontSizeS).Bold().Color(color)
 	})
 }
 
 // settingsCard and settingsRow adapt Viva's settings-row recipe to grouped controls.
-func settingsCard(c ui.C, title string, body func()) {
-	theme := c.Theme()
-	ui.Column(c).FillWidth().PadX(Space4).PadY(Space2+2).
+func settingsCard(title string, body func()) {
+	theme := ui.PageTheme()
+	ui.Column().FillWidth().PadX(Space4).PadY(Space2+2).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-		ui.Text(c, title).FontSize(theme.Metrics.FontSizeM).Bold().MarginBottom(Space1)
+		ui.Text(title).FontSize(theme.Metrics.FontSizeM).Bold().MarginBottom(Space1)
 		body()
 	})
 }
 
-func settingsRow(c ui.C, title, description string, control func()) {
-	ui.Row(c).FillWidth().Gap(Space4).PadY(Space1 + 2).Items(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).Gap(Space1).Children(func() {
-			ui.Text(c, title)
+func settingsRow(title, description string, control func()) {
+	ui.Row().FillWidth().Gap(Space4).PadY(Space1 + 2).Items(ui.Center).Children(func() {
+		ui.Column().Grow(1).Gap(Space1).Children(func() {
+			ui.Text(title)
 			if description != "" {
-				ui.Wrap(c, description).FillWidth().Muted().FontSize(c.Theme().Metrics.FontSizeS)
+				ui.Wrap(description).FillWidth().Muted().FontSize(ui.PageTheme().Metrics.FontSizeS)
 			}
 		})
-		ui.Row(c).Shrink(0).Gap(Space2).Items(ui.Center).Children(control)
+		ui.Row().Shrink(0).Gap(Space2).Items(ui.Center).Children(control)
 	})
 }
 
 // Save outside declaration so the following paint uses the new strings and theme.
-func (a *App) saveSettingsAfter(c ui.C, s model.Settings) {
-	c.After(func() {
+func (a *App) saveSettingsAfter(s model.Settings) {
+	ui.After(func() {
 		if err := a.Svc.Settings.Save(s); err != nil {
 			a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 			return
@@ -708,20 +715,20 @@ func revealSettingsFolder(ctx context.Context, dir string) (struct{}, error) {
 }
 
 // mcpSettingsCard renders the MCP Server client configuration card in Settings -> Data.
-func (a *App) mcpSettingsCard(c ui.C) {
-	theme, labels := c.Theme(), a.S.MCP
+func (a *App) mcpSettingsCard() {
+	theme, labels := ui.PageTheme(), a.S.MCP
 	dir := a.settings.dir
 	cfgJSON := mcp.ClientConfigJSON("reva-mcp", dir)
-	studioCard(c, labels.Title, icons.SquareTerminal, func() {
-		ui.Wrap(c, labels.Description).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-		ui.Text(c, labels.ToolsLabel).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()
-		ui.Paragraph(c, cfgJSON, 8).Mono().FillWidth().Pad(Space2).
+	studioCard(labels.Title, icons.SquareTerminal, func() {
+		ui.Wrap(labels.Description).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Text(labels.ToolsLabel).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()
+		ui.Paragraph(cfgJSON, 8).Mono().FillWidth().Pad(Space2).
 			FontSize(theme.Metrics.FontSizeS).Background(theme.Muted).Radius(theme.Metrics.RadiusControl)
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(c, labels.StdioHint).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
-			if ui.Button(c, labels.CopyConfig).Icon(icons.Copy).Outline().Clicked() {
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Text(labels.StdioHint).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
+			if ui.Button(labels.CopyConfig).Icon(icons.Copy).Outline().Clicked() {
 				snippet := cfgJSON
-				c.After(func() {
+				ui.After(func() {
 					if err := app.SetClipboardText(snippet); err != nil {
 						a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 						return

@@ -75,7 +75,7 @@ func tabDropIndex(from, to int, atX float32, rect gfx.Rect) (dest int, after boo
 }
 
 // tabBar declares the strip of open request tabs above the editor.
-func (a *App) tabBar(c ui.C) {
+func (a *App) tabBar() {
 	s := &a.tabBarState
 	if s.drop == nil {
 		s.drag.OnMove = func(event gfx.PointerEvent) {
@@ -157,35 +157,35 @@ func (a *App) tabBar(c ui.C) {
 		}
 	}
 	s.bindings = s.bindings[:0]
-	if ui.Shortcut(c, ui.Primary, "t") {
-		c.After(func() { a.NewTab() })
+	if ui.Shortcut(ui.Primary, "t") {
+		ui.After(func() { a.NewTab() })
 	}
-	if ui.Shortcut(c, ui.Primary|ui.Shift, "t") {
-		c.After(a.reopenRequestTab)
+	if ui.Shortcut(ui.Primary|ui.Shift, "t") {
+		ui.After(a.reopenRequestTab)
 	}
-	if ui.Shortcut(c, ui.Primary, "w") {
+	if ui.Shortcut(ui.Primary, "w") {
 		id := a.Active().ID
-		c.After(func() { a.closeRequestTabs(id, false) })
+		ui.After(func() { a.closeRequestTabs(id, false) })
 	}
-	if ui.Shortcut(c, ui.Ctrl, "tab") {
+	if ui.Shortcut(ui.Ctrl, "tab") {
 		a.active = (a.active + 1) % len(a.Tabs())
 	}
-	if ui.Shortcut(c, ui.Ctrl|ui.Shift, "tab") {
+	if ui.Shortcut(ui.Ctrl|ui.Shift, "tab") {
 		a.active = (a.active + len(a.Tabs()) - 1) % len(a.Tabs())
 	}
 
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	height := TabBarHeight
 	tabs := a.Tabs()
-	ui.Column(c).FillWidth().Height(height).Shrink(0).Background(a.palette.Subtle).Children(func() {
-		ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-		stripRow := ui.Row(c).FillWidth().Grow(1).Items(ui.Start)
-		s.stripHit = ui.ID(c.Part("tab-strip"))
+	ui.Column().FillWidth().Height(height).Shrink(0).Background(a.palette.Subtle).Children(func() {
+		ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
+		stripRow := ui.Row().FillWidth().Grow(1).Items(ui.Start)
+		s.stripHit = partID("tab-strip")
 		if dragging {
 			stripRow.Hit(s.stripHit, a.S.Tabs.Title).DropTarget(&s.drag, s.accept, s.drop)
 		}
 		stripRow.Children(func() {
-			area := ui.Scroll(c).Grow(1).FillHeight().Sideways()
+			area := ui.Scroll().Grow(1).FillHeight().Sideways()
 			// Keep the selected tab visible after shortcuts, opens, and duplication.
 			scroll := area.ScrollState()
 			overflow := scroll.MaxX() > 0
@@ -204,20 +204,20 @@ func (a *App) tabBar(c ui.C) {
 			}
 			var addBtn ui.Box
 			area.Children(func() {
-				ui.Row(c).Height(height).Items(ui.Center).Children(func() {
+				ui.Row().Height(height).Items(ui.Center).Children(func() {
 					for i, t := range tabs {
-						tc := c.KeyInt(t.ID)
+						ui.KeyInt(t.ID)
 						title := a.requestTabTitle(t)
 						active := i == a.active
 						foreground := theme.MutedForeground
 						if active {
 							foreground = theme.Foreground
 						}
-						tabBox := ui.Stack(tc).Width(requestTabWidth).Height(height).Clip()
+						tabBox := ui.Stack().Width(requestTabWidth).Height(height).Clip()
 						var row ui.Box
 						var id gfx.ID
 						tabBox.Children(func() {
-							id = ui.ID(tc.Part("tab"))
+							id = partID("tab")
 							bindIdx := len(s.bindings)
 							s.bindings = append(s.bindings, requestTabBinding{hit: id, id: t.ID})
 							isDragSource := dragging && s.drag.Source() == id
@@ -232,7 +232,7 @@ func (a *App) tabBar(c ui.C) {
 								bg = bg.WithAlpha(0.45)
 								accent = accent.WithAlpha(0.45)
 							}
-							ui.Slot(tc).Fill().Draw(func(d *ui.DrawContext) {
+							ui.Slot().Fill().Draw(func(d *ui.DrawContext) {
 								r := d.Rect
 								if active {
 									d.Canvas.Fill(r, bg)
@@ -247,7 +247,7 @@ func (a *App) tabBar(c ui.C) {
 								}
 								d.Canvas.Fill(gfx.Rect{X: r.X + r.Width - 1, Y: r.Y, Width: 1, Height: bodyH}, border)
 							})
-							row = ui.Row(tc).Fill().PadX(Space3).Gap(Space2).Items(ui.Center)
+							row = ui.Row().Fill().PadX(Space3).Gap(Space2).Items(ui.Center)
 							if isDragSource {
 								row.Opacity(0.45)
 							}
@@ -267,45 +267,45 @@ func (a *App) tabBar(c ui.C) {
 										icon = icons.Folder
 									}
 									row.Tooltip(kind)
-									tabIcon := ui.Icon(tc, icon).Size(14, 14).Color(foreground).Shrink(0)
+									tabIcon := ui.Icon(icon).Size(14, 14).Color(foreground).Shrink(0)
 									if !active {
 										tabIcon.StateFrom(row).Hover(ui.Look{}.Color(theme.Foreground))
 									}
 								} else {
-									a.compactMethodBadge(tc, t.Request.Method)
+									a.compactMethodBadge(t.Request.Method)
 								}
 								caption := title
 								if t.Kind == collectionSettingsTabKind {
 									caption = a.collectionSettingsName(t)
 								}
-								label := ui.Text(tc, caption).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis().Color(foreground)
+								label := ui.Text(caption).FontSize(theme.Metrics.FontSizeS).Grow(1).MinWidth(0).Ellipsis().Color(foreground)
 								if active {
 									label.Weight(gfx.WeightMedium)
 								} else {
 									label.StateFrom(row).Hover(ui.Look{}.Color(theme.Foreground))
 								}
-								ui.Stack(tc).Size(18, 18).Shrink(0).Children(func() {
-									close := ui.ButtonBase(tc, a.S.Tabs.Close).Tooltip(a.S.Tabs.Close).Size(18, 18).
+								ui.Stack().Size(18, 18).Shrink(0).Children(func() {
+									close := ui.ButtonBase(a.S.Tabs.Close).Tooltip(a.S.Tabs.Close).Size(18, 18).
 										Radius(Space1).Hover(ui.Look{}.Background(theme.Hover)).
 										Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 									close.Children(func() {
-										ui.Stack(tc).Fill().Center().Children(func() {
+										ui.Stack().Fill().Center().Children(func() {
 											if t.Dirty {
-												ui.Row(tc).Fill().Center().StateFrom(row).Hover(ui.Look{}.Opacity(0)).Focus(ui.Look{}.Opacity(0)).Children(func() {
-													ui.Text(tc, a.S.Tabs.DirtySymbol).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning).
+												ui.Row().Fill().Center().StateFrom(row).Hover(ui.Look{}.Opacity(0)).Focus(ui.Look{}.Opacity(0)).Children(func() {
+													ui.Text(a.S.Tabs.DirtySymbol).FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning).
 														StateFrom(close).Hover(ui.Look{}.Opacity(0)).Focus(ui.Look{}.Opacity(0))
 												})
 											}
 											// Viva tracks hover on the innermost hit: follow both
 											// the tab and the close control as the pointer enters it.
-											ui.Icon(tc, icons.X).Size(12, 12).Color(theme.MutedForeground).Opacity(0).
+											ui.Icon(icons.X).Size(12, 12).Color(theme.MutedForeground).Opacity(0).
 												StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
-											ui.Icon(tc, icons.X).Size(12, 12).Color(theme.MutedForeground).Opacity(0).
+											ui.Icon(icons.X).Size(12, 12).Color(theme.MutedForeground).Opacity(0).
 												StateFrom(close).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
 										})
 									})
 									if close.Clicked() {
-										c.After(func() { a.closeRequestTabs(t.ID, false) })
+										ui.After(func() { a.closeRequestTabs(t.ID, false) })
 									}
 								})
 							})
@@ -316,7 +316,8 @@ func (a *App) tabBar(c ui.C) {
 								atX := s.drag.At().X
 								isStripTarget := s.drag.Target() == s.stripHit && !s.stripHit.IsZero()
 								primary := theme.Primary
-								ui.Slot(tc.Part("drop-line")).Fill().Draw(func(d *ui.DrawContext) {
+								ui.Part("drop-line")
+								ui.Slot().Fill().Draw(func(d *ui.DrawContext) {
 									if bindIdx < len(s.bindings) {
 										s.bindings[bindIdx].rect = d.Rect
 									}
@@ -342,34 +343,34 @@ func (a *App) tabBar(c ui.C) {
 								})
 							}
 						})
-						if canvas := c.Canvas(); canvas != nil {
+						if canvas := ui.Canvas(); canvas != nil {
 							if event, ok := canvas.PointerOn(id); ok && event.Kind == gfx.PointerUp && event.Button == gfx.PointerButtonMiddle {
 								canvas.Consume()
-								c.After(func() { a.closeRequestTabs(t.ID, false) })
+								ui.After(func() { a.closeRequestTabs(t.ID, false) })
 							}
 						}
 						if row.Clicked() {
-							c.After(func() { a.active = i })
+							ui.After(func() { a.active = i })
 						}
-						ui.ContextMenu(tc, row, func(menu *ui.MenuItems) {
+						ui.ContextMenu(row, func(menu *ui.MenuItems) {
 							if menu.Item(a.S.Tabs.Close).Clicked() {
-								c.After(func() { a.closeRequestTabs(t.ID, false) })
+								ui.After(func() { a.closeRequestTabs(t.ID, false) })
 							}
 							if menu.Item(a.S.Tabs.CloseOthers).Clicked() {
-								c.After(func() { a.closeRequestTabs(t.ID, true) })
+								ui.After(func() { a.closeRequestTabs(t.ID, true) })
 							}
 							if menu.Item(a.S.Tabs.CloseRight).Clicked() {
-								c.After(func() {
+								ui.After(func() {
 									rightOf := a.requestTabIndex(t.ID)
 									a.closeRequestTabsMatching(func(index int, _ *Tab) bool { return index > rightOf })
 								})
 							}
 							if menu.Item(a.S.Tabs.CloseSaved).Clicked() {
-								c.After(func() { a.closeRequestTabsMatching(func(_ int, tab *Tab) bool { return tab.CollectionID != "" }) })
+								ui.After(func() { a.closeRequestTabsMatching(func(_ int, tab *Tab) bool { return tab.CollectionID != "" }) })
 							}
 							menu.Separator()
 							if menu.Item(a.S.Tabs.Duplicate).Clicked() {
-								c.After(func() {
+								ui.After(func() {
 									if t.Kind == collectionSettingsTabKind {
 										var sec collectionSettingsSection
 										if st := a.collections.settings[t.ID]; st != nil {
@@ -385,7 +386,7 @@ func (a *App) tabBar(c ui.C) {
 								})
 							}
 							if menu.Item(a.S.Tabs.CopyURL).Disabled(t.Kind != requestTabKind || t.Request.URL == "").Clicked() {
-								c.After(func() {
+								ui.After(func() {
 									if err := app.SetClipboardText(t.Request.URL); err != nil {
 										a.Toast(a.S.Tabs.CopyError, err.Error(), ui.ToastError)
 									}
@@ -394,8 +395,10 @@ func (a *App) tabBar(c ui.C) {
 						})
 					}
 					if !overflow {
-						ui.Row(c.Key("tab-new-wrap")).Height(height).PadLeft(Space1).PadRight(Space2).Items(ui.Center).Children(func() {
-							addBtn = ui.Button(c.Key("tab-new"), "").Icon(icons.Plus).Label(a.S.Tabs.New).Tooltip(a.S.Tabs.New).
+						ui.Key("tab-new-wrap")
+						ui.Row().Height(height).PadLeft(Space1).PadRight(Space2).Items(ui.Center).Children(func() {
+							ui.Key("tab-new")
+							addBtn = ui.Button("").Icon(icons.Plus).Label(a.S.Tabs.New).Tooltip(a.S.Tabs.New).
 								Ghost().IconOnly().Size(tabActionSize, tabActionSize)
 							if addBtn.Clicked() {
 								s.newMenu = !s.newMenu
@@ -405,60 +408,63 @@ func (a *App) tabBar(c ui.C) {
 				})
 			})
 			if overflow {
-				ui.Row(c.Key("tab-bar-actions")).Height(height - 1).PadRight(Space2).Gap(Space1).Items(ui.Center).Background(a.palette.Subtle).Shrink(0).Children(func() {
-					ui.Slot(c).Size(1, height-1).Background(theme.Border).Shrink(0)
-					ui.Row(c).PadLeft(Space1).Gap(Space1).Items(ui.Center).Children(func() {
-						addBtn = ui.Button(c.Key("tab-new"), "").Icon(icons.Plus).Label(a.S.Tabs.New).Tooltip(a.S.Tabs.New).
+				ui.Key("tab-bar-actions")
+				ui.Row().Height(height - 1).PadRight(Space2).Gap(Space1).Items(ui.Center).Background(a.palette.Subtle).Shrink(0).Children(func() {
+					ui.Slot().Size(1, height-1).Background(theme.Border).Shrink(0)
+					ui.Row().PadLeft(Space1).Gap(Space1).Items(ui.Center).Children(func() {
+						ui.Key("tab-new")
+						addBtn = ui.Button("").Icon(icons.Plus).Label(a.S.Tabs.New).Tooltip(a.S.Tabs.New).
 							Ghost().IconOnly().Size(tabActionSize, tabActionSize)
 						if addBtn.Clicked() {
 							s.newMenu = !s.newMenu
 						}
-						more := ui.Button(c.Key("tab-all"), "").Icon(icons.ChevronDown).Label(a.S.Tabs.AllTabs).Tooltip(a.S.Tabs.AllTabs).
+						ui.Key("tab-all")
+						more := ui.Button("").Icon(icons.ChevronDown).Label(a.S.Tabs.AllTabs).Tooltip(a.S.Tabs.AllTabs).
 							Ghost().IconOnly().Size(tabActionSize, tabActionSize)
 						if more.Clicked() {
 							s.menu = !s.menu
 						}
-						ui.Menu(c, more, &s.menu, func(menu *ui.MenuItems) {
+						ui.Menu(more, &s.menu, func(menu *ui.MenuItems) {
 							for i, tab := range a.Tabs() {
 								if menu.Item(a.requestTabTitle(tab)).Description(string(tab.Request.Method)).Chosen(i == a.active).Clicked() {
-									c.After(func() { a.active = a.requestTabIndex(tab.ID) })
+									ui.After(func() { a.active = a.requestTabIndex(tab.ID) })
 								}
 							}
 						})
 					})
 				})
 			}
-			ui.Menu(c, addBtn, &s.newMenu, func(menu *ui.MenuItems) {
+			ui.Menu(addBtn, &s.newMenu, func(menu *ui.MenuItems) {
 				if menu.Item(a.S.Collections.NewRequest).Icon(icons.Send).Clicked() {
-					c.After(a.newCollectionTab)
+					ui.After(a.newCollectionTab)
 				}
 				if menu.Item(a.S.Collections.NewWebSocket).Icon(icons.Activity).Clicked() {
-					c.After(func() { a.newWebSocket(collectionNode{}) })
+					ui.After(func() { a.newWebSocket(collectionNode{}) })
 				}
 				if menu.Item(a.S.Collections.NewGraphQL).Icon(icons.Braces).Clicked() {
-					c.After(a.newGraphQLTab)
+					ui.After(a.newGraphQLTab)
 				}
 				if menu.Item(a.S.Collections.NewSSE).Icon(icons.Radio).Clicked() {
-					c.After(func() { a.newSSERequest(collectionNode{}) })
+					ui.After(func() { a.newSSERequest(collectionNode{}) })
 				}
 				if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
-					c.After(func() { a.newGRPCRequest(collectionNode{}) })
+					ui.After(func() { a.newGRPCRequest(collectionNode{}) })
 				}
-				a.soapMenuItems(c, menu, collectionNode{})
+				a.soapMenuItems(menu, collectionNode{})
 			})
 		})
 	})
 
 	if dragging && draggedTab != nil {
-		bounds := c.Bounds()
+		bounds := ui.PageBounds()
 		at := s.drag.At()
 		ghostW := requestTabWidth
 		ghostH := height
 		gx := min(max(at.X-ghostW/2, bounds.X+Space1), max(bounds.X+bounds.Width-ghostW-Space1, bounds.X))
 		gy := min(max(at.Y-ghostH/2, bounds.Y+Space1), max(bounds.Y+bounds.Height-ghostH-Space1, bounds.Y))
-		ui.Overlay(c, ui.OverlaySpec{Band: ui.LayerDrag, Bounds: gfx.Rect{X: gx, Y: gy, Width: ghostW, Height: ghostH}}).Children(func() {
-			gc := c.Key("tab-drag-ghost")
-			ui.Row(gc).Fill().PadX(Space3).Gap(Space2).Items(ui.Center).
+		ui.Overlay(ui.OverlaySpec{Band: ui.LayerDrag, Bounds: gfx.Rect{X: gx, Y: gy, Width: ghostW, Height: ghostH}}).Children(func() {
+			ui.Key("tab-drag-ghost")
+			ui.Row().Fill().PadX(Space3).Gap(Space2).Items(ui.Center).
 				Background(a.palette.Elevated).Border(1, theme.Primary).
 				Opacity(0.94).Children(func() {
 				if draggedTab.Kind == collectionSettingsTabKind {
@@ -466,24 +472,24 @@ func (a *App) tabBar(c ui.C) {
 					if draggedTab.TargetID != "" {
 						icon = icons.Folder
 					}
-					ui.Icon(gc, icon).Size(14, 14).Color(theme.Foreground).Shrink(0)
+					ui.Icon(icon).Size(14, 14).Color(theme.Foreground).Shrink(0)
 				} else {
-					a.compactMethodBadge(gc, draggedTab.Request.Method)
+					a.compactMethodBadge(draggedTab.Request.Method)
 				}
 				caption := a.requestTabTitle(draggedTab)
 				if draggedTab.Kind == collectionSettingsTabKind {
 					caption = a.collectionSettingsName(draggedTab)
 				}
-				ui.Text(gc, caption).FontSize(theme.Metrics.FontSizeS).Weight(gfx.WeightMedium).Grow(1).MinWidth(0).Ellipsis().Color(theme.Foreground)
+				ui.Text(caption).FontSize(theme.Metrics.FontSizeS).Weight(gfx.WeightMedium).Grow(1).MinWidth(0).Ellipsis().Color(theme.Foreground)
 			})
 		})
 	}
 
-	ui.Modal(c, &s.confirm, a.S.Tabs.ConfirmTitle, ui.ModalSpec{}, func() {
-		ui.Wrap(c, a.S.Tabs.ConfirmDiscard)
+	ui.Modal(&s.confirm, a.S.Tabs.ConfirmTitle, ui.ModalSpec{}, func() {
+		ui.Wrap(a.S.Tabs.ConfirmDiscard)
 		if len(s.pending) > 0 {
 			if i := a.requestTabIndex(s.pending[0]); i >= 0 {
-				ui.Text(c, a.requestTabTitle(a.Tabs()[i])).Ellipsis()
+				ui.Text(a.requestTabTitle(a.Tabs()[i])).Ellipsis()
 			}
 		}
 	}, func() {
@@ -498,11 +504,11 @@ func (a *App) tabBar(c ui.C) {
 				}
 			}
 		}
-		if ui.Button(c, a.S.Tabs.Cancel).Outline().Clicked() {
+		if ui.Button(a.S.Tabs.Cancel).Outline().Clicked() {
 			s.confirm = false
 		}
-		if ui.Button(c, a.S.Tabs.Discard).Destructive().Clicked() {
-			c.After(func() {
+		if ui.Button(a.S.Tabs.Discard).Danger().Clicked() {
+			ui.After(func() {
 				s.confirm = false
 				if len(s.pending) > 0 {
 					a.discardRequestTab(s.pending[0])
@@ -511,8 +517,8 @@ func (a *App) tabBar(c ui.C) {
 				a.continueClosingTabs()
 			})
 		}
-		if ui.Button(c, a.S.Tabs.Save).Disabled(!canSave).Clicked() {
-			c.After(a.saveAndClosePendingTab)
+		if ui.Button(a.S.Tabs.Save).Disabled(!canSave).Clicked() {
+			ui.After(a.saveAndClosePendingTab)
 		}
 	})
 	if !s.confirm {

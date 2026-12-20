@@ -69,12 +69,12 @@ func (a *App) graphQLSchemaTargetChanged(t *Tab, s *graphQLSchemaState) bool {
 	return index != len(s.target.params)
 }
 
-func (a *App) graphQLSchemaAction(c ui.C, t *Tab, s *graphQLSchemaState) {
+func (a *App) graphQLSchemaAction(t *Tab, s *graphQLSchemaState) {
 	if (s.target != nil && a.graphQLSchemaTargetChanged(t, s)) || (s.err != nil && s.endpoint != t.Request.URL) {
 		*s = graphQLSchemaState{}
 	}
 	if s.job != nil {
-		ui.Effect(c, s.load, s.job)
+		ui.Effect(s.load, s.job)
 		if fields, err, ready := s.load.Take(); ready {
 			s.job, s.load, s.fields, s.err = nil, nil, fields, err
 			s.updateMatches()
@@ -82,11 +82,15 @@ func (a *App) graphQLSchemaAction(c ui.C, t *Tab, s *graphQLSchemaState) {
 	}
 	labels := &a.S.Request
 	if s.job == nil {
-		if ui.Button(c.Key("load"), labels.GraphQLSchemaLoad).Outline().Small().Clicked() {
-			c.After(func() { a.startGraphQLSchema(t, s) })
+		ui.Key("load")
+		if ui.Button(labels.GraphQLSchemaLoad).Outline().Small().Clicked() {
+			ui.After(func() { a.startGraphQLSchema(t, s) })
 		}
-	} else if ui.Button(c.Key("cancel"), labels.GraphQLSchemaCancel).Outline().Small().Clicked() {
-		c.After(func() { s.job, s.load, s.err = nil, nil, errGraphQLSchemaCanceled })
+	} else {
+		ui.Key("cancel")
+		if ui.Button(labels.GraphQLSchemaCancel).Outline().Small().Clicked() {
+			ui.After(func() { s.job, s.load, s.err = nil, nil, errGraphQLSchemaCanceled })
+		}
 	}
 }
 
@@ -137,11 +141,11 @@ func (s *graphQLSchemaState) updateMatches() {
 	s.list.ScrollTo(0, ui.ListStart)
 }
 
-func (a *App) graphQLSchemaResults(c ui.C, s *graphQLSchemaState) {
+func (a *App) graphQLSchemaResults(s *graphQLSchemaState) {
 	labels := &a.S.Request
 	switch {
 	case s.job != nil:
-		ui.Text(c, labels.GraphQLSchemaLoading).Muted()
+		ui.Text(labels.GraphQLSchemaLoading).Muted()
 	case s.err != nil:
 		message := labels.GraphQLSchemaFailed
 		switch s.err {
@@ -160,35 +164,35 @@ func (a *App) graphQLSchemaResults(c ui.C, s *graphQLSchemaState) {
 		case errGraphQLSchemaInvalid:
 			message = labels.GraphQLSchemaInvalid
 		case errGraphQLSchemaCanceled:
-			ui.Text(c, labels.GraphQLSchemaCanceled).Muted()
+			ui.Text(labels.GraphQLSchemaCanceled).Muted()
 			return
 		}
-		ui.Wrap(c, message).Color(c.Theme().Danger)
+		ui.Wrap(message).Color(ui.PageTheme().Danger)
 	case s.fields != nil:
-		a.graphQLSchemaBrowser(c, s)
+		a.graphQLSchemaBrowser(s)
 	}
 }
 
-func (a *App) graphQLSchemaBrowser(c ui.C, s *graphQLSchemaState) {
+func (a *App) graphQLSchemaBrowser(s *graphQLSchemaState) {
 	labels := &a.S.Request
 	if len(s.fields) == 0 {
-		ui.Text(c, labels.GraphQLSchemaEmpty).Muted()
+		ui.Text(labels.GraphQLSchemaEmpty).Muted()
 		return
 	}
-	if ui.TextField(c, &s.filter, labels.GraphQLSchemaFilter, labels.GraphQLSchemaFilter).FillWidth().Changed() {
+	if ui.TextField(&s.filter, labels.GraphQLSchemaFilter, labels.GraphQLSchemaFilter).FillWidth().Changed() {
 		s.updateMatches()
 	}
 	if len(s.matches) == 0 {
-		ui.Text(c, labels.GraphQLSchemaNoMatches).Muted()
+		ui.Text(labels.GraphQLSchemaNoMatches).Muted()
 		return
 	}
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	rowHeight := theme.Metrics.ControlHeight
-	ui.List(c, &s.list, len(s.matches), func(row ui.ListRow) {
+	ui.List(&s.list, len(s.matches), func(row ui.ListRow) {
 		field := s.fields[s.matches[row.Index]]
 		row.Element.Height(rowHeight).PadX(Space2).Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(row.C, field.root).Muted().FontSize(theme.Metrics.FontSizeS)
-			ui.Text(row.C, field.signature).Mono().Ellipsis()
+			ui.Text(field.root).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Text(field.signature).Mono().Ellipsis()
 		})
 	}).FillWidth().Height(rowHeight*float32(min(4, len(s.matches)))).
 		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl)

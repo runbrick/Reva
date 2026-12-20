@@ -13,6 +13,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func searchKey(t *testing.T, h *harness, key gfx.Key) {
@@ -434,8 +435,8 @@ func TestSearchArrowsRevealVirtualizedResults(t *testing.T) {
 
 func BenchmarkSearchClosedPaint(b *testing.B) {
 	a := New(fake.New())
-	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) { a.searchBox(c); a.searchPalette(c) }, Theme: &a.theme})
-	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	page := ui.NewPage(ui.PageConfig{View: func() { a.searchBox(); a.searchPalette() }, Theme: &a.theme})
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -457,8 +458,8 @@ func BenchmarkSearchClosedPaint(b *testing.B) {
 func BenchmarkSearchOpenPaint(b *testing.B) {
 	a := New(fake.New())
 	a.openSearch()
-	page := ui.NewPage(ui.PageConfig{View: func(c ui.C) { a.searchPalette(c) }, Theme: &a.theme})
-	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	page := ui.NewPage(ui.PageConfig{View: func() { a.searchPalette() }, Theme: &a.theme})
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		b.Fatal(err)
 	}

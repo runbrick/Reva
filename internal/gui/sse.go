@@ -142,7 +142,7 @@ func newSSEState() *sseState {
 
 // declareSSE runs at send declaration, when the existing download menu has
 // already marked its job after showing the file picker.
-func (a *App) declareSSE(c ui.C, t *Tab) *sseMailbox {
+func (a *App) declareSSE(t *Tab) *sseMailbox {
 	if t.sse == nil {
 		if _, ok := a.Svc.Requests.(sseSender); !ok {
 			return nil
@@ -157,7 +157,8 @@ func (a *App) declareSSE(c ui.C, t *Tab) *sseMailbox {
 		stream.adopt(stream.mailbox.drain(false))
 		stream.sequence++
 	}
-	ui.Effect(c.Part("sse"), stream.wake, stream.sequence)
+	ui.Part("sse")
+	ui.Effect(stream.wake, stream.sequence)
 	return stream.mailbox
 }
 
@@ -183,44 +184,45 @@ func (s *sseState) finish(err error) {
 	s.timedOut = errors.Is(err, context.DeadlineExceeded)
 }
 
-func (a *App) responseSSE(c ui.C, t *Tab) {
+func (a *App) responseSSE(t *Tab) {
 	s := t.sse
 	labels := a.S.Response
-	theme := c.Theme()
-	ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+	theme := ui.PageTheme()
+	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		if t.Response == nil {
-			ui.Text(c, strconv.Itoa(s.status)).Bold().Color(a.palette.StatusColor(theme, s.status))
-			ui.Text(c, labels.SSEEvents).Bold()
+			ui.Text(strconv.Itoa(s.status)).Bold().Color(a.palette.StatusColor(theme, s.status))
+			ui.Text(labels.SSEEvents).Bold()
 		}
 		switch {
 		case t.Sending:
-			ui.Text(c, labels.SSEConnected).Color(theme.Primary)
-			ui.Spacer(c)
-			if ui.Button(c, labels.SSEDisconnect).Ghost().Clicked() {
+			ui.Text(labels.SSEConnected).Color(theme.Primary)
+			ui.Spacer()
+			if ui.Button(labels.SSEDisconnect).Ghost().Clicked() {
 				a.Cancel(t)
 			}
 		case s.disconnected:
-			ui.Text(c, labels.SSEDisconnected).Muted()
+			ui.Text(labels.SSEDisconnected).Muted()
 		case s.timedOut:
-			ui.Text(c, labels.SSETimedOut).Color(a.palette.Warning)
+			ui.Text(labels.SSETimedOut).Color(a.palette.Warning)
 		case s.failed:
-			ui.Text(c, labels.SSEFailed).Color(theme.Danger)
+			ui.Text(labels.SSEFailed).Color(theme.Danger)
 		default:
-			ui.Text(c, labels.SSEEnded).Muted()
+			ui.Text(labels.SSEEnded).Muted()
 		}
 	})
 	if s.overflow {
-		ui.Paragraph(c, labels.SSEOverflow, 0).Color(a.palette.Warning)
+		ui.Paragraph(labels.SSEOverflow, 0).Color(a.palette.Warning)
 	}
 	if len(s.events) == 0 {
-		ui.Text(c, labels.SSEEmpty).Muted()
+		ui.Text(labels.SSEEmpty).Muted()
 		return
 	}
-	ui.Row(c).FillWidth().Grow(1).Gap(Space2).Children(func() {
-		ui.Scroll(c).Width(Space6 * 6).FillHeight().Scrollbars().Children(func() {
+	ui.Row().FillWidth().Grow(1).Gap(Space2).Children(func() {
+		ui.Scroll().Width(Space6 * 6).FillHeight().Scrollbars().Children(func() {
 			for index := range s.events {
 				label := fmt.Sprintf(labels.SSEEventNumber, index+1)
-				button := ui.Button(c.KeyInt(index), label).FillWidth()
+				ui.KeyInt(index)
+				button := ui.Button(label).FillWidth()
 				if index != s.selected {
 					button.Ghost()
 				}
@@ -229,15 +231,16 @@ func (a *App) responseSSE(c ui.C, t *Tab) {
 				}
 			}
 		})
-		ui.Divider(c).Vertical()
+		ui.Divider().Vertical()
 		event := s.events[s.selected]
-		ui.Scroll(c.KeyInt(s.selected)).Grow(1).FillHeight().Scrollbars().Children(func() {
-			ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-				ui.Paragraph(c, fmt.Sprintf(labels.SSEEventType, event.Type), 0).FillWidth().Muted()
+		ui.KeyInt(s.selected)
+		ui.Scroll().Grow(1).FillHeight().Scrollbars().Children(func() {
+			ui.Column().FillWidth().Gap(Space2).Children(func() {
+				ui.Paragraph(fmt.Sprintf(labels.SSEEventType, event.Type), 0).FillWidth().Muted()
 				if event.ID != "" {
-					ui.Paragraph(c, fmt.Sprintf(labels.SSEEventID, event.ID), 0).FillWidth().Muted()
+					ui.Paragraph(fmt.Sprintf(labels.SSEEventID, event.ID), 0).FillWidth().Muted()
 				}
-				ui.Paragraph(c, event.Data, 0).FillWidth().Mono()
+				ui.Paragraph(event.Data, 0).FillWidth().Mono()
 			})
 		})
 	})

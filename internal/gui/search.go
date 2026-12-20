@@ -63,24 +63,24 @@ func (s *searchState) rowHeader(i int) bool  { return s.rows[i].header }
 
 // searchBox declares the titlebar search field (opens the palette).
 // Owned by the search PR.
-func (a *App) searchBox(c ui.C) {
-	theme := c.Theme()
+func (a *App) searchBox() {
+	theme := ui.PageTheme()
 	hint := a.S.Search.OtherHint
 	if a.Platform == "darwin" {
 		hint = a.S.Search.MacHint
 	}
 	boxWidth := Space6 * 14
-	if c.Bounds().Width < 1100 {
+	if ui.PageBounds().Width < 1100 {
 		boxWidth = Space6 * 9
 	}
-	box := ui.Row(c).Width(boxWidth).Height(30).Shrink(1).MinWidth(0).
+	box := ui.Row().Width(boxWidth).Height(30).Shrink(1).MinWidth(0).
 		PadX(Space2).Gap(Space2).Items(ui.Center).
 		Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
-		Hit(ui.ID(c.Part("global-search")), a.S.Search.Title).
+		Hit(partID("global-search"), a.S.Search.Title).
 		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-		ui.Icon(c, icons.Search).Size(14, 14).Color(theme.MutedForeground)
-		ui.Text(c, a.S.Search.Placeholder).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
-		ui.Text(c, hint).FontSize(10).Mono().Muted().Background(theme.Card).Border(1, theme.Border).
+		ui.Icon(icons.Search).Size(14, 14).Color(theme.MutedForeground)
+		ui.Text(a.S.Search.Placeholder).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
+		ui.Text(hint).FontSize(10).Mono().Muted().Background(theme.Card).Border(1, theme.Border).
 			PadX(Space1).Radius(Space1).Shrink(0)
 	})
 	if box.Clicked() {
@@ -134,24 +134,24 @@ func (s *searchState) onKey(event gfx.KeyEvent) gfx.EventResult {
 
 // searchPalette declares the search/command palette overlay (Primary+K).
 // Owned by the search PR.
-func (a *App) searchPalette(c ui.C) {
-	if ui.Shortcut(c, ui.Primary, "k") {
+func (a *App) searchPalette() {
+	if ui.Shortcut(ui.Primary, "k") {
 		a.openSearch()
 	}
 	s := &a.search
 	if !s.open {
 		return
 	}
-	c = c.Part("search-palette")
+	ui.Part("search-palette")
 	// A roomy fixed-height dialog puts the search input near the top of the
 	// window and avoids the surface jumping while the results are filtered.
-	dialog := ui.Dialog(c, ui.DialogSpec{
-		Title: a.S.Search.Title, Width: 640, Height: min(640, c.Bounds().Height-2*Space6),
-		Scope: ui.ID(c.Part("scope")), DismissID: ui.ID(c.Part("dismiss")),
-		CloseID: ui.ID(c.Part("close")), NoClose: true,
+	dialog := ui.Dialog(ui.DialogSpec{
+		Title: a.S.Search.Title, Width: 640, Height: min(640, ui.PageBounds().Height-2*Space6),
+		Scope: partID("scope"), DismissID: partID("dismiss"),
+		CloseID: partID("close"), NoClose: true,
 	}).Body(func() {
-		ui.Column(c).Fill().Gap(Space3).Children(func() {
-			field := ui.TextField(c, &s.query, a.S.Search.Field, a.S.Search.Placeholder).
+		ui.Column().Fill().Gap(Space3).Children(func() {
+			field := ui.TextField(&s.query, a.S.Search.Field, a.S.Search.Placeholder).
 				Icon(icons.Search).AutoFocus().FillWidth().OnKey(s.key)
 			if field.Submitted() {
 				s.submit = true
@@ -160,19 +160,19 @@ func (a *App) searchPalette(c ui.C) {
 				a.indexSearch()
 			}
 			if len(s.rows) == 0 {
-				ui.Text(c, a.S.Search.Empty).Muted()
+				ui.Text(a.S.Search.Empty).Muted()
 				return
 			}
-			ui.List(c, &s.list, len(s.rows), func(row ui.ListRow) {
+			ui.List(&s.list, len(s.rows), func(row ui.ListRow) {
 				r := &s.rows[row.Index]
 				if r.header {
 					row.Element.Height(Space6 + Space2).PadX(Space2).Items(ui.Center).
-						Background(c.Theme().Popover).Children(func() {
-						ui.Text(row.C, r.name).FontSize(c.Theme().Metrics.FontSizeS).Muted()
+						Background(ui.PageTheme().Popover).Children(func() {
+						ui.Text(r.name).FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
 					})
 					return
 				}
-				theme := c.Theme()
+				theme := ui.PageTheme()
 				box := row.Element.Height(2*Space6 + Space2).PadX(Space2).Gap(Space2).Items(ui.Center).
 					Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover))
 				if row.Index == s.selected || row.Selected() {
@@ -180,16 +180,16 @@ func (a *App) searchPalette(c ui.C) {
 				}
 				box.Children(func() {
 					if r.request.Method != "" {
-						a.MethodBadge(row.C, r.request.Method)
+						a.MethodBadge(r.request.Method)
 					} else if r.kind == searchEnvironment {
-						ui.Icon(row.C, icons.Globe).Size(Space4, Space4).Color(theme.MutedForeground)
+						ui.Icon(icons.Globe).Size(Space4, Space4).Color(theme.MutedForeground)
 					} else {
-						ui.Icon(row.C, icons.Search).Size(Space4, Space4).Color(theme.MutedForeground)
+						ui.Icon(icons.Search).Size(Space4, Space4).Color(theme.MutedForeground)
 					}
-					ui.Column(row.C).Grow(1).Gap(Space1).Children(func() {
-						a.searchHighlight(row.C, r.nameText, false)
+					ui.Column().Grow(1).Gap(Space1).Children(func() {
+						a.searchHighlight(r.nameText, false)
 						if r.detail != "" {
-							a.searchHighlight(row.C, r.detailText, true)
+							a.searchHighlight(r.detailText, true)
 						}
 					})
 				})
@@ -208,7 +208,7 @@ func (a *App) searchPalette(c ui.C) {
 				s.selected, s.submit = i, true
 			}
 		})
-	}).Footer(func() { ui.Text(c, a.S.Search.Navigation).FontSize(c.Theme().Metrics.FontSizeS).Muted() })
+	}).Footer(func() { ui.Text(a.S.Search.Navigation).FontSize(ui.PageTheme().Metrics.FontSizeS).Muted() })
 	if dialog.Dismissed() {
 		s.open, s.submit = false, false
 	}
@@ -216,27 +216,27 @@ func (a *App) searchPalette(c ui.C) {
 		s.submit = false
 		if s.selected >= 0 && s.selected < len(s.rows) && !s.rows[s.selected].header {
 			r := s.rows[s.selected]
-			c.After(func() { a.runSearch(r) })
+			ui.After(func() { a.runSearch(r) })
 		}
 	}
 }
 
-func (a *App) searchHighlight(c ui.C, text searchText, muted bool) {
-	theme := c.Theme()
+func (a *App) searchHighlight(text searchText, muted bool) {
+	theme := ui.PageTheme()
 	color := theme.Foreground
 	if muted {
 		color = theme.MutedForeground
 	}
-	ui.Row(c).FillWidth().Children(func() {
+	ui.Row().FillWidth().Children(func() {
 		if text.before != "" {
-			ui.Text(c, text.before).Color(color).FontSize(theme.Metrics.FontSizeS).Ellipsis()
+			ui.Text(text.before).Color(color).FontSize(theme.Metrics.FontSizeS).Ellipsis()
 		}
 		if text.match != "" {
-			ui.Text(c, text.match).Color(theme.Primary).Background(theme.Accent).
+			ui.Text(text.match).Color(theme.Primary).Background(theme.Accent).
 				FontSize(theme.Metrics.FontSizeS).Bold().Ellipsis()
 		}
 		if text.after != "" {
-			ui.Text(c, text.after).Color(color).FontSize(theme.Metrics.FontSizeS).Ellipsis()
+			ui.Text(text.after).Color(color).FontSize(theme.Metrics.FontSizeS).Ellipsis()
 		}
 	})
 }

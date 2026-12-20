@@ -79,13 +79,14 @@ const (
 
 const collectionFolderIconSize float32 = 14
 
-func collectionTreeGuides(c ui.C, indent float32, depth int) {
+func collectionTreeGuides(indent float32, depth int) {
 	// Viva caps the displayed depth at 31. Align guides with ancestor icons.
 	depth = min(depth, 31)
 	left := collectionFolderIconSize/2 - float32(depth)*indent
 	for level := range depth {
-		ui.Slot(c.KeyInt(level)).Absolute().Left(left + float32(level)*indent).
-			Top(0).Bottom(0).Width(1).Background(c.Theme().Border)
+		ui.KeyInt(level)
+		ui.Slot().Absolute().Left(left + float32(level)*indent).
+			Top(0).Bottom(0).Width(1).Background(ui.PageTheme().Border)
 	}
 }
 
@@ -100,8 +101,8 @@ func collectionTreeRowHeight(theme *ui.Theme) float32 {
 	}
 }
 
-func (a *App) collectionMethodBadge(c ui.C, method model.Method) ui.Box {
-	fontSize := max(c.Theme().Metrics.FontSizeS-1, 10)
+func (a *App) collectionMethodBadge(method model.Method) ui.Box {
+	fontSize := max(ui.PageTheme().Metrics.FontSizeS-1, 10)
 	minWidth := float32(38)
 	switch {
 	case fontSize <= 10:
@@ -110,8 +111,8 @@ func (a *App) collectionMethodBadge(c ui.C, method model.Method) ui.Box {
 		minWidth = 46
 	}
 	color := a.palette.MethodColor(method)
-	return ui.Row(c).MinWidth(minWidth).Shrink(0).Items(ui.Center).Children(func() {
-		ui.Text(c, string(method)).FontSize(fontSize).Mono().Bold().Color(color).Shrink(0)
+	return ui.Row().MinWidth(minWidth).Shrink(0).Items(ui.Center).Children(func() {
+		ui.Text(string(method)).FontSize(fontSize).Mono().Bold().Color(color).Shrink(0)
 	})
 }
 
@@ -312,9 +313,9 @@ func (a *App) refreshCollections() {
 }
 
 // collectionsPane shows the collection tree; choosing a request opens it.
-func (a *App) collectionsPane(c ui.C) {
+func (a *App) collectionsPane() {
 	a.refreshCollections()
-	s, text, theme := &a.collections, a.S.Collections, c.Theme()
+	s, text, theme := &a.collections, a.S.Collections, ui.PageTheme()
 	settings := a.Svc.Settings.Get()
 	doubleClickFolders := !settings.SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
@@ -331,8 +332,8 @@ func (a *App) collectionsPane(c ui.C) {
 	if s.activeSettings {
 		s.activeRequest = a.Active().TargetID
 	}
-	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Children(func() {
+	ui.Column().Fill().Children(func() {
+		ui.Column().FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Children(func() {
 			headerTitle := a.S.Shell.APIs
 			totalCount := ""
 			var rootNode collectionNode
@@ -346,72 +347,74 @@ func (a *App) collectionsPane(c ui.C) {
 					break
 				}
 			}
-			ui.Row(c).FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
+			ui.Row().FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
 				if hasRoot {
 					rootSelected := s.activeSettings && s.activeCollection == rootNode.collectionID && s.activeRequest == ""
-					hc := c.Key("sidebar-col-header")
-					headerHit := ui.Row(hc).Grow(1).MinWidth(0).Items(ui.Center).Gap(Space1).
+					ui.Key("sidebar-col-header")
+					headerHit := ui.Row().Grow(1).MinWidth(0).Items(ui.Center).Gap(Space1).
 						PadY(Space1).Radius(theme.Metrics.RadiusControl).
-						HitWith(ui.ID(hc), rootNode.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: rootSelected}).
+						HitWith(ui.ID(), rootNode.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: rootSelected}).
 						Hover(ui.Look{}.Background(theme.Hover))
 					headerHit.Children(func() {
-						title := ui.Text(hc, headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
+						title := ui.Text(headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
 						if rootSelected {
 							title.Color(theme.Primary)
 						}
 						if totalCount != "" {
-							ui.Text(hc, totalCount).FontSize(theme.Metrics.FontSizeS).Mono().Color(theme.Primary).
+							ui.Text(totalCount).FontSize(theme.Metrics.FontSizeS).Mono().Color(theme.Primary).
 								Background(a.palette.RailActive).
 								Radius(gfx.RadiusFull).PadX(6).Shrink(0)
 						}
 					})
 					if headerHit.Clicked() {
 						n := rootNode
-						c.After(func() { s.selected = n })
+						ui.After(func() { s.selected = n })
 					}
-					ui.ContextMenu(hc, headerHit, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, rootNode) })
+					ui.ContextMenu(headerHit, func(menu *ui.MenuItems) { a.collectionMenu(menu, rootNode) })
 					if hasFolders, hasCollapsed, _ := s.workspaceFolderState(); hasFolders {
 						expandLabel, expandIcon, expandNext := text.CollapseAll, icons.ChevronsDownUp, false
 						if hasCollapsed {
 							expandLabel, expandIcon, expandNext = text.ExpandAll, icons.ChevronsUpDown, true
 						}
-						if ui.Button(c.Key("sidebar-col-expand"), expandLabel).Icon(expandIcon).IconOnly().Ghost().Size(28, 28).Tooltip(expandLabel).Disabled(strings.TrimSpace(s.filter) != "").Clicked() {
+						ui.Key("sidebar-col-expand")
+						if ui.Button(expandLabel).Icon(expandIcon).IconOnly().Ghost().Size(28, 28).Tooltip(expandLabel).Disabled(strings.TrimSpace(s.filter) != "").Clicked() {
 							next := expandNext
-							c.After(func() { s.setWorkspaceFoldersExpanded(next) })
+							ui.After(func() { s.setWorkspaceFoldersExpanded(next) })
 						}
 					}
 					gearName := rootNode.settings
-					if ui.Button(c.Key("sidebar-col-settings"), gearName).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(gearName).Clicked() {
+					ui.Key("sidebar-col-settings")
+					if ui.Button(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(gearName).Clicked() {
 						n := rootNode
-						c.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
+						ui.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
 					}
 				} else {
-					ui.Text(c, headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
+					ui.Text(headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
 				}
-				add := ui.Button(c, text.Add).Icon(icons.Plus).IconOnly().Ghost().Background(a.palette.RailActive).Color(theme.Primary).Size(28, 28).Tooltip(text.Add)
+				add := ui.Button(text.Add).Icon(icons.Plus).IconOnly().Ghost().Background(a.palette.RailActive).Color(theme.Primary).Size(28, 28).Tooltip(text.Add)
 				if add.Clicked() {
 					s.addOpen = !s.addOpen
 				}
-				ui.Menu(c, add, &s.addOpen, func(menu *ui.MenuItems) {
+				ui.Menu(add, &s.addOpen, func(menu *ui.MenuItems) {
 					if menu.Item(text.NewCollection).Icon(icons.Plus).Clicked() {
-						c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
+						ui.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
 					}
 					folderTarget := s.selected
 					if folderTarget.collectionID == "" && hasRoot {
 						folderTarget = rootNode
 					}
 					if !settings.DisableModuleURLs && menu.Item(text.NewModule).Icon(icons.Package).Disabled(!hasRoot).Clicked() {
-						c.After(func() { a.collectionNameDialog(collectionModule, rootNode) })
+						ui.After(func() { a.collectionNameDialog(collectionModule, rootNode) })
 					}
 					if menu.Item(text.NewFolder).Icon(icons.Folder).Disabled(folderTarget.collectionID == "").Clicked() {
 						n := folderTarget
 						if !n.branch {
 							n.id = n.parentID
 						}
-						c.After(func() { a.collectionNameDialog(collectionFolder, n) })
+						ui.After(func() { a.collectionNameDialog(collectionFolder, n) })
 					}
 					if menu.Item(text.NewRequest).Icon(icons.Send).Clicked() {
-						c.After(func() {
+						ui.After(func() {
 							if s.selected.collectionID == "" {
 								a.newCollectionTab()
 							} else {
@@ -424,7 +427,7 @@ func (a *App) collectionsPane(c ui.C) {
 						})
 					}
 					if menu.Item(text.NewWebSocket).Icon(icons.Activity).Clicked() {
-						c.After(func() {
+						ui.After(func() {
 							n := s.selected
 							if !n.branch {
 								n.id = n.parentID
@@ -433,7 +436,7 @@ func (a *App) collectionsPane(c ui.C) {
 						})
 					}
 					if menu.Item(text.NewGraphQL).Icon(icons.Braces).Clicked() {
-						c.After(func() {
+						ui.After(func() {
 							if s.selected.collectionID == "" {
 								a.newGraphQLTab()
 							} else {
@@ -450,47 +453,48 @@ func (a *App) collectionsPane(c ui.C) {
 						if !n.branch {
 							n.id = n.parentID
 						}
-						c.After(func() { a.newSSERequest(n) })
+						ui.After(func() { a.newSSERequest(n) })
 					}
 					if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
 						n := s.selected
 						if !n.branch {
 							n.id = n.parentID
 						}
-						c.After(func() { a.newGRPCRequest(n) })
+						ui.After(func() { a.newGRPCRequest(n) })
 					}
-					a.soapMenuItems(c, menu, s.selected)
+					a.soapMenuItems(menu, s.selected)
 					menu.Separator()
 					if menu.Item(a.S.Import.Title).Icon(icons.Download).Clicked() {
-						c.After(a.openImportDialog)
+						ui.After(a.openImportDialog)
 					}
 					if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
-						c.After(a.importCurlFromClipboard)
+						ui.After(a.importCurlFromClipboard)
 					}
 				})
 			})
 		})
 		if s.workspaceID != "" {
 			// Declare the bottom filter before the tree so edits affect this frame.
-			ui.Row(c.Key("sidebar-filter")).Absolute().Left(Space2).Right(Space2).Bottom(Space2).Children(func() {
-				filter := ui.TextField(c, &s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).
+			ui.Key("sidebar-filter")
+			ui.Row().Absolute().Left(Space2).Right(Space2).Bottom(Space2).Children(func() {
+				filter := ui.TextField(&s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).
 					Height(theme.Metrics.ControlHeight).FillWidth().Background(theme.Card).Border(1, theme.Border)
 				if s.filter != "" && filter.Action(icons.X, text.ClearFilter).ActionClicked() {
 					s.filter = ""
 				}
 			})
 		}
-		ui.Row(c).FillWidth().Height(1).Background(a.palette.BorderSubtle)
+		ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
 		if s.workspaceID == "" {
-			ui.Column(c).FillWidth().Pad(Space3).Gap(Space2).Children(func() {
-				ui.Paragraph(c, text.WorkspaceEmpty, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Column().FillWidth().Pad(Space3).Gap(Space2).Children(func() {
+				ui.Paragraph(text.WorkspaceEmpty, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
 				if !s.addOpen && !s.dialogOpen && !a.titlebar.collectionsOpen {
-					if ui.Button(c, text.NewCollection).Icon(icons.Plus).Outline().FillWidth().Clicked() {
-						c.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
+					if ui.Button(text.NewCollection).Icon(icons.Plus).Outline().FillWidth().Clicked() {
+						ui.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
 					}
 				}
-				if ui.Button(c, a.S.Import.Title).Icon(icons.Download).Ghost().FillWidth().Clicked() {
-					c.After(a.openImportDialog)
+				if ui.Button(a.S.Import.Title).Icon(icons.Download).Ghost().FillWidth().Clicked() {
+					ui.After(a.openImportDialog)
 				}
 			})
 			return
@@ -500,37 +504,37 @@ func (a *App) collectionsPane(c ui.C) {
 		if s.appliedFilter != s.filter {
 			s.flattenVisible()
 		}
-		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
+		ui.Column().FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
 			if len(s.visible) == 0 {
 				filtering := strings.TrimSpace(s.filter) != ""
 				message, icon := text.WorkspaceStart, icons.FolderOpen
 				if filtering {
 					message, icon = text.WorkspaceNoMatches, icons.Search
 				}
-				ui.Column(c).FillWidth().PadX(Space2).PadY(Space6).Gap(Space3).Items(ui.Center).Children(func() {
-					ui.Icon(c, icon).Size(Space6, Space6).Color(theme.MutedForeground)
-					ui.Paragraph(c, message, 0).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
-					if !filtering && ui.Button(c, text.WorkspaceImport).Icon(icons.Download).Small().Outline().Clicked() {
-						c.After(a.openImportDialog)
+				ui.Column().FillWidth().PadX(Space2).PadY(Space6).Gap(Space3).Items(ui.Center).Children(func() {
+					ui.Icon(icon).Size(Space6, Space6).Color(theme.MutedForeground)
+					ui.Paragraph(message, 0).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
+					if !filtering && ui.Button(text.WorkspaceImport).Icon(icons.Download).Small().Outline().Clicked() {
+						ui.After(a.openImportDialog)
 					}
 				})
 			}
 			rowBtnSize := min(Space6, s.tree.RowHeight-Space1)
 			indent := s.tree.IndentValue(theme)
-			ui.Tree(c, &s.tree, len(s.visible), s.label, func(i int) {
+			ui.Tree(&s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
-				rc := c.KeyInt(n.key)
+				ui.KeyInt(n.key)
 				node := s.node(i)
 				selected := node.Selected
 				id := s.tree.RowID(i)
 				expanded := n.branch && (s.filter != "" || !s.closed[s.nodeKey(n)])
-				row := ui.Row(rc).Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).
+				row := ui.Row().Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).
 					HitWith(id, n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Expandable: n.branch, Expanded: expanded})
 				if n.branch {
 					row.Gap(Space1)
 					// In single-click mode, the first click of a double-click already toggled the folder.
-					if row.Clicked() && (row.DoubleClicked() == doubleClickFolders || c.Canvas().ClickedByKey(id)) {
-						c.After(func() {
+					if row.Clicked() && (row.DoubleClicked() == doubleClickFolders || ui.Canvas().ClickedByKey(id)) {
+						ui.After(func() {
 							key := s.nodeKey(n)
 							s.closed[key] = !s.closed[key]
 							s.flattenVisible()
@@ -542,7 +546,8 @@ func (a *App) collectionsPane(c ui.C) {
 				}
 				row.Children(func() {
 					if node.Depth > 0 {
-						collectionTreeGuides(rc.Key("guides"), indent, node.Depth)
+						ui.Key("guides")
+						collectionTreeGuides(indent, node.Depth)
 					}
 					if n.branch {
 						icon := icons.Folder
@@ -552,11 +557,11 @@ func (a *App) collectionsPane(c ui.C) {
 						if n.module && !settings.DisableModuleURLs {
 							icon = icons.Package
 						}
-						ui.Icon(rc, icon).Size(collectionFolderIconSize, collectionFolderIconSize).Color(theme.Primary)
+						ui.Icon(icon).Size(collectionFolderIconSize, collectionFolderIconSize).Color(theme.Primary)
 					} else {
-						a.collectionMethodBadge(rc, n.method)
+						a.collectionMethodBadge(n.method)
 					}
-					label := ui.Text(rc, n.name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
+					label := ui.Text(n.name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
 					if n.branch {
 						label.Bold()
 					}
@@ -564,10 +569,10 @@ func (a *App) collectionsPane(c ui.C) {
 						label.Color(theme.Foreground).Bold()
 					}
 					if n.branch {
-						ui.Text(rc, n.countLabel).Muted().FontSize(10).Mono().PadX(Space1).Shrink(0)
+						ui.Text(n.countLabel).Muted().FontSize(10).Mono().PadX(Space1).Shrink(0)
 					}
 					if !n.branch {
-						more := ui.Button(rc, n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0)
+						more := ui.Button(n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0)
 						if !selected && !(s.rowMenuOpen && s.rowMenuID == s.nodeKey(n)) {
 							more.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
 						}
@@ -575,42 +580,42 @@ func (a *App) collectionsPane(c ui.C) {
 							s.selected, s.rowMenuID, s.rowMenuOpen = n, s.nodeKey(n), true
 						}
 						if s.rowMenuID == s.nodeKey(n) {
-							ui.Menu(rc, more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, n) })
+							ui.Menu(more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(menu, n) })
 						}
 					}
 					if n.branch {
 						gearName := n.settings
-						if ui.Button(rc, gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0).Clicked() {
-							c.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
+						if ui.Button(gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0).Clicked() {
+							ui.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
 						}
 					}
 				})
-				ui.ContextMenu(rc, row, func(menu *ui.MenuItems) { a.collectionMenu(c, menu, n) })
+				ui.ContextMenu(row, func(menu *ui.MenuItems) { a.collectionMenu(menu, n) })
 			}).FillWidth().Grow(1)
 			if dragSrc, dragAt, dragging := s.tree.DragSource(); dragging && dragSrc >= 0 && dragSrc < len(s.visible) {
 				dragged := s.visible[dragSrc]
-				bounds := c.Bounds()
+				bounds := ui.PageBounds()
 				ghostW := min(max(a.sideSplit.Pos-Space4, 160), 240)
 				ghostH := s.tree.RowHeight
 				gx := min(max(dragAt.X+Space3, bounds.X+Space1), max(bounds.X+bounds.Width-ghostW-Space1, bounds.X))
 				gy := min(max(dragAt.Y-ghostH/2, bounds.Y+Space1), max(bounds.Y+bounds.Height-ghostH-Space1, bounds.Y))
-				ui.Overlay(c, ui.OverlaySpec{Band: ui.LayerDrag, Bounds: gfx.Rect{X: gx, Y: gy, Width: ghostW, Height: ghostH}}).Children(func() {
-					gc := c.Key("tree-drag-ghost")
-					ui.Row(gc).Fill().PadX(Space2).Gap(Space1).Items(ui.Center).
+				ui.Overlay(ui.OverlaySpec{Band: ui.LayerDrag, Bounds: gfx.Rect{X: gx, Y: gy, Width: ghostW, Height: ghostH}}).Children(func() {
+					ui.Key("tree-drag-ghost")
+					ui.Row().Fill().PadX(Space2).Gap(Space1).Items(ui.Center).
 						Background(a.palette.Elevated).Border(1, theme.Primary).Radius(theme.Metrics.RadiusControl).
 						Opacity(0.92).Children(func() {
 						if dragged.branch {
-							ui.Icon(gc, icons.Folder).Size(14, 14).Color(theme.Primary)
+							ui.Icon(icons.Folder).Size(14, 14).Color(theme.Primary)
 						} else {
-							a.collectionMethodBadge(gc, dragged.method)
+							a.collectionMethodBadge(dragged.method)
 						}
-						ui.Text(gc, dragged.name).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
+						ui.Text(dragged.name).FontSize(theme.Metrics.FontSizeS).Bold().Grow(1).MinWidth(0).Ellipsis()
 					})
 				})
 			}
 			if i, ok := s.tree.Chosen(); ok {
 				n := s.visible[i]
-				c.After(func() {
+				ui.After(func() {
 					s.selected = n
 					if !n.branch {
 						a.openCollectionRequest(n)
@@ -620,19 +625,20 @@ func (a *App) collectionsPane(c ui.C) {
 			if move, ok := s.tree.Dropped(); ok {
 				from, to := s.visible[move.From], s.visible[move.To]
 				intoFirstChild := move.Where == ui.TreeDropAfter && s.hasVisibleChildren(move.To)
-				c.After(func() { a.moveCollectionItemAt(from, to, move.Where, intoFirstChild) })
+				ui.After(func() { a.moveCollectionItemAt(from, to, move.Where, intoFirstChild) })
 			}
 		})
-		ui.Divider(c)
+		ui.Divider()
 		folderOverview := a.Active().Kind == collectionSettingsTabKind && a.Active().TargetID != ""
-		ui.Row(c.Key("sidebar-footer")).MarginBottom(theme.Metrics.ControlHeight + Space2).FillWidth().PadX(Space2).PadY(Space2).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Key("sidebar-footer")
+		ui.Row().MarginBottom(theme.Metrics.ControlHeight + Space2).FillWidth().PadX(Space2).PadY(Space2).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
 			if !folderOverview {
-				if ui.Button(c, text.RunCollection).Icon(icons.Play).Small().Outline().PadX(Space1).Grow(1).Clicked() {
+				if ui.Button(text.RunCollection).Icon(icons.Play).Small().Outline().PadX(Space1).Grow(1).Clicked() {
 					colID := s.workspaceID
-					c.After(func() { a.openCollectionRunner(colID) })
+					ui.After(func() { a.openCollectionRunner(colID) })
 				}
 			}
-			cookiesBtn := ui.Button(c, a.S.Response.Cookies).Icon(icons.Cookie).Small().Outline().PadX(Space1).Tooltip(a.S.Response.Cookies)
+			cookiesBtn := ui.Button(a.S.Response.Cookies).Icon(icons.Cookie).Small().Outline().PadX(Space1).Tooltip(a.S.Response.Cookies)
 			if folderOverview {
 				cookiesBtn.Grow(1)
 			} else {
@@ -642,7 +648,7 @@ func (a *App) collectionsPane(c ui.C) {
 				}
 			}
 			if cookiesBtn.Clicked() {
-				c.After(func() { a.ensureP1().cookiesUI.open = true })
+				ui.After(func() { a.ensureP1().cookiesUI.open = true })
 			}
 		})
 	})
@@ -889,7 +895,7 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 	a.refreshCollections()
 }
 
-func (a *App) collectionMenu(c ui.C, menu *ui.MenuItems, n collectionNode) {
+func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 	s := a.S.Collections
 	if n.branch {
 		settingsLabel := s.Settings
@@ -897,67 +903,67 @@ func (a *App) collectionMenu(c ui.C, menu *ui.MenuItems, n collectionNode) {
 			settingsLabel = s.FolderSettings
 		}
 		if menu.Item(settingsLabel).Icon(icons.Settings).Clicked() {
-			c.After(func() { a.openCollectionSettings(n, collectionSettingsGeneral) })
+			ui.After(func() { a.openCollectionSettings(n, collectionSettingsGeneral) })
 		}
 		if menu.Item(s.Authentication).Clicked() {
-			c.After(func() { a.openCollectionAuth(n) })
+			ui.After(func() { a.openCollectionAuth(n) })
 		}
 		if n.id != "" && n.parentID == "" && !n.module && !a.Svc.Settings.Get().DisableModuleURLs && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
-			c.After(func() { a.saveModule(n, "") })
+			ui.After(func() { a.saveModule(n, "") })
 		}
 		if menu.Item(s.NewFolder).Clicked() {
-			c.After(func() { a.collectionNameDialog(collectionFolder, n) })
+			ui.After(func() { a.collectionNameDialog(collectionFolder, n) })
 		}
 		if menu.Item(s.NewRequest).Icon(icons.Send).Clicked() {
-			c.After(func() { a.newCollectionRequest(n) })
+			ui.After(func() { a.newCollectionRequest(n) })
 		}
 		if menu.Item(s.NewWebSocket).Icon(icons.Activity).Clicked() {
-			c.After(func() { a.newWebSocket(n) })
+			ui.After(func() { a.newWebSocket(n) })
 		}
 		if menu.Item(s.NewGraphQL).Icon(icons.Braces).Clicked() {
-			c.After(func() { a.newCollectionGraphQLRequest(n) })
+			ui.After(func() { a.newCollectionGraphQLRequest(n) })
 		}
 		if menu.Item(s.NewSSE).Icon(icons.Radio).Clicked() {
-			c.After(func() { a.newSSERequest(n) })
+			ui.After(func() { a.newSSERequest(n) })
 		}
 		if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
-			c.After(func() { a.newGRPCRequest(n) })
+			ui.After(func() { a.newGRPCRequest(n) })
 		}
-		a.soapMenuItems(c, menu, n)
+		a.soapMenuItems(menu, n)
 		if n.id == "" {
 			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
 				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {
-					c.After(func() { a.collections.setWorkspaceFoldersExpanded(true) })
+					ui.After(func() { a.collections.setWorkspaceFoldersExpanded(true) })
 				}
 				if hasExpanded && menu.Item(s.CollapseAll).Icon(icons.ChevronsDownUp).Clicked() {
-					c.After(func() { a.collections.setWorkspaceFoldersExpanded(false) })
+					ui.After(func() { a.collections.setWorkspaceFoldersExpanded(false) })
 				}
 			}
 			if menu.Item(s.Variables).Clicked() {
-				c.After(func() { a.openCollectionSettings(n, collectionSettingsVariables) })
+				ui.After(func() { a.openCollectionSettings(n, collectionSettingsVariables) })
 			}
 			if menu.Item(s.Export).Clicked() {
-				c.After(func() { a.exportCollection(n.collectionID) })
+				ui.After(func() { a.exportCollection(n.collectionID) })
 			}
 		}
 	} else {
 		if menu.Item(s.Open).Clicked() {
-			c.After(func() { a.openCollectionRequest(n) })
+			ui.After(func() { a.openCollectionRequest(n) })
 		}
 		if menu.Item(s.Duplicate).Clicked() {
-			c.After(func() { a.duplicateCollectionRequest(n) })
+			ui.After(func() { a.duplicateCollectionRequest(n) })
 		}
 		if n.method != webSocketMethod && n.method != model.MethodGRPC {
 			if menu.Item(a.S.Request.CopyCURL).Clicked() {
-				c.After(func() { a.copyCollectionRequestCURL(n) })
+				ui.After(func() { a.copyCollectionRequestCURL(n) })
 			}
 		}
 	}
 	if menu.Item(s.Rename).Clicked() {
-		c.After(func() { a.collectionNameDialog(collectionRename, n) })
+		ui.After(func() { a.collectionNameDialog(collectionRename, n) })
 	}
 	if menu.Item(s.Delete).Destructive().Clicked() {
-		c.After(func() { a.collectionNameDialog(collectionDelete, n) })
+		ui.After(func() { a.collectionNameDialog(collectionDelete, n) })
 	}
 }
 
@@ -1135,40 +1141,40 @@ func (a *App) RequestSave(t *Tab) {
 }
 
 // collectionsDialogs declares the save / new / rename dialogs.
-func (a *App) collectionsDialogs(c ui.C) {
+func (a *App) collectionsDialogs() {
 	s := &a.collections
 	if s.dialogOpen {
-		a.collectionEditDialog(c)
+		a.collectionEditDialog()
 	}
 	if !s.saveOpen {
 		return
 	}
 	a.refreshCollections()
-	ui.Modal(c, &s.saveOpen, a.S.Collections.SaveRequest, ui.ModalSpec{}, func() {
-		ui.Column(c).FillWidth().Gap(Space3).Children(func() {
-			labeledField(c, a.S.Collections.Name, func() {
-				ui.TextField(c, &s.saveName, a.S.Collections.Name, a.S.Collections.RequestNamePlaceholder).FillWidth()
+	ui.Modal(&s.saveOpen, a.S.Collections.SaveRequest, ui.ModalSpec{}, func() {
+		ui.Column().FillWidth().Gap(Space3).Children(func() {
+			labeledField(a.S.Collections.Name, func() {
+				ui.TextField(&s.saveName, a.S.Collections.Name, a.S.Collections.RequestNamePlaceholder).FillWidth()
 			})
-			ui.Checkbox(c, &s.inlineCollection, a.S.Collections.InlineCollection)
+			ui.Checkbox(&s.inlineCollection, a.S.Collections.InlineCollection)
 			if s.inlineCollection {
-				labeledField(c, a.S.Collections.CollectionName, func() {
-					ui.TextField(c, &s.newCollectionName, a.S.Collections.CollectionName, a.S.Collections.CollectionNamePlaceholder).FillWidth()
+				labeledField(a.S.Collections.CollectionName, func() {
+					ui.TextField(&s.newCollectionName, a.S.Collections.CollectionName, a.S.Collections.CollectionNamePlaceholder).FillWidth()
 				})
 			} else {
-				ui.Text(c, a.S.Collections.Collection)
-				ui.Select(c, &s.saveCollection, s.collectionIDs, s.collectionLabel).Label(a.S.Collections.Collection).FillWidth()
+				ui.Text(a.S.Collections.Collection)
+				ui.Select(&s.saveCollection, s.collectionIDs, s.collectionLabel).Label(a.S.Collections.Collection).FillWidth()
 				a.collectionFolders()
-				ui.Text(c, a.S.Collections.Folder)
-				ui.Select(c, &s.saveFolder, s.folderIDs, s.folderLabel).Label(a.S.Collections.Folder).FillWidth()
+				ui.Text(a.S.Collections.Folder)
+				ui.Select(&s.saveFolder, s.folderIDs, s.folderLabel).Label(a.S.Collections.Folder).FillWidth()
 			}
 		})
 	}, func() {
-		if ui.Button(c, a.S.Collections.Cancel).Outline().Clicked() {
+		if ui.Button(a.S.Collections.Cancel).Outline().Clicked() {
 			s.saveOpen = false
 		}
 		valid := strings.TrimSpace(s.saveName) != "" && ((s.inlineCollection && strings.TrimSpace(s.newCollectionName) != "") || (!s.inlineCollection && s.saveCollection != ""))
-		if ui.Button(c, a.S.Collections.Save).Disabled(!valid).Clicked() {
-			c.After(a.saveCollectionRequest)
+		if ui.Button(a.S.Collections.Save).Disabled(!valid).Clicked() {
+			ui.After(a.saveCollectionRequest)
 		}
 	})
 }
@@ -1250,7 +1256,7 @@ func (a *App) collectionNameDialog(dialog collectionDialog, n collectionNode) {
 	}
 }
 
-func (a *App) collectionEditDialog(c ui.C) {
+func (a *App) collectionEditDialog() {
 	s, text := &a.collections, a.S.Collections
 	title, action := text.NewCollection, text.Create
 	switch s.dialog {
@@ -1263,9 +1269,9 @@ func (a *App) collectionEditDialog(c ui.C) {
 	case collectionDelete:
 		title, action = text.DeleteTitle, text.Delete
 	}
-	ui.Modal(c, &s.dialogOpen, title, ui.ModalSpec{}, func() {
+	ui.Modal(&s.dialogOpen, title, ui.ModalSpec{}, func() {
 		if s.dialog == collectionDelete {
-			ui.Text(c, fmt.Sprintf(text.DeletePrompt, s.target.name))
+			ui.Text(fmt.Sprintf(text.DeletePrompt, s.target.name))
 			return
 		}
 		placeholder := text.CollectionNamePlaceholder
@@ -1275,15 +1281,15 @@ func (a *App) collectionEditDialog(c ui.C) {
 		case collectionRename:
 			placeholder = text.NamePlaceholder
 		}
-		labeledField(c, text.Name, func() {
-			ui.TextField(c, &s.name, text.Name, placeholder).FillWidth()
+		labeledField(text.Name, func() {
+			ui.TextField(&s.name, text.Name, placeholder).FillWidth()
 		})
 	}, func() {
-		if ui.Button(c, text.Cancel).Outline().Clicked() {
+		if ui.Button(text.Cancel).Outline().Clicked() {
 			s.dialogOpen = false
 		}
-		if ui.Button(c, action).Disabled(s.dialog != collectionDelete && strings.TrimSpace(s.name) == "").Clicked() {
-			c.After(a.applyCollectionEdit)
+		if ui.Button(action).Disabled(s.dialog != collectionDelete && strings.TrimSpace(s.name) == "").Clicked() {
+			ui.After(a.applyCollectionEdit)
 		}
 	})
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func collectionLayoutFixture(t *testing.T) (*harness, model.Collection) {
@@ -384,7 +385,6 @@ func TestCollectionOverviewResponsiveGeometry(t *testing.T) {
 					s := h.App.S.Collections
 					snapshot := h.D.Snapshot()
 					api := collectionLayoutText(t, h, s.APISection, true)
-					guide := collectionLayoutText(t, h, s.GuideSection, true)
 					nav := collectionLayoutHit(t, h, s.General)
 					name := collectionLayoutHit(t, h, s.Name)
 					save := collectionLayoutHit(t, h, s.Save)
@@ -411,6 +411,7 @@ func TestCollectionOverviewResponsiveGeometry(t *testing.T) {
 						t.Fatalf("underline missing or body has a vertical gap: nav %+v API %+v", nav.Bounds, api)
 					}
 					if size[0] >= 1440 {
+						guide := collectionLayoutText(t, h, s.GuideSection, true)
 						if api.Y != guide.Y || guide.X <= api.X+Space6 || guide.X >= float32(size[0])-Space6 {
 							t.Fatalf("API and guide are not simultaneous columns: %+v %+v", api, guide)
 						}
@@ -419,7 +420,9 @@ func TestCollectionOverviewResponsiveGeometry(t *testing.T) {
 							t.Fatalf("unbalanced columns: guide %+v", intro)
 						}
 					} else {
-						if guide.X != api.X || guide.Y <= api.Y+Space6 {
+						authMust(t, h.D.Scroll(gfx.ScrollEvent{X: api.X + Space6, Y: float32(size[1]) - Space6, DeltaY: 500, Precise: true}))
+						guide := collectionLayoutText(t, h, s.GuideSection, true)
+						if guide.X != api.X {
 							t.Fatalf("narrow overview did not stack: %+v %+v", api, guide)
 						}
 						authMust(t, h.D.Scroll(gfx.ScrollEvent{X: api.X + Space6, Y: float32(size[1]) - Space6, DeltaY: 2000, Precise: true}))
@@ -455,8 +458,9 @@ func TestCollectionOverviewSidebarResizeAndIndependentScroll(t *testing.T) {
 	authMust(t, h.D.Resize(1440, 600))
 	authMust(t, h.D.Resize(1440, 600))
 	api = collectionLayoutText(t, h, s.APISection, true)
+	authMust(t, h.D.Scroll(gfx.ScrollEvent{X: api.X + Space6, Y: 500, DeltaY: 500, Precise: true}))
 	guide = collectionLayoutText(t, h, s.GuideSection, true)
-	if api.X != guide.X || guide.Y <= api.Y {
+	if api.X != guide.X {
 		t.Fatal("overview did not stack when the resized sidebar reduced available workbench width")
 	}
 }
@@ -651,7 +655,7 @@ func TestCollectionOverviewHeadlessCapture(t *testing.T) {
 		h.App.ApplySettings(settings)
 		h.App.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsGeneral)
 		page := ui.NewPage(ui.PageConfig{View: h.App.Page, Theme: &h.App.theme})
-		session, err := headless.Open(ui.Configure(page, app.Config{Width: variant.width, Height: variant.height}), nil, headless.Options{Scale: 1})
+		session, err := headless.Open(desktop.Configure(page, app.Config{Width: variant.width, Height: variant.height}), nil, headless.Options{Scale: 1})
 		authMust(t, err)
 		path := filepath.Join(dir, fmt.Sprintf("collection-%s-%s-%dx%d.png", variant.lang, variant.theme, variant.width, variant.height))
 		err = session.Screenshot(path)

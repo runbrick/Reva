@@ -97,6 +97,8 @@ func (a *App) syncCollectionSettingsDirty(t *Tab) {
 		return
 	}
 	d := a.collections.settings[t.ID]
+	d.table.syncBulk(&d.variables)
+	d.table.sync(d.variables)
 	t.Dirty = d.name != d.savedName || d.auth != d.savedAuth || !slices.Equal(d.variables, d.savedVariables) ||
 		d.preScript != d.savedPreScript || d.testScript != d.savedTestScript ||
 		(t.TargetID == "" && d.environments.dirty())
@@ -191,36 +193,38 @@ func (a *App) collectionSettingsSectionLabel(section collectionSettingsSection) 
 	}
 }
 
-func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
-	d, labels, theme := a.collections.settings[t.ID], &a.S.Collections, c.Theme()
+func (a *App) collectionSettingsPane(t *Tab) {
+	d, labels, theme := a.collections.settings[t.ID], &a.S.Collections, ui.PageTheme()
 	col, item, ok := a.collectionSettingsTarget(t)
 	d.missing = !ok
 	a.syncCollectionSettingsDirty(t)
-	width := max(c.Bounds().Width-RailWidth-a.sideSplit.Pos-Space2, 0)
-	ui.Column(c).Width(width).Basis(0).Grow(1).MinHeight(0).PadX(Space4).PadTop(Space2).Gap(Space2).Children(func() {
-		ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Icon(c, icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
+	width := max(ui.PageBounds().Width-RailWidth-a.sideSplit.Pos-Space2, 0)
+	var saveBtn ui.Box
+	ui.Column().Width(width).Basis(0).Grow(1).MinHeight(0).PadX(Space4).PadTop(Space2).Gap(Space2).Children(func() {
+		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+			ui.Icon(icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
 			if d.section == collectionSettingsGeneral {
-				ui.TextField(c, &d.name, labels.Name, labels.NamePlaceholder).Grow(1).MinWidth(0).MaxWidth(15 * Space6).Disabled(d.missing)
-				ui.Row(c).Basis(0).Grow(1)
+				ui.TextField(&d.name, labels.Name, labels.NamePlaceholder).Grow(1).MinWidth(0).MaxWidth(15 * Space6).Disabled(d.missing)
+				ui.Row().Basis(0).Grow(1)
 			} else {
-				ui.Text(c, a.collectionSettingsName(t)).Bold().Ellipsis().Grow(1).MinWidth(0)
+				ui.Text(a.collectionSettingsName(t)).Bold().Ellipsis().Grow(1).MinWidth(0)
 			}
 			if t.Dirty {
-				ui.Text(c, labels.Unsaved).Color(theme.Primary).FontSize(theme.Metrics.FontSizeS)
+				ui.Text(labels.Unsaved).Color(theme.Primary).FontSize(theme.Metrics.FontSizeS)
 			}
-			if ui.Button(c, labels.DiscardReload).Small().Ghost().Tooltip(labels.DiscardHelp).Shrink(0).Disabled(d.missing).Clicked() {
-				c.After(func() { a.reloadCollectionSettings(t) })
+			if ui.Button(labels.DiscardReload).Small().Ghost().Tooltip(labels.DiscardHelp).Shrink(0).Disabled(d.missing).Clicked() {
+				ui.After(func() { a.reloadCollectionSettings(t) })
 			}
-			if ui.Button(c, labels.Save).Small().Icon(icons.Save).Shrink(0).Disabled(d.missing || !t.Dirty || !d.valid(t.TargetID == "")).Clicked() {
-				c.After(func() { a.saveCollectionSettings(t) })
+			saveBtn = ui.Button(labels.Save).Small().Icon(icons.Save).Shrink(0).Disabled(d.missing || !t.Dirty || !d.valid(t.TargetID == ""))
+			if saveBtn.Clicked() {
+				ui.After(func() { a.saveCollectionSettings(t) })
 			}
 		})
 		if d.missing {
-			ui.Wrap(c, labels.SettingsMissing).Color(theme.Danger)
+			ui.Wrap(labels.SettingsMissing).Color(theme.Danger)
 		}
 		if d.saveFailed {
-			ui.Wrap(c, labels.SettingsSaveFailed).Color(theme.Danger)
+			ui.Wrap(labels.SettingsSaveFailed).Color(theme.Danger)
 		}
 		sections := []collectionSettingsSection{collectionSettingsGeneral}
 		if t.TargetID == "" {
@@ -230,9 +234,10 @@ func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
 		if t.TargetID == "" {
 			sections = append(sections, collectionSettingsScripts)
 		}
-		ui.Row(c).FillWidth().Gap(Space2).FocusGroup(ui.FocusHorizontal).Children(func() {
+		ui.Row().FillWidth().Gap(Space2).FocusGroup(ui.FocusHorizontal).Children(func() {
 			for _, section := range sections {
-				tab := ui.TabBase(c.KeyInt(int(section)), &d.section, section, a.collectionSettingsSectionLabel(section)).
+				ui.KeyInt(int(section))
+				tab := ui.TabBase(&d.section, section, a.collectionSettingsSectionLabel(section)).
 					Height(theme.Metrics.ControlHeight + Space2).PadX(Space2).
 					Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 				fg := theme.MutedForeground
@@ -240,47 +245,50 @@ func (a *App) collectionSettingsPane(c ui.C, t *Tab) {
 					fg = theme.Primary
 				}
 				tab.Children(func() {
-					ui.Text(c, a.collectionSettingsSectionLabel(section)).Color(fg)
+					ui.Text(a.collectionSettingsSectionLabel(section)).Color(fg)
 					if d.section == section {
-						ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(Space1 / 2).Background(theme.Primary)
+						ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(Space1 / 2).Background(theme.Primary)
 					}
 				})
 			}
 		})
-		ui.Divider(c)
+		ui.Divider()
 		if d.section == collectionSettingsGeneral {
-			a.collectionOverview(c, t, col, item, ok)
+			a.collectionOverview(t, col, item, ok)
 			return
 		}
-		ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(labels.SettingsContent).Children(func() {
-			ui.Column(c).FillWidth().Gap(Space3).Children(func() {
+		ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(labels.SettingsContent).Children(func() {
+			ui.Column().FillWidth().Gap(Space3).Children(func() {
 				switch d.section {
 				case collectionSettingsAuthentication:
 					folder := t.TargetID != ""
-					a.authEditor(c, &d.auth, &d.editor, folder, folder)
+					a.authEditor(&d.auth, &d.editor, folder, folder)
 					if folder && (d.auth.Type == "" || d.auth.Type == model.AuthInherit) && ok {
-						a.authPreview(c, &d.editor, col, t.TargetID)
+						a.authPreview(&d.editor, col, t.TargetID)
 					}
 				case collectionSettingsVariables:
 					if t.TargetID == "" {
-						a.kvTable(c, &d.table, &d.variables)
+						a.kvTable(&d.table, &d.variables)
 					}
 				case collectionSettingsEnvironments:
 					if t.TargetID == "" && !d.missing {
-						a.collectionEnvironments(c, &d.environments)
+						a.collectionEnvironments(&d.environments)
 					}
 				case collectionSettingsScripts:
 					if t.TargetID == "" && !d.missing {
-						a.scriptEditors(c, &d.scripts, &d.preScript, &d.testScript, a.S.Scripts.CollectionHelp, func() { t.Dirty = true })
+						a.scriptEditors(&d.scripts, &d.preScript, &d.testScript, a.S.Scripts.CollectionHelp, func() { t.Dirty = true })
 					}
 				}
 			})
 		})
 	})
 	a.syncCollectionSettingsDirty(t)
-	a.collectionShareExportDialog(c, t, d)
-	if ui.Shortcut(c, ui.Primary, "s") {
-		c.After(func() { a.saveCollectionSettings(t) })
+	if saveBtn.N() != nil {
+		saveBtn.Disabled(d.missing || !t.Dirty || !d.valid(t.TargetID == ""))
+	}
+	a.collectionShareExportDialog(t, d)
+	if ui.Shortcut(ui.Primary, "s") {
+		ui.After(func() { a.saveCollectionSettings(t) })
 	}
 }
 
@@ -304,31 +312,33 @@ func collectionRequestCounts(items []model.Item) (http, websocket, grpc int) {
 	return
 }
 
-func (a *App) collectionOverview(c ui.C, t *Tab, col model.Collection, item *model.Item, exists bool) {
+func (a *App) collectionOverview(t *Tab, col model.Collection, item *model.Item, exists bool) {
 	// C.Bounds is the window, so subtract the shell's actual sidebar allocation.
 	// Wide panes have independent scroll areas; narrow panes keep one reading order.
-	width := c.Bounds().Width - RailWidth - a.sideSplit.Pos - Space2 - 2*Space4
+	width := ui.PageBounds().Width - RailWidth - a.sideSplit.Pos - Space2 - 2*Space4
 	if width < 30*Space6 {
-		ui.Scroll(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(a.S.Collections.SettingsContent).Children(func() {
-			ui.Column(c).FillWidth().Gap(Space6).PadBottom(Space4).PadRight(Space3).Children(func() {
-				a.collectionOverviewActions(c, t, col, item, exists)
-				a.collectionOverviewGuide(c, t.TargetID != "")
+		ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(a.S.Collections.SettingsContent).Children(func() {
+			ui.Column().FillWidth().Gap(Space6).PadBottom(Space4).PadRight(Space3).Children(func() {
+				a.collectionOverviewActions(t, col, item, exists)
+				a.collectionOverviewGuide(t.TargetID != "")
 			})
 		})
 		return
 	}
-	ui.Row(c).FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(2 * Space6).Children(func() {
-		ui.Scroll(c.Key("api")).Basis(0).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Scrollbars().Label(a.S.Collections.APISection).Children(func() {
-			a.collectionOverviewActions(c, t, col, item, exists)
+	ui.Row().FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(2 * Space6).Children(func() {
+		ui.Key("api")
+		ui.Scroll().Basis(0).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Scrollbars().Label(a.S.Collections.APISection).Children(func() {
+			a.collectionOverviewActions(t, col, item, exists)
 		})
-		ui.Scroll(c.Key("guide")).Basis(0).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Scrollbars().Label(a.S.Collections.GuideSection).Children(func() {
-			a.collectionOverviewGuide(c, t.TargetID != "")
+		ui.Key("guide")
+		ui.Scroll().Basis(0).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Scrollbars().Label(a.S.Collections.GuideSection).Children(func() {
+			a.collectionOverviewGuide(t.TargetID != "")
 		})
 	})
 }
 
-func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, item *model.Item, exists bool) {
-	s, theme := a.S.Collections, c.Theme()
+func (a *App) collectionOverviewActions(t *Tab, col model.Collection, item *model.Item, exists bool) {
+	s, theme := a.S.Collections, ui.PageTheme()
 	items := col.Items
 	if item != nil {
 		items = item.Items
@@ -338,14 +348,15 @@ func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, it
 	if item != nil {
 		n.name = item.Name
 	}
-	ui.Column(c).FillWidth().Gap(Space2).PadBottom(Space4).PadRight(Space3).Children(func() {
-		ui.Text(c, s.APISection).Muted().FontSize(theme.Metrics.FontSizeS)
-		ui.Divider(c)
-		if t.TargetID == "" && ui.Button(c, s.RunCollection).Small().Outline().Icon(icons.Play).Self(ui.Start).Disabled(!exists).Clicked() {
-			c.After(func() { a.openCollectionRunner(t.CollectionID) })
+	ui.Column().FillWidth().Gap(Space2).PadBottom(Space4).PadRight(Space3).Children(func() {
+		ui.Text(s.APISection).Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Divider()
+		if t.TargetID == "" && ui.Button(s.RunCollection).Small().Outline().Icon(icons.Play).Self(ui.Start).Disabled(!exists).Clicked() {
+			ui.After(func() { a.openCollectionRunner(t.CollectionID) })
 		}
 		for i, count := range []int{http, ws, grpc} {
-			ui.Row(c.KeyInt(i)).FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
+			ui.KeyInt(i)
+			ui.Row().FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
 				icon, protocol, action := icons.Send, "HTTP", s.NewRequest
 				switch i {
 				case 1:
@@ -353,13 +364,13 @@ func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, it
 				case 2:
 					icon, protocol, action = icons.Binary, "gRPC", a.S.GRPC.NewRequest
 				}
-				ui.Icon(c, icon).Size(Space6, Space6).Color(theme.MutedForeground)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
-					ui.Text(c, protocol)
-					ui.Text(c, fmt.Sprintf(s.RequestCount, count)).Muted().FontSize(theme.Metrics.FontSizeS)
+				ui.Icon(icon).Size(Space6, Space6).Color(theme.MutedForeground)
+				ui.Column().Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+					ui.Text(protocol)
+					ui.Text(fmt.Sprintf(s.RequestCount, count)).Muted().FontSize(theme.Metrics.FontSizeS)
 				})
-				if ui.Button(c, action).Icon(icons.Plus).IconOnly().Ghost().Disabled(!exists).Clicked() {
-					c.After(func() {
+				if ui.Button(action).Icon(icons.Plus).IconOnly().Ghost().Disabled(!exists).Clicked() {
+					ui.After(func() {
 						switch i {
 						case 1:
 							a.newWebSocket(n)
@@ -372,58 +383,59 @@ func (a *App) collectionOverviewActions(c ui.C, t *Tab, col model.Collection, it
 				}
 			})
 		}
-		ui.Text(c, s.OrganizeSection).Muted().FontSize(theme.Metrics.FontSizeS).PadTop(Space4)
-		ui.Divider(c)
-		ui.Row(c).FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
-			ui.Icon(c, icons.Folder).Size(Space6, Space6).Color(theme.MutedForeground)
-			ui.Text(c, s.NewFolder).Grow(1)
-			if ui.Button(c, s.NewFolder).Icon(icons.Plus).IconOnly().Ghost().Disabled(!exists).Clicked() {
-				c.After(func() { a.collectionNameDialog(collectionFolder, n) })
+		ui.Text(s.OrganizeSection).Muted().FontSize(theme.Metrics.FontSizeS).PadTop(Space4)
+		ui.Divider()
+		ui.Row().FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
+			ui.Icon(icons.Folder).Size(Space6, Space6).Color(theme.MutedForeground)
+			ui.Text(s.NewFolder).Grow(1)
+			if ui.Button(s.NewFolder).Icon(icons.Plus).IconOnly().Ghost().Disabled(!exists).Clicked() {
+				ui.After(func() { a.collectionNameDialog(collectionFolder, n) })
 			}
 		})
 		if t.TargetID == "" {
-			a.collectionShareExportEntry(c, t, exists)
-			ui.Divider(c)
-			ui.Row(c).FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
-				ui.Icon(c, icons.Download).Size(Space6, Space6).Color(theme.MutedForeground)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
-					ui.Text(c, s.NativeJSON)
-					ui.Wrap(c, s.NativeJSONHelp).Muted().FontSize(theme.Metrics.FontSizeS)
+			a.collectionShareExportEntry(t, exists)
+			ui.Divider()
+			ui.Row().FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
+				ui.Icon(icons.Download).Size(Space6, Space6).Color(theme.MutedForeground)
+				ui.Column().Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+					ui.Text(s.NativeJSON)
+					ui.Wrap(s.NativeJSONHelp).Muted().FontSize(theme.Metrics.FontSizeS)
 				})
-				if ui.Button(c, s.Export).Icon(icons.ChevronRight).IconOnly().Ghost().Disabled(!exists).Clicked() {
-					c.After(func() { a.exportCollection(t.CollectionID) })
+				if ui.Button(s.Export).Icon(icons.ChevronRight).IconOnly().Ghost().Disabled(!exists).Clicked() {
+					ui.After(func() { a.exportCollection(t.CollectionID) })
 				}
 			})
-			ui.Text(c, s.DangerSection).Muted().FontSize(theme.Metrics.FontSizeS).PadTop(Space4)
-			ui.Divider(c)
-			ui.Row(c).FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
-				ui.Icon(c, icons.TriangleAlert).Size(Space6, Space6).Color(theme.Danger)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(Space1).Children(func() {
-					ui.Text(c, s.DeleteCollection)
-					ui.Wrap(c, s.DeleteCollectionHelp).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Text(s.DangerSection).Muted().FontSize(theme.Metrics.FontSizeS).PadTop(Space4)
+			ui.Divider()
+			ui.Row().FillWidth().PadY(Space2).Gap(Space3).Items(ui.Center).Children(func() {
+				ui.Icon(icons.TriangleAlert).Size(Space6, Space6).Color(theme.Danger)
+				ui.Column().Grow(1).MinWidth(0).Gap(Space1).Children(func() {
+					ui.Text(s.DeleteCollection)
+					ui.Wrap(s.DeleteCollectionHelp).Muted().FontSize(theme.Metrics.FontSizeS)
 				})
-				if ui.Button(c, s.DeleteCollection).Small().Destructive().Icon(icons.Trash2).Shrink(0).Disabled(!exists).Clicked() {
-					c.After(func() { a.collectionNameDialog(collectionDelete, n) })
+				if ui.Button(s.DeleteCollection).Small().Danger().Icon(icons.Trash2).Shrink(0).Disabled(!exists).Clicked() {
+					ui.After(func() { a.collectionNameDialog(collectionDelete, n) })
 				}
 			})
 		}
 	})
 }
 
-func (a *App) collectionOverviewGuide(c ui.C, folder bool) {
-	s, theme := a.S.Collections, c.Theme()
-	ui.Column(c).FillWidth().Gap(Space3).PadBottom(Space4).PadRight(Space3).Children(func() {
-		ui.Text(c, s.GuideSection).Muted().FontSize(theme.Metrics.FontSizeS)
-		ui.Divider(c)
-		ui.Wrap(c, s.GuideIntro)
+func (a *App) collectionOverviewGuide(folder bool) {
+	s, theme := a.S.Collections, ui.PageTheme()
+	ui.Column().FillWidth().Gap(Space3).PadBottom(Space4).PadRight(Space3).Children(func() {
+		ui.Text(s.GuideSection).Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Divider()
+		ui.Wrap(s.GuideIntro)
 		for i, section := range [][2]string{{s.GuideScopeTitle, s.GuideScope}, {s.GuideVariablesTitle, s.GuideVariables}, {s.GuideAuthTitle, s.GuideAuth}, {s.GuideEditingTitle, s.GuideEditing}} {
-			ui.Column(c.KeyInt(i)).FillWidth().Gap(Space2).Children(func() {
-				ui.Text(c, section[0]).Bold().FontSize(theme.Metrics.FontSizeM + Space1)
+			ui.KeyInt(i)
+			ui.Column().FillWidth().Gap(Space2).Children(func() {
+				ui.Text(section[0]).Bold().FontSize(theme.Metrics.FontSizeM + Space1)
 				body := section[1]
 				if folder && i == 0 {
 					body = s.GuideFolderScope
 				}
-				ui.Wrap(c, body).Color(theme.MutedForeground)
+				ui.Wrap(body).Color(theme.MutedForeground)
 			})
 		}
 	})

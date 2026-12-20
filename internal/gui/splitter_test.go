@@ -12,6 +12,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 type blockingRequestSender struct {
@@ -268,7 +269,7 @@ func BenchmarkWorkbenchSplitterDrag(b *testing.B) {
 		Body:       []byte(`{"status":"ok","items":[1,2,3,4,5]}`),
 	}
 	page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
-	driver, err := app.NewDriver(ui.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	driver, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		b.Fatal(err)
 	}

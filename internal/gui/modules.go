@@ -12,20 +12,20 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
-func (a *App) moduleTable(c ui.C, d *collectionEnvironmentDraft, env model.Environment) {
+func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) {
 	col, _ := a.tabCollection(a.Active())
 	s := a.S.Collections
-	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-		ui.Text(c, s.Module).Width(Space6 * 6).Bold()
-		ui.Text(c, s.BaseURL).Bold()
-		ui.Spacer(c)
-		if ui.Button(c, s.NewModule).Icon(icons.Plus).Small().Ghost().Clicked() {
-			c.After(func() { a.collectionNameDialog(collectionModule, collectionNode{collectionID: col.ID}) })
+	ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+		ui.Text(s.Module).Width(Space6 * 6).Bold()
+		ui.Text(s.BaseURL).Bold()
+		ui.Spacer()
+		if ui.Button(s.NewModule).Icon(icons.Plus).Small().Ghost().Clicked() {
+			ui.After(func() { a.collectionNameDialog(collectionModule, collectionNode{collectionID: col.ID}) })
 		}
 		for _, kv := range slices.Backward(env.Variables) {
 			if kv.Key == "baseUrl" && !kv.Disabled && kv.Value != "" {
 				hasDefault := d.scope.Prefix(env.ID, model.DefaultModule) != ""
-				if ui.Button(c, s.ImportBase).Small().Outline().Disabled(hasDefault).Clicked() {
+				if ui.Button(s.ImportBase).Small().Outline().Disabled(hasDefault).Clicked() {
 					setPrefix(d.scope, env.ID, model.DefaultModule, kv.Value)
 				}
 				break
@@ -33,11 +33,11 @@ func (a *App) moduleTable(c ui.C, d *collectionEnvironmentDraft, env model.Envir
 		}
 	})
 	field := func(id, name string) {
-		rc := c.Key("module:" + id)
+		ui.Key("module:" + id)
 		value := d.scope.Prefix(env.ID, id)
-		ui.Row(rc).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Text(rc, name).Width(Space6 * 6).Ellipsis()
-			if ui.TextField(rc, &value, s.BaseURL+" · "+name, "https://").Grow(1).MinWidth(0).Background(a.palette.InputBg).Changed() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+			ui.Text(name).Width(Space6 * 6).Ellipsis()
+			if ui.TextField(&value, s.BaseURL+" · "+name, "https://").Grow(1).MinWidth(0).Background(a.palette.InputBg).Changed() {
 				setPrefix(d.scope, env.ID, id, value)
 			}
 		})
@@ -64,7 +64,7 @@ func setPrefix(scope *model.CollectionEnvironmentScope, env, id, value string) {
 	}
 }
 
-func (a *App) sharedModuleLink(c ui.C, env string) {
+func (a *App) sharedModuleLink(env string) {
 	cols := a.Svc.Collections.List()
 	ids := make([]string, 0, len(cols))
 	for _, col := range cols {
@@ -80,9 +80,9 @@ func (a *App) sharedModuleLink(c ui.C, env string) {
 		*selected = ids[0]
 	}
 	s := a.S.Collections
-	ui.Row(c).FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-		ui.Text(c, s.ModuleCollection).Muted()
-		ui.Select(c, selected, ids, func(id string) string {
+	ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
+		ui.Text(s.ModuleCollection).Muted()
+		ui.Select(selected, ids, func(id string) string {
 			for _, col := range cols {
 				if col.ID == id {
 					return col.Name
@@ -90,8 +90,8 @@ func (a *App) sharedModuleLink(c ui.C, env string) {
 			}
 			return ""
 		}).Label(s.ModuleCollection).Grow(1).MinWidth(0)
-		if ui.Button(c, s.EditURLs).Outline().Clicked() {
-			c.After(func() {
+		if ui.Button(s.EditURLs).Outline().Clicked() {
+			ui.After(func() {
 				t := a.openCollectionSettings(collectionNode{collectionID: *selected}, collectionSettingsEnvironments)
 				a.collections.settings[t.ID].environments.editedID = env
 			})
@@ -116,7 +116,7 @@ func showModulePicker(col model.Collection, requestID string) bool {
 	return true
 }
 
-func (a *App) requestModulePrefix(c ui.C, t *Tab, edit *prefixEditor, height float32) bool {
+func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32) bool {
 	if a.Svc.Settings.Get().DisableModuleURLs {
 		edit.open = false
 		return false
@@ -155,13 +155,13 @@ func (a *App) requestModulePrefix(c ui.C, t *Tab, edit *prefixEditor, height flo
 		}
 		return s.MissingModule
 	}
-	theme := c.Theme()
+	theme := ui.PageTheme()
 	available := ids
 	if picker {
 		if !slices.Contains(ids, req.ModuleID) {
 			ids = append(ids, req.ModuleID)
 		}
-		if ui.Select(c, &req.ModuleID, ids, func(id string) string {
+		if ui.Select(&req.ModuleID, ids, func(id string) string {
 			if id == "" {
 				return s.InheritedModule + name(col.RequestModule(model.Request{ID: req.ID}))
 			}
@@ -169,7 +169,7 @@ func (a *App) requestModulePrefix(c ui.C, t *Tab, edit *prefixEditor, height flo
 		}).Label(s.Module).Width(Space6*6).MinWidth(Space6*3).Height(height).Border(0, theme.Border).Background(a.palette.InputBg).Changed() {
 			t.Dirty = true
 		}
-		ui.Divider(c).Vertical().Height(height - Space3)
+		ui.Divider().Vertical().Height(height - Space3)
 	}
 	env, active := a.activeEnvironment(col)
 	id := col.RequestModule(*req)
@@ -178,13 +178,14 @@ func (a *App) requestModulePrefix(c ui.C, t *Tab, edit *prefixEditor, height flo
 	if label == "" {
 		label = s.EditURLs
 	}
-	btn := ui.ButtonBase(c.Key("prefix"), s.EditURLs+" · "+name(id)).
+	ui.Key("prefix")
+	btn := ui.ButtonBase(s.EditURLs + " · " + name(id)).
 		Height(height).MinWidth(Space6 * 3).MaxWidth(Space6 * 14).PadX(Space2).Items(ui.Center).
 		Tooltip(label).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
-	btn.Children(func() { ui.Text(c, label).Color(theme.Primary).Ellipsis() })
+	btn.Children(func() { ui.Text(label).Color(theme.Primary).Ellipsis() })
 	if btn.Clicked() {
 		if !active || !slices.Contains(available, id) {
-			c.After(func() { a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments) })
+			ui.After(func() { a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments) })
 		} else {
 			*edit = prefixEditor{open: true, collection: col.ID, env: env.ID, module: id, title: env.Name + " · " + name(id), value: prefix}
 		}
@@ -192,27 +193,27 @@ func (a *App) requestModulePrefix(c ui.C, t *Tab, edit *prefixEditor, height flo
 	return true
 }
 
-func (a *App) prefixDialog(c ui.C, t *Tab, e *prefixEditor) {
+func (a *App) prefixDialog(t *Tab, e *prefixEditor) {
 	if !e.open {
 		return
 	}
 	s := a.S.Collections
-	ui.Modal(c, &e.open, s.EditURLs+" · "+e.title, ui.ModalSpec{}, func() {
-		ui.Column(c).FillWidth().Gap(Space2).Children(func() {
-			ui.Wrap(c, s.PrefixHelp).Muted().FillWidth()
-			if ui.TextField(c, &e.value, s.BaseURL, "https://").FillWidth().AutoFocus().Changed() {
+	ui.Modal(&e.open, s.EditURLs+" · "+e.title, ui.ModalSpec{}, func() {
+		ui.Column().FillWidth().Gap(Space2).Children(func() {
+			ui.Wrap(s.PrefixHelp).Muted().FillWidth()
+			if ui.TextField(&e.value, s.BaseURL, "https://").FillWidth().AutoFocus().Changed() {
 				e.err = ""
 			}
 			if e.err != "" {
-				ui.Wrap(c, e.err).FillWidth().Color(c.Theme().Danger)
+				ui.Wrap(e.err).FillWidth().Color(ui.PageTheme().Danger)
 			}
 			if execution.IsModulePath(t.Request.URL) {
 				raw, err := execution.JoinModuleURL(e.value, t.Request.URL)
 				preview := vars.Expand(raw, a.VarsFor(t))
 				if err == nil && execution.ValidModuleURL(preview) {
-					ui.Row(c).FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-						ui.Text(c, preview).Muted().Grow(1).Ellipsis()
-						if ui.Button(c, a.S.Response.Copy+" · "+s.PreviewURL).Icon(icons.Copy).Small().IconOnly().Ghost().Tooltip(preview).Clicked() {
+					ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
+						ui.Text(preview).Muted().Grow(1).Ellipsis()
+						if ui.Button(a.S.Response.Copy + " · " + s.PreviewURL).Icon(icons.Copy).Small().IconOnly().Ghost().Tooltip(preview).Clicked() {
 							if err := app.SetClipboardText(preview); err != nil {
 								a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 							}
@@ -222,11 +223,11 @@ func (a *App) prefixDialog(c ui.C, t *Tab, e *prefixEditor) {
 			}
 		})
 	}, func() {
-		if ui.Button(c, s.Cancel).Outline().Clicked() {
+		if ui.Button(s.Cancel).Outline().Clicked() {
 			e.open = false
 		}
-		if ui.Button(c, s.Save).Label(s.Save + " · " + s.BaseURL).Clicked() {
-			c.After(func() { a.savePrefix(t, e) })
+		if ui.Button(s.Save).Label(s.Save + " · " + s.BaseURL).Clicked() {
+			ui.After(func() { a.savePrefix(t, e) })
 		}
 	})
 }

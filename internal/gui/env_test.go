@@ -14,6 +14,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 func envReplaceField(h *harness, label, value string) {
@@ -522,7 +523,7 @@ func BenchmarkEnvironmentPaint(b *testing.B) {
 				a.openEnvironments()
 			}
 			page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
-			config := ui.Configure(page, app.Config{Width: 1280, Height: 800})
+			config := desktop.Configure(page, app.Config{Width: 1280, Height: 800})
 			d, err := app.NewDriver(config, nil)
 			if err != nil {
 				b.Fatal(err)

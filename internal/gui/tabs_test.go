@@ -14,6 +14,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 )
 
 // Direct fixture changes need a paint; Pump only delivers requested wakes.
@@ -1186,7 +1187,7 @@ func BenchmarkTabsPaint(b *testing.B) {
 		a.NewTab()
 	}
 	page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
-	d, err := app.NewDriver(ui.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		b.Fatal(err)
 	}

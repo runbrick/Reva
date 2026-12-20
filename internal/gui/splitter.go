@@ -55,13 +55,13 @@ func (p *splitPane) configure(state *ui.SplitterState, vertical bool, minFirst, 
 	}
 }
 
-func (p *splitPane) declare(c ui.C, state *ui.SplitterState, vertical bool, minFirst, minSecond float32) ui.Box {
+func (p *splitPane) declare(state *ui.SplitterState, vertical bool, minFirst, minSecond float32) ui.Box {
 	p.configure(state, vertical, minFirst, minSecond)
-	return ui.CustomLayout(c, p)
+	return ui.CustomLayout(p)
 }
 
-func (p *splitPane) divider(c ui.C, label string) ui.Box {
-	return ui.Control(c, label, &p.handlers).Draw(p.draw)
+func (p *splitPane) divider(label string) ui.Box {
+	return ui.Control(label, &p.handlers).Draw(p.draw)
 }
 
 func (p *splitPane) MeasureWidth(*ui.LayoutContext) float32  { return 0 }

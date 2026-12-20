@@ -78,11 +78,16 @@ func (a *App) resolveBreadcrumb(t *Tab) ([]breadcrumbSegment, bool) {
 			collectionID: col.ID,
 		})
 		if item != nil {
+			modulesEnabled := !a.Svc.Settings.Get().DisableModuleURLs
 			for _, node := range model.ItemPath(col.Items, item.ID) {
+				tooltip := labels.OpenFolder
+				if modulesEnabled && node.ModuleID != "" {
+					tooltip = labels.OpenModule
+				}
 				s.segments = append(s.segments, breadcrumbSegment{
 					kind:         breadcrumbFolder,
 					label:        node.Name,
-					tooltip:      labels.OpenFolder,
+					tooltip:      tooltip,
 					collectionID: col.ID,
 					itemID:       node.ID,
 				})
@@ -100,11 +105,16 @@ func (a *App) resolveBreadcrumb(t *Tab) ([]breadcrumbSegment, bool) {
 					tooltip:      labels.OpenCollection,
 					collectionID: col.ID,
 				})
+				modulesEnabled := !a.Svc.Settings.Get().DisableModuleURLs
 				for _, node := range path[:len(path)-1] {
+					tooltip := labels.OpenFolder
+					if modulesEnabled && node.ModuleID != "" {
+						tooltip = labels.OpenModule
+					}
 					s.segments = append(s.segments, breadcrumbSegment{
 						kind:         breadcrumbFolder,
 						label:        node.Name,
-						tooltip:      labels.OpenFolder,
+						tooltip:      tooltip,
 						collectionID: col.ID,
 						itemID:       node.ID,
 					})

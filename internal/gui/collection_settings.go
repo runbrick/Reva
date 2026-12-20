@@ -23,18 +23,18 @@ const (
 // Each open target owns an independent draft. The baseline contains only fields
 // this editor can change, never a stale collection tree to write back on Save.
 type collectionSettingsDraft struct {
-	section                     collectionSettingsSection
-	name, savedName             string
-	auth, savedAuth             model.Auth
-	variables, savedVariables   []model.KV
-	preScript, savedPreScript   string
-	testScript, savedTestScript string
-	environments                collectionEnvironmentDraft
-	scripts                     scriptEditorsState
-	editor                      authEditorState
-	table                       kvTableState
-	shareExport                 collectionShareExportState
-	missing, saveFailed         bool
+	section                       collectionSettingsSection
+	name, savedName               string
+	auth, savedAuth               model.Auth
+	variables, savedVariables     []model.KV
+	preScript, savedPreScript     string
+	testScript, savedTestScript   string
+	environments                  collectionEnvironmentDraft
+	scripts                       scriptEditorsState
+	editor                        authEditorState
+	table                         kvTableState
+	shareExport                   collectionShareExportState
+	missing, saveFailed, isModule bool
 }
 
 func (a *App) collectionSettingsTarget(t *Tab) (model.Collection, *model.Item, bool) {
@@ -80,9 +80,11 @@ func (a *App) reloadCollectionSettings(t *Tab) {
 	d.name, d.auth = col.Name, col.Auth
 	d.variables = slices.Clone(col.Variables)
 	d.preScript, d.testScript = col.PreScript, col.TestScript
+	d.isModule = false
 	if item != nil {
 		d.name, d.auth, d.variables = item.Name, item.Auth, nil
 		d.preScript, d.testScript = "", ""
+		d.isModule = item.ModuleID != ""
 	}
 	d.savedName, d.savedAuth = d.name, d.auth
 	d.savedVariables = slices.Clone(d.variables)
@@ -170,10 +172,27 @@ func (a *App) collectionSettingsName(t *Tab) string {
 	return name
 }
 
+func (a *App) collectionSettingsIsModule(t *Tab) bool {
+	if t == nil || t.TargetID == "" || a.Svc.Settings.Get().DisableModuleURLs {
+		return false
+	}
+	if _, item, ok := a.collectionSettingsTarget(t); ok {
+		return item != nil && item.ModuleID != ""
+	}
+	if d := a.collections.settings[t.ID]; d != nil {
+		return d.isModule
+	}
+	return false
+}
+
 func (a *App) collectionSettingsTitle(t *Tab) string {
 	format := a.S.Collections.SettingsTitle
 	if t.TargetID != "" {
-		format = a.S.Collections.FolderSettingsTitle
+		if a.collectionSettingsIsModule(t) {
+			format = a.S.Collections.ModuleSettingsTitle
+		} else {
+			format = a.S.Collections.FolderSettingsTitle
+		}
 	}
 	return fmt.Sprintf(format, a.collectionSettingsName(t))
 }
@@ -197,12 +216,20 @@ func (a *App) collectionSettingsPane(t *Tab) {
 	d, labels, theme := a.collections.settings[t.ID], &a.S.Collections, ui.PageTheme()
 	col, item, ok := a.collectionSettingsTarget(t)
 	d.missing = !ok
+	if ok {
+		d.isModule = item != nil && item.ModuleID != ""
+	}
+	isModule := d.isModule && !a.Svc.Settings.Get().DisableModuleURLs
 	a.syncCollectionSettingsDirty(t)
 	width := max(ui.PageBounds().Width-RailWidth-a.sideSplit.Pos-Space2, 0)
 	var saveBtn ui.Box
 	ui.Column().Width(width).Basis(0).Grow(1).MinHeight(0).PadX(Space4).PadTop(Space2).Gap(Space2).Children(func() {
 		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Icon(icons.Folder).Size(Space4, Space4).Color(theme.MutedForeground)
+			headerIcon := icons.Folder
+			if isModule {
+				headerIcon = icons.Package
+			}
+			ui.Icon(headerIcon).Size(Space4, Space4).Color(theme.MutedForeground)
 			if d.section == collectionSettingsGeneral {
 				ui.TextField(&d.name, labels.Name, labels.NamePlaceholder).Grow(1).MinWidth(0).MaxWidth(15 * Space6).Disabled(d.missing)
 				ui.Row().Basis(0).Grow(1)
@@ -254,7 +281,7 @@ func (a *App) collectionSettingsPane(t *Tab) {
 		})
 		ui.Divider()
 		if d.section == collectionSettingsGeneral {
-			a.collectionOverview(t, col, item, ok)
+			a.collectionOverview(t, col, item, ok, isModule)
 			return
 		}
 		ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(labels.SettingsContent).Children(func() {
@@ -312,7 +339,7 @@ func collectionRequestCounts(items []model.Item) (http, websocket, grpc int) {
 	return
 }
 
-func (a *App) collectionOverview(t *Tab, col model.Collection, item *model.Item, exists bool) {
+func (a *App) collectionOverview(t *Tab, col model.Collection, item *model.Item, exists, isModule bool) {
 	// C.Bounds is the window, so subtract the shell's actual sidebar allocation.
 	// Wide panes have independent scroll areas; narrow panes keep one reading order.
 	width := ui.PageBounds().Width - RailWidth - a.sideSplit.Pos - Space2 - 2*Space4
@@ -320,7 +347,7 @@ func (a *App) collectionOverview(t *Tab, col model.Collection, item *model.Item,
 		ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Scrollbars().Label(a.S.Collections.SettingsContent).Children(func() {
 			ui.Column().FillWidth().Gap(Space6).PadBottom(Space4).PadRight(Space3).Children(func() {
 				a.collectionOverviewActions(t, col, item, exists)
-				a.collectionOverviewGuide(t.TargetID != "")
+				a.collectionOverviewGuide(t.TargetID != "", isModule)
 			})
 		})
 		return
@@ -332,7 +359,7 @@ func (a *App) collectionOverview(t *Tab, col model.Collection, item *model.Item,
 		})
 		ui.Key("guide")
 		ui.Scroll().Basis(0).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Scrollbars().Label(a.S.Collections.GuideSection).Children(func() {
-			a.collectionOverviewGuide(t.TargetID != "")
+			a.collectionOverviewGuide(t.TargetID != "", isModule)
 		})
 	})
 }
@@ -347,6 +374,7 @@ func (a *App) collectionOverviewActions(t *Tab, col model.Collection, item *mode
 	n := collectionNode{collectionID: t.CollectionID, id: t.TargetID, name: col.Name, branch: true}
 	if item != nil {
 		n.name = item.Name
+		n.module = item.ModuleID != ""
 	}
 	ui.Column().FillWidth().Gap(Space2).PadBottom(Space4).PadRight(Space3).Children(func() {
 		ui.Text(s.APISection).Muted().FontSize(theme.Metrics.FontSizeS)
@@ -421,7 +449,7 @@ func (a *App) collectionOverviewActions(t *Tab, col model.Collection, item *mode
 	})
 }
 
-func (a *App) collectionOverviewGuide(folder bool) {
+func (a *App) collectionOverviewGuide(folder, isModule bool) {
 	s, theme := a.S.Collections, ui.PageTheme()
 	ui.Column().FillWidth().Gap(Space3).PadBottom(Space4).PadRight(Space3).Children(func() {
 		ui.Text(s.GuideSection).Muted().FontSize(theme.Metrics.FontSizeS)
@@ -432,8 +460,12 @@ func (a *App) collectionOverviewGuide(folder bool) {
 			ui.Column().FillWidth().Gap(Space2).Children(func() {
 				ui.Text(section[0]).Bold().FontSize(theme.Metrics.FontSizeM + Space1)
 				body := section[1]
-				if folder && i == 0 {
-					body = s.GuideFolderScope
+				if i == 0 {
+					if isModule {
+						body = s.GuideModuleScope
+					} else if folder {
+						body = s.GuideFolderScope
+					}
 				}
 				ui.Wrap(body).Color(theme.MutedForeground)
 			})

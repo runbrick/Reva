@@ -263,8 +263,13 @@ func (a *App) tabBar() {
 									kind := a.S.Collections.Settings
 									icon := icons.Layers
 									if t.TargetID != "" {
-										kind = a.S.Collections.FolderSettings
-										icon = icons.Folder
+										if a.collectionSettingsIsModule(t) {
+											kind = a.S.Collections.ModuleSettings
+											icon = icons.Package
+										} else {
+											kind = a.S.Collections.FolderSettings
+											icon = icons.Folder
+										}
 									}
 									row.Tooltip(kind)
 									tabIcon := ui.Icon(icon).Size(14, 14).Color(foreground).Shrink(0)

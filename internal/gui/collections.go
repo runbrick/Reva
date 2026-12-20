@@ -605,7 +605,11 @@ func (a *App) collectionsPane() {
 						Background(a.palette.Elevated).Border(1, theme.Primary).Radius(theme.Metrics.RadiusControl).
 						Opacity(0.92).Children(func() {
 						if dragged.branch {
-							ui.Icon(icons.Folder).Size(14, 14).Color(theme.Primary)
+							icon := icons.Folder
+							if dragged.module && !settings.DisableModuleURLs {
+								icon = icons.Package
+							}
+							ui.Icon(icon).Size(14, 14).Color(theme.Primary)
 						} else {
 							a.collectionMethodBadge(dragged.method)
 						}
@@ -900,7 +904,11 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 	if n.branch {
 		settingsLabel := s.Settings
 		if n.id != "" {
-			settingsLabel = s.FolderSettings
+			if n.module && !a.Svc.Settings.Get().DisableModuleURLs {
+				settingsLabel = s.ModuleSettings
+			} else {
+				settingsLabel = s.FolderSettings
+			}
 		}
 		if menu.Item(settingsLabel).Icon(icons.Settings).Clicked() {
 			ui.After(func() { a.openCollectionSettings(n, collectionSettingsGeneral) })

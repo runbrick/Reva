@@ -18,6 +18,7 @@ type Breadcrumb struct {
 	PathCopied     string
 	OpenCollection string
 	OpenFolder     string
+	OpenModule     string
 }
 
 var breadcrumbZh = Breadcrumb{
@@ -37,6 +38,7 @@ var breadcrumbZh = Breadcrumb{
 	PathCopied:     "已复制路径",
 	OpenCollection: "打开集合概览",
 	OpenFolder:     "打开文件夹概览",
+	OpenModule:     "打开模块概览",
 }
 
 var breadcrumbEn = Breadcrumb{
@@ -56,4 +58,5 @@ var breadcrumbEn = Breadcrumb{
 	PathCopied:     "Path copied",
 	OpenCollection: "Open collection overview",
 	OpenFolder:     "Open folder overview",
+	OpenModule:     "Open module overview",
 }

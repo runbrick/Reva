@@ -26,10 +26,12 @@ type Request struct {
 	GraphQLSchemaFailed, GraphQLSchemaEndpoint, GraphQLSchemaTooLarge, GraphQLSchemaHTTP string
 	GraphQLSchemaInvalid, GraphQLSchemaRejected                                          string
 	QueryParameters                                                                      string
-	VarValue, VarRawValue, VarEmptyValue                                                 string
-	VarScopeEnv, VarScopeCollectionEnv, VarScopeGlobalEnv                                string
+	VarScopeCollectionEnv, VarScopeGlobalEnv                                             string
 	VarScopeCollection, VarScopeGlobal, VarScopeDynamic, VarScopeUnresolved              string
-	VarUnresolvedHint, VarUnresolvedNoEnv                                                string
+	VarEditValue, VarValuePlaceholder, VarSaveTo, VarSave                                string
+	VarChooseEnv, VarCreateEnv, VarFieldVariables                                        string
+	VarSaveConflict, VarValueChanged, VarSaveFailed, VarSaved                            string
+	VarExpandedValue, VarDynamicPreview                                                  string
 	DefaultHeadersHidden, DefaultHeadersShow, DefaultHeadersHide                         string
 	DefaultHeaderBadge, DefaultHeaderEditedBadge, DefaultHeaderReset, DefaultHeaderAuto  string
 	DefaultHeaderDescUA, DefaultHeaderDescHost, DefaultHeaderDescEncoding                string
@@ -61,12 +63,15 @@ var requestZh = Request{
 	ParamName: "参数名", ParamValue: "参数值", HeaderName: "请求头名称", HeaderValue: "请求头值",
 	Description: "描述", AddParam: "添加参数", AddHeader: "添加请求头", BulkEdit: "批量编辑", TableEdit: "表格编辑",
 	BulkContent: "批量参数", BulkHelp: "每行 key: value，禁用的行以 // 开头。描述保留在表格中。", BulkPlaceholder: "key: value\n// disabled: value",
-	VarValue: "当前值", VarRawValue: "原始模板", VarEmptyValue: "（空值）",
-	VarScopeEnv: "环境 · %s", VarScopeCollectionEnv: "集合环境 · %s", VarScopeGlobalEnv: "全局环境 · %s",
+	VarScopeCollectionEnv: "集合环境 · %s", VarScopeGlobalEnv: "全局环境 · %s",
 	VarScopeCollection: "集合 · %s", VarScopeGlobal: "全局变量",
 	VarScopeDynamic: "动态变量", VarScopeUnresolved: "未定义",
-	VarUnresolvedHint:            "当前环境、集合和全局变量中均未定义此变量。",
-	VarUnresolvedNoEnv:           "当前未选择环境，请切换环境或在集合/全局变量中定义。",
+	VarEditValue: "变量值", VarValuePlaceholder: "输入变量值", VarSaveTo: "保存到", VarSave: "保存变量",
+	VarChooseEnv: "选择环境", VarCreateEnv: "新建环境", VarFieldVariables: "字段中的变量",
+	VarSaveConflict: "请先保存或放弃此作用域中的未保存更改。",
+	VarValueChanged: "变量已在其他位置更改，请重新打开浮卡。",
+	VarSaveFailed:   "无法保存变量，请重试。", VarSaved: "变量已保存",
+	VarExpandedValue: "展开后", VarDynamicPreview: "动态值示例",
 	DefaultHeadersHidden:         "%d 个隐藏的默认请求头",
 	DefaultHeadersShow:           "显示默认请求头",
 	DefaultHeadersHide:           "隐藏默认请求头",
@@ -106,12 +111,15 @@ var requestEn = Request{
 	ParamName: "Name", ParamValue: "Value", HeaderName: "Name", HeaderValue: "Value",
 	Description: "Description", AddParam: "Add parameter", AddHeader: "Add header", BulkEdit: "Bulk edit", TableEdit: "Table edit",
 	BulkContent: "Bulk parameters", BulkHelp: "One key: value per line; prefix disabled rows with //. Descriptions stay in the table.", BulkPlaceholder: "key: value\n// disabled: value",
-	VarValue: "Value", VarRawValue: "Raw template", VarEmptyValue: "(empty)",
-	VarScopeEnv: "Env · %s", VarScopeCollectionEnv: "Collection env · %s", VarScopeGlobalEnv: "Global env · %s",
+	VarScopeCollectionEnv: "Collection env · %s", VarScopeGlobalEnv: "Shared env · %s",
 	VarScopeCollection: "Collection · %s", VarScopeGlobal: "Global",
 	VarScopeDynamic: "Dynamic", VarScopeUnresolved: "Unresolved",
-	VarUnresolvedHint:            "Not defined in the active environment, collection, or global variables.",
-	VarUnresolvedNoEnv:           "No active environment selected. Switch environments or define it in collection or global variables.",
+	VarEditValue: "Variable value", VarValuePlaceholder: "Enter a value", VarSaveTo: "Save to", VarSave: "Save variable",
+	VarChooseEnv: "Choose environment", VarCreateEnv: "New environment", VarFieldVariables: "Variables in this field",
+	VarSaveConflict: "Save or discard the pending edits in this scope first.",
+	VarValueChanged: "This variable changed elsewhere. Reopen the card to refresh it.",
+	VarSaveFailed:   "Could not save the variable. Try again.", VarSaved: "Variable saved",
+	VarExpandedValue: "Expanded value", VarDynamicPreview: "Sample generated value",
 	DefaultHeadersHidden:         "%d hidden default headers",
 	DefaultHeadersShow:           "Show default headers",
 	DefaultHeadersHide:           "Hide default headers",

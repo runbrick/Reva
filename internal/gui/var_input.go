@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/app"
@@ -47,7 +48,7 @@ type varInfo struct {
 	Value       string
 	Scope       string
 	Description string
-	HasEnv      bool
+	Target      varTarget
 }
 
 func parseVarTokens(s string, dst []varToken) []varToken {
@@ -93,18 +94,14 @@ func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
 
 	if hasEnv {
 		if kv, ok := lookupKVEntry(scopedEnv.env.Variables, name); ok {
-			scopeFmt := a.S.Request.VarScopeGlobalEnv
-			if scopedEnv.scope == envScopeCollection {
-				scopeFmt = a.S.Request.VarScopeCollectionEnv
-			}
 			return varInfo{
 				Name:        name,
 				Status:      varStatusResolved,
 				RawValue:    kv.Value,
 				Value:       vars.Expand(kv.Value, allVars),
-				Scope:       fmt.Sprintf(scopeFmt, scopedEnv.env.Name),
+				Scope:       a.varEnvironmentLabel(scopedEnv),
 				Description: kv.Description,
-				HasEnv:      true,
+				Target:      varTarget{scope: varDestinationEnvironment, id: scopedEnv.env.ID},
 			}
 		}
 	}
@@ -117,7 +114,7 @@ func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
 				Value:       vars.Expand(kv.Value, allVars),
 				Scope:       fmt.Sprintf(a.S.Request.VarScopeCollection, col.Name),
 				Description: kv.Description,
-				HasEnv:      hasEnv,
+				Target:      varTarget{scope: varDestinationCollection, id: col.ID},
 			}
 		}
 	}
@@ -129,7 +126,7 @@ func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
 			Value:       vars.Expand(kv.Value, allVars),
 			Scope:       a.S.Request.VarScopeGlobal,
 			Description: kv.Description,
-			HasEnv:      hasEnv,
+			Target:      varTarget{scope: varDestinationGlobal},
 		}
 	}
 	if vars.IsDynamic(name) {
@@ -139,14 +136,12 @@ func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
 			Status: varStatusDynamic,
 			Value:  val,
 			Scope:  a.S.Request.VarScopeDynamic,
-			HasEnv: hasEnv,
 		}
 	}
 	return varInfo{
 		Name:   name,
 		Status: varStatusUnresolved,
 		Scope:  a.S.Request.VarScopeUnresolved,
-		HasEnv: hasEnv,
 	}
 }
 
@@ -226,6 +221,7 @@ type varFieldState struct {
 	cardRect          gfx.Rect
 	dynamicCacheName  string
 	dynamicCacheValue string
+	definition        varDefinitionState
 }
 
 func (s *varFieldState) ensureEditor(initial string) *text.Editor {
@@ -383,6 +379,7 @@ func (a *App) varTextField(t *Tab, s *varFieldState, source *string, label, plac
 		s.input.Key = a.request.completion.key
 		s.native.NavigationKeys = true
 		s.cardOpen = false
+		s.definition = varDefinitionState{}
 	} else {
 		s.input.Key = nil
 		s.native.NavigationKeys = false
@@ -547,8 +544,6 @@ func (a *App) settleVarHover(t *Tab, s *varFieldState) {
 	canvas := ui.Canvas()
 	page := ui.CurrentPage()
 	pointerIn, pointer := page.GetPointerIn(), page.GetPointer()
-	cardID := partID("var-hover-card")
-
 	// If the currently open token no longer exists in the text, close the card.
 	if s.cardOpen {
 		found := false
@@ -558,7 +553,8 @@ func (a *App) settleVarHover(t *Tab, s *varFieldState) {
 				break
 			}
 		}
-		if !found {
+		if !found || ui.Shortcut(0, "escape") {
+			s.definition = varDefinitionState{}
 			s.cardOpen = false
 			s.pendingOpen = false
 			s.pendingClose = false
@@ -578,10 +574,11 @@ func (a *App) settleVarHover(t *Tab, s *varFieldState) {
 		s.hoveredIndex = -1
 	}
 
-	onCard := s.cardOpen && pointerIn && (canvas.Hovered() == cardID || rectContains(s.cardRect, pointer))
+	interacting := s.definition.focused || s.definition.selectOpen
+	onCard := s.cardOpen && (interacting || (pointerIn && rectContains(s.cardRect, pointer)))
 	now := canvas.Now()
 
-	if hovered != nil {
+	if hovered != nil && !interacting {
 		s.pendingClose = false
 		if s.cardOpen {
 			if s.openToken.token.Name != hovered.token.Name {
@@ -627,9 +624,10 @@ func (a *App) settleVarHover(t *Tab, s *varFieldState) {
 	}
 
 	if !s.cardOpen {
+		s.definition = varDefinitionState{}
 		return
 	}
-	a.declareVarHoverCard(t, s, cardID)
+	a.declareVarHoverCard(t, s)
 }
 
 func (s *varFieldState) drawCard(d *ui.DrawContext) {
@@ -647,7 +645,7 @@ func (s *varFieldState) drawCard(d *ui.DrawContext) {
 	}).Paint("", "")
 }
 
-func (a *App) declareVarHoverCard(t *Tab, s *varFieldState, cardID gfx.ID) {
+func (a *App) declareVarHoverCard(t *Tab, s *varFieldState) {
 	info := a.resolveVarInfo(t, s.openToken.token.Name)
 	if info.Status == varStatusDynamic {
 		if s.dynamicCacheName == info.Name && s.dynamicCacheValue != "" {
@@ -662,48 +660,51 @@ func (a *App) declareVarHoverCard(t *Tab, s *varFieldState, cardID gfx.ID) {
 	labels := &a.S.Request
 	fg, badgeBg, _ := varStatusColors(theme, info.Status)
 
+	bounds := ui.PageBounds().Inset(gfx.All(Space2))
+	anchor := s.openToken.rect
+	anchor.Y, anchor.Height = s.fieldRect.Y, s.fieldRect.Height
+	ui.KeyInt(int(s.id.Bits()))
 	popup := ui.CurrentFrame().Popup().
-		Below(s.openToken.rect, Space1, ui.Start).
-		Width(Space6 * 12).
-		Pad(Space3).
+		Below(anchor, Space1, ui.Center).
+		Width(min(Space6*15, bounds.Width)).
+		Pad(Space4).
 		Gap(Space2).
-		Within(ui.PageBounds().Inset(gfx.All(Space2)))
-	popup.HitWith(cardID, "{{"+info.Name+"}}", gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true})
+		Within(bounds)
+	popup.HitWith(popup.N().ID, "{{"+info.Name+"}}", gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true})
 	popup.Draw(s.paintCard)
+	if s.definition.name != info.Name {
+		s.definition = varDefinitionState{name: info.Name}
+	}
 	popup.Children(func() {
 		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text("{{" + info.Name + "}}").Mono().Bold().Color(fg).Grow(1).Ellipsis()
+			ui.Text("{{" + info.Name + "}}").Mono().Bold().Color(fg).Grow(1).MinWidth(0).Ellipsis()
 			ui.Text(info.Scope).FontSize(theme.Metrics.FontSizeS).Color(fg).Background(badgeBg).
-				PadX(Space2).PadY(Space1 / 2).Radius(theme.Metrics.RadiusControl).Shrink(0)
+				PadX(Space2).PadY(Space1).Radius(theme.Metrics.RadiusControl).MaxWidth(Space6 * 6).Ellipsis()
+			if len(s.parsed) > 1 {
+				a.varFieldListButton(s)
+			}
+			closeLabel := a.S.Common.Close
+			if ui.Button(closeLabel).Icon(icons.X).IconOnly().Ghost().Size(Space6, Space6).Tooltip(closeLabel).Shrink(0).Clicked() {
+				s.cardOpen = false
+			}
 		})
 		ui.Divider()
-		if info.Status == varStatusUnresolved {
-			hint := labels.VarUnresolvedHint
-			if !info.HasEnv {
-				hint = labels.VarUnresolvedNoEnv
-			}
-			ui.Wrap(hint).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger).FillWidth()
-			return
+		if s.definition.list && len(s.parsed) > 1 {
+			a.varFieldList(t, s)
 		}
-		ui.Column().FillWidth().Gap(Space1).Children(func() {
-			ui.Text(labels.VarValue).FontSize(theme.Metrics.FontSizeS).Muted()
-			if info.Value == "" {
-				ui.Text(labels.VarEmptyValue).FontSize(theme.Metrics.FontSizeS).Muted()
-			} else {
-				ui.Wrap(info.Value).Mono().FontSize(theme.Metrics.FontSizeS).Color(theme.PopoverForeground).FillWidth()
+		if info.RawValue != info.Value {
+			label := labels.VarExpandedValue
+			if info.Status == varStatusDynamic {
+				label = labels.VarDynamicPreview
 			}
-		})
-		if info.RawValue != "" && info.RawValue != info.Value {
-			ui.Column().FillWidth().Gap(Space1).Children(func() {
-				ui.Text(labels.VarRawValue).FontSize(theme.Metrics.FontSizeS).Muted()
-				ui.Wrap(info.RawValue).Mono().FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
-			})
+			ui.Text(label).FontSize(theme.Metrics.FontSizeS).Muted()
+			ui.Text(info.Value).Mono().FontSize(theme.Metrics.FontSizeS).
+				Color(theme.PopoverForeground).FillWidth().Ellipsis().EllipsisTooltip(true)
 		}
 		if info.Description != "" {
-			ui.Column().FillWidth().Gap(Space1).Children(func() {
-				ui.Text(labels.Description).FontSize(theme.Metrics.FontSizeS).Muted()
-				ui.Wrap(info.Description).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
-			})
+			ui.Text(info.Description).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth().Ellipsis().EllipsisTooltip(true)
 		}
+		a.varDefinitionForm(t, s, info)
 	})
+	s.definition.focused = popup.StateWithin().Focused
 }

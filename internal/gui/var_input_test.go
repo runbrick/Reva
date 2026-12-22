@@ -1,13 +1,17 @@
 package gui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/headless"
+	"github.com/vivaui/viva/ui"
 )
 
 func TestParseVarTokens(t *testing.T) {
@@ -95,7 +99,7 @@ func TestResolveVarInfoPrecedenceAndScopes(t *testing.T) {
 
 	// Missing variable resolves as unresolved.
 	missingInfo := h.App.resolveVarInfo(tab, "doesNotExist")
-	if missingInfo.Status != varStatusUnresolved || !missingInfo.HasEnv {
+	if missingInfo.Status != varStatusUnresolved {
 		t.Fatalf("missingInfo = %+v", missingInfo)
 	}
 }
@@ -155,7 +159,7 @@ func TestVarURLBarHighlightsAndHoverCardShowsInfo(t *testing.T) {
 	if err := h.D.Move(tokMissing.rect.X+tokMissing.rect.Width/2, tokMissing.rect.Y+tokMissing.rect.Height/2); err != nil {
 		t.Fatal(err)
 	}
-	if !h.shows("{{missingVar}}") || !h.shows(h.App.S.Request.VarUnresolvedHint) {
+	if !h.shows("未定义") || st.urlField.definition.name != "missingVar" {
 		t.Fatalf("hover card did not switch to unresolved variable info")
 	}
 
@@ -166,7 +170,7 @@ func TestVarURLBarHighlightsAndHoverCardShowsInfo(t *testing.T) {
 	if err := h.D.Advance(varHoverCloseDelay + 20*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if h.shows(h.App.S.Request.VarUnresolvedHint) {
+	if st.urlField.cardOpen {
 		t.Fatalf("hover card did not close after pointer left")
 	}
 }
@@ -194,8 +198,13 @@ func TestVarHoverCardNoEnvironmentHint(t *testing.T) {
 	if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if !h.shows("当前未选择环境") {
+	if !h.shows(h.App.S.Env.NoEnvironment) {
 		t.Fatalf("hover card did not show no-environment hint")
+	}
+	for _, label := range []string{"变量值", "输入变量值", "保存到", "保存变量", "选择环境", "新建环境"} {
+		if !h.shows(label) {
+			t.Errorf("Chinese hover card is missing %q", label)
+		}
 	}
 }
 
@@ -353,5 +362,191 @@ func TestVarFieldMidStringEditPreservesCaret(t *testing.T) {
 	}
 	if got := tab.Request.Params[0].Value; got != "2026_10_15" {
 		t.Fatalf("param synced from URL = %q, want 2026_10_15", got)
+	}
+}
+
+func TestDefineMissingURLVariableFromHoverCard(t *testing.T) {
+	for _, target := range []string{"global", "collection", "shared environment", "collection environment"} {
+		t.Run(target, func(t *testing.T) {
+			t.Setenv("REVA_HOME", t.TempDir())
+			h := newHarness(t)
+			h.App.S = i18n.For(i18n.En)
+			tab := h.App.Active()
+			col, err := h.Svc.Collections.Create("API Suite")
+			if err != nil {
+				t.Fatal(err)
+			}
+			tab.CollectionID = col.ID
+			labels := h.App.S.Request
+			wantScope := labels.VarScopeGlobal
+			switch target {
+			case "collection":
+				wantScope = fmt.Sprintf(labels.VarScopeCollection, col.Name)
+			case "shared environment":
+				env, err := h.Svc.Environments.Create("Dev")
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.App.selectEnvironment(col.ID, env.ID)
+				wantScope = fmt.Sprintf(labels.VarScopeGlobalEnv, env.Name)
+			case "collection environment":
+				col.EnvironmentScope = &model.CollectionEnvironmentScope{
+					ActiveID: "local",
+					Local: []model.Environment{{ID: "local", Name: "Local", Variables: []model.KV{
+						{Key: "service", Disabled: true, Description: "Host address"},
+					}}},
+				}
+				if err := h.Svc.Collections.Save(col); err != nil {
+					t.Fatal(err)
+				}
+				wantScope = fmt.Sprintf(labels.VarScopeCollectionEnv, "Local")
+			}
+
+			tab.Request.URL = "https://{{service}}/{{version}}"
+			requestRepaint(h)
+			field := &h.App.requestTab(tab).urlField
+			token := field.tokens[0].rect
+			if err := h.D.Move(token.X+token.Width/2, token.Y+token.Height/2); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
+				t.Fatal(err)
+			}
+			h.click(labels.VarFieldVariables)
+			if !field.definition.list || !h.shows("{{version}}") {
+				t.Fatal("URL variable list did not show the second variable")
+			}
+			if target == "global" {
+				h.click(labels.VarSaveTo)
+				h.click(wantScope)
+			}
+			h.typeInto(labels.VarEditValue, "api.example.test")
+			if err := h.D.Move(2, 2); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.D.Advance(varHoverCloseDelay + 20*time.Millisecond); err != nil {
+				t.Fatal(err)
+			}
+			h.click(labels.VarSave)
+			info := h.App.resolveVarInfo(tab, "service")
+			if info.Status != varStatusResolved || info.Value != "api.example.test" || info.Scope != wantScope {
+				t.Fatalf("variable after saving = %+v", info)
+			}
+			if target == "collection environment" && info.Description != "Host address" {
+				t.Fatalf("existing variable lost its description: %+v", info)
+			}
+			if tab.Request.URL != "https://{{service}}/{{version}}" || tab.Dirty {
+				t.Fatalf("URL = %q, dirty = %t", tab.Request.URL, tab.Dirty)
+			}
+		})
+	}
+}
+
+func TestSelectEnvironmentFromMissingURLVariable(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	h.App.S = i18n.For(i18n.En)
+	env, err := h.Svc.Environments.Create("Development Environment")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tab := h.App.Active()
+	tab.Request.URL = "https://{{service}}"
+	requestRepaint(h)
+	field := &h.App.requestTab(tab).urlField
+	token := field.tokens[0].rect
+	if err := h.D.Move(token.X+token.Width/2, token.Y+token.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	h.click(h.App.S.Request.VarChooseEnv)
+	h.click(env.Name)
+	if active, ok := h.App.activeEnvironment(model.Collection{}); !ok || active.ID != env.ID {
+		t.Fatalf("active environment = %+v, found = %t", active, ok)
+	}
+}
+
+func TestEditResolvedVariableFromRequestHoverCard(t *testing.T) {
+	for _, mode := range []string{themes.ThemeLight, themes.ThemeDark} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("REVA_HOME", t.TempDir())
+			h := studioFixture(t, "zh", mode)
+			col, ok := h.Svc.Collections.Get(h.App.Active().CollectionID)
+			if !ok {
+				t.Fatal("collection missing")
+			}
+			col.Variables = []model.KV{
+				{Key: "host", Value: "api.example.test"},
+				{Key: "endpoint", Value: "https://{{host}}", Description: "服务地址"},
+				{Key: "endpoint", Value: "https://disabled.example.test", Disabled: true},
+			}
+			if err := h.Svc.Collections.Save(col); err != nil {
+				t.Fatal(err)
+			}
+			globals := h.App.ensureP1().globals
+			if err := globals.Save([]model.KV{{Key: "endpoint", Value: "https://global.example.test"}}); err != nil {
+				t.Fatal(err)
+			}
+
+			tab := h.App.Active()
+			tab.Request.Params[0].Value = "{{endpoint}}"
+			requestRepaint(h)
+			field := &h.App.requestTab(tab).params.rows[0].varValue
+			token := field.tokens[0].rect
+			if err := h.D.Move(token.X+token.Width/2, token.Y+token.Height/2); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
+				t.Fatal(err)
+			}
+			if got := field.definition.value; got != "https://{{host}}" {
+				t.Fatalf("editable value = %q, want raw template", got)
+			}
+			if !h.shows("https://api.example.test") || !h.shows("服务地址") {
+				t.Fatal("expanded value or description missing")
+			}
+			for _, problem := range headless.CheckLayout(h.D.Snapshot()) {
+				center := gfx.Point{
+					X: problem.Bounds.X + problem.Bounds.Width/2,
+					Y: problem.Bounds.Y + problem.Bounds.Height/2,
+				}
+				if rectContains(field.cardRect, center) {
+					t.Errorf("variable card layout: %+v", problem)
+				}
+			}
+
+			labels := h.App.S.Request
+			h.click(labels.VarSaveTo)
+			h.click(labels.VarScopeGlobal)
+			if got := field.definition.value; got != "https://global.example.test" {
+				t.Fatalf("global scope value = %q", got)
+			}
+			h.click(labels.VarSaveTo)
+			h.click(fmt.Sprintf(labels.VarScopeCollection, col.Name))
+			h.click(labels.VarEditValue)
+			if _, err := h.D.ShortcutChord(ui.Primary, 'a'); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.D.Type("https://{{host}}/v2"); err != nil {
+				t.Fatal(err)
+			}
+			h.click(labels.VarSave)
+			saved, _ := h.Svc.Collections.Get(col.ID)
+			if got := saved.Variables[1]; got.Value != "https://{{host}}/v2" || got.Description != "服务地址" {
+				t.Fatalf("saved variable = %+v", got)
+			}
+			if saved.Variables[2] != col.Variables[2] {
+				t.Fatal("save changed a disabled duplicate")
+			}
+			if got := globals.List()[0].Value; got != "https://global.example.test" {
+				t.Fatalf("global variable was overwritten: %q", got)
+			}
+			if tab.Request.Params[0].Value != "{{endpoint}}" || tab.Dirty {
+				t.Fatal("save changed the request draft")
+			}
+		})
 	}
 }

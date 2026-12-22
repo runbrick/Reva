@@ -4,14 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/runbrick/reva/internal/service/request"
+	"github.com/runbrick/reva/internal/service/store"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
@@ -116,6 +122,92 @@ func TestHistorySendAppearsAndOpenReturnsToWorkbench(t *testing.T) {
 	h.App.Active().Request.Headers[0].Value = "edited"
 	if h.Svc.History.List()[0].Request.Headers[0].Value != "original" {
 		t.Fatal("editing opened request changed history")
+	}
+}
+
+func TestHistoryReopensEachResponseAndRestoresLatestAfterRestart(t *testing.T) {
+	var sends atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("X-Result", r.URL.Path)
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprintf(w, "result-%d", sends.Add(1))
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	t.Setenv("REVA_HOME", dir)
+	services := func() service.Services {
+		t.Helper()
+		disk, err := store.Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return service.Services{Requests: request.New(), Collections: disk.Collections(), Environments: disk.Environments(), Settings: disk.Settings(), History: disk.History()}
+	}
+	h := newHarness(t, services())
+	col, err := h.Svc.Collections.Create("History results")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := model.NewRequest("")
+	first.Name, first.URL = "First", server.URL+"/First"
+	first, err = h.Svc.Collections.SaveRequest(col.ID, "", first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := h.App.Active().Request
+	draft.Name, draft.URL = "Second", server.URL+"/Second"
+	for i, collectionID := range []string{col.ID, col.ID, ""} {
+		req := first
+		if collectionID == "" {
+			req = draft
+		}
+		h.App.OpenRequest(req, collectionID)
+		historyRepaint(h)
+		h.click(h.App.S.Request.Send)
+		h.waitFor("response recorded", func() bool { return len(h.Svc.History.List()) == i+1 })
+	}
+	second, err := h.Svc.Collections.SaveRequest(col.ID, "", draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.D.Close()
+
+	h = newHarness(t, services())
+	for i, req := range []model.Request{first, second} {
+		h.App.OpenRequest(req, col.ID)
+		historyRepaint(h)
+		want := fmt.Sprintf("result-%d", i+2)
+		got := h.App.Active().Response
+		if got == nil || got.StatusCode != http.StatusCreated || string(got.Body) != want || got.Header("X-Result") != "/"+req.Name || !h.shows(want) {
+			t.Fatalf("latest response for %s = %#v, want %s on screen", req.Name, got, want)
+		}
+	}
+	for _, tc := range []struct {
+		steps int
+		body  string
+	}{{1, "result-2"}, {2, "result-1"}} {
+		historyOpenPage(h)
+		h.click("GET " + second.URL)
+		for range tc.steps {
+			if err := h.D.Key(gfx.KeyDown, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if tc.steps == 1 {
+			historyClickAction(h, h.App.S.History.Open, gfx.RoleButton)
+		} else {
+			if err := h.D.Key(gfx.KeyEnter, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		historyRepaint(h)
+		if got := h.App.Active().Response; got == nil || string(got.Body) != tc.body || !h.shows(tc.body) {
+			t.Fatalf("opening the entry for %s showed %#v", tc.body, got)
+		}
+	}
+	if sends.Load() != 3 {
+		t.Fatal("opening a saved response sent another request")
 	}
 }
 

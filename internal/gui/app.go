@@ -441,7 +441,7 @@ func (a *App) declareSends() {
 			continue
 		}
 		a.recordNetworkEvent(res.job, r)
-		if err := a.Svc.History.Add(entry); err != nil {
+		if err := a.saveHistoryResult(t, entry); err != nil {
 			a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
 		}
 	}

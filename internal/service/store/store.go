@@ -25,17 +25,10 @@ type Store struct {
 	mu           sync.RWMutex
 	dir          string
 	settings     model.Settings
-	history      []model.HistoryEntry
+	history      []historyRecord
 	collections  map[string]model.Collection
 	environments map[string]model.Environment
 	loadErrors   []error
-}
-
-// historyRecord keeps history.json an array while recording the schema version
-// without changing the HistoryEntry contract shared with other features.
-type historyRecord struct {
-	Version int `json:"version"`
-	model.HistoryEntry
 }
 
 // Open loads all local data. Bad individual files are left untouched and
@@ -57,10 +50,10 @@ func Open(dir string) (*Store, error) {
 	}
 	var records []historyRecord
 	if s.read("history.json", &records) {
-		for _, record := range records {
-			s.history = append(s.history, record.HistoryEntry)
+		s.history = trim(records, s.settings.HistoryLimit)
+		for i := range s.history {
+			s.history[i].Version = model.SchemaVersion
 		}
-		s.history = trim(s.history, s.settings.HistoryLimit)
 	}
 	if err := s.loadObjects("collections", func(path string) error {
 		var col model.Collection
@@ -177,12 +170,4 @@ func cloneItems(items []model.Item) []model.Item {
 func cloneEnvironment(env model.Environment) model.Environment {
 	env.Variables = slices.Clone(env.Variables)
 	return env
-}
-
-func cloneHistory(entries []model.HistoryEntry) []model.HistoryEntry {
-	entries = slices.Clone(entries)
-	for i := range entries {
-		entries[i].Request = entries[i].Request.Clone()
-	}
-	return entries
 }

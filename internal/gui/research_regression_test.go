@@ -19,6 +19,7 @@ import (
 	"github.com/runbrick/reva/internal/service"
 	requestservice "github.com/runbrick/reva/internal/service/request"
 	"github.com/runbrick/reva/internal/service/store"
+	"github.com/runbrick/reva/internal/storage"
 )
 
 // Include directory names as well as bytes: a read-only operation must not
@@ -203,10 +204,22 @@ func TestResearchGUIAndRunnerAgreeOnStoredSendSemantics(t *testing.T) {
 				}
 				after := researchDisk(t, dir)
 				after["history.json"] = before["history.json"]
-				if !reflect.DeepEqual(before, after) || len(st.History().List()) != 2 {
-					t.Fatal("GUI send changed files beyond its one expected history entry")
+				responseFiles, err := os.ReadDir(filepath.Join(dir, storage.HistoryResponsesDir))
+				if err != nil || len(responseFiles) != 1 || responseFiles[0].IsDir() {
+					t.Fatalf("GUI send should save one response file: %v, %v", responseFiles, err)
 				}
-				entry := st.History().List()[0].Request
+				delete(after, filepath.Join(storage.HistoryResponsesDir, responseFiles[0].Name()))
+				delete(after, storage.HistoryResponsesDir+"/")
+				history := st.History().(service.HistoryResults)
+				entries := history.List()
+				if !reflect.DeepEqual(before, after) || len(entries) != 2 {
+					t.Fatal("GUI send changed files outside its history entry and response")
+				}
+				savedResponse, err := history.Response(entries[0].ID)
+				if err != nil || savedResponse == nil || savedResponse.StatusCode != 202 || savedResponse.URL != "" || savedResponse.Trace != nil {
+					t.Fatalf("GUI history saved the wrong response or included wire diagnostics: %#v, %v", savedResponse, err)
+				}
+				entry := entries[0].Request
 				wantHistory := draft.Clone()
 				wantHistory.Auth = tc.auth
 				if !reflect.DeepEqual(entry, wantHistory) {

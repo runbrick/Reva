@@ -34,11 +34,12 @@ func collectionRunItem(id, url string) model.Item {
 func collectionRunOverview(h *harness, collectionID, folderID string) {
 	h.t.Helper()
 	collection, _ := h.Svc.Collections.Get(collectionID)
-	name := collection.Name
 	if folderID != "" {
-		name = model.FindItem(collection.Items, folderID).Name
+		folder := model.FindItem(collection.Items, folderID)
+		collectionsContext(h, folder.Name, h.App.S.Collections.FolderSettings)
+		return
 	}
-	h.click(fmt.Sprintf(h.App.S.Collections.SettingsFor, name))
+	h.click(fmt.Sprintf(h.App.S.Collections.SettingsFor, collection.Name))
 }
 
 func collectionRunReport(h *harness) runner.Report {

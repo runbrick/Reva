@@ -2,9 +2,11 @@ package gui
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -33,7 +35,12 @@ type collectionsState struct {
 	filter, appliedFilter           string
 	workspaceID                     string
 	addOpen, rowMenuOpen            bool
+	rowMenuAdd                      bool
 	rowMenuID                       string
+	labels                          collectionRowLabels
+	favorites                       map[string]bool
+	favoritesDir                    string
+	favoritesErr                    error
 	selected                        collectionNode
 	activeCollection, activeRequest string
 	activeSettings                  bool
@@ -59,12 +66,17 @@ type collectionsState struct {
 type collectionNode struct {
 	collectionID, id, parentID, name string
 	actions                          string
+	add, favorite, unfavorite        string
 	settings                         string
 	countLabel                       string
 	method                           model.Method
 	depth, key                       int
 	requests                         int
 	module, branch                   bool
+}
+
+type collectionRowLabels struct {
+	add, favorite, unfavorite, target string
 }
 
 type collectionDialog uint8
@@ -178,6 +190,11 @@ func (s *collectionsState) appendNode(n collectionNode) {
 	n.actions = fmt.Sprintf(s.actionsFormat, n.name)
 	if n.branch {
 		n.countLabel = fmt.Sprintf(s.countFormat, n.requests)
+		if n.id != "" {
+			n.add = fmt.Sprintf(s.labels.add, n.name)
+			n.favorite = fmt.Sprintf(s.labels.favorite, n.name)
+			n.unfavorite = fmt.Sprintf(s.labels.unfavorite, n.name)
+		}
 	}
 	s.all = append(s.all, n)
 }
@@ -268,12 +285,13 @@ func (a *App) refreshCollections() {
 		}
 	}
 	cols := a.Svc.Collections.List()
-	if s.ready && s.actionsFormat == a.S.Collections.Actions && s.countFormat == a.S.Collections.SidebarCount && s.matches(cols) {
+	text := a.S.Collections
+	labels := collectionRowLabels{text.AddToFolder, text.FavoriteFolder, text.UnfavoriteFolder, text.ActionForTarget}
+	if s.ready && s.actionsFormat == text.Actions && s.countFormat == text.SidebarCount && s.labels == labels && s.matches(cols) {
 		return
 	}
 	s.ready = true
-	s.actionsFormat = a.S.Collections.Actions
-	s.countFormat = a.S.Collections.SidebarCount
+	s.actionsFormat, s.countFormat, s.labels = text.Actions, text.SidebarCount, labels
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
 	s.collectionNames = make(map[string]string, len(cols))
 	for _, col := range cols {
@@ -283,19 +301,29 @@ func (a *App) refreshCollections() {
 		s.appendNode(collectionNode{collectionID: col.ID, name: col.Name, branch: true, requests: http + ws + grpc})
 		s.appendItems(col.ID, "", col.Items, 1)
 	}
-	// Duplicate display names still need distinct gear controls for accessibility.
-	branchNames := make(map[string]int)
+	// Distinguish controls for rows that share a display name in the sidebar.
+	rootNames := make(map[string]int)
+	itemNames := make(map[[2]string]int)
 	for _, n := range s.all {
-		if n.branch {
-			branchNames[n.name]++
+		if n.id == "" {
+			rootNames[n.name]++
+		} else {
+			itemNames[[2]string{n.collectionID, n.name}]++
 		}
 	}
 	for i := range s.all {
 		n := &s.all[i]
-		if n.branch {
-			n.settings = fmt.Sprintf(a.S.Collections.SettingsFor, n.name)
-			if branchNames[n.name] > 1 {
-				n.settings = fmt.Sprintf(a.S.Collections.SettingsForTarget, n.name, s.nodeKey(*n))
+		if n.id == "" {
+			n.settings = fmt.Sprintf(text.SettingsFor, n.name)
+			if rootNames[n.name] > 1 {
+				n.settings = fmt.Sprintf(text.SettingsForTarget, n.name, s.nodeKey(*n))
+			}
+		} else if itemNames[[2]string{n.collectionID, n.name}] > 1 {
+			n.actions = fmt.Sprintf(labels.target, n.actions, n.id)
+			if n.branch {
+				n.add = fmt.Sprintf(labels.target, n.add, n.id)
+				n.favorite = fmt.Sprintf(labels.target, n.favorite, n.id)
+				n.unfavorite = fmt.Sprintf(labels.target, n.unfavorite, n.id)
 			}
 		}
 	}
@@ -316,6 +344,7 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane() {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, ui.PageTheme()
+	a.loadCollectionFavorites()
 	settings := a.Svc.Settings.Get()
 	doubleClickFolders := !settings.SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
@@ -370,7 +399,7 @@ func (a *App) collectionsPane() {
 						n := rootNode
 						ui.After(func() { s.selected = n })
 					}
-					ui.ContextMenu(headerHit, func(menu *ui.MenuItems) { a.collectionMenu(menu, rootNode) })
+					ui.ContextMenu(headerHit, func(menu *ui.MenuItems) { a.collectionMenu(menu, rootNode, true) })
 					if hasFolders, hasCollapsed, _ := s.workspaceFolderState(); hasFolders {
 						expandLabel, expandIcon, expandNext := text.CollapseAll, icons.ChevronsDownUp, false
 						if hasCollapsed {
@@ -502,6 +531,7 @@ func (a *App) collectionsPane() {
 		// Read the bound string after declaring the editor, before the Tree reads
 		// its rows. Text input arrives in a regular repaint rather than a click.
 		if s.appliedFilter != s.filter {
+			s.rowMenuOpen = false
 			s.flattenVisible()
 		}
 		ui.Column().FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
@@ -571,26 +601,9 @@ func (a *App) collectionsPane() {
 					if n.branch {
 						ui.Text(n.countLabel).Muted().FontSize(10).Mono().PadX(Space1).Shrink(0)
 					}
-					if !n.branch {
-						more := ui.Button(n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0)
-						if !selected && !(s.rowMenuOpen && s.rowMenuID == s.nodeKey(n)) {
-							more.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
-						}
-						if more.Clicked() {
-							s.selected, s.rowMenuID, s.rowMenuOpen = n, s.nodeKey(n), true
-						}
-						if s.rowMenuID == s.nodeKey(n) {
-							ui.Menu(more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(menu, n) })
-						}
-					}
-					if n.branch {
-						gearName := n.settings
-						if ui.Button(gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0).Clicked() {
-							ui.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
-						}
-					}
+					a.collectionRowActions(row, n, rowBtnSize)
 				})
-				ui.ContextMenu(row, func(menu *ui.MenuItems) { a.collectionMenu(menu, n) })
+				ui.ContextMenu(row, func(menu *ui.MenuItems) { a.collectionMenu(menu, n, true) })
 			}).FillWidth().Grow(1)
 			if dragSrc, dragAt, dragging := s.tree.DragSource(); dragging && dragSrc >= 0 && dragSrc < len(s.visible) {
 				dragged := s.visible[dragSrc]
@@ -899,7 +912,118 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 	a.refreshCollections()
 }
 
-func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
+func (a *App) collectionRowActions(row ui.Box, n collectionNode, size float32) {
+	s, theme := &a.collections, ui.PageTheme()
+	key := s.nodeKey(n)
+	group := ui.Row().Items(ui.Center).Shrink(0)
+	if !s.rowMenuOpen || s.rowMenuID != key {
+		group.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
+	}
+	group.Children(func() {
+		if n.branch {
+			ui.Key("add")
+			add := ui.Button(n.add).Icon(icons.Plus).IconOnly().Ghost().Size(size, size).Tooltip(n.add)
+			if add.Clicked() {
+				s.selected, s.rowMenuID, s.rowMenuOpen, s.rowMenuAdd = n, key, true, true
+			}
+			if s.rowMenuOpen && s.rowMenuID == key && s.rowMenuAdd {
+				ui.Menu(add, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionAddMenu(menu, n) })
+			}
+			ui.Key("favorite")
+			label := n.favorite
+			if s.favorites[key] {
+				label = n.unfavorite
+			}
+			star := ui.Button(label).Icon(icons.Star).IconOnly().Ghost().Size(size, size).Tooltip(label)
+			if s.favorites[key] {
+				star.Color(theme.Primary).Background(a.palette.RailActive)
+			}
+			if star.Clicked() {
+				ui.After(func() { a.toggleCollectionFavorite(key) })
+			}
+		}
+		ui.Key("more")
+		more := ui.Button(n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(size, size).Tooltip(n.actions)
+		if more.Clicked() {
+			s.selected, s.rowMenuID, s.rowMenuOpen, s.rowMenuAdd = n, key, true, false
+		}
+		if s.rowMenuOpen && s.rowMenuID == key && !s.rowMenuAdd {
+			ui.Menu(more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(menu, n, false) })
+		}
+	})
+}
+
+// Keep the sidebar preferences alongside the collections so data directory
+// migration carries them along. The collection loader only reads .json files.
+const collectionFavoritesFile = ".favorites"
+
+func (a *App) loadCollectionFavorites() {
+	s := &a.collections
+	dir := a.settings.dir
+	if s.favorites != nil && (dir == "" || dir == s.favoritesDir) {
+		return
+	}
+	var err error
+	if dir == "" {
+		dir, err = storage.ResolveDir()
+	}
+	favorites := make(map[string]bool)
+	if err == nil {
+		err = storage.ReadJSON(filepath.Join(dir, "collections", collectionFavoritesFile), &favorites)
+		if errors.Is(err, os.ErrNotExist) {
+			err = nil
+		}
+	}
+	if favorites == nil {
+		favorites = make(map[string]bool)
+	}
+	s.favorites, s.favoritesDir, s.favoritesErr = favorites, dir, err
+}
+
+func (a *App) toggleCollectionFavorite(key string) {
+	s := &a.collections
+	if a.collectionError(s.favoritesErr) {
+		return
+	}
+	previous := s.favorites[key]
+	if previous {
+		delete(s.favorites, key)
+	} else {
+		s.favorites[key] = true
+	}
+	if a.collectionError(storage.WriteJSON(filepath.Join(s.favoritesDir, "collections", collectionFavoritesFile), s.favorites)) {
+		if previous {
+			s.favorites[key] = true
+		} else {
+			delete(s.favorites, key)
+		}
+	}
+}
+
+func (a *App) collectionAddMenu(menu *ui.MenuItems, n collectionNode) {
+	s := a.S.Collections
+	if menu.Item(s.NewFolder).Icon(icons.Folder).Clicked() {
+		ui.After(func() { a.collectionNameDialog(collectionFolder, n) })
+	}
+	if menu.Item(s.NewRequest).Icon(icons.Send).Clicked() {
+		ui.After(func() { a.newCollectionRequest(n) })
+	}
+	if menu.Item(s.NewWebSocket).Icon(icons.Activity).Clicked() {
+		ui.After(func() { a.newWebSocket(n) })
+	}
+	if menu.Item(s.NewGraphQL).Icon(icons.Braces).Clicked() {
+		ui.After(func() { a.newCollectionGraphQLRequest(n) })
+	}
+	if menu.Item(s.NewSSE).Icon(icons.Radio).Clicked() {
+		ui.After(func() { a.newSSERequest(n) })
+	}
+	if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
+		ui.After(func() { a.newGRPCRequest(n) })
+	}
+	a.soapMenuItems(menu, n)
+}
+
+func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode, context bool) {
 	s := a.S.Collections
 	if n.branch {
 		settingsLabel := s.Settings
@@ -919,25 +1043,18 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 		if n.id != "" && n.parentID == "" && !n.module && !a.Svc.Settings.Get().DisableModuleURLs && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
 			ui.After(func() { a.saveModule(n, "") })
 		}
-		if menu.Item(s.NewFolder).Clicked() {
-			ui.After(func() { a.collectionNameDialog(collectionFolder, n) })
+		if context {
+			a.collectionAddMenu(menu, n)
+			if n.id != "" {
+				key, label := a.collections.nodeKey(n), n.favorite
+				if a.collections.favorites[key] {
+					label = n.unfavorite
+				}
+				if menu.Item(label).Icon(icons.Star).Clicked() {
+					ui.After(func() { a.toggleCollectionFavorite(key) })
+				}
+			}
 		}
-		if menu.Item(s.NewRequest).Icon(icons.Send).Clicked() {
-			ui.After(func() { a.newCollectionRequest(n) })
-		}
-		if menu.Item(s.NewWebSocket).Icon(icons.Activity).Clicked() {
-			ui.After(func() { a.newWebSocket(n) })
-		}
-		if menu.Item(s.NewGraphQL).Icon(icons.Braces).Clicked() {
-			ui.After(func() { a.newCollectionGraphQLRequest(n) })
-		}
-		if menu.Item(s.NewSSE).Icon(icons.Radio).Clicked() {
-			ui.After(func() { a.newSSERequest(n) })
-		}
-		if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
-			ui.After(func() { a.newGRPCRequest(n) })
-		}
-		a.soapMenuItems(menu, n)
 		if n.id == "" {
 			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
 				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {

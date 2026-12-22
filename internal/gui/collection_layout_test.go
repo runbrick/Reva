@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -71,6 +72,89 @@ func collectionLayoutHit(t *testing.T, h *harness, text string) gfx.Hit {
 	}
 	t.Fatalf("control %q missing", text)
 	return gfx.Hit{}
+}
+
+func TestCollectionFolderActionsFollowHover(t *testing.T) {
+	for _, appearance := range []string{"light", "dark"} {
+		t.Run(appearance, func(t *testing.T) {
+			t.Setenv("REVA_HOME", t.TempDir())
+			h, _ := collectionLayoutFixture(t)
+			settings := h.Svc.Settings.Get()
+			settings.Theme = appearance
+			h.App.ApplySettings(settings)
+			collectionsPaint(h)
+			s := h.App.S.Collections
+			add := collectionLayoutHit(t, h, fmt.Sprintf(s.AddToFolder, "Invoices")).Bounds
+			star := collectionLayoutHit(t, h, fmt.Sprintf(s.FavoriteFolder, "Invoices")).Bounds
+			more := collectionLayoutHit(t, h, fmt.Sprintf(s.Actions, "Invoices")).Bounds
+			other := collectionLayoutHit(t, h, fmt.Sprintf(s.Actions, "root-http")).Bounds
+			checkIcon := func(bounds gfx.Rect, want bool) {
+				t.Helper()
+				for _, part := range h.D.Snapshot().Primitives {
+					if part.Kind == app.TrianglePrimitive && part.Color.Alpha > 0 && !slices.ContainsFunc(part.Points[:], func(p gfx.Point) bool {
+						return p.X < bounds.X || p.Y < bounds.Y || p.X > bounds.X+bounds.Width || p.Y > bounds.Y+bounds.Height
+					}) {
+						if !want {
+							t.Fatalf("idle action icon painted at %+v", bounds)
+						}
+						return
+					}
+				}
+				if want {
+					t.Fatalf("hovered action icon missing at %+v", bounds)
+				}
+			}
+			checkIcon(add, false)
+			checkIcon(star, false)
+			checkIcon(more, false)
+			folder := collectionsRowHit(h, "Invoices").Bounds
+			authMust(t, h.D.Move(folder.X+Space1, folder.Y+folder.Height/2))
+			checkIcon(add, true)
+			checkIcon(star, true)
+			checkIcon(more, true)
+			checkIcon(other, false)
+			authMust(t, h.D.Move(star.X+star.Width/2, star.Y+star.Height/2))
+			checkIcon(add, true)
+			checkIcon(star, true)
+			checkIcon(more, true)
+			authMust(t, h.D.Move(other.X+other.Width/2, other.Y+other.Height/2))
+			checkIcon(add, false)
+			checkIcon(star, false)
+			checkIcon(more, false)
+			checkIcon(other, true)
+			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+				t.Fatalf("sidebar layout problems: %+v", problems)
+			}
+		})
+	}
+}
+
+func TestCollectionFolderAddAndFavoriteTarget(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h, col := collectionLayoutFixture(t)
+	s := h.App.S.Collections
+	const folder = "Invoices"
+	const child = "Receipts"
+	h.click(fmt.Sprintf(s.AddToFolder, folder))
+	collectionsOption(h, s.NewFolder)
+	h.typeInto(s.Name, child)
+	h.click(s.Create)
+	stored, _ := h.Svc.Collections.Get(col.ID)
+	if !slices.ContainsFunc(model.FindItem(stored.Items, "folder").Items, func(item model.Item) bool {
+		return item.Type == model.ItemFolder && item.Name == child
+	}) {
+		t.Fatal("the folder's add menu created the child outside its target")
+	}
+	favorite, unfavorite := fmt.Sprintf(s.FavoriteFolder, folder), fmt.Sprintf(s.UnfavoriteFolder, folder)
+	before := h.App.Active()
+	h.click(favorite)
+	collectionLayoutHit(t, h, unfavorite)
+	if h.App.Active() != before || !collectionsRowHit(h, folder).Expanded {
+		t.Fatal("favoriting the folder changed the active tab or collapsed the folder")
+	}
+	h = newHarness(t, h.Svc)
+	h.click(unfavorite)
+	collectionLayoutHit(t, newHarness(t, h.Svc), favorite)
 }
 
 func TestCollectionOverviewGearCountsReuseAndDisclosure(t *testing.T) {
@@ -147,7 +231,8 @@ func TestCollectionOverviewFolderActionsAndSavedExport(t *testing.T) {
 		return model.Response{}, nil
 	}
 	s := h.App.S.Collections
-	h.click(fmt.Sprintf(s.SettingsFor, "Invoices"))
+	h.click(fmt.Sprintf(s.Actions, "Invoices"))
+	collectionsOption(h, s.FolderSettings)
 	folderTab, folderDraft := h.App.Active(), settingsDraft(h)
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 2), true)
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 1), true)
@@ -348,7 +433,7 @@ func TestDeleteCollectionClosesAllOpenTabsForCollection(t *testing.T) {
 	}
 }
 
-func TestCollectionOverviewDuplicateNamesHaveDistinctGears(t *testing.T) {
+func TestCollectionDuplicateFoldersHaveDistinctActions(t *testing.T) {
 	h, col := collectionLayoutFixture(t)
 	_, err := h.Svc.Collections.AddFolder(col.ID, "", "Invoices")
 	authMust(t, err)
@@ -356,15 +441,17 @@ func TestCollectionOverviewDuplicateNamesHaveDistinctGears(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, n := range h.App.collections.visible {
 		if n.branch && n.name == "Invoices" {
-			if seen[n.settings] || !strings.Contains(n.settings, n.name) {
-				t.Fatal("gear names are ambiguous or omit the display name")
+			for _, label := range []string{n.add, n.favorite, n.actions} {
+				if seen[label] || !strings.Contains(label, n.name) {
+					t.Fatalf("action name %q is ambiguous or omits the folder name", label)
+				}
+				seen[label] = true
+				collectionLayoutHit(t, h, label)
 			}
-			seen[n.settings] = true
-			collectionLayoutHit(t, h, n.settings)
 		}
 	}
-	if len(seen) != 2 {
-		t.Fatalf("expected two Invoices gear controls, got %v", seen)
+	if len(seen) != 6 {
+		t.Fatalf("expected three actions each for two Invoices folders, got %v", seen)
 	}
 }
 

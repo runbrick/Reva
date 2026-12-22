@@ -190,6 +190,50 @@ func TestRequestJSONBodyReachesServiceAndFormats(t *testing.T) {
 	}
 }
 
+func TestRequestJSONBodyUsesAvailableHeight(t *testing.T) {
+	for _, layout := range []string{model.WorkbenchLayoutHorizontal, model.WorkbenchLayoutVertical} {
+		t.Run(layout, func(t *testing.T) {
+			h := newHarness(t)
+			settings := model.DefaultSettings()
+			settings.Language = "en"
+			settings.WorkbenchLayout = layout
+			h.App.ApplySettings(settings)
+			studioResize(t, h, 1280, 800)
+
+			h.App.Active().Request.Method = model.MethodPost
+			h.click("Body")
+			h.click("JSON")
+			labels := h.App.S.Request
+			h.typeInto(labels.BodyText, "["+strings.Repeat("0,", 59)+`"last-entry"]`)
+			h.click(labels.Format)
+			if got := strings.Count(h.App.Active().Request.Body.Text, "\n"); got != 61 {
+				t.Fatalf("formatted body has %d newlines, want 61", got)
+			}
+
+			initial := tabsHit(t, h, labels.BodyText).Bounds
+			studioResize(t, h, 1280, 1100)
+			tall := tabsHit(t, h, labels.BodyText).Bounds
+			if tall.Height < initial.Height+100 {
+				t.Fatalf("editor height did not follow the request pane: initial=%v tall=%v", initial, tall)
+			}
+			bottom := float32(1100 - StatusBarHeight)
+			if layout == model.WorkbenchLayoutVertical {
+				bottom = tabsHit(t, h, h.App.S.Shell.SplitLabel).Bounds.Y
+			}
+			if gap := bottom - tall.Y - tall.Height; gap < 0 || gap > Space6 {
+				t.Fatalf("editor leaves a gap of %v px at the request pane bottom", gap)
+			}
+
+			authMust(t, h.D.Scroll(gfx.ScrollEvent{
+				X: tall.X + tall.Width/2, Y: tall.Y + tall.Height/2, DeltaY: 2000, Precise: true,
+			}))
+			if !h.shows("last-entry") {
+				t.Fatal("scrolling the editor did not show the last array entry")
+			}
+		})
+	}
+}
+
 func TestRequestJSONDraftHighlightsInBothThemes(t *testing.T) {
 	h := newHarness(t)
 	requestEnglish(h)

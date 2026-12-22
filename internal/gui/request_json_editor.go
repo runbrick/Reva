@@ -87,6 +87,9 @@ func (editor *requestJSONEditor) declareWithSyntax(a *App, t *Tab, source *strin
 			Role: gfx.RoleTextField, Cursor: gfx.PointerCursorText, Value: editor.snapshot.Value,
 			Multiline: true, Placement: &editor.view, HideNativeOverlays: true,
 		}).FillWidth().Height(Space6 * 6)
+	if !xmlMode {
+		box.Grow(1)
+	}
 	editor.snapshot.ScrollbarID = editor.input.Parts().At(0)
 	box.Draw(editor.paint)
 	a.suggestVariables(box, doc)

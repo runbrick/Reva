@@ -158,7 +158,13 @@ func (a *App) requestBodyPane(t *Tab, s *requestTabState) {
 	ui.Column().Fill().Children(func() {
 		a.requestSectionTabs(t, s)
 		ui.Scroll().FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Column().FillWidth().PadX(Space4).PadY(Space3).Gap(Space2).Children(func() {
+			content := ui.Column().FillWidth().PadX(Space4).PadY(Space3).Gap(Space2)
+			if s.section == requestBody {
+				// Give the JSON editor room to grow while allowing the pane
+				// to scroll when its controls exceed the viewport.
+				content.Grow(1)
+			}
+			content.Children(func() {
 				switch s.section {
 				case requestParams:
 					labels := a.S.Request
@@ -280,7 +286,7 @@ func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 		if b.ContentType == graphQLBodyTag && a.graphQLBodySection(t, s) {
 			return
 		}
-		bodyBox := ui.Column().FillWidth().Gap(Space2).Children(func() {
+		bodyBox := ui.Column().FillWidth().Grow(1).Gap(Space2).Children(func() {
 			ui.Key("json-enhance")
 			a.editorEnhanceToolbar(&s.editorEnhance, &b.Text, "JSON", true, func() {
 				var out bytes.Buffer

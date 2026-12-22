@@ -165,6 +165,28 @@ func TestResponsePrettyRawAndHeaders(t *testing.T) {
 	}
 }
 
+func TestResponsePrettyAndRawKeepJSONLineComments(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	const body = "{// note with }\n\"url\":\"https://example.test/a//b\"}"
+	h := responseHarness(t, model.Response{StatusCode: 200, Status: "200 OK", Body: []byte(body)}, nil)
+	v := h.App.response.views[h.App.Active().ID]
+	if !v.json || v.pretty != "{ // note with }\n  \"url\": \"https://example.test/a//b\"\n}" || len(v.prettyFolds) != 1 {
+		t.Fatalf("Pretty response = %q, JSON %t, folds %+v", v.pretty, v.json, v.prettyFolds)
+	}
+	if !h.shows("// note with }") || !h.shows(`"url": "https://example.test/a//b"`) {
+		t.Fatal("Pretty did not display the comment and string value")
+	}
+	assertLayoutClean(t, h, "Pretty JSON response with comments")
+	h.click("Raw")
+	if !h.shows("{// note with }") {
+		t.Fatal("Raw did not display the original first line")
+	}
+	h.click("Copy body")
+	if got := h.D.Clipboard(); got != body {
+		t.Fatalf("Copy body = %q, want %q", got, body)
+	}
+}
+
 func TestResponseSearchCountsStepsWrapsAndReveals(t *testing.T) {
 	body := "first needle\n" + strings.Repeat("filler\n", 200) + "last needle"
 	h := responseHarness(t, model.Response{Body: []byte(body)}, nil)

@@ -190,6 +190,38 @@ func TestRequestJSONBodyReachesServiceAndFormats(t *testing.T) {
 	}
 }
 
+func TestRequestJSONBodyFormatsCommentsAndCopiesWireCURL(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	requestEnglish(h)
+	h.click("Body")
+	h.click("JSON")
+	const source = "{\n// note }\n\"url\":\"https://example.test/a//b\",// inline\n\"n\":1}"
+	const formatted = "{\n  // note }\n  \"url\": \"https://example.test/a//b\", // inline\n  \"n\": 1\n}"
+	h.typeInto("Body content", source)
+	h.click("Format")
+
+	tab := h.App.Active()
+	if tab.Request.Body.Text != formatted || h.shows("Invalid JSON") {
+		t.Fatalf("Format produced %q", tab.Request.Body.Text)
+	}
+	assertLayoutClean(t, h, "JSON request with comments")
+	h.click(h.App.S.P3.EditorFoldAll)
+	folds := h.App.requestTab(tab).jsonBody.snapshot.FoldedLines
+	if len(folds) != 1 || folds[0].LastLine != 4 {
+		t.Fatalf("comment changed the JSON fold range: %+v", folds)
+	}
+	tab.Request.URL = "https://example.test"
+	command, err := requestCURLChecked(tab.Request)
+	if err != nil || !strings.Contains(command, `"https://example.test/a//b"`) ||
+		strings.Contains(command, "// note") || strings.Contains(command, "// inline") {
+		t.Fatalf("copy cURL produced %q, %v", command, err)
+	}
+	if tab.Request.Body.Text != formatted {
+		t.Fatalf("copy cURL changed editor to %q", tab.Request.Body.Text)
+	}
+}
+
 func TestRequestJSONBodyUsesAvailableHeight(t *testing.T) {
 	for _, layout := range []string{model.WorkbenchLayoutHorizontal, model.WorkbenchLayoutVertical} {
 		t.Run(layout, func(t *testing.T) {

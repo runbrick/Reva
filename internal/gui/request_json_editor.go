@@ -2,6 +2,7 @@ package gui
 
 import (
 	"github.com/runbrick/reva/internal/format"
+	"github.com/runbrick/reva/internal/jsonc"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
@@ -71,7 +72,11 @@ func (editor *requestJSONEditor) declareWithSyntax(a *App, t *Tab, source *strin
 	if textChanged || editor.folded != folded {
 		editor.folded = folded
 		if folded {
-			editor.snapshot.FoldedLines = ComputeTopLevelFoldRanges(editor.snapshot.Value)
+			source := editor.snapshot.Value
+			if !xmlMode {
+				source = jsonc.StripLineComments(source)
+			}
+			editor.snapshot.FoldedLines = ComputeTopLevelFoldRanges(source)
 		} else {
 			editor.snapshot.FoldedLines = nil
 		}

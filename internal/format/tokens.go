@@ -3,6 +3,8 @@ package format
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/runbrick/reva/internal/jsonc"
 )
 
 // TokenKind is a syntax presentation category, independent of the active theme.
@@ -28,7 +30,7 @@ type Token struct {
 // Invalid or incomplete JSON is deliberately plain, with no misleading colors.
 // Call once when installing a response, never from a painter.
 func TokenizeJSON(value string) [][]Token {
-	return tokenizeJSON(value, json.Valid([]byte(value)))
+	return tokenizeJSON(value, json.Valid([]byte(jsonc.StripLineComments(value))))
 }
 
 // TokenizeJSONDraft highlights recognizable tokens even while a JSON document is incomplete.
@@ -75,10 +77,10 @@ func tokenizeJSON(value string, highlight bool) [][]Token {
 					j++
 				}
 				// A key's colon can be on the following line in valid JSON.
-				if j == len(line) {
+				if j == len(line) || strings.HasPrefix(line[j:], "//") {
 					for k := n + 1; k < len(lines); k++ {
 						next := strings.TrimSpace(lines[k])
-						if next != "" {
+						if next != "" && !strings.HasPrefix(next, "//") {
 							if next[0] == ':' {
 								kind = Key
 							}
@@ -91,12 +93,18 @@ func tokenizeJSON(value string, highlight bool) [][]Token {
 			case '{', '}', '[', ']', ':', ',':
 				kind = Punctuation
 				i++
+			case '/':
+				i++
+				if i < len(line) && line[i] == '/' {
+					kind = Comment
+					i = len(line)
+				}
 			default:
 				if line[start] == '-' || line[start] >= '0' && line[start] <= '9' {
 					kind = Number
 				}
 				i++
-				for i < len(line) && !strings.ContainsRune(" \t\r{}[]:,\"", rune(line[i])) {
+				for i < len(line) && !strings.ContainsRune(" \t\r{}[]:,\"/", rune(line[i])) {
 					i++
 				}
 				switch line[start:i] {

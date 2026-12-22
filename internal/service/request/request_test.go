@@ -81,6 +81,51 @@ func TestSendBodyModesAndContentTypes(t *testing.T) {
 	}
 }
 
+func TestSendJSONLineCommentsAndRedirectReplay(t *testing.T) {
+	const source = "{\r\n// ignore } bracket\r\n\"url\":\"{{url}}\"// inline\r\n}// EOF"
+	const wire = "{\r\n\r\n\"url\":\"https://example.test/a//b\"\r\n}"
+	for _, mode := range []model.BodyMode{model.BodyJSON, model.BodyRaw} {
+		t.Run(string(mode), func(t *testing.T) {
+			want, contentType := wire, "application/json"
+			if mode == model.BodyRaw {
+				want = strings.ReplaceAll(source, "{{url}}", "https://example.test/a//b")
+				contentType = "text/plain"
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil || string(body) != want || r.ContentLength != int64(len(want)) {
+					t.Errorf("%s received body %q, length %d, error %v; want %q", r.URL.Path, body, r.ContentLength, err, want)
+				}
+				if r.Method != http.MethodPost || r.Header.Get("Content-Type") != contentType {
+					t.Errorf("%s received %s, content type %q", r.URL.Path, r.Method, r.Header.Get("Content-Type"))
+				}
+				if r.URL.Path == "/start" {
+					http.Redirect(w, r, "/finish", http.StatusTemporaryRedirect)
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer server.Close()
+			req := model.Request{Method: model.MethodPost, URL: server.URL + "/start", Body: model.Body{Mode: mode, Text: source}}
+			resp, err := request.New().Send(context.Background(), req, []model.KV{{Key: "url", Value: "https://example.test/a//b"}})
+			if err != nil || resp.StatusCode != http.StatusNoContent {
+				t.Fatalf("Send returned status %d, error %v", resp.StatusCode, err)
+			}
+			if resp.Trace == nil || len(resp.Trace.Hops) != 2 {
+				t.Fatalf("expected two trace hops, got %+v", resp.Trace)
+			}
+			for _, hop := range resp.Trace.Hops {
+				if hop.RequestBody != want || hop.RequestBodySize != int64(len(want)) {
+					t.Errorf("trace recorded body %q, size %d; want %q", hop.RequestBody, hop.RequestBodySize, want)
+				}
+			}
+			if req.Body.Text != source {
+				t.Fatalf("request draft changed to %q", req.Body.Text)
+			}
+		})
+	}
+}
+
 func TestSendMultipart(t *testing.T) {
 	first := uploadFile(t, "first.txt", "first file contents")
 	second := uploadFile(t, "second.bin", "\x00second\xff")

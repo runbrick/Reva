@@ -8,6 +8,8 @@ import (
 	"mime"
 	"strings"
 	"time"
+
+	"github.com/runbrick/reva/internal/jsonc"
 )
 
 // PrettyJSON indents JSON with two spaces without decoding it into a map.
@@ -31,7 +33,7 @@ func IsJSON(contentType string, body []byte) bool {
 			return true
 		}
 	}
-	return json.Valid(body)
+	return json.Valid(body) || bytes.Contains(body, []byte("//")) && json.Valid([]byte(jsonc.StripLineComments(string(body))))
 }
 
 // ByteSize displays bytes using binary KB and MB units.

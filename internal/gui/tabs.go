@@ -4,6 +4,7 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/storage"
+	"github.com/runbrick/reva/internal/vars"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -391,11 +392,7 @@ func (a *App) tabBar() {
 								})
 							}
 							if menu.Item(a.S.Tabs.CopyURL).Disabled(t.Kind != requestTabKind || t.Request.URL == "").Clicked() {
-								ui.After(func() {
-									if err := app.SetClipboardText(t.Request.URL); err != nil {
-										a.Toast(a.S.Tabs.CopyError, err.Error(), ui.ToastError)
-									}
-								})
+								ui.After(func() { a.copyRequestURL(t) })
 							}
 						})
 					}
@@ -535,6 +532,13 @@ func (a *App) tabBar() {
 		} else {
 			s.pending = s.pending[:0]
 		}
+	}
+}
+
+func (a *App) copyRequestURL(t *Tab) {
+	url := vars.Expand(t.Request.URL, a.VarsFor(t))
+	if err := app.SetClipboardText(url); err != nil {
+		a.Toast(a.S.Tabs.CopyError, err.Error(), ui.ToastError)
 	}
 }
 

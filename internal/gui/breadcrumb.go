@@ -387,12 +387,7 @@ func (a *App) breadcrumbActions(t *Tab, segments []breadcrumbSegment, saved bool
 					}
 				}
 				if menu.Item(a.S.Tabs.CopyURL).Icon(icons.Link).Disabled(t.Request.URL == "").Clicked() {
-					rawURL := t.Request.URL
-					ui.After(func() {
-						if err := app.SetClipboardText(rawURL); err != nil {
-							a.Toast(a.S.Tabs.CopyError, err.Error(), ui.ToastError)
-						}
-					})
+					ui.After(func() { a.copyRequestURL(t) })
 				}
 				if menu.Item(a.S.Tabs.Duplicate).Icon(icons.FilePlus).Clicked() {
 					ui.After(func() {

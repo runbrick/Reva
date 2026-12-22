@@ -934,6 +934,42 @@ func TestTabsContextCopiesURL(t *testing.T) {
 	}
 }
 
+func TestTabsContextCopiesURLUsingTargetEnvironment(t *testing.T) {
+	h := newHarness(t)
+	const rawURL = "{{baseUrl}}/auth/login"
+	openRequest := func(name, baseURL string) *Tab {
+		col, err := h.Svc.Collections.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env := model.Environment{
+			ID:        "dev",
+			Name:      "Development",
+			Variables: []model.KV{{Key: "baseUrl", Value: baseURL}},
+		}
+		col.Variables = []model.KV{{Key: "baseUrl", Value: "https://fallback.example.test"}}
+		col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
+		if err := h.Svc.Collections.Save(col); err != nil {
+			t.Fatal(err)
+		}
+		req := model.NewRequest(name)
+		req.Name, req.URL = name, rawURL
+		h.App.OpenRequest(req, col.ID)
+		return h.App.Active()
+	}
+	background := openRequest("Background", "http://127.0.0.1:8787")
+	active := openRequest("Active", "https://active.example.test")
+	repaintTabs(t, h)
+	openTabsContext(t, h, background.Request.Name)
+	h.click(h.App.S.Tabs.CopyURL)
+	if got, want := h.D.Clipboard(), "http://127.0.0.1:8787/auth/login"; got != want {
+		t.Fatalf("clipboard URL = %q, want %q", got, want)
+	}
+	if background.Request.URL != rawURL || background.Dirty || h.App.Active() != active {
+		t.Fatal("copying the URL changed the draft or active tab")
+	}
+}
+
 func TestTabsMiddleClickClosesAndConfirmsDirty(t *testing.T) {
 	for _, dirty := range []bool{false, true} {
 		t.Run(fmt.Sprint(dirty), func(t *testing.T) {

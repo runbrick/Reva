@@ -308,6 +308,36 @@ func TestBreadcrumbSaveLocateAndCopyPath(t *testing.T) {
 	}
 }
 
+func TestBreadcrumbCopiesExpandedURL(t *testing.T) {
+	svc := fake.New()
+	env := model.Environment{
+		ID:        "dev",
+		Name:      "Development",
+		Variables: []model.KV{{Key: "baseUrl", Value: "http://127.0.0.1:8787"}},
+	}
+	if err := svc.Environments.Save(env); err != nil {
+		t.Fatal(err)
+	}
+	settings := svc.Settings.Get()
+	settings.ActiveEnvID = env.ID
+	if err := svc.Settings.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, svc)
+	tab := h.App.Active()
+	const rawURL = "{{baseUrl}}/auth/login?source={{source}}"
+	tab.Request.URL = rawURL
+	collectionsPaint(h)
+	clickHit(t, h, breadcrumbHitInBar(t, h, h.App.S.Breadcrumb.More))
+	collectionsOption(h, h.App.S.Tabs.CopyURL)
+	if got, want := h.D.Clipboard(), "http://127.0.0.1:8787/auth/login?source={{source}}"; got != want {
+		t.Fatalf("clipboard URL = %q, want %q", got, want)
+	}
+	if tab.Request.URL != rawURL || tab.Dirty {
+		t.Fatal("copying the URL changed the draft")
+	}
+}
+
 func TestBreadcrumbLayoutCleanThemesLanguagesAndLongNames(t *testing.T) {
 	longCol := strings.Repeat("协议化打包集合", 4)
 	longFolder := strings.Repeat("NestedFolderSegment", 3)

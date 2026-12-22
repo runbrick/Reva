@@ -168,6 +168,9 @@ func Apply(svc service.Services, next Snapshot) error {
 	if err := svc.Settings.Save(next.Settings); err != nil {
 		return err
 	}
+	if history, ok := svc.History.(service.HistoryResults); ok {
+		return history.ReplaceHistory(next.History)
+	}
 	if err := svc.History.Clear(); err != nil {
 		return err
 	}

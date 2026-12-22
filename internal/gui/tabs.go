@@ -664,6 +664,7 @@ func (a *App) reopenRequestTab() {
 	}
 	tab := a.NewTab()
 	tab.Request, tab.CollectionID, tab.Dirty = last.request, last.collectionID, last.dirty
+	a.restoreLatestResult(tab)
 	a.Main = PageWorkbench
 	if a.Section == SectionEnvironments {
 		a.Section = SectionAPIs
@@ -689,7 +690,7 @@ func (a *App) moveRequestTabToIndex(from, to int) {
 	a.tabBarState.revealedID = 0
 }
 
-// OpenRequest shows req (from history or a collection) for editing.
+// OpenRequest shows req for editing and restores its latest saved result.
 // collectionID is where it is stored, or "" when it is not saved.
 func (a *App) OpenRequest(req model.Request, collectionID string) {
 	a.Main = PageWorkbench
@@ -698,7 +699,7 @@ func (a *App) OpenRequest(req model.Request, collectionID string) {
 	}
 	if req.ID != "" {
 		for i, t := range a.Tabs() {
-			if t.Kind == requestTabKind && t.Request.ID == req.ID {
+			if t.Kind == requestTabKind && t.CollectionID == collectionID && t.Request.ID == req.ID {
 				a.active = i
 				return
 			}
@@ -711,6 +712,7 @@ func (a *App) OpenRequest(req model.Request, collectionID string) {
 	t.Request = req.Clone()
 	t.CollectionID = collectionID
 	t.Response, t.Err, t.Tests, t.Dirty = nil, "", nil, false
+	a.restoreLatestResult(t)
 }
 
 // openRequestSnapshot opens a historical or detached request snapshot in an

@@ -15,6 +15,9 @@ import (
 // It always stays in the default config directory and is never migrated.
 const DataDirConfigFile = "data-dir.json"
 
+// HistoryResponsesDir contains the local response files referenced by history.json.
+const HistoryResponsesDir = "history-responses"
+
 // Validation errors returned by ValidateDataDirChange and MigrateData.
 var (
 	ErrEnvOverride  = errors.New("data directory is overridden by REVA_HOME")
@@ -53,6 +56,7 @@ var (
 	revaDataDirs = []string{
 		"collections",
 		"environments",
+		HistoryResponsesDir,
 		"scripts",
 	}
 )

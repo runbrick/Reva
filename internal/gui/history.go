@@ -9,6 +9,7 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/service"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
@@ -432,9 +433,47 @@ func (a *App) historyDetail() {
 
 func (a *App) openHistory(entry model.HistoryEntry, resend bool) {
 	a.openRequestSnapshot(entry.Request)
+	tab := a.Active()
 	if resend {
-		a.Send(a.Active())
+		a.Send(tab)
+		return
 	}
+	tab.Err = entry.Error
+	if history, ok := a.Svc.History.(service.HistoryResults); ok {
+		response, err := history.Response(entry.ID)
+		if err != nil {
+			a.Toast(a.S.History.Error, err.Error(), ui.ToastError)
+			return
+		}
+		tab.Response = response
+	}
+}
+
+func (a *App) saveHistoryResult(tab *Tab, entry model.HistoryEntry) error {
+	history, ok := a.Svc.History.(service.HistoryResults)
+	if !ok {
+		return a.Svc.History.Add(entry)
+	}
+	response := tab.Response
+	// Session responses can echo temporary cookies. SSE events have their own
+	// live result model and aren't represented by a regular HTTP response.
+	if tab.job.cookieSession != nil || tab.sse != nil {
+		response = nil
+	}
+	return history.AddResult(entry, tab.CollectionID, response)
+}
+
+func (a *App) restoreLatestResult(tab *Tab) {
+	history, ok := a.Svc.History.(service.HistoryResults)
+	if !ok || tab.CollectionID == "" || tab.Request.ID == "" {
+		return
+	}
+	response, requestError, err := history.LatestResult(tab.CollectionID, tab.Request.ID)
+	if err != nil {
+		a.Toast(a.S.History.Error, err.Error(), ui.ToastError)
+		return
+	}
+	tab.Response, tab.Err = response, requestError
 }
 
 func (a *App) copyHistoryURL(url string) {

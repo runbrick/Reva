@@ -144,6 +144,9 @@ func TestMigrateDataAndRemoveOldData(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(src, "scripts", "lib"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(src, HistoryResponsesDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	write := func(rel, content string) {
 		t.Helper()
@@ -153,6 +156,8 @@ func TestMigrateDataAndRemoveOldData(t *testing.T) {
 	}
 	write("settings.json", `{"version":1,"theme":"dark"}`)
 	write("history.json", `[]`)
+	response := filepath.Join(HistoryResponsesDir, "5f095253020e60ed.json")
+	write(response, `{"statusCode":200,"body":"b2s="}`)
 	write("globals.json", `{"version":1,"variables":[]}`)
 	write("mock_servers.json", `{"version":1,"servers":[]}`)
 	write("sync-config.json", `{"provider":"webdav"}`)
@@ -170,6 +175,7 @@ func TestMigrateDataAndRemoveOldData(t *testing.T) {
 	for _, rel := range []string{
 		"settings.json",
 		"history.json",
+		response,
 		"globals.json",
 		"mock_servers.json",
 		"sync-config.json",
@@ -203,7 +209,7 @@ func TestMigrateDataAndRemoveOldData(t *testing.T) {
 	if err := RemoveOldData(src); err != nil {
 		t.Fatalf("RemoveOldData: %v", err)
 	}
-	for _, removed := range []string{"settings.json", "history.json", "collections", "environments", "scripts"} {
+	for _, removed := range []string{"settings.json", "history.json", "collections", "environments", "scripts", HistoryResponsesDir} {
 		if _, err := os.Stat(filepath.Join(src, removed)); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("expected %s removed from src, err=%v", removed, err)
 		}

@@ -24,7 +24,7 @@ func TestCollectionShareExportPreviewsAndSavesAllFormats(t *testing.T) {
 		return model.Response{}, nil
 	}
 	labels := &h.App.S.Collections
-	h.click(fmt.Sprintf(labels.SettingsFor, "Invoices"))
+	collectionsContext(h, "Invoices", labels.FolderSettings)
 	for _, hit := range h.D.Snapshot().Hits {
 		if hit.Label == labels.ShareExport {
 			t.Fatal("folder settings offered a collection-only export")

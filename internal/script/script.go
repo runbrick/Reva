@@ -601,10 +601,8 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		},
 	}
 	if resp != nil {
-		host["response"] = map[string]any{
-			"code": resp.StatusCode, "status": resp.Status,
-			"responseTime": float64(resp.Duration) / float64(time.Millisecond),
-		}
+		host["response"] = responseMetadata(*resp)
+		host["responseHeaders"] = func() []map[string]string { return responseHeaders(resp.Headers) }
 		host["text"] = func() string { return string(resp.Body) }
 		document := sync.OnceValue(func() *responsejson.Document {
 			mediaType, _, _ := strings.Cut(resp.Header("Content-Type"), ";")
@@ -716,16 +714,28 @@ func (r *runner) execSubRequest(arg otto.Value, sender SubRequestSender) map[str
 	if err != nil {
 		return map[string]any{"err": err.Error()}
 	}
-	hdrs := make([]map[string]any, 0, len(resp.Headers))
-	for _, h := range resp.Headers {
-		hdrs = append(hdrs, map[string]any{"key": h.Key, "value": h.Value})
+	out := responseMetadata(resp)
+	out["headers"] = responseHeaders(resp.Headers)
+	out["body"] = string(resp.Body)
+	return out
+}
+
+func responseHeaders(headers []model.KV) []map[string]string {
+	rows := make([]map[string]string, 0, len(headers))
+	for _, h := range headers {
+		if !h.Disabled {
+			rows = append(rows, map[string]string{"key": h.Key, "value": h.Value})
+		}
 	}
+	return rows
+}
+
+func responseMetadata(resp model.Response) map[string]any {
 	return map[string]any{
 		"code":         resp.StatusCode,
 		"status":       resp.Status,
 		"responseTime": float64(resp.Duration) / float64(time.Millisecond),
-		"headers":      hdrs,
-		"body":         string(resp.Body),
+		"responseSize": max(resp.Size, int64(len(resp.Body))),
 	}
 }
 

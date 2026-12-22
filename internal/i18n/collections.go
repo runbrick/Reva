@@ -43,8 +43,8 @@ type Collections struct {
 	InlineCollection, CollectionName                                   string
 	NamePlaceholder, RequestNamePlaceholder, CollectionNamePlaceholder string
 	FolderNamePlaceholder                                              string
-	Add, Actions, Filter, NoMatches                                    string
-	AddToFolder, FavoriteFolder, UnfavoriteFolder, ActionForTarget     string
+	Add, Filter, NoMatches                                             string
+	FavoriteFolder, UnfavoriteFolder                                   string
 	WorkspaceDefaultName, WorkspaceFilter                              string
 	WorkspaceEmpty, WorkspaceNoMatches                                 string
 	WorkspaceStart, WorkspaceImport, ClearFilter                       string
@@ -132,8 +132,8 @@ var collectionsZh = Collections{
 	Open: "打开", Duplicate: "创建副本", CopyName: "%s 副本", Create: "创建",
 	InlineCollection: "创建新集合", CollectionName: "集合名称",
 	NamePlaceholder: "输入名称", RequestNamePlaceholder: "输入请求名称", CollectionNamePlaceholder: "输入集合名称", FolderNamePlaceholder: "输入文件夹名称",
-	Add: "添加集合项", Actions: "%s 的更多操作", Filter: "筛选集合与请求", NoMatches: "没有匹配的请求",
-	AddToFolder: "添加到 %s", FavoriteFolder: "收藏 %s", UnfavoriteFolder: "取消收藏 %s", ActionForTarget: "%s（%s）",
+	Add: "添加集合项", Filter: "筛选集合与请求", NoMatches: "没有匹配的请求",
+	FavoriteFolder: "收藏 %s", UnfavoriteFolder: "取消收藏 %s",
 	WorkspaceDefaultName: "我的集合", WorkspaceFilter: "筛选当前集合内的请求",
 	WorkspaceStart: "保存的请求会显示在这里", WorkspaceImport: "导入请求", ClearFilter: "清除筛选",
 	WorkspaceEmpty: "当前没有集合。请新建或导入集合。", WorkspaceNoMatches: "当前集合中没有匹配的请求。",
@@ -227,8 +227,8 @@ var collectionsEn = Collections{
 	Open: "Open", Duplicate: "Duplicate", CopyName: "%s copy", Create: "Create",
 	InlineCollection: "Create a new collection", CollectionName: "Collection name",
 	NamePlaceholder: "Enter name", RequestNamePlaceholder: "Enter request name", CollectionNamePlaceholder: "Enter collection name", FolderNamePlaceholder: "Enter folder name",
-	Add: "Create collection item", Actions: "More actions for %s", Filter: "Filter collections and requests", NoMatches: "No matching requests",
-	AddToFolder: "Add to %s", FavoriteFolder: "Favorite %s", UnfavoriteFolder: "Unfavorite %s", ActionForTarget: "%s (%s)",
+	Add: "Create collection item", Filter: "Filter collections and requests", NoMatches: "No matching requests",
+	FavoriteFolder: "Favorite %s", UnfavoriteFolder: "Unfavorite %s",
 	WorkspaceDefaultName: "My collection", WorkspaceFilter: "Filter requests",
 	WorkspaceStart: "Saved requests appear here", WorkspaceImport: "Import requests", ClearFilter: "Clear filter",
 	WorkspaceEmpty: "No collections available. Create or import a collection to get started.", WorkspaceNoMatches: "No matching requests in this collection.",

@@ -30,14 +30,11 @@ type collectionsState struct {
 	label                           func(int) string
 	collectionIDs                   []string
 	collectionNames                 map[string]string
-	actionsFormat                   string
+	settingsFormat                  string
 	countFormat                     string
 	filter, appliedFilter           string
 	workspaceID                     string
-	addOpen, rowMenuOpen            bool
-	rowMenuAdd                      bool
-	rowMenuID                       string
-	labels                          collectionRowLabels
+	addOpen                         bool
 	favorites                       map[string]bool
 	favoritesDir                    string
 	favoritesErr                    error
@@ -65,18 +62,12 @@ type collectionsState struct {
 
 type collectionNode struct {
 	collectionID, id, parentID, name string
-	actions                          string
-	add, favorite, unfavorite        string
 	settings                         string
 	countLabel                       string
 	method                           model.Method
 	depth, key                       int
 	requests                         int
 	module, branch                   bool
-}
-
-type collectionRowLabels struct {
-	add, favorite, unfavorite, target string
 }
 
 type collectionDialog uint8
@@ -187,14 +178,8 @@ func (s *collectionsState) appendNode(n collectionNode) {
 		s.keys[k] = s.nextKey
 	}
 	n.key = s.keys[k]
-	n.actions = fmt.Sprintf(s.actionsFormat, n.name)
 	if n.branch {
 		n.countLabel = fmt.Sprintf(s.countFormat, n.requests)
-		if n.id != "" {
-			n.add = fmt.Sprintf(s.labels.add, n.name)
-			n.favorite = fmt.Sprintf(s.labels.favorite, n.name)
-			n.unfavorite = fmt.Sprintf(s.labels.unfavorite, n.name)
-		}
 	}
 	s.all = append(s.all, n)
 }
@@ -286,12 +271,11 @@ func (a *App) refreshCollections() {
 	}
 	cols := a.Svc.Collections.List()
 	text := a.S.Collections
-	labels := collectionRowLabels{text.AddToFolder, text.FavoriteFolder, text.UnfavoriteFolder, text.ActionForTarget}
-	if s.ready && s.actionsFormat == text.Actions && s.countFormat == text.SidebarCount && s.labels == labels && s.matches(cols) {
+	if s.ready && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount && s.matches(cols) {
 		return
 	}
 	s.ready = true
-	s.actionsFormat, s.countFormat, s.labels = text.Actions, text.SidebarCount, labels
+	s.settingsFormat, s.countFormat = text.SettingsFor, text.SidebarCount
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
 	s.collectionNames = make(map[string]string, len(cols))
 	for _, col := range cols {
@@ -301,15 +285,10 @@ func (a *App) refreshCollections() {
 		s.appendNode(collectionNode{collectionID: col.ID, name: col.Name, branch: true, requests: http + ws + grpc})
 		s.appendItems(col.ID, "", col.Items, 1)
 	}
-	// Distinguish controls for rows that share a display name in the sidebar.
+	// Distinguish header settings controls for collections with the same name.
 	rootNames := make(map[string]int)
-	itemNames := make(map[[2]string]int)
-	for _, n := range s.all {
-		if n.id == "" {
-			rootNames[n.name]++
-		} else {
-			itemNames[[2]string{n.collectionID, n.name}]++
-		}
+	for _, col := range cols {
+		rootNames[col.Name]++
 	}
 	for i := range s.all {
 		n := &s.all[i]
@@ -317,13 +296,6 @@ func (a *App) refreshCollections() {
 			n.settings = fmt.Sprintf(text.SettingsFor, n.name)
 			if rootNames[n.name] > 1 {
 				n.settings = fmt.Sprintf(text.SettingsForTarget, n.name, s.nodeKey(*n))
-			}
-		} else if itemNames[[2]string{n.collectionID, n.name}] > 1 {
-			n.actions = fmt.Sprintf(labels.target, n.actions, n.id)
-			if n.branch {
-				n.add = fmt.Sprintf(labels.target, n.add, n.id)
-				n.favorite = fmt.Sprintf(labels.target, n.favorite, n.id)
-				n.unfavorite = fmt.Sprintf(labels.target, n.unfavorite, n.id)
 			}
 		}
 	}
@@ -352,7 +324,6 @@ func (a *App) collectionsPane() {
 		s.workspaceID = id
 		s.filter = ""
 		s.selected = collectionNode{}
-		s.rowMenuID, s.rowMenuOpen = "", false
 		s.tree.ScrollTo(0, ui.ListStart)
 		s.flattenVisible()
 	}
@@ -399,7 +370,7 @@ func (a *App) collectionsPane() {
 						n := rootNode
 						ui.After(func() { s.selected = n })
 					}
-					ui.ContextMenu(headerHit, func(menu *ui.MenuItems) { a.collectionMenu(menu, rootNode, true) })
+					ui.ContextMenu(headerHit, func(menu *ui.MenuItems) { a.collectionMenu(menu, rootNode) })
 					if hasFolders, hasCollapsed, _ := s.workspaceFolderState(); hasFolders {
 						expandLabel, expandIcon, expandNext := text.CollapseAll, icons.ChevronsDownUp, false
 						if hasCollapsed {
@@ -531,7 +502,6 @@ func (a *App) collectionsPane() {
 		// Read the bound string after declaring the editor, before the Tree reads
 		// its rows. Text input arrives in a regular repaint rather than a click.
 		if s.appliedFilter != s.filter {
-			s.rowMenuOpen = false
 			s.flattenVisible()
 		}
 		ui.Column().FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
@@ -549,7 +519,6 @@ func (a *App) collectionsPane() {
 					}
 				})
 			}
-			rowBtnSize := min(Space6, s.tree.RowHeight-Space1)
 			indent := s.tree.IndentValue(theme)
 			ui.Tree(&s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
@@ -601,9 +570,8 @@ func (a *App) collectionsPane() {
 					if n.branch {
 						ui.Text(n.countLabel).Muted().FontSize(10).Mono().PadX(Space1).Shrink(0)
 					}
-					a.collectionRowActions(row, n, rowBtnSize)
 				})
-				ui.ContextMenu(row, func(menu *ui.MenuItems) { a.collectionMenu(menu, n, true) })
+				ui.ContextMenu(row, func(menu *ui.MenuItems) { a.collectionMenu(menu, n) })
 			}).FillWidth().Grow(1)
 			if dragSrc, dragAt, dragging := s.tree.DragSource(); dragging && dragSrc >= 0 && dragSrc < len(s.visible) {
 				dragged := s.visible[dragSrc]
@@ -912,47 +880,6 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 	a.refreshCollections()
 }
 
-func (a *App) collectionRowActions(row ui.Box, n collectionNode, size float32) {
-	s, theme := &a.collections, ui.PageTheme()
-	key := s.nodeKey(n)
-	group := ui.Row().Items(ui.Center).Shrink(0)
-	if !s.rowMenuOpen || s.rowMenuID != key {
-		group.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
-	}
-	group.Children(func() {
-		if n.branch {
-			ui.Key("add")
-			add := ui.Button(n.add).Icon(icons.Plus).IconOnly().Ghost().Size(size, size).Tooltip(n.add)
-			if add.Clicked() {
-				s.selected, s.rowMenuID, s.rowMenuOpen, s.rowMenuAdd = n, key, true, true
-			}
-			if s.rowMenuOpen && s.rowMenuID == key && s.rowMenuAdd {
-				ui.Menu(add, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionAddMenu(menu, n) })
-			}
-			ui.Key("favorite")
-			label := n.favorite
-			if s.favorites[key] {
-				label = n.unfavorite
-			}
-			star := ui.Button(label).Icon(icons.Star).IconOnly().Ghost().Size(size, size).Tooltip(label)
-			if s.favorites[key] {
-				star.Color(theme.Primary).Background(a.palette.RailActive)
-			}
-			if star.Clicked() {
-				ui.After(func() { a.toggleCollectionFavorite(key) })
-			}
-		}
-		ui.Key("more")
-		more := ui.Button(n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(size, size).Tooltip(n.actions)
-		if more.Clicked() {
-			s.selected, s.rowMenuID, s.rowMenuOpen, s.rowMenuAdd = n, key, true, false
-		}
-		if s.rowMenuOpen && s.rowMenuID == key && !s.rowMenuAdd {
-			ui.Menu(more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(menu, n, false) })
-		}
-	})
-}
-
 // Keep the sidebar preferences alongside the collections so data directory
 // migration carries them along. The collection loader only reads .json files.
 const collectionFavoritesFile = ".favorites"
@@ -1023,7 +950,7 @@ func (a *App) collectionAddMenu(menu *ui.MenuItems, n collectionNode) {
 	a.soapMenuItems(menu, n)
 }
 
-func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode, context bool) {
+func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 	s := a.S.Collections
 	if n.branch {
 		settingsLabel := s.Settings
@@ -1043,16 +970,14 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode, context bool)
 		if n.id != "" && n.parentID == "" && !n.module && !a.Svc.Settings.Get().DisableModuleURLs && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
 			ui.After(func() { a.saveModule(n, "") })
 		}
-		if context {
-			a.collectionAddMenu(menu, n)
-			if n.id != "" {
-				key, label := a.collections.nodeKey(n), n.favorite
-				if a.collections.favorites[key] {
-					label = n.unfavorite
-				}
-				if menu.Item(label).Icon(icons.Star).Clicked() {
-					ui.After(func() { a.toggleCollectionFavorite(key) })
-				}
+		a.collectionAddMenu(menu, n)
+		if n.id != "" {
+			key, label := a.collections.nodeKey(n), s.FavoriteFolder
+			if a.collections.favorites[key] {
+				label = s.UnfavoriteFolder
+			}
+			if menu.Item(fmt.Sprintf(label, n.name)).Icon(icons.Star).Clicked() {
+				ui.After(func() { a.toggleCollectionFavorite(key) })
 			}
 		}
 		if n.id == "" {

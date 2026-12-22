@@ -74,7 +74,7 @@ func collectionLayoutHit(t *testing.T, h *harness, text string) gfx.Hit {
 	return gfx.Hit{}
 }
 
-func TestCollectionFolderActionsFollowHover(t *testing.T) {
+func TestCollectionTreeRowsHaveNoInlineActions(t *testing.T) {
 	for _, appearance := range []string{"light", "dark"} {
 		t.Run(appearance, func(t *testing.T) {
 			t.Setenv("REVA_HOME", t.TempDir())
@@ -83,45 +83,17 @@ func TestCollectionFolderActionsFollowHover(t *testing.T) {
 			settings.Theme = appearance
 			h.App.ApplySettings(settings)
 			collectionsPaint(h)
-			s := h.App.S.Collections
-			add := collectionLayoutHit(t, h, fmt.Sprintf(s.AddToFolder, "Invoices")).Bounds
-			star := collectionLayoutHit(t, h, fmt.Sprintf(s.FavoriteFolder, "Invoices")).Bounds
-			more := collectionLayoutHit(t, h, fmt.Sprintf(s.Actions, "Invoices")).Bounds
-			other := collectionLayoutHit(t, h, fmt.Sprintf(s.Actions, "root-http")).Bounds
-			checkIcon := func(bounds gfx.Rect, want bool) {
-				t.Helper()
-				for _, part := range h.D.Snapshot().Primitives {
-					if part.Kind == app.TrianglePrimitive && part.Color.Alpha > 0 && !slices.ContainsFunc(part.Points[:], func(p gfx.Point) bool {
-						return p.X < bounds.X || p.Y < bounds.Y || p.X > bounds.X+bounds.Width || p.Y > bounds.Y+bounds.Height
-					}) {
-						if !want {
-							t.Fatalf("idle action icon painted at %+v", bounds)
-						}
-						return
+			for _, name := range []string{"Invoices", "root-http"} {
+				row := collectionsRowHit(h, name).Bounds
+				authMust(t, h.D.Move(row.X+row.Width-Space1, row.Y+row.Height/2))
+				for _, hit := range h.D.Snapshot().Hits {
+					b := hit.Bounds
+					if !hit.Container && hit.Label != name && b.X >= row.X && b.X < row.X+row.Width &&
+						b.Y >= row.Y && b.Y < row.Y+row.Height {
+						t.Fatalf("tree row %q exposes an inline control %q", name, hit.Label)
 					}
 				}
-				if want {
-					t.Fatalf("hovered action icon missing at %+v", bounds)
-				}
 			}
-			checkIcon(add, false)
-			checkIcon(star, false)
-			checkIcon(more, false)
-			folder := collectionsRowHit(h, "Invoices").Bounds
-			authMust(t, h.D.Move(folder.X+Space1, folder.Y+folder.Height/2))
-			checkIcon(add, true)
-			checkIcon(star, true)
-			checkIcon(more, true)
-			checkIcon(other, false)
-			authMust(t, h.D.Move(star.X+star.Width/2, star.Y+star.Height/2))
-			checkIcon(add, true)
-			checkIcon(star, true)
-			checkIcon(more, true)
-			authMust(t, h.D.Move(other.X+other.Width/2, other.Y+other.Height/2))
-			checkIcon(add, false)
-			checkIcon(star, false)
-			checkIcon(more, false)
-			checkIcon(other, true)
 			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
 				t.Fatalf("sidebar layout problems: %+v", problems)
 			}
@@ -129,14 +101,13 @@ func TestCollectionFolderActionsFollowHover(t *testing.T) {
 	}
 }
 
-func TestCollectionFolderAddAndFavoriteTarget(t *testing.T) {
+func TestCollectionFolderContextMenuAddsAndFavorites(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h, col := collectionLayoutFixture(t)
 	s := h.App.S.Collections
 	const folder = "Invoices"
 	const child = "Receipts"
-	h.click(fmt.Sprintf(s.AddToFolder, folder))
-	collectionsOption(h, s.NewFolder)
+	collectionsContext(h, folder, s.NewFolder)
 	h.typeInto(s.Name, child)
 	h.click(s.Create)
 	stored, _ := h.Svc.Collections.Get(col.ID)
@@ -147,14 +118,12 @@ func TestCollectionFolderAddAndFavoriteTarget(t *testing.T) {
 	}
 	favorite, unfavorite := fmt.Sprintf(s.FavoriteFolder, folder), fmt.Sprintf(s.UnfavoriteFolder, folder)
 	before := h.App.Active()
-	h.click(favorite)
-	collectionLayoutHit(t, h, unfavorite)
+	collectionsContext(h, folder, favorite)
 	if h.App.Active() != before || !collectionsRowHit(h, folder).Expanded {
 		t.Fatal("favoriting the folder changed the active tab or collapsed the folder")
 	}
-	h = newHarness(t, h.Svc)
-	h.click(unfavorite)
-	collectionLayoutHit(t, newHarness(t, h.Svc), favorite)
+	collectionsContext(newHarness(t, h.Svc), folder, unfavorite)
+	collectionsContext(newHarness(t, h.Svc), folder, favorite)
 }
 
 func TestCollectionOverviewGearCountsReuseAndDisclosure(t *testing.T) {
@@ -231,8 +200,7 @@ func TestCollectionOverviewFolderActionsAndSavedExport(t *testing.T) {
 		return model.Response{}, nil
 	}
 	s := h.App.S.Collections
-	h.click(fmt.Sprintf(s.Actions, "Invoices"))
-	collectionsOption(h, s.FolderSettings)
+	collectionsContext(h, "Invoices", s.FolderSettings)
 	folderTab, folderDraft := h.App.Active(), settingsDraft(h)
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 2), true)
 	collectionLayoutText(t, h, fmt.Sprintf(s.RequestCount, 1), true)
@@ -433,25 +401,28 @@ func TestDeleteCollectionClosesAllOpenTabsForCollection(t *testing.T) {
 	}
 }
 
-func TestCollectionDuplicateFoldersHaveDistinctActions(t *testing.T) {
+func TestCollectionDuplicateFoldersHaveDistinctContextTargets(t *testing.T) {
 	h, col := collectionLayoutFixture(t)
-	_, err := h.Svc.Collections.AddFolder(col.ID, "", "Invoices")
+	other, err := h.Svc.Collections.AddFolder(col.ID, "", "Invoices")
 	authMust(t, err)
 	requestRepaint(h)
-	seen := make(map[string]bool)
-	for _, n := range h.App.collections.visible {
-		if n.branch && n.name == "Invoices" {
-			for _, label := range []string{n.add, n.favorite, n.actions} {
-				if seen[label] || !strings.Contains(label, n.name) {
-					t.Fatalf("action name %q is ambiguous or omits the folder name", label)
-				}
-				seen[label] = true
-				collectionLayoutHit(t, h, label)
-			}
+	for _, id := range []string{"folder", other.ID} {
+		s := &h.App.collections
+		i := slices.IndexFunc(s.visible, func(node collectionNode) bool { return node.id == id })
+		if i == -1 {
+			t.Fatalf("missing Invoices folder %q", id)
 		}
-	}
-	if len(seen) != 6 {
-		t.Fatalf("expected three actions each for two Invoices folders, got %v", seen)
+		hits := h.D.Snapshot().Hits
+		j := slices.IndexFunc(hits, func(hit gfx.Hit) bool { return hit.ID == s.tree.RowID(i) && !hit.Container })
+		if j == -1 {
+			t.Fatalf("missing hit for Invoices folder %q", id)
+		}
+		b := hits[j].Bounds
+		authMust(t, h.D.ClickButton(b.X+b.Width-Space1, b.Y+b.Height/2, gfx.PointerButtonSecondary))
+		collectionsOption(h, h.App.S.Collections.FolderSettings)
+		if tab := h.App.Active(); tab.Kind != collectionSettingsTabKind || tab.TargetID != id {
+			t.Fatalf("right-click on folder %q opened settings for %q", id, tab.TargetID)
+		}
 	}
 }
 

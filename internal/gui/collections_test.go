@@ -508,7 +508,7 @@ func collectionsDrag(h *harness, from, to string) {
 	h.pump()
 }
 
-func TestCollectionsActiveRowAndEllipsisRename(t *testing.T) {
+func TestCollectionsActiveRowAndContextMenuRename(t *testing.T) {
 	svc := fake.New()
 	col, _ := svc.Collections.Create("Payments")
 	r := model.NewRequest("invoice")
@@ -520,14 +520,13 @@ func TestCollectionsActiveRowAndEllipsisRename(t *testing.T) {
 	if !collectionsRowHit(h, r.Name).Selected {
 		t.Fatal("active request has no selected row highlight")
 	}
-	h.click(fmt.Sprintf(h.App.S.Collections.Actions, r.Name))
-	h.click(h.App.S.Collections.Rename)
+	collectionsContext(h, r.Name, h.App.S.Collections.Rename)
 	collectionsReplace(h, h.App.S.Collections.Name, "All invoices")
 	h.click(h.App.S.Collections.Rename)
 	h.pump()
 	stored, _ := svc.Collections.Get(col.ID)
 	if model.FindItem(stored.Items, r.ID).Name != "All invoices" || h.App.Active().Request.Name != "All invoices" {
-		t.Fatal("ellipsis rename did not persist")
+		t.Fatal("context menu rename did not persist")
 	}
 	if !collectionsRowHit(h, "All invoices").Selected {
 		t.Fatal("rename lost the active highlight")

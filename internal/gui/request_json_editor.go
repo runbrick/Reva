@@ -94,6 +94,9 @@ func (editor *requestJSONEditor) declareWithSyntax(a *App, t *Tab, source *strin
 		}).FillWidth().Height(Space6 * 6)
 	if !xmlMode {
 		box.Grow(1)
+		if box.Shortcut(gfx.ModifierControl, "/") {
+			ui.After(func() { doc.ToggleLineComment(text.CodeOptions{LineComment: "//"}) })
+		}
 	}
 	editor.snapshot.ScrollbarID = editor.input.Parts().At(0)
 	box.Draw(editor.paint)

@@ -190,6 +190,98 @@ func TestRequestJSONBodyReachesServiceAndFormats(t *testing.T) {
 	}
 }
 
+func TestRequestJSONBodyFormatsCommentsAndCopiesWireCURL(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	requestEnglish(h)
+	h.click("Body")
+	h.click("JSON")
+	const source = "{\n// note }\n\"url\":\"https://example.test/a//b\",// inline\n\"n\":1}"
+	const formatted = "{\n  // note }\n  \"url\": \"https://example.test/a//b\", // inline\n  \"n\": 1\n}"
+	h.typeInto("Body content", source)
+	h.click("Format")
+
+	tab := h.App.Active()
+	if tab.Request.Body.Text != formatted || h.shows("Invalid JSON") {
+		t.Fatalf("Format produced %q", tab.Request.Body.Text)
+	}
+	assertLayoutClean(t, h, "JSON request with comments")
+	h.click(h.App.S.P3.EditorFoldAll)
+	folds := h.App.requestTab(tab).jsonBody.snapshot.FoldedLines
+	if len(folds) != 1 || folds[0].LastLine != 4 {
+		t.Fatalf("comment changed the JSON fold range: %+v", folds)
+	}
+	tab.Request.URL = "https://example.test"
+	command, err := requestCURLChecked(tab.Request)
+	if err != nil || !strings.Contains(command, `"https://example.test/a//b"`) ||
+		strings.Contains(command, "// note") || strings.Contains(command, "// inline") {
+		t.Fatalf("copy cURL produced %q, %v", command, err)
+	}
+	if tab.Request.Body.Text != formatted {
+		t.Fatalf("copy cURL changed editor to %q", tab.Request.Body.Text)
+	}
+}
+
+func TestRequestJSONBodyToggleLineCommentShortcut(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	requestEnglish(h)
+	h.click("Body")
+	h.click("JSON")
+
+	const first = "  \"名称\": \"https://example.test/a//b\",\n"
+	const second = "  \"n\": 1\n"
+	const source = "{\n" + first + "\n" + second + "}"
+	const single = "{\n  // \"名称\": \"https://example.test/a//b\",\n\n" + second + "}"
+	const multiple = "{\n  // \"名称\": \"https://example.test/a//b\",\n\n  // \"n\": 1\n}"
+	h.typeInto("Body content", source)
+	tab := h.App.Active()
+	tab.Dirty = false
+
+	assertBody := func(want string) {
+		t.Helper()
+		if got := tab.Request.Body.Text; got != want {
+			t.Fatalf("request body = %q, want %q", got, want)
+		}
+	}
+	toggle := func() {
+		t.Helper()
+		handled, err := h.D.ShortcutChord(gfx.ModifierControl, '/')
+		if err != nil || !handled {
+			t.Fatalf("Ctrl+/ handled = %t, error = %v", handled, err)
+		}
+	}
+
+	authMust(t, h.D.SelectText(7, 7))
+	toggle()
+	assertBody(single)
+	if !tab.Dirty {
+		t.Fatal("comment shortcut did not mark the request dirty")
+	}
+	toggle()
+	assertBody(source)
+
+	authMust(t, h.D.SelectText(2, len([]rune("{\n"+first+"\n"+second))))
+	toggle()
+	assertBody(multiple)
+	toggle()
+	assertBody(source)
+
+	_, err := h.D.ShortcutChord(ui.Primary, 'z')
+	authMust(t, err)
+	assertBody(multiple)
+	_, err = h.D.ShortcutChord(ui.Primary, 'z')
+	authMust(t, err)
+	assertBody(source)
+
+	h.click("URL")
+	handled, err := h.D.ShortcutChord(gfx.ModifierControl, '/')
+	if err != nil || handled {
+		t.Fatalf("Ctrl+/ from the URL field handled = %t, error = %v", handled, err)
+	}
+	assertBody(source)
+}
+
 func TestRequestJSONBodyUsesAvailableHeight(t *testing.T) {
 	for _, layout := range []string{model.WorkbenchLayoutHorizontal, model.WorkbenchLayoutVertical} {
 		t.Run(layout, func(t *testing.T) {

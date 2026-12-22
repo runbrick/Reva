@@ -14,6 +14,7 @@ import (
 	"github.com/runbrick/reva/internal/format"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/i18n"
+	"github.com/runbrick/reva/internal/jsonc"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
@@ -115,7 +116,7 @@ func (v *responseView) prepare(r *model.Response) {
 	v.prettyFolds = nil
 	switch {
 	case v.json:
-		if pretty, err := format.PrettyJSON(r.Body); err == nil {
+		if pretty, err := jsonc.Indent(string(bytes.TrimSpace(r.Body))); err == nil {
 			v.pretty, v.prettyLimited = responseDisplayText(pretty)
 			v.prettyFolds = format.JSONFolds(v.pretty)
 		}

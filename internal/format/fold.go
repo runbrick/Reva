@@ -112,6 +112,14 @@ func JSONFolds(value string) []JSONFold {
 				stack[top].expectValue = true
 			}
 		case ':':
+		case '/':
+			if i+1 < len(value) && value[i+1] == '/' {
+				if n := strings.IndexByte(value[i:], '\n'); n >= 0 {
+					i += n - 1
+				} else {
+					i = len(value)
+				}
+			}
 		default:
 			if top := len(stack) - 1; top >= 0 && stack[top].expectValue {
 				stack[top].items++

@@ -1,9 +1,7 @@
 package gui
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -18,6 +16,7 @@ import (
 	"github.com/runbrick/reva/internal/format"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/importer"
+	"github.com/runbrick/reva/internal/jsonc"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/urlquery"
 	"github.com/runbrick/reva/internal/vars"
@@ -289,10 +288,9 @@ func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 		bodyBox := ui.Column().FillWidth().Grow(1).Gap(Space2).Children(func() {
 			ui.Key("json-enhance")
 			a.editorEnhanceToolbar(&s.editorEnhance, &b.Text, "JSON", true, func() {
-				var out bytes.Buffer
-				if err := json.Indent(&out, []byte(b.Text), "", "  "); err != nil {
+				if text, err := jsonc.Indent(b.Text); err != nil {
 					a.Toast(a.S.Request.InvalidJSON, err.Error(), ui.ToastError)
-				} else if text := out.String(); text != b.Text {
+				} else if text != b.Text {
 					b.Text, t.Dirty = text, true
 				}
 			}, func() { t.Dirty = true })
@@ -922,6 +920,9 @@ func requestCURLChecked(req model.Request) (string, error) {
 	}
 	switch body.Mode {
 	case model.BodyJSON, model.BodyRaw:
+		if body.Mode == model.BodyJSON {
+			body.Text = jsonc.StripLineComments(body.Text)
+		}
 		if !hasContentType {
 			contentType := body.ContentType
 			if body.Mode == model.BodyJSON {

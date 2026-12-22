@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/runbrick/reva/internal/auth"
+	"github.com/runbrick/reva/internal/jsonc"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/service"
@@ -63,6 +64,9 @@ func (s *Service) send(ctx context.Context, req model.Request, variables []model
 		defer cancel()
 	}
 	req = vars.Apply(req, variables)
+	if req.Body.Mode == model.BodyJSON {
+		req.Body.Text = jsonc.StripLineComments(req.Body.Text)
+	}
 	if err := auth.Validate(req.Auth); err != nil {
 		return model.Response{}, err
 	}

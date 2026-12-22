@@ -158,32 +158,78 @@
         });
     }
 
-    function expect(value) {
+    function expect(value, message, response) {
         value = unwrap(value);
+        var negate = false, deep = false;
         var chain = {};
-        function check(ok, message) {
-            if (!ok) throw new Error(message);
+
+        function has(key) {
+            return value != null && key in Object(value);
+        }
+        function compare(actual, expected) {
+            return deep ? deepEqual(actual, expected, []) : actual === expected;
+        }
+        function check(ok, detail, nextValue) {
+            if (!!ok === negate) {
+                throw new Error((message ? message + ": " : "") + (negate ? "Unexpected match: " : "") + detail);
+            }
+            if (arguments.length === 3) value = nextValue;
             return chain;
         }
-        chain.to = chain.be = chain.have = chain;
-        chain.equal = function (expected) {
+        function getter(name, read) {
+            Object.defineProperty(chain, name, {get: read});
+        }
+
+        ["to", "be", "been", "is", "that", "which", "and", "has", "have", "with", "at", "of", "same"].forEach(function (name) {
+            chain[name] = chain;
+        });
+        getter("not", function () { negate = true; return chain; });
+        getter("deep", function () { deep = true; return chain; });
+        chain.equal = chain.equals = chain.eq = function (expected) {
             expected = unwrap(expected);
-            return check(value === expected, "Expected " + String(value) + " to equal " + String(expected));
+            return check(compare(value, expected), "Expected " + String(value) + " to equal " + String(expected));
         };
-        chain.eql = function (expected) {
+        chain.eql = chain.eqls = function (expected) {
             return check(deepEqual(value, expected, []), "Expected deeply equal values");
         };
-        chain.above = function (expected) {
+        chain.above = chain.gt = chain.greaterThan = function (expected) {
             return check(value > expected, "Expected " + String(value) + " to be above " + String(expected));
         };
-        chain.below = function (expected) {
+        chain.below = chain.lt = chain.lessThan = function (expected) {
             return check(value < expected, "Expected " + String(value) + " to be below " + String(expected));
         };
-        chain.include = function (expected) {
+        chain.least = chain.gte = function (expected) {
+            return check(value >= expected, "Expected " + String(value) + " to be at least " + String(expected));
+        };
+        chain.most = chain.lte = function (expected) {
+            return check(value <= expected, "Expected " + String(value) + " to be at most " + String(expected));
+        };
+        chain.within = function (low, high) {
+            return check(value >= low && value <= high, "Expected value within " + low + " to " + high);
+        };
+        chain.a = chain.an = function (type) {
+            var actual = Object.prototype.toString.call(value).slice(8, -1).toLowerCase();
+            return check(actual === String(type).toLowerCase(), "Expected type " + type + ", received " + actual);
+        };
+        chain.property = function (key, expected) {
+            var present = has(key);
+            var actual = present ? value[key] : undefined;
+            return check(present && (arguments.length === 1 || compare(actual, expected)), "Expected property " + key, actual);
+        };
+        chain.length = chain.lengthOf = function (length) {
+            return check(has("length") && value.length === length, "Expected length " + length);
+        };
+        chain.match = function (pattern) {
+            return check(RegExp.prototype.exec.call(pattern, value) !== null, "Expected value to match " + pattern);
+        };
+        chain.oneOf = function (items) {
+            return check(items.some(function (item) { return compare(value, item); }), "Expected value in the given list");
+        };
+        chain.include = chain.includes = chain.contain = chain.contains = function (expected) {
             expected = unwrap(expected);
             var ok = false;
             if (typeof value === "string") ok = value.indexOf(String(expected)) !== -1;
-            else if (Array.isArray(value)) ok = value.indexOf(expected) !== -1;
+            else if (Array.isArray(value)) ok = value.some(function (item) { return compare(item, expected); });
             else if (value && expected && typeof value === "object" && typeof expected === "object") {
                 ok = Object.keys(expected).every(function (k) {
                     return Object.prototype.hasOwnProperty.call(value, k) && deepEqual(value[k], expected[k], []);
@@ -191,13 +237,100 @@
             }
             return check(ok, "Expected value to include " + String(expected));
         };
-        chain.status = function (code) {
-            return check(value != null && value.code === code, "Expected status " + code + ", received " + (value && value.code));
+
+        chain.status = function (status) {
+            var actual = value && value.status;
+            var reason = typeof actual === "string" ? actual.replace(/^\d{3} /, "") : actual;
+            return check(value != null && (value.code === status || actual === status || reason === status),
+                "Expected status " + status + ", received " + (value && value.code));
         };
-        Object.defineProperty(chain, "ok", {get: function () {
-            return check(!!value, "Expected a truthy value");
-        }});
+        chain.header = function (name, expected) {
+            var actual = value && value.headers ? value.headers.get(name) : undefined;
+            return check(actual !== undefined && (arguments.length === 1 || actual === expected), "Expected response header " + name);
+        };
+        chain.body = function (expected) {
+            var actual = value.text();
+            var matched = arguments.length === 0 ? actual.length > 0 : actual === expected;
+            if (expected instanceof RegExp) matched = RegExp.prototype.exec.call(expected, actual) !== null;
+            return check(matched, "Expected matching response body");
+        };
+        chain.jsonBody = function (key, expected) {
+            var actual = value.json();
+            if (arguments.length === 0) return check(true, "Expected a JSON response body");
+            if (arguments.length === 1 && typeof key !== "string") {
+                return check(deepEqual(actual, key, []), "Expected matching JSON response body");
+            }
+            var path = actual != null && Object.prototype.hasOwnProperty.call(actual, key) ?
+                [key] : key.replace(/^\[(\d+)\]/, "$1").replace(/\[(\d+)\]/g, ".$1").split(".");
+            var present = path.every(function (part) {
+                if (actual == null || !Object.prototype.hasOwnProperty.call(actual, part)) return false;
+                actual = actual[part];
+                return true;
+            });
+            return check(present && (arguments.length === 1 || deepEqual(actual, expected, [])),
+                "Expected JSON response property " + key);
+        };
+
+        if (response) {
+            function httpStatus(name, low, high) {
+                getter(name, function () {
+                    return check(value.code >= low && value.code <= high, "Expected HTTP " + name + ", received " + value.code);
+                });
+            }
+            httpStatus("info", 100, 199);
+            httpStatus("success", 200, 299);
+            httpStatus("redirection", 300, 399);
+            httpStatus("error", 400, 599);
+            httpStatus("clientError", 400, 499);
+            httpStatus("serverError", 500, 599);
+            httpStatus("ok", 200, 200);
+            httpStatus("accepted", 202, 202);
+            httpStatus("badRequest", 400, 400);
+            httpStatus("unauthorized", 401, 401);
+            httpStatus("forbidden", 403, 403);
+            httpStatus("notFound", 404, 404);
+            httpStatus("rateLimited", 429, 429);
+            getter("json", function () {
+                var valid = true;
+                try { value.json(); } catch (_) { valid = false; }
+                return check(valid, "Expected a JSON response body");
+            });
+        } else {
+            getter("ok", function () { return check(!!value, "Expected a truthy value"); });
+        }
+        getter("true", function () { return check(value === true, "Expected true"); });
+        getter("false", function () { return check(value === false, "Expected false"); });
+        getter("null", function () { return check(value === null, "Expected null"); });
+        getter("undefined", function () { return check(value === undefined, "Expected undefined"); });
+        getter("exist", function () { return check(value != null, "Expected a non-null value"); });
+        getter("empty", function () {
+            var sized = typeof value === "string" || Array.isArray(value);
+            var empty = sized ? value.length === 0 : value && typeof value === "object" && Object.keys(value).length === 0;
+            return check(empty, "Expected an empty value");
+        });
         return chain;
+    }
+
+    function responseAPI(meta, headers, readText) {
+        headers.has = function (name) { return headers.get(name) !== undefined; };
+        var readHeaders = headers.all;
+        headers.all = function () {
+            var rows = readHeaders(), copy = [];
+            for (var i = 0; i < rows.length; i++) {
+                copy.push({key: rows[i].key, value: rows[i].value});
+            }
+            return copy;
+        };
+        return {
+            code: meta.code,
+            status: meta.status,
+            responseTime: meta.responseTime,
+            responseSize: meta.responseSize,
+            headers: headers,
+            text: readText,
+            json: function () { return JSON.parse(readText()); },
+            get to() { return expect(this, undefined, true); }
+        };
     }
 
     // Cookies & CookieJar API
@@ -274,23 +407,16 @@
             return;
         }
         var hdrs = out.headers || [];
-        var respObj = {
-            code: out.code,
-            status: out.status,
-            responseTime: out.responseTime,
-            headers: {
-                get: function (name) {
-                    var target = String(name).toLowerCase();
-                    for (var i = 0; i < hdrs.length; i++) {
-                        if (String(hdrs[i].key).toLowerCase() === target) return hdrs[i].value;
-                    }
-                    return undefined;
-                },
-                all: function () { return hdrs.slice(); }
+        var respObj = responseAPI(out, {
+            get: function (name) {
+                var target = String(name).toLowerCase();
+                for (var i = 0; i < hdrs.length; i++) {
+                    if (String(hdrs[i].key).toLowerCase() === target) return hdrs[i].value;
+                }
+                return undefined;
             },
-            text: function () { return out.body; },
-            json: function () { return JSON.parse(out.body); }
-        };
+            all: function () { return hdrs; }
+        }, function () { return out.body; });
         if (typeof callback === "function") callback(null, respObj);
     }
 
@@ -374,6 +500,7 @@
         }
     }
 
+    var testIndex = 0;
     var pm = {
         request: request,
         environment: environmentAPI,
@@ -385,7 +512,7 @@
         sendRequest: sendRequest,
         uuid: function () { return host.uuid(); },
         getTimestamp: function () { return host.timestamp(); },
-        expect: expect,
+        expect: function (value, message) { return expect(value, message); },
         test: function (name, fn) {
             name = String(name);
             try {
@@ -396,22 +523,20 @@
             } catch (e) {
                 host.result(name, false, e && e.message ? String(e.message) : String(e));
             }
+            testIndex++;
+            return pm;
         }
     };
+    pm.test.index = function () { return testIndex; };
 
     if (host.response) {
-        pm.response = {
-            code: host.response.code,
-            status: host.response.status,
-            responseTime: host.response.responseTime,
-            headers: {get: function (name) { return host.header(String(name)); }},
-            text: function () { return host.text(); },
-            json: function () { return JSON.parse(host.text()); },
-            hasJSONField: function (pointer) { return host.hasJSONField(String(pointer)); },
-            jsonFieldEquals: function (pointer, expected) { return host.jsonFieldEquals(String(pointer), String(expected)); },
-            captureJSON: function (pointer, name) { return host.captureJSON(String(pointer), String(name)); }
-        };
-        pm.response.to = expect(pm.response);
+        pm.response = responseAPI(host.response, {
+            get: function (name) { return host.header(String(name)); },
+            all: function () { return host.responseHeaders(); }
+        }, host.text);
+        pm.response.hasJSONField = function (pointer) { return host.hasJSONField(String(pointer)); };
+        pm.response.jsonFieldEquals = function (pointer, expected) { return host.jsonFieldEquals(String(pointer), String(expected)); };
+        pm.response.captureJSON = function (pointer, name) { return host.captureJSON(String(pointer), String(name)); };
     }
 
     global.pm = pm;

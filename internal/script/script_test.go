@@ -1,6 +1,7 @@
 package script
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -130,6 +131,105 @@ func TestRunTestsAssertionFailuresContinue(t *testing.T) {
 	}
 }
 
+func TestPostmanAssertionChains(t *testing.T) {
+	results, _, err := RunTests(`
+		pm.test("assertion chains", function () {
+			var data = pm.response.json();
+			pm.expect(data).to.be.an("object").and.have.property("items").with.lengthOf(2);
+			pm.expect(data.items).to.be.an("array").that.is.not.empty;
+			pm.expect(data.items).to.not.include(3);
+			pm.expect([{id: 1}]).to.deep.include({id: 1});
+			pm.expect(data).to.have.deep.property("items", [1, 2]);
+			pm.expect(data).to.not.have.property("missing");
+			pm.expect(data.token).to.match(/^sec/);
+			pm.expect(data.items[0]).to.be.within(0, 2).and.oneOf([1, 2]);
+			pm.expect(data.items[1]).to.be.at.least(2).and.at.most(2);
+			pm.expect(true).to.be.true;
+			pm.expect(false).to.be.false;
+			pm.expect(null).to.be.null;
+			pm.expect(data.missing).to.be.undefined;
+			pm.expect(data.token).to.exist;
+			pm.expect(null).to.not.exist;
+		}).test("index", function () {
+			pm.expect(pm.test.index()).to.equal(1);
+		}).test("named failure", function () {
+			pm.expect({items: []}, "must have items").to.have.property("items").that.is.not.empty;
+		}).test("after failure", function () {
+			pm.expect(pm.test.index()).to.equal(3);
+		});
+	`, model.Request{}, testResponse(), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 4 || !results[0].Passed || !results[1].Passed ||
+		results[2].Passed || !strings.Contains(results[2].Error, "must have items") || !results[3].Passed {
+		t.Fatalf("results = %+v", results)
+	}
+}
+
+func TestPostmanResponseAssertions(t *testing.T) {
+	response := testResponse()
+	response.Size = 99
+	response.Headers = append(response.Headers, model.KV{Key: "Hidden", Disabled: true})
+	results, _, err := RunTests(`
+		pm.test("response metadata and body", function () {
+			pm.response.to.be.ok.and.success;
+			pm.response.to.not.be.error;
+			pm.response.to.have.status("OK");
+			pm.response.to.have.header("CONTENT-TYPE", "application/json");
+			pm.response.to.not.have.header("Hidden");
+			pm.expect(pm.response.headers.has("content-type")).to.be.true;
+			pm.expect(pm.response.headers.all()).to.deep.equal([{key: "Content-Type", value: "application/json"}]);
+			pm.expect(pm.response.responseSize).to.equal(99);
+			pm.response.to.be.json;
+			pm.response.to.have.body();
+			pm.response.to.have.body(/"token":"secret"/);
+			pm.response.to.have.jsonBody("token");
+			pm.response.to.have.jsonBody("items", [1, 2]);
+			pm.response.to.have.jsonBody("items[1]", 2);
+			pm.response.to.not.have.jsonBody("items[2]");
+			pm.response.to.not.have.jsonBody("items", [1, 3]);
+		});
+		pm.test("wrong header value", function () {
+			pm.response.to.have.header("content-type", "text/plain");
+		});
+		pm.test("wrong JSON property", function () {
+			pm.response.to.have.jsonBody("items", [1, 3]);
+		});
+	`, model.Request{}, response, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 3 || !results[0].Passed || results[1].Passed || results[2].Passed {
+		t.Fatalf("results = %+v", results)
+	}
+}
+
+func TestPostmanSubRequestResponseAssertions(t *testing.T) {
+	request := model.Request{}
+	out := RunPreWithOptions(`
+		pm.sendRequest("https://example.test", function (err, response) {
+			pm.test("subrequest", function () {
+				pm.expect(err).to.be.null;
+				response.to.be.clientError.and.error.and.notFound;
+				response.to.not.be.ok;
+				response.to.have.status(404);
+				response.to.not.be.json;
+				pm.expect(response.headers.all()).to.deep.equal([{key: "Content-Type", value: "text/plain"}]);
+				pm.expect(response.responseSize).to.equal(7);
+			});
+		});
+	`, &request, nil, 0, RunOptions{
+		SendRequest: func(_ context.Context, _ model.Request) (model.Response, error) {
+			return model.Response{StatusCode: 404, Status: "404 Not Found", Body: []byte("missing"),
+				Headers: []model.KV{{Key: "Content-Type", Value: "text/plain"}}}, nil
+		},
+	})
+	if out.Err != nil || len(out.Results) != 1 || !out.Results[0].Passed {
+		t.Fatalf("results = %+v, error = %v", out.Results, out.Err)
+	}
+}
+
 func TestScriptExceptionsAndSyntaxErrors(t *testing.T) {
 	for _, source := range []string{`throw new Error("boom")`, `throw "boom"`, `var = ;`} {
 		t.Run(source, func(t *testing.T) {
@@ -152,17 +252,17 @@ func TestScriptExceptionsAndSyntaxErrors(t *testing.T) {
 }
 
 func TestScriptMultipleSyntaxErrorsAreAllReported(t *testing.T) {
-	src := "const a = 1;\nif (!a) {\n  throw new Error(\"missing\");\n}\nconst b = 2;\nfunction f() {}\nconst c = 3;\n"
+	src := "return 1;\nreturn 2;\n"
 	req := model.NewRequest("req")
 	_, _, err := RunPre(src, &req, nil, 0)
 	if err == nil {
-		t.Fatal("expected syntax error for ES6 const")
+		t.Fatal("expected syntax errors for top-level returns")
 	}
 	msg := err.Error()
 	if strings.Contains(msg, "more errors") {
 		t.Fatalf("errors were collapsed instead of listed: %s", msg)
 	}
-	for _, want := range []string{"Line 1:1", "const a = 1;", "Line 2:1", "if (!a) {", "Line 2:9", "Line 4:1", "use var"} {
+	for _, want := range []string{"Line 1:", "return 1;", "Line 2:", "return 2;"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("missing %q in formatted error:\n%s", want, msg)
 		}

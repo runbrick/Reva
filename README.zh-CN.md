@@ -190,7 +190,7 @@ URL 与值替换为输入变量、移除凭据和本地文件路径，并列出�
 
 ### 测试、Mock、压测与代理抓包
 
-请求支持前置脚本和响应测试脚本，运行在受限的 ES5 JavaScript 沙箱（基于 otto，单次
+请求支持前置脚本和响应测试脚本，运行在受限的 Goja JavaScript 沙箱（支持 `const`、`let`、箭头函数和模板字符串，单次
 限时 2 秒）。成功步骤的捕获规则可将变量（如 `{{orderId}}`）传递给同一集合运行中的
 后续请求，优先级高于环境与集合变量。
 
@@ -331,7 +331,7 @@ go tool viva package --target darwin --arch arm64 --format app,dmg,zip --no-sign
 - 跨域重定向会在后续跳转中剥离 `Authorization` 和已配置的 API Key 请求头。
 - 导入器默认离线运行（仅显式选择的 **Swagger URL** 会发起网络请求，并受 30 秒超时、
   32 MiB 大小上限和最多 9 次重定向限制），绝不执行导入的脚本或 curl 命令。
-- `reva-run` 与桌面运行器在受限的 ES5 沙箱中执行受信任的原生集合；已启用的二进制 /
+- `reva-run` 与桌面运行器在受限的 JavaScript 沙箱中执行受信任的原生集合；已启用的二进制 /
   multipart 文件引用会读取本地文件。CLI 报告不包含凭据、URL、请求头、请求体、变量
   或脚本源码。
 - 没有统计上报；更新检查仅访问 GitHub Releases，并在安装前校验文件大小与 SHA-256
@@ -353,7 +353,7 @@ Direct3D 和 Vulkan 绘制界面，没有 Electron 或内嵌浏览器。UI 仅�
 | `cmd/reva-mock`、`cmd/reva-load`、`cmd/reva-mcp` | 无头 Mock 服务、压测运行器/Worker 与 STDIO MCP 服务 |
 | `internal/model`、`internal/storage`、`internal/vars` | 纯数据模型、原子 JSON 存储与 `{{变量}}` 替换 |
 | `internal/service` | 服务接口及 `fake`、`request`（HTTP/SSE）、`store` 实现 |
-| `internal/execution`、`internal/runner`、`internal/script` | 请求执行管线、集合运行器与受限 ES5 JS 沙箱 |
+| `internal/execution`、`internal/runner`、`internal/script` | 请求执行管线、集合运行器与受限 JavaScript 沙箱 |
 | `internal/auth`、`internal/cookies`、`internal/mtls` | 认证继承、Cookie 会话/持久化与 mTLS 客户端证书 |
 | `internal/websocket`、`internal/grpcclient` | WebSocket 与一元 HTTP/2 gRPC 客户端 |
 | `internal/importer`、`internal/shareexport`、`internal/responsejson` | 有界导入器、脱敏分享模板与 JSON 路径筛选 |
@@ -407,7 +407,8 @@ API 协议、运行器与产品逻辑留在本仓库；属于桌面框架的通�
 ## 致谢
 
 - [Viva](https://github.com/vivaui/viva) — 驱动 Reva 的纯 Go 桌面 UI 框架。
-- [otto](https://github.com/robertkrimen/otto) — 用于前置脚本与响应测试脚本的 JavaScript 引擎。
+- [otto](https://github.com/robertkrimen/otto) — 用于代码 Mock 的 JavaScript 引擎。
+- [Goja](https://github.com/dop251/goja) — 用于前置脚本与响应测试脚本的 JavaScript 引擎。
 - [Lucide](https://lucide.dev) — 界面图标（ISC 许可证，见 [`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)）。
 - [LINUX DO](https://linux.do/) - 学AI，上L站！
 - [Antigravity](https://antigravity.google) — 协助 Reva 开发的智能体 AI 编程助手。

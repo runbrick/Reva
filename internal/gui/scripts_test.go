@@ -38,11 +38,18 @@ func TestPreScriptHeaderReachesRequestService(t *testing.T) {
 	tab := h.App.Active()
 	tab.Request.URL = "https://example.test/{{path}}"
 	tab.Request.Headers = []model.KV{{Key: "X-Token", Value: "old"}}
-	tab.Request.PreScript = `pm.request.headers.upsert({key:"x-token", value:"fresh"}); pm.variables.set("path", "sent");`
-	tab.Request.TestScript = `pm.test("sent context", function() {
-        pm.expect(pm.variables.get("path")).to.equal("sent");
-        pm.expect(pm.request.url).to.equal("https://example.test/sent");
-    });`
+	tab.Request.PreScript = `
+		const header = {key: "x-token", value: "fresh"};
+		let path = "sen";
+		const finish = value => value + "t";
+		path = finish(path);
+		pm.request.headers.upsert(header);
+		pm.variables.set("path", ` + "`${path}`" + `);
+		`
+	tab.Request.TestScript = `pm.test("sent context", () => {
+		pm.expect(pm.variables.get("path")).to.equal("sent");
+		pm.expect(pm.request.url).to.equal("https://example.test/sent");
+	});`
 	received := make(chan model.Request, 1)
 	h.Svc.Requests.(*fake.Requests).Fn = func(_ context.Context, req model.Request) (model.Response, error) {
 		received <- req
@@ -78,12 +85,12 @@ func TestPreScriptErrorAndConsoleSurviveSendReset(t *testing.T) {
 		t.Fatal("missing pre-script diagnostics or response tests ran after abort")
 	}
 	// Multiple syntax errors must all render cleanly without collapsing or clipping.
-	tab.Request.PreScript = "const a = 1;\nif (!a) {\n  throw new Error(\"missing\");\n}\n"
+	tab.Request.PreScript = "return 1;\nreturn 2;\n"
 	h.click("Send")
 	h.waitFor("multi syntax error", func() bool {
-		return !tab.Sending && len(tab.Tests) > 0 && strings.Contains(tab.Tests[0].Error, "Line 4:1")
+		return !tab.Sending && len(tab.Tests) > 0 && strings.Contains(tab.Tests[0].Error, "Line 2:")
 	})
-	if !h.shows("const a = 1;") || !h.shows("Line 2:1") || !h.shows("Line 4:1") || !h.shows("use var") {
+	if !h.shows("return 1;") || !h.shows("return 2;") || !h.shows("Line 1:") || !h.shows("Line 2:") {
 		t.Fatalf("multi-line syntax errors were not rendered in UI: %+v", tab.Tests)
 	}
 	// A later send with no scripts must clear diagnostics from the previous run.
@@ -540,8 +547,8 @@ func TestScriptSnippetsRunAsES5InBothLanguages(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.Zh, i18n.En} {
 		t.Run(string(lang), func(t *testing.T) {
 			text := i18n.For(lang).Scripts
-			if !strings.Contains(text.Help, "ES5") {
-				t.Fatal("missing ES5 help")
+			if !strings.Contains(text.Help, "const") {
+				t.Fatal("missing modern JavaScript help")
 			}
 			for _, source := range []string{text.StatusSnippet, text.TimeSnippet, text.VariableSnippet} {
 				results, _, err := script.RunTests(source, model.Request{}, model.Response{StatusCode: 200, Body: []byte(`{"token":"example"}`)}, nil, 0)

@@ -233,8 +233,9 @@ skipped items.
 
 ### Testing, mocking, load testing, and proxy capture
 
-Requests support pre-request and response test scripts in a bounded ES5
-JavaScript sandbox (powered by otto, with a 2-second execution limit). Capture
+Requests support pre-request and response test scripts in a bounded Goja
+JavaScript sandbox with a 2-second execution budget. Scripts can use `const`,
+`let`, arrow functions and template literals. Capture
 rules from successful steps pass variables (for example `{{orderId}}`) to later
 requests in the same collection run, overriding environment and collection
 values.
@@ -389,7 +390,7 @@ publishes to GitHub Releases without overwriting an existing release.
   bounded by a 30-second timeout, 32 MiB limit, and max 9 redirects) and never
   execute imported scripts or curl commands.
 - `reva-run` and the desktop runner execute trusted native collections in a
-  bounded ES5 script sandbox; enabled binary/multipart file references can read
+  bounded JavaScript sandbox; enabled binary/multipart file references can read
   local files. CLI reports omit credentials, URLs, headers, bodies, variables
   and script sources.
 - Reva has no analytics. Update checks contact GitHub Releases only and verify
@@ -414,7 +415,7 @@ cancellation.
 | `cmd/reva-mock`, `cmd/reva-load`, `cmd/reva-mcp` | Headless mock server, load test runner/worker, and STDIO MCP server |
 | `internal/model`, `internal/storage`, `internal/vars` | Plain data models, atomic JSON storage, and `{{variable}}` expansion |
 | `internal/service` | Service interfaces plus `fake`, `request` (HTTP/SSE), and `store` implementations |
-| `internal/execution`, `internal/runner`, `internal/script` | Request execution pipeline, collection runner, and bounded ES5 JS sandbox |
+| `internal/execution`, `internal/runner`, `internal/script` | Request execution pipeline, collection runner, and bounded JavaScript sandbox |
 | `internal/auth`, `internal/cookies`, `internal/mtls` | Auth inheritance, cookie sessions/jar, and mTLS client certificates |
 | `internal/websocket`, `internal/grpcclient` | WebSocket and unary HTTP/2 gRPC clients |
 | `internal/importer`, `internal/shareexport`, `internal/responsejson` | Bounded importers, sanitized share templates, JSON path filtering |

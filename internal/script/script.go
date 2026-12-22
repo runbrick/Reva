@@ -13,8 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertkrimen/otto"
-	"github.com/robertkrimen/otto/parser"
+	"github.com/dlclark/regexp2/v2"
+	"github.com/dop251/goja"
+	"github.com/dop251/goja/parser"
 	"github.com/runbrick/reva/internal/cookies"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/responsejson"
@@ -71,20 +72,21 @@ type RunOutcome struct {
 //go:embed api.js
 var apiSource string
 
-var apiProgram = func() *otto.Script {
-	program, err := otto.New().Compile("reva-api.js", apiSource)
+func init() {
+	// Goja's native regexp fallback cannot be interrupted by the VM.
+	regexp2.DefaultMatchTimeout = DefaultTimeout
+}
+
+var apiProgram = func() *goja.Program {
+	program, err := goja.Compile("reva-api.js", apiSource, false)
 	if err != nil {
 		panic(err)
 	}
 	return program
 }()
 
-// A private panic value bypasses JavaScript catch blocks and is recovered only
-// at the runner boundary, as required by Otto's Interrupt API.
-type timeoutSignal struct{}
-
 type runner struct {
-	vm              *otto.Otto
+	vm              *goja.Runtime
 	vars            []model.KV
 	globals         []model.KV
 	iterationData   []model.KV
@@ -165,11 +167,25 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		ctx = context.Background()
 	}
 	r := &runner{
-		vm:            otto.New(),
+		vm:            goja.New(),
 		vars:          append([]model.KV(nil), values...),
 		globals:       append([]model.KV(nil), opts.Globals...),
 		iterationData: append([]model.KV(nil), opts.IterationData...),
 		ctx:           ctx,
+	}
+	// Source map references in pasted code must not read local files.
+	r.vm.SetParserOptions(parser.WithDisableSourceMaps)
+	r.vm.SetMaxCallStackSize(1024)
+	errorConstructor := r.vm.Get("Error")
+	scriptError := func(name string, cause error) *goja.Object {
+		obj, err := r.vm.New(errorConstructor, r.vm.ToValue(cause.Error()))
+		if err != nil {
+			panic(err)
+		}
+		if err := obj.Set("name", name); err != nil {
+			panic(err)
+		}
+		return obj
 	}
 	sender := opts.SendRequest
 	if sender == nil {
@@ -248,13 +264,13 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		"addHeader": func(key, value string) {
 			req.Headers = append(req.Headers, model.KV{Key: key, Value: value})
 		},
-		"getRequestHeader": func(key string) otto.Value {
+		"getRequestHeader": func(key string) goja.Value {
 			for _, h := range req.Headers {
 				if !h.Disabled && strings.EqualFold(h.Key, key) {
-					return stringValue(h.Value)
+					return r.vm.ToValue(h.Value)
 				}
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		"removeHeader": func(key string) {
 			out := req.Headers[:0]
@@ -320,14 +336,14 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			req.Params = out
 			syncURLFromParams()
 		},
-		"getQuery": func(key string) otto.Value {
+		"getQuery": func(key string) goja.Value {
 			ensureParamsSeeded()
 			for _, p := range req.Params {
 				if !p.Disabled && p.Key == key {
-					return stringValue(p.Value)
+					return r.vm.ToValue(p.Value)
 				}
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		"allQuery": func() []map[string]any {
 			ensureParamsSeeded()
@@ -373,11 +389,11 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			}
 			return out
 		},
-		"setBodyURLEncoded": func(call otto.FunctionCall) otto.Value {
-			rows := extractKVSlice(call.Argument(0))
+		"setBodyURLEncoded": func(call goja.FunctionCall) goja.Value {
+			rows := r.extractKVSlice(call.Argument(0))
 			req.Body.Mode = model.BodyURLEncoded
 			req.Body.URLEncoded = rows
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		"bodyFormData": func() []map[string]any {
 			out := make([]map[string]any, 0, len(req.Body.Form))
@@ -388,34 +404,34 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			}
 			return out
 		},
-		"setBodyFormData": func(call otto.FunctionCall) otto.Value {
-			rows := extractKVSlice(call.Argument(0))
+		"setBodyFormData": func(call goja.FunctionCall) goja.Value {
+			rows := r.extractKVSlice(call.Argument(0))
 			req.Body.Mode = model.BodyFormData
 			form := make([]model.FormField, 0, len(rows))
 			for _, kv := range rows {
 				form = append(form, model.FormField{Key: kv.Key, Value: kv.Value})
 			}
 			req.Body.Form = form
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		// Variables, Environment, Globals, IterationData
-		"getEnvVar": func(key string) otto.Value {
+		"getEnvVar": func(key string) goja.Value {
 			if value, ok := vars.Lookup(r.vars, key); ok {
-				return stringValue(value)
+				return r.vm.ToValue(value)
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
-		"getVar": func(key string) otto.Value {
+		"getVar": func(key string) goja.Value {
 			if value, ok := vars.Lookup(r.vars, key); ok {
-				return stringValue(value)
+				return r.vm.ToValue(value)
 			}
 			if value, ok := vars.Lookup(r.iterationData, key); ok {
-				return stringValue(value)
+				return r.vm.ToValue(value)
 			}
 			if value, ok := vars.Lookup(r.globals, key); ok {
-				return stringValue(value)
+				return r.vm.ToValue(value)
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		"setVar": func(key, value string) {
 			r.setKV(&r.vars, key, value)
@@ -434,11 +450,11 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		"varsObject": func() map[string]string {
 			return kvToMap(r.vars)
 		},
-		"getGlobal": func(key string) otto.Value {
+		"getGlobal": func(key string) goja.Value {
 			if value, ok := vars.Lookup(r.globals, key); ok {
-				return stringValue(value)
+				return r.vm.ToValue(value)
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		"setGlobal": func(key, value string) {
 			r.setKV(&r.globals, key, value)
@@ -451,11 +467,11 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		"globalsObject": func() map[string]string {
 			return kvToMap(r.globals)
 		},
-		"getIterationData": func(key string) otto.Value {
+		"getIterationData": func(key string) goja.Value {
 			if value, ok := vars.Lookup(r.iterationData, key); ok {
-				return stringValue(value)
+				return r.vm.ToValue(value)
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		"iterationDataObject": func() map[string]string {
 			return kvToMap(r.iterationData)
@@ -478,15 +494,15 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		"uuid":      func() string { return vars.NewUUID() },
 		"timestamp": func() int64 { return time.Now().Unix() },
 		// Cookies & Jar
-		"cookieGet": func(name string) otto.Value {
+		"cookieGet": func(name string) goja.Value {
 			if resp != nil {
 				for _, c := range resp.Cookies {
 					if c.Name == name {
-						return stringValue(c.Value)
+						return r.vm.ToValue(c.Value)
 					}
 				}
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		},
 		"cookiesObject": func() map[string]string {
 			out := make(map[string]string)
@@ -550,13 +566,8 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			return ""
 		},
 		// Bounded pm.sendRequest
-		"sendRequest": func(call otto.FunctionCall) otto.Value {
-			res := r.execSubRequest(call.Argument(0), sender)
-			val, err := r.vm.ToValue(res)
-			if err != nil {
-				return otto.UndefinedValue()
-			}
-			return val
+		"sendRequest": func(call goja.FunctionCall) goja.Value {
+			return r.vm.ToValue(r.execSubRequest(call.Argument(0), sender))
 		},
 		// CryptoJS host primitives
 		"cryptoHash":   cryptoHashHex,
@@ -569,21 +580,21 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		"base64Decode": func(b64 string) string {
 			decoded, err := base64Decode(b64)
 			if err != nil {
-				panic(r.vm.MakeCustomError("InvalidCharacterError", err.Error()))
+				panic(scriptError("InvalidCharacterError", err))
 			}
 			return decoded
 		},
 		"aesEncrypt": func(plain, pass string) string {
 			ct, err := aesEncrypt(plain, pass)
 			if err != nil {
-				panic(r.vm.MakeCustomError("CryptoError", err.Error()))
+				panic(scriptError("CryptoError", err))
 			}
 			return ct
 		},
 		"aesDecrypt": func(ct, pass string) string {
 			plain, err := aesDecrypt(ct, pass)
 			if err != nil {
-				panic(r.vm.MakeCustomError("CryptoError", err.Error()))
+				panic(scriptError("CryptoError", err))
 			}
 			return plain
 		},
@@ -628,13 +639,13 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			text, ok := value.Scalar()
 			return ok && r.capture(name, text)
 		}
-		host["header"] = func(name string) otto.Value {
+		host["header"] = func(name string) goja.Value {
 			for _, h := range resp.Headers {
 				if !h.Disabled && strings.EqualFold(h.Key, name) {
-					return stringValue(h.Value)
+					return r.vm.ToValue(h.Value)
 				}
 			}
-			return otto.UndefinedValue()
+			return goja.Undefined()
 		}
 	}
 	if err := r.vm.Set("__revaHost", host); err != nil {
@@ -643,57 +654,38 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 	return r
 }
 
-func (r *runner) execSubRequest(arg otto.Value, sender SubRequestSender) map[string]any {
+func (r *runner) execSubRequest(arg goja.Value, sender SubRequestSender) map[string]any {
 	if r.subReqCount >= MaxSubRequests {
 		return map[string]any{"err": fmt.Sprintf("pm.sendRequest limit (%d) exceeded", MaxSubRequests)}
 	}
 	r.subReqCount++
 
-	obj := arg.Object()
-	if obj == nil {
+	obj, ok := arg.(*goja.Object)
+	if !ok {
 		return map[string]any{"err": "invalid sendRequest specification"}
 	}
 	req := model.NewRequest("subreq")
-	if v, err := obj.Get("url"); err == nil && v.IsDefined() {
-		req.URL, _ = v.ToString()
+	req.URL = jsString(obj.Get("url"))
+	if method := jsString(obj.Get("method")); method != "" {
+		req.Method = model.Method(strings.ToUpper(method))
 	}
-	if v, err := obj.Get("method"); err == nil && v.IsDefined() {
-		if m, err := v.ToString(); err == nil && m != "" {
-			req.Method = model.Method(strings.ToUpper(m))
-		}
-	}
-	if v, err := obj.Get("headers"); err == nil && v.IsDefined() {
-		req.Headers = extractKVSlice(v)
-	}
-	if v, err := obj.Get("body"); err == nil && v.IsObject() {
-		bObj := v.Object()
-		modeStr := ""
-		if mv, err := bObj.Get("mode"); err == nil && mv.IsDefined() {
-			modeStr, _ = mv.ToString()
-		}
-		switch strings.ToLower(modeStr) {
+	req.Headers = r.extractKVSlice(obj.Get("headers"))
+	if body, ok := obj.Get("body").(*goja.Object); ok {
+		switch strings.ToLower(jsString(body.Get("mode"))) {
 		case "json":
 			req.Body.Mode = model.BodyJSON
-			if rv, err := bObj.Get("raw"); err == nil && rv.IsDefined() {
-				req.Body.Text, _ = rv.ToString()
-			}
+			req.Body.Text = jsString(body.Get("raw"))
 		case "urlencoded":
 			req.Body.Mode = model.BodyURLEncoded
-			if uv, err := bObj.Get("urlencoded"); err == nil {
-				req.Body.URLEncoded = extractKVSlice(uv)
-			}
+			req.Body.URLEncoded = r.extractKVSlice(body.Get("urlencoded"))
 		case "formdata", "form-data":
 			req.Body.Mode = model.BodyFormData
-			if fv, err := bObj.Get("formdata"); err == nil {
-				for _, kv := range extractKVSlice(fv) {
-					req.Body.Form = append(req.Body.Form, model.FormField{Key: kv.Key, Value: kv.Value})
-				}
+			for _, kv := range r.extractKVSlice(body.Get("formdata")) {
+				req.Body.Form = append(req.Body.Form, model.FormField{Key: kv.Key, Value: kv.Value})
 			}
 		default:
 			req.Body.Mode = model.BodyRaw
-			if rv, err := bObj.Get("raw"); err == nil && rv.IsDefined() {
-				req.Body.Text, _ = rv.ToString()
-			}
+			req.Body.Text = jsString(body.Get("raw"))
 		}
 	}
 
@@ -773,38 +765,41 @@ func kvToMap(list []model.KV) map[string]string {
 	return out
 }
 
-func extractKVSlice(v otto.Value) []model.KV {
-	if !v.IsObject() {
+func (r *runner) extractKVSlice(v goja.Value) []model.KV {
+	obj, ok := v.(*goja.Object)
+	if !ok {
 		return nil
 	}
-	obj := v.Object()
-	lengthVal, err := obj.Get("length")
-	if err != nil || !lengthVal.IsDefined() {
+	length := obj.Get("length")
+	if length == nil || goja.IsUndefined(length) {
 		return nil
 	}
-	n, err := lengthVal.ToInteger()
-	if err != nil || n <= 0 {
+	n := length.ToInteger()
+	if n <= 0 {
 		return nil
 	}
-	out := make([]model.KV, 0, n)
+	out := make([]model.KV, 0, min(n, 128))
 	for i := int64(0); i < n; i++ {
-		elem, err := obj.Get(fmt.Sprintf("%d", i))
-		if err != nil || !elem.IsObject() {
+		if !time.Now().Before(r.deadline) {
+			r.vm.Interrupt(ErrTimeout)
+			break
+		}
+		elem, ok := obj.Get(fmt.Sprintf("%d", i)).(*goja.Object)
+		if !ok {
 			continue
 		}
-		eObj := elem.Object()
-		kVal, _ := eObj.Get("key")
-		vVal, _ := eObj.Get("value")
-		k, _ := kVal.ToString()
-		val := ""
-		if vVal.IsDefined() && !vVal.IsNull() {
-			val, _ = vVal.ToString()
-		}
-		if k != "" {
-			out = append(out, model.KV{Key: k, Value: val})
+		if key := jsString(elem.Get("key")); key != "" {
+			out = append(out, model.KV{Key: key, Value: jsString(elem.Get("value"))})
 		}
 	}
 	return out
+}
+
+func jsString(value goja.Value) string {
+	if value == nil || goja.IsUndefined(value) || goja.IsNull(value) {
+		return ""
+	}
+	return value.String()
 }
 
 func splitURLParts(raw string) (base, query, fragment string) {
@@ -852,70 +847,45 @@ func (r *runner) capture(name, value string) bool {
 	return true
 }
 
-func stringValue(s string) otto.Value {
-	value, err := otto.ToValue(s)
-	if err != nil {
-		panic(err)
-	}
-	return value
-}
-
-func (r *runner) run(src string, timeout time.Duration) (err error) {
-	expired := false
-	defer func() {
-		if caught := recover(); caught != nil {
-			if _, ok := caught.(timeoutSignal); ok {
-				err = ErrTimeout
-			} else {
-				panic(caught)
-			}
-		}
-		if expired {
-			err = ErrTimeout
-		}
-	}()
+func (r *runner) run(src string, timeout time.Duration) error {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
 	r.deadline = time.Now().Add(timeout)
-	interrupt := make(chan func(), 1)
-	r.vm.Interrupt = interrupt
-	var halt func()
-	halt = func() {
-		expired = true
-		interrupt <- halt
-		panic(timeoutSignal{})
-	}
-	timer := time.AfterFunc(timeout, func() {
-		select {
-		case interrupt <- halt:
-		default:
-		}
-	})
+	timer := time.AfterFunc(timeout, func() { r.vm.Interrupt(ErrTimeout) })
 	defer timer.Stop()
-	if _, err := r.vm.Run(apiProgram); err != nil {
+
+	if _, err := r.vm.RunProgram(apiProgram); err != nil {
 		return err
 	}
-	_, err = r.vm.Run(src)
-	return formatScriptError(err, src)
+	tree, err := parser.ParseFile(nil, "", src, 0, parser.WithDisableSourceMaps)
+	if err != nil {
+		return formatScriptError(err, src)
+	}
+	program, err := goja.CompileAST(tree, false)
+	if err != nil {
+		return err
+	}
+	_, err = r.vm.RunProgram(program)
+	if errors.Is(err, ErrTimeout) || !time.Now().Before(r.deadline) {
+		return ErrTimeout
+	}
+	return err
 }
 
-// formatScriptError expands otto's parser.ErrorList so every syntax error (and
-// its source line) is visible instead of collapsing to "(and N more errors)".
+// formatScriptError shows each parser diagnostic with its source line.
 func formatScriptError(err error, src string) error {
 	if err == nil {
 		return nil
 	}
-	var list *parser.ErrorList
-	if !errors.As(err, &list) || list == nil || len(*list) == 0 {
+	var errs parser.ErrorList
+	if !errors.As(err, &errs) || len(errs) == 0 {
 		return err
 	}
-	errs := *list
 	lines := strings.Split(src, "\n")
 	const maxErrors = 20
 	limit := min(len(errs), maxErrors)
 	var b strings.Builder
-	hasES6Decl := false
 	for i := range limit {
 		item := errs[i]
 		if item == nil {
@@ -925,13 +895,8 @@ func formatScriptError(err error, src string) error {
 			b.WriteByte('\n')
 		}
 		b.WriteString(item.Error())
-		if lineIdx := item.Position.Line - 1; lineIdx >= 0 && lineIdx < len(lines) {
+		if lineIdx := item.File.Position(item.Offset).Line - 1; lineIdx >= 0 && lineIdx < len(lines) {
 			snippet := strings.TrimSpace(lines[lineIdx])
-			if strings.Contains(item.Message, "Unexpected reserved word") &&
-				(strings.HasPrefix(snippet, "const ") || strings.HasPrefix(snippet, "let ") ||
-					strings.Contains(snippet, " const ") || strings.Contains(snippet, " let ")) {
-				hasES6Decl = true
-			}
 			if len(snippet) > 120 {
 				snippet = snippet[:120] + "…"
 			}
@@ -943,9 +908,6 @@ func formatScriptError(err error, src string) error {
 	}
 	if len(errs) > limit {
 		fmt.Fprintf(&b, "\n... (%d more errors)", len(errs)-limit)
-	}
-	if hasES6Decl {
-		b.WriteString("\nHint: scripts run in ES5; use var instead of const/let.")
 	}
 	return errors.New(b.String())
 }

@@ -252,17 +252,17 @@ func TestScriptExceptionsAndSyntaxErrors(t *testing.T) {
 }
 
 func TestScriptMultipleSyntaxErrorsAreAllReported(t *testing.T) {
-	src := "const a = 1;\nif (!a) {\n  throw new Error(\"missing\");\n}\nconst b = 2;\nfunction f() {}\nconst c = 3;\n"
+	src := "return 1;\nreturn 2;\n"
 	req := model.NewRequest("req")
 	_, _, err := RunPre(src, &req, nil, 0)
 	if err == nil {
-		t.Fatal("expected syntax error for ES6 const")
+		t.Fatal("expected syntax errors for top-level returns")
 	}
 	msg := err.Error()
 	if strings.Contains(msg, "more errors") {
 		t.Fatalf("errors were collapsed instead of listed: %s", msg)
 	}
-	for _, want := range []string{"Line 1:1", "const a = 1;", "Line 2:1", "if (!a) {", "Line 2:9", "Line 4:1", "use var"} {
+	for _, want := range []string{"Line 1:", "return 1;", "Line 2:", "return 2;"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("missing %q in formatted error:\n%s", want, msg)
 		}

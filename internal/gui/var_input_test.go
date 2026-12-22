@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -353,5 +354,108 @@ func TestVarFieldMidStringEditPreservesCaret(t *testing.T) {
 	}
 	if got := tab.Request.Params[0].Value; got != "2026_10_15" {
 		t.Fatalf("param synced from URL = %q, want 2026_10_15", got)
+	}
+}
+
+func TestDefineMissingURLVariableFromHoverCard(t *testing.T) {
+	for _, target := range []string{"global", "collection", "shared environment", "collection environment"} {
+		t.Run(target, func(t *testing.T) {
+			t.Setenv("REVA_HOME", t.TempDir())
+			h := newHarness(t)
+			h.App.S = i18n.For(i18n.En)
+			tab := h.App.Active()
+			col, err := h.Svc.Collections.Create("API Suite")
+			if err != nil {
+				t.Fatal(err)
+			}
+			tab.CollectionID = col.ID
+			labels := h.App.S.Request
+			button, wantScope := labels.VarScopeGlobal, labels.VarScopeGlobal
+			switch target {
+			case "collection":
+				button = fmt.Sprintf(labels.VarScopeCollection, col.Name)
+				wantScope = button
+			case "shared environment":
+				env, err := h.Svc.Environments.Create("Dev")
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.App.selectEnvironment(col.ID, env.ID)
+				button = fmt.Sprintf(labels.VarScopeEnv, env.Name)
+				wantScope = fmt.Sprintf(labels.VarScopeGlobalEnv, env.Name)
+			case "collection environment":
+				col.EnvironmentScope = &model.CollectionEnvironmentScope{
+					ActiveID: "local",
+					Local: []model.Environment{{ID: "local", Name: "Local", Variables: []model.KV{
+						{Key: "service", Disabled: true, Description: "Host address"},
+					}}},
+				}
+				if err := h.Svc.Collections.Save(col); err != nil {
+					t.Fatal(err)
+				}
+				button = fmt.Sprintf(labels.VarScopeEnv, "Local")
+				wantScope = fmt.Sprintf(labels.VarScopeCollectionEnv, "Local")
+			}
+
+			tab.Request.URL = "https://{{service}}/{{version}}"
+			requestRepaint(h)
+			field := &h.App.requestTab(tab).urlField
+			token := field.tokens[0].rect
+			if err := h.D.Move(token.X+token.Width/2, token.Y+token.Height/2); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
+				t.Fatal(err)
+			}
+			h.click(labels.VarURLVariables)
+			if !h.shows("{{version}}") {
+				t.Fatal("URL variable list did not show the second variable")
+			}
+			h.typeInto(labels.VarDefineValue, "api.example.test")
+			if err := h.D.Move(2, 2); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.D.Advance(varHoverCloseDelay + 20*time.Millisecond); err != nil {
+				t.Fatal(err)
+			}
+			h.click(button)
+			info := h.App.resolveVarInfo(tab, "service")
+			if info.Status != varStatusResolved || info.Value != "api.example.test" || info.Scope != wantScope {
+				t.Fatalf("variable after saving = %+v", info)
+			}
+			if target == "collection environment" && info.Description != "Host address" {
+				t.Fatalf("existing variable lost its description: %+v", info)
+			}
+			if tab.Request.URL != "https://{{service}}/{{version}}" || tab.Dirty {
+				t.Fatalf("URL = %q, dirty = %t", tab.Request.URL, tab.Dirty)
+			}
+		})
+	}
+}
+
+func TestSelectEnvironmentFromMissingURLVariable(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	h.App.S = i18n.For(i18n.En)
+	env, err := h.Svc.Environments.Create("Development Environment")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tab := h.App.Active()
+	tab.Request.URL = "https://{{service}}"
+	requestRepaint(h)
+	field := &h.App.requestTab(tab).urlField
+	token := field.tokens[0].rect
+	if err := h.D.Move(token.X+token.Width/2, token.Y+token.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	h.click(h.App.S.Request.VarChooseEnv)
+	h.click(env.Name)
+	if active, ok := h.App.activeEnvironment(model.Collection{}); !ok || active.ID != env.ID {
+		t.Fatalf("active environment = %+v, found = %t", active, ok)
 	}
 }

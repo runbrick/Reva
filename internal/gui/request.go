@@ -571,12 +571,13 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 			}
 			ui.Part("url")
 			field := a.varTextField(t, &s.urlField, &t.Request.URL, labels.URL, hint, varFieldStyle{
-				height:   innerHeight,
-				padX:     Space3,
-				radius:   0,
-				bgColor:  a.palette.InputBg,
-				minWidth: Space6 * 4,
-				grow:     1,
+				defineVariables: true,
+				height:          innerHeight,
+				padX:            Space3,
+				radius:          0,
+				bgColor:         a.palette.InputBg,
+				minWidth:        Space6 * 4,
+				grow:            1,
 			})
 			proxy := a.S.P1.ProxySection
 			ui.Key("url-proxy")

@@ -29,6 +29,8 @@ type Request struct {
 	VarValue, VarRawValue, VarEmptyValue                                                 string
 	VarScopeEnv, VarScopeCollectionEnv, VarScopeGlobalEnv                                string
 	VarScopeCollection, VarScopeGlobal, VarScopeDynamic, VarScopeUnresolved              string
+	VarDefineValue, VarAddTo, VarNoCollection, VarChooseEnv, VarCreateEnv                string
+	VarURLVariables, VarSaveConflict, VarSaveFailed, VarSaved                            string
 	VarUnresolvedHint, VarUnresolvedNoEnv                                                string
 	DefaultHeadersHidden, DefaultHeadersShow, DefaultHeadersHide                         string
 	DefaultHeaderBadge, DefaultHeaderEditedBadge, DefaultHeaderReset, DefaultHeaderAuto  string
@@ -65,6 +67,9 @@ var requestZh = Request{
 	VarScopeEnv: "环境 · %s", VarScopeCollectionEnv: "集合环境 · %s", VarScopeGlobalEnv: "全局环境 · %s",
 	VarScopeCollection: "集合 · %s", VarScopeGlobal: "全局变量",
 	VarScopeDynamic: "动态变量", VarScopeUnresolved: "未定义",
+	VarDefineValue: "?????", VarAddTo: "???", VarNoCollection: "?????", VarChooseEnv: "??????", VarCreateEnv: "????",
+	VarURLVariables: "URL ????", VarSaveConflict: "?????????????????????",
+	VarSaveFailed: "???????????", VarSaved: "?????",
 	VarUnresolvedHint:            "当前环境、集合和全局变量中均未定义此变量。",
 	VarUnresolvedNoEnv:           "当前未选择环境，请切换环境或在集合/全局变量中定义。",
 	DefaultHeadersHidden:         "%d 个隐藏的默认请求头",
@@ -110,6 +115,9 @@ var requestEn = Request{
 	VarScopeEnv: "Env · %s", VarScopeCollectionEnv: "Collection env · %s", VarScopeGlobalEnv: "Global env · %s",
 	VarScopeCollection: "Collection · %s", VarScopeGlobal: "Global",
 	VarScopeDynamic: "Dynamic", VarScopeUnresolved: "Unresolved",
+	VarDefineValue: "Enter variable value", VarAddTo: "Add to", VarNoCollection: "No collection available", VarChooseEnv: "Choose existing environment", VarCreateEnv: "Create environment",
+	VarURLVariables: "Variables in URL", VarSaveConflict: "Save or discard the pending variable edits in this scope first.",
+	VarSaveFailed: "Could not save the variable. Try again.", VarSaved: "Variable saved",
 	VarUnresolvedHint:            "Not defined in the active environment, collection, or global variables.",
 	VarUnresolvedNoEnv:           "No active environment selected. Switch environments or define it in collection or global variables.",
 	DefaultHeadersHidden:         "%d hidden default headers",

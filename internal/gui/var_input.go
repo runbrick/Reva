@@ -178,17 +178,18 @@ func varStatusColors(theme *ui.Theme, status varStatus) (fg, bg, border ui.Color
 }
 
 type varFieldStyle struct {
-	height      float32
-	padX        float32
-	radius      float32
-	borderWidth float32
-	borderColor ui.Color
-	bgColor     ui.Color
-	minWidth    float32
-	grow        float32
-	basis       float32
-	hasBasis    bool
-	fillWidth   bool
+	defineVariables bool
+	height          float32
+	padX            float32
+	radius          float32
+	borderWidth     float32
+	borderColor     ui.Color
+	bgColor         ui.Color
+	minWidth        float32
+	grow            float32
+	basis           float32
+	hasBasis        bool
+	fillWidth       bool
 }
 
 type varFieldState struct {
@@ -226,6 +227,7 @@ type varFieldState struct {
 	cardRect          gfx.Rect
 	dynamicCacheName  string
 	dynamicCacheValue string
+	definition        varDefinitionState
 }
 
 func (s *varFieldState) ensureEditor(initial string) *text.Editor {
@@ -383,6 +385,7 @@ func (a *App) varTextField(t *Tab, s *varFieldState, source *string, label, plac
 		s.input.Key = a.request.completion.key
 		s.native.NavigationKeys = true
 		s.cardOpen = false
+		s.definition = varDefinitionState{}
 	} else {
 		s.input.Key = nil
 		s.native.NavigationKeys = false
@@ -558,7 +561,8 @@ func (a *App) settleVarHover(t *Tab, s *varFieldState) {
 				break
 			}
 		}
-		if !found {
+		if !found || (s.style.defineVariables && ui.Shortcut(0, "escape")) {
+			s.definition = varDefinitionState{}
 			s.cardOpen = false
 			s.pendingOpen = false
 			s.pendingClose = false
@@ -578,10 +582,11 @@ func (a *App) settleVarHover(t *Tab, s *varFieldState) {
 		s.hoveredIndex = -1
 	}
 
-	onCard := s.cardOpen && pointerIn && (canvas.Hovered() == cardID || rectContains(s.cardRect, pointer))
+	onCard := s.cardOpen && (s.definition.focused ||
+		(pointerIn && (canvas.Hovered() == cardID || rectContains(s.cardRect, pointer))))
 	now := canvas.Now()
 
-	if hovered != nil {
+	if hovered != nil && !s.definition.focused {
 		s.pendingClose = false
 		if s.cardOpen {
 			if s.openToken.token.Name != hovered.token.Name {
@@ -627,6 +632,7 @@ func (a *App) settleVarHover(t *Tab, s *varFieldState) {
 	}
 
 	if !s.cardOpen {
+		s.definition = varDefinitionState{}
 		return
 	}
 	a.declareVarHoverCard(t, s, cardID)
@@ -670,6 +676,9 @@ func (a *App) declareVarHoverCard(t *Tab, s *varFieldState, cardID gfx.ID) {
 		Within(ui.PageBounds().Inset(gfx.All(Space2)))
 	popup.HitWith(cardID, "{{"+info.Name+"}}", gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true})
 	popup.Draw(s.paintCard)
+	if s.definition.name != info.Name {
+		s.definition = varDefinitionState{name: info.Name}
+	}
 	popup.Children(func() {
 		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 			ui.Text("{{" + info.Name + "}}").Mono().Bold().Color(fg).Grow(1).Ellipsis()
@@ -683,6 +692,10 @@ func (a *App) declareVarHoverCard(t *Tab, s *varFieldState, cardID gfx.ID) {
 				hint = labels.VarUnresolvedNoEnv
 			}
 			ui.Wrap(hint).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger).FillWidth()
+			if s.style.defineVariables {
+				a.varDefinitionForm(t, s)
+				a.varURLList(t, s)
+			}
 			return
 		}
 		ui.Column().FillWidth().Gap(Space1).Children(func() {
@@ -706,4 +719,5 @@ func (a *App) declareVarHoverCard(t *Tab, s *varFieldState, cardID gfx.ID) {
 			})
 		}
 	})
+	s.definition.focused = s.style.defineVariables && popup.StateWithin().Focused
 }

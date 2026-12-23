@@ -23,6 +23,7 @@ type collectionRunnerState struct {
 	folderUnavailable, environmentUnavailable         bool
 	collectionID, environmentID, folderID, dataFile   string
 	collectionName, collectionHeading                 string
+	workspaceDir                                      string
 	environmentIDs                                    []string
 	environmentNames                                  map[string]string
 	folderIDs                                         []string
@@ -32,6 +33,10 @@ type collectionRunnerState struct {
 	effect                                            *ui.EffectState[runner.Report, *collectionRunJob]
 	report                                            runner.Report
 	list                                              ui.ListState
+	failures                                          []int
+	failuresOnly                                      bool
+	replay                                            runner.ReplayOptions
+	preview                                           collectionRunPreview
 	presets                                           collectionRunnerPresets
 	requests                                          []model.Request
 	tabs                                              map[string]collectionRunTab
@@ -39,9 +44,10 @@ type collectionRunnerState struct {
 }
 
 type collectionRunTab struct {
-	id        int
-	send      *sendJob
-	attempted bool
+	id      int
+	send    *sendJob
+	ordinal int
+	outcome runner.Outcome
 }
 
 type collectionRunProblem uint8
@@ -131,7 +137,7 @@ func (job *collectionRunJob) run(parent context.Context, sender service.RequestS
 
 func (a *App) openCollectionRunner(collectionID string) {
 	state := &a.collections.runner
-	if state.job != nil {
+	if state.job != nil || (state.report.Version != 0 && state.collectionID == collectionID && state.workspaceDir == a.settings.dir) {
 		state.open = true
 		return
 	}
@@ -231,6 +237,8 @@ func (a *App) startCollectionRun(wake func()) {
 		}
 	}
 	state.requests = input.Requests()
+	state.workspaceDir = a.settings.dir
+	state.replay = a.collectionReplayOptions()
 	state.job = &collectionRunJob{
 		input: input, dataFile: state.dataFile, wake: wake,
 		options: runner.Options{StopOnFailure: state.stopOnFailure, UseCookieSession: state.useCookieSession},
@@ -295,7 +303,16 @@ func (a *App) declareCollectionRunner() {
 				a.Toast(a.collectionRunOutcomeLabel(report.Outcome), fmt.Sprintf(text.RunCounts,
 					counts.Total, counts.Passed, counts.Failed, counts.Cancelled, counts.Skipped), ui.ToastInfo)
 			}
-			*state = collectionRunnerState{open: state.open, report: report, scopedEmpty: state.folderID != "", hasTabs: state.hasTabs}
+			*state = collectionRunnerState{
+				open: state.open, report: report, scopedEmpty: state.folderID != "", hasTabs: state.hasTabs,
+				collectionID: state.collectionID, requests: state.requests, tabs: state.tabs, replay: state.replay,
+				workspaceDir: state.workspaceDir,
+			}
+			for i, entry := range report.Requests {
+				if entry.Outcome == runner.Failed {
+					state.failures = append(state.failures, i)
+				}
+			}
 		}
 	}
 }
@@ -315,23 +332,21 @@ func (a *App) dismissCollectionRunner() {
 }
 
 func (a *App) viewCollectionRunTabs() {
-	state := &a.collections.runner
-	if state.job == nil {
-		*state = collectionRunnerState{}
-	} else {
-		state.open = false
-	}
+	a.collections.runner.open = false
 }
 
 func (a *App) collectionRunnerDialog() {
 	state, text, theme := &a.collections.runner, a.S.Collections, ui.PageTheme()
+	labels := i18n.RunnerFor(a.S.Lang)
 	spec := ui.ModalSpec{Width: 27 * Space6, Height: 17 * Space6, NoClose: state.job != nil || state.presets.writing}
-	if state.job == nil && state.report.Version == 0 {
+	if state.job == nil {
 		spec.Height = 21 * Space6
 	}
 	dismissed := ui.Modal(&state.open, text.RunCollection, spec, func() {
 		ui.Column().Fill().Gap(Space3).Children(func() {
 			switch {
+			case state.preview.open:
+				a.collectionRunnerCommandPreview()
 			case state.report.Version != 0:
 				a.collectionRunnerSummary(state)
 			case state.job != nil:
@@ -345,6 +360,15 @@ func (a *App) collectionRunnerDialog() {
 			}
 		})
 	}, func() {
+		if state.preview.open {
+			if ui.Button(labels.BackToRunner).Outline().Clicked() {
+				state.preview = collectionRunPreview{}
+			}
+			if ui.Button(labels.CopyCommand).Disabled(state.preview.blocked()).Clicked() {
+				ui.After(a.copyCollectionRunCommand)
+			}
+			return
+		}
 		if state.job != nil {
 			if ui.Button(text.RunCancel).Outline().Icon(icons.X).Disabled(state.cancelling).Clicked() {
 				ui.After(a.dismissCollectionRunner)
@@ -354,6 +378,9 @@ func (a *App) collectionRunnerDialog() {
 		}
 		if state.hasTabs && ui.Button(text.RunViewRequests).Clicked() {
 			ui.After(a.viewCollectionRunTabs)
+		}
+		if state.job == nil && ui.Button(labels.PreviewCommand).Outline().Disabled(state.presets.writing).Clicked() {
+			ui.After(a.previewCollectionRunCommand)
 		}
 		if state.job == nil && state.report.Version == 0 && ui.Button(text.RunStart).Icon(icons.Play).Disabled(state.presets.writing).Clicked() {
 			wake := ui.CurrentPage().GetInvalidator()
@@ -455,16 +482,41 @@ func (a *App) collectionRunnerSummary(state *collectionRunnerState) {
 		ui.Wrap(empty).Muted()
 		return
 	}
+	previousFilter := state.failuresOnly
+	ui.Checkbox(&state.failuresOnly, labels.FailuresOnly)
+	if previousFilter != state.failuresOnly {
+		state.list.Select(-1)
+		state.list.ScrollTo(0, ui.ListStart)
+	}
+	count := len(report.Requests)
+	failuresOnly, failures := state.failuresOnly, state.failures
+	entryAt := func(index int) runner.RequestReport {
+		if failuresOnly {
+			index = failures[index]
+		}
+		return report.Requests[index]
+	}
+	if failuresOnly {
+		count = len(failures)
+	}
+	if count == 0 {
+		ui.Wrap(labels.NoFailures).Muted()
+		return
+	}
 	rowsLabel := text.RunRows
 	if report.Iterations > 0 {
 		rowsLabel = labels.IterationRows
 	}
+	state.list.Key = func(index int) int { return entryAt(index).Ordinal }
 	state.list.Name = func(index int) string {
-		entry := report.Requests[index]
+		entry := entryAt(index)
 		label, status := a.collectionRunOutcomeLabel(entry.Outcome), a.collectionRunStatus(entry)
 		name := fmt.Sprintf("%d · %s · %s · %s", entry.Ordinal, status, label, fmt.Sprintf(text.RunAssertions, entry.Assertions.Passed, entry.Assertions.Failed))
 		if entry.Iteration > 0 {
 			name = fmt.Sprintf("%s %d · %s", labels.Iteration, entry.Iteration, name)
+		}
+		if entry.Outcome == runner.Failed {
+			name += " · " + collectionRunFailureStage(labels, entry)
 		}
 		return name
 	}
@@ -473,13 +525,14 @@ func (a *App) collectionRunnerSummary(state *collectionRunnerState) {
 		if report.Iterations > 0 {
 			ui.Text(labels.Iteration).Width(3 * Space6).Muted()
 		}
-		ui.Text(text.RunOrdinal).Width(4 * Space6).Muted()
-		ui.Text(text.RunStatus).Width(5 * Space6).Muted()
-		ui.Text(text.RunOutcome).Width(5 * Space6).Muted()
+		ui.Text(text.RunOrdinal).Width(3 * Space6).Muted()
+		ui.Text(text.RunStatus).Width(3 * Space6).Muted()
+		ui.Text(text.RunOutcome).Width(4 * Space6).Muted()
+		ui.Text(labels.FailureStage).Width(4 * Space6).Muted()
 		ui.Text(text.RunAssertionColumn).Muted()
 	})
-	ui.List(&state.list, len(report.Requests), func(row ui.ListRow) {
-		entry := report.Requests[row.Index]
+	ui.List(&state.list, count, func(row ui.ListRow) {
+		entry := entryAt(row.Index)
 		label, outcomeColor := a.collectionRunOutcome(entry.Outcome)
 		status := a.collectionRunStatus(entry)
 		statusColor := theme.MutedForeground
@@ -491,12 +544,50 @@ func (a *App) collectionRunnerSummary(state *collectionRunnerState) {
 			if report.Iterations > 0 {
 				ui.Text(strconv.Itoa(entry.Iteration)).Width(3 * Space6)
 			}
-			ui.Text(strconv.Itoa(entry.Ordinal)).Width(4 * Space6)
-			ui.Text(status).Width(5 * Space6).Color(statusColor)
-			ui.Text(label).Width(5 * Space6).Color(outcomeColor)
+			ui.Text(strconv.Itoa(entry.Ordinal)).Width(3 * Space6)
+			ui.Text(status).Width(3 * Space6).Color(statusColor)
+			ui.Text(label).Width(4 * Space6).Color(outcomeColor)
+			stage := text.RunNoStatus
+			if entry.Outcome == runner.Failed {
+				stage = collectionRunFailureStage(labels, entry)
+			}
+			ui.Text(stage).Width(4 * Space6).Ellipsis().EllipsisTooltip(true)
 			ui.Text(fmt.Sprintf(text.RunAssertions, entry.Assertions.Passed, entry.Assertions.Failed)).Ellipsis().Grow(1).MinWidth(0)
 		})
 	}).FillWidth().Grow(1).MinHeight(0).Label(rowsLabel).Scrollbars()
+	if index := state.list.Selected(); index >= 0 && index < count {
+		entry := entryAt(index)
+		if req, ok := a.collectionRunEntryRequest(entry); ok {
+			ui.Row().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+				if ui.Button(labels.OpenRequest).Outline().Clicked() {
+					ui.After(func() { a.openCollectionRunEntry(entry) })
+				}
+				if a.collectionRunEntryTab(req, entry) == nil {
+					ui.Wrap(labels.DetailUnavailable).Muted().Grow(1)
+				}
+			})
+		}
+	}
+}
+
+func collectionRunFailureStage(labels i18n.Runner, entry runner.RequestReport) string {
+	if entry.Code == runner.CodeAssertion {
+		return labels.StageTests
+	}
+	switch entry.Stage {
+	case "prepare":
+		return labels.StagePrepare
+	case "validation":
+		return labels.StageValidation
+	case "pre":
+		return labels.StagePre
+	case "transport":
+		return labels.StageTransport
+	case "tests":
+		return labels.StageTests
+	default:
+		return labels.StageUnknown
+	}
 }
 
 func (a *App) collectionRunStatus(entry runner.RequestReport) string {

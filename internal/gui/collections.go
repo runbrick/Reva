@@ -48,6 +48,7 @@ type collectionsState struct {
 	saveOpen                             bool
 	saveTab                              *Tab
 	saveName, saveCollection, saveFolder string
+	saveError                            string
 	inlineCollection                     bool
 	newCollectionName                    string
 	folderCollection                     string
@@ -1115,6 +1116,9 @@ func (a *App) RequestSave(t *Tab) {
 		a.saveCollectionSettings(t)
 		return
 	}
+	if a.collections.saveOpen {
+		return
+	}
 	if col, ok := a.Svc.Collections.Get(t.CollectionID); t.CollectionID != "" && ok {
 		found := false
 		model.WalkRequests(col.Items, func(r *model.Request) {
@@ -1136,16 +1140,9 @@ func (a *App) RequestSave(t *Tab) {
 	a.refreshCollections()
 	s := &a.collections
 	s.saveTab, s.saveOpen, s.saveName = t, true, a.defaultRequestName(t.Request)
-	s.saveCollection, s.saveFolder, s.folderCollection, s.newCollectionName = "", "", "", ""
+	s.saveCollection, s.saveFolder, s.folderCollection = a.workspaceCollectionID(), "", ""
+	s.newCollectionName, s.saveError = "", ""
 	s.inlineCollection = len(s.collectionIDs) == 0
-	if len(s.collectionIDs) > 0 {
-		s.saveCollection = s.collectionIDs[0]
-		if current := a.workspaceCollectionID(); current != "" {
-			if _, ok := s.collectionNames[current]; ok {
-				s.saveCollection = current
-			}
-		}
-	}
 }
 
 // collectionsDialogs declares the save / new / rename dialogs.
@@ -1161,19 +1158,39 @@ func (a *App) collectionsDialogs() {
 	ui.Modal(&s.saveOpen, a.S.Collections.SaveRequest, ui.ModalSpec{}, func() {
 		ui.Column().FillWidth().Gap(Space3).Children(func() {
 			labeledField(a.S.Collections.Name, func() {
-				ui.TextField(&s.saveName, a.S.Collections.Name, a.S.Collections.RequestNamePlaceholder).FillWidth()
+				if ui.TextField(&s.saveName, a.S.Collections.Name, a.S.Collections.RequestNamePlaceholder).FillWidth().Changed() {
+					s.saveError = ""
+				}
 			})
-			ui.Checkbox(&s.inlineCollection, a.S.Collections.InlineCollection)
+			if (len(s.collectionIDs) > 0 || !s.inlineCollection) && ui.Checkbox(&s.inlineCollection, a.S.Collections.InlineCollection).Changed() {
+				s.saveError = ""
+			}
+			var destination model.Collection
+			var path string
 			if s.inlineCollection {
 				labeledField(a.S.Collections.CollectionName, func() {
-					ui.TextField(&s.newCollectionName, a.S.Collections.CollectionName, a.S.Collections.CollectionNamePlaceholder).FillWidth()
+					if ui.TextField(&s.newCollectionName, a.S.Collections.CollectionName, a.S.Collections.CollectionNamePlaceholder).FillWidth().Changed() {
+						s.saveError = ""
+					}
 				})
+				path = a.saveDestinationLabel("", "", s.newCollectionName)
+				destination.EnvironmentScope = &model.CollectionEnvironmentScope{}
 			} else {
 				ui.Text(a.S.Collections.Collection)
-				ui.Select(&s.saveCollection, s.collectionIDs, s.collectionLabel).Label(a.S.Collections.Collection).FillWidth()
+				if ui.Select(&s.saveCollection, s.collectionIDs, s.collectionLabel).Label(a.S.Collections.Collection).FillWidth().Changed() {
+					s.saveFolder, s.saveError = "", ""
+				}
 				a.collectionFolders()
 				ui.Text(a.S.Collections.Folder)
-				ui.Select(&s.saveFolder, s.folderIDs, s.folderLabel).Label(a.S.Collections.Folder).FillWidth()
+				if ui.Select(&s.saveFolder, s.folderIDs, s.folderLabel).Label(a.S.Collections.Folder).FillWidth().Changed() {
+					s.saveError = ""
+				}
+				path = a.saveDestinationLabel(s.saveCollection, s.saveFolder, "")
+				destination, _ = a.Svc.Collections.Get(s.saveCollection)
+			}
+			ui.Wrap(path + " · " + a.environmentLabel(destination)).FillWidth().Muted().MaxLines(2)
+			if s.saveError != "" {
+				ui.Wrap(s.saveError).FillWidth().Color(ui.PageTheme().Danger)
 			}
 		})
 	}, func() {
@@ -1196,7 +1213,7 @@ func (a *App) collectionFolders() {
 	if s.folderCollection == s.saveCollection && s.folderIDs != nil {
 		return
 	}
-	s.folderCollection, s.saveFolder = s.saveCollection, ""
+	s.folderCollection = s.saveCollection
 	s.folderIDs, s.folderNames = []string{""}, make(map[string]string)
 	paths := make(map[string]string)
 	for _, n := range s.all {
@@ -1214,26 +1231,49 @@ func (a *App) collectionFolders() {
 
 func (a *App) saveCollectionRequest() {
 	s := &a.collections
-	if s.saveTab == nil || strings.TrimSpace(s.saveName) == "" {
+	if !s.saveOpen || s.saveTab == nil || !slices.Contains(a.tabs, s.saveTab) || strings.TrimSpace(s.saveName) == "" {
 		return
 	}
+	r := s.saveTab.Request.Clone()
+	r.Name = strings.TrimSpace(s.saveName)
+	var err error
 	if s.inlineCollection {
 		name := strings.TrimSpace(s.newCollectionName)
 		if name == "" {
 			return
 		}
-		col, err := a.Svc.Collections.Create(name)
-		if a.collectionError(err) {
+		if r.ID == "" {
+			r.ID = storage.NewID()
+		}
+		col := model.Collection{
+			ID: storage.NewID(), Name: name, Version: model.SchemaVersion,
+			EnvironmentScope: &model.CollectionEnvironmentScope{},
+			Items:            []model.Item{{ID: r.ID, Type: model.ItemRequest, Name: r.Name, Request: &r}},
+		}
+		err = a.Svc.Collections.Save(col)
+		if err == nil {
+			s.saveCollection = col.ID
+			a.selectWorkspaceCollection(col.ID)
+		}
+	} else {
+		col, _ := a.Svc.Collections.Get(s.saveCollection)
+		if s.saveError = a.validateDraftDestination(col, s.saveFolder, r.Name); s.saveError != "" {
 			return
 		}
-		a.selectWorkspaceCollection(col.ID)
-		s.saveCollection, s.saveFolder, s.inlineCollection = col.ID, "", false
+		// Saving an unattached draft must never replace an item in its target.
+		if model.FindItem(col.Items, r.ID) != nil {
+			r.ID = ""
+		}
+		r, err = a.Svc.Collections.SaveRequest(s.saveCollection, s.saveFolder, r)
 	}
-	r := s.saveTab.Request.Clone()
-	r.Name = strings.TrimSpace(s.saveName)
-	r, err := a.Svc.Collections.SaveRequest(s.saveCollection, s.saveFolder, r)
 	if a.collectionError(err) {
-		a.refreshCollections()
+		s.saveError = a.S.Breadcrumb.SaveFailed
+		if !s.inlineCollection {
+			col, _ := a.Svc.Collections.Get(s.saveCollection)
+			if issue := a.validateDraftDestination(col, s.saveFolder, strings.TrimSpace(s.saveName)); issue != "" {
+				s.saveError = issue
+			}
+		}
 		return
 	}
 	savedTab := s.saveTab

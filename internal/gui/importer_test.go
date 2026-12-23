@@ -407,6 +407,9 @@ func TestImportSwitchesWorkspaceToImportedCollection(t *testing.T) {
 				t.Fatalf("saved WorkspaceCollectionID = %q, want %q", svc.Settings.Get().WorkspaceCollectionID, imported.ID)
 			}
 			workspaceAssertFocus(h, imported.Name)
+			if selected := h.App.collections.selected; selected.collectionID != imported.ID || selected.id != "" {
+				t.Fatalf("saved collection was not selected in the sidebar: %+v", selected)
+			}
 			if workspaceHasSidebarHit(h, oldReq.Name) || !workspaceHasSidebarHit(h, tc.wantReq) {
 				t.Fatalf("sidebar did not switch from %q to %q", oldReq.Name, tc.wantReq)
 			}
@@ -469,35 +472,6 @@ func TestImportSwitchesWorkspaceOnAppendAndOtherFlows(t *testing.T) {
 		if !workspaceHasSidebarHit(h, "Appended Pack") {
 			t.Fatal("sidebar did not display the appended folder in the target collection")
 		}
-	})
-
-	t.Run("append curl to another existing collection", func(t *testing.T) {
-		svc := fake.New()
-		first, err := svc.Collections.Create("First")
-		if err != nil {
-			t.Fatal(err)
-		}
-		second, err := svc.Collections.Create("Second")
-		if err != nil {
-			t.Fatal(err)
-		}
-		h := newHarness(t, svc)
-		h.App.focusWorkspaceCollection(first.ID)
-		h.pump()
-
-		openImportForTest(h)
-		h.click(h.App.S.Import.CurlSource)
-		h.click(h.App.S.Import.SelectCollection)
-		collectionsOption(h, second.Name)
-		importTypeInto(h, "curl https://example.test/curl-target")
-		reviewImportForTest(h)
-		h.click(h.App.S.Import.Submit)
-		h.pump()
-
-		if h.App.Active().CollectionID != second.ID || h.App.workspaceCollectionID() != second.ID || svc.Settings.Get().WorkspaceCollectionID != second.ID {
-			t.Fatalf("curl target mismatch: tab=%q workspace=%q saved=%q want=%q", h.App.Active().CollectionID, h.App.workspaceCollectionID(), svc.Settings.Get().WorkspaceCollectionID, second.ID)
-		}
-		workspaceAssertFocus(h, second.Name)
 	})
 
 	t.Run("import from non-workbench page returns to APIs with new collection focused", func(t *testing.T) {

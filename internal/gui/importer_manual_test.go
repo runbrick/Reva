@@ -291,7 +291,7 @@ func TestImportAppendFailureAndVariableConflict(t *testing.T) {
 	}
 }
 
-func TestImportAppendCurlAndEnvironment(t *testing.T) {
+func TestImportDraftAndEnvironmentWithCollectionSelected(t *testing.T) {
 	for _, environment := range []bool{false, true} {
 		t.Run(fmt.Sprint(environment), func(t *testing.T) {
 			svc := fake.New()
@@ -317,7 +317,7 @@ func TestImportAppendCurlAndEnvironment(t *testing.T) {
 			}
 			h.click(h.App.S.Import.Submit)
 			stored, _ := svc.Collections.Get(col.ID)
-			if h.App.importer.open || environment && (len(stored.Items) != 0 || len(svc.Environments.List()) != 1) || !environment && (len(stored.Items) != 1 || h.App.Active().CollectionID != col.ID || h.App.Active().Request.URL != "https://example.test/saved") {
+			if h.App.importer.open || environment && (len(stored.Items) != 0 || len(svc.Environments.List()) != 1) || !environment && (len(stored.Items) != 0 || h.App.Active().CollectionID != "" || h.App.Active().Request.URL != "https://example.test/saved") {
 				t.Fatal("import did not use the chosen destination")
 			}
 		})

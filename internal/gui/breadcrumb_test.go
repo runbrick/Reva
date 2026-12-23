@@ -76,11 +76,11 @@ func TestBreadcrumbPathsAndNavigation(t *testing.T) {
 
 	// 1. Default unsaved new tab shows Unsaved / New tab.
 	segs, saved := h.App.resolveBreadcrumb(h.App.Active())
-	if saved || len(segs) != 2 || segs[0].label != h.App.S.Breadcrumb.Unsaved || segs[1].label != h.App.S.Tabs.Title {
+	if saved || len(segs) != 2 || segs[0].label != h.App.draftSaveLabel(h.App.Active()) || segs[1].label != h.App.S.Tabs.Title {
 		t.Fatalf("unsaved breadcrumb = %+v (saved=%v)", segs, saved)
 	}
 	// Clicking "Unsaved" opens the Save Request dialog.
-	clickHit(t, h, breadcrumbHitInBar(t, h, h.App.S.Breadcrumb.Unsaved))
+	clickHit(t, h, breadcrumbHitInBar(t, h, h.App.draftSaveLabel(h.App.Active())))
 	if !h.App.collections.saveOpen {
 		t.Fatal("clicking unsaved breadcrumb segment did not open save dialog")
 	}

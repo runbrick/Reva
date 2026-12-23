@@ -318,12 +318,15 @@ func (a *App) responsePlaceholder() {
 	if a.Platform == "darwin" {
 		shortcut = a.S.Response.MacSendShortcut
 	}
-	ui.Column().FillWidth().Grow(1).MinHeight(0).Center().Gap(Space2).Children(func() {
-		ui.Row().Size(Space6*2, Space6*2).Radius(gfx.RadiusFull).Background(a.palette.RailActive).
-			Center().Children(func() { ui.Icon(icons.Send).Size(Space6, Space6).Color(theme.Primary) })
-		ui.Paragraph(a.S.Response.EmptyHint, 0).TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
-		ui.Text(shortcut).Mono().FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(2).
-			Radius(theme.Metrics.RadiusControl).Background(a.palette.Subtle).Border(1, theme.Border)
+	ui.Column().FillWidth().Grow(1).MinHeight(0).Center().PadX(Space4).Children(func() {
+		ui.Column().FillWidth().MaxWidth(Space6*16).PadX(Space4).PadY(Space3).Gap(Space2).Items(ui.Center).
+			Radius(theme.Metrics.RadiusSurface).Border(1, theme.Border).Background(theme.Card).Children(func() {
+			ui.Row().Size(Space4*2, Space4*2).Radius(theme.Metrics.RadiusControl).Background(theme.Muted).
+				Center().Children(func() { ui.Icon(icons.Braces).Size(Space4, Space4).Color(theme.Foreground) })
+			ui.Wrap(a.S.Response.EmptyHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
+			ui.Text(shortcut).Mono().FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(2).
+				Radius(theme.Metrics.RadiusControl).Background(a.palette.Subtle).Border(1, theme.Border)
+		})
 	})
 }
 

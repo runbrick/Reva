@@ -217,7 +217,7 @@ func (a *App) kvTableWithHooks(s *kvTableState, rows *[]model.KV, title, key, va
 			return
 		}
 		const checkColW float32 = 44
-		ui.Column().FillWidth().Children(func() {
+		ui.Column().FillWidth().Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Clip().Children(func() {
 			ui.Row().FillWidth().Height(Space6 + Space2).Items(ui.Center).Background(a.palette.TableHeader).Children(func() {
 				ui.Row().Width(checkColW).Shrink(0)
 				ui.Text(key).Basis(0).Grow(1).MinWidth(0).PadX(Space2).FontSize(theme.Metrics.FontSizeS).Muted().Bold().Ellipsis()

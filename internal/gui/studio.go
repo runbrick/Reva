@@ -361,9 +361,6 @@ func (a *App) studioRailButton(item railButton, action func()) {
 	}
 	width, height := Space6+Space4, Space6+Space3
 	ui.Row().FillWidth().Height(height).Center().Children(func() {
-		if item.selected {
-			ui.Slot().Absolute().Left(0).Top(0).Bottom(0).Width(3).Radius(2).Background(theme.Primary)
-		}
 		button := ui.Column().Size(width, height).Center().Gap(Space1).Radius(theme.Metrics.RadiusControl).
 			HitWith(ui.ID(), item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: item.selected}).Tooltip(tooltip).
 			Hover(hover).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
@@ -399,7 +396,7 @@ func studioCardWithAction(title string, icon gfx.Icon, action, body func()) {
 	ui.Column().FillWidth().Shrink(0).PadX(Space4).PadY(Space3).Gap(Space3).Background(theme.Card).
 		Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-			ui.Icon(icon).Size(15, 15).Color(theme.Primary)
+			ui.Icon(icon).Size(Space4, Space4).Color(theme.MutedForeground)
 			ui.Text(title).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).Ellipsis()
 			if action != nil {
 				action()

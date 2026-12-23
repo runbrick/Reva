@@ -80,7 +80,7 @@ func (a *App) titlebarStrip() {
 	theme := ui.PageTheme()
 	leading, trailing := a.titlebarInsets()
 	width := ui.PageBounds().Width
-	ui.Row().FillWidth().Height(TitlebarHeight).Shrink(0).Background(a.palette.Rail).
+	ui.Row().FillWidth().Height(TitlebarHeight).Shrink(0).Background(theme.Card).
 		PadLeft(leading + Space3).PadRight(trailing + Space3).Gap(Space2).Items(ui.Center).
 		Children(func() {
 			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
@@ -190,10 +190,10 @@ func (a *App) studioCollectionPicker(width float32) {
 func (a *App) titlebarBrand(width float32) {
 	theme := ui.PageTheme()
 	ui.Row().Gap(Space2).Items(ui.Center).Shrink(0).PadRight(Space1).Children(func() {
-		ui.Row().Size(26, 26).Radius(theme.Metrics.RadiusControl).
-			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).
+		ui.Row().Size(Space6, Space6).Radius(theme.Metrics.RadiusControl).
+			Background(theme.Primary).
 			Center().Children(func() {
-			ui.Icon(icons.Reva).Size(16, 16).Color(theme.Primary)
+			ui.Icon(icons.Reva).Size(Space4, Space4).Color(theme.PrimaryForeground)
 		})
 		ui.Text(a.S.Common.AppName).Bold().FontSize(theme.Metrics.FontSizeM)
 		if width >= 1200 {

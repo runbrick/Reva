@@ -1,0 +1,49 @@
+name: Reva v0.28.0 macOS packages (Intel runner)
+
+on:
+  push:
+    branches: [release/v0.28.0-macos-intel]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v0.28.0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Verify tagged source
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = 6995375a81f245e3641fee52176035f6861fc304
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go tool viva vet ./...
+          go test ./... -count=1
+      - name: Package and verify both macOS architectures
+        run: |
+          set -eu
+          for arch in arm64 amd64; do
+            sh ./scripts/build.sh "$arch"
+            mach_arch=$arch
+            if [ "$arch" = amd64 ]; then mach_arch=x86_64; fi
+            lipo -verify_arch "$mach_arch" "dist/darwin-$arch/Reva.app/Contents/MacOS/reva"
+            hdiutil verify "dist/darwin-$arch/reva-0.28.0-darwin-$arch.dmg"
+            unzip -tq "dist/darwin-$arch/reva-0.28.0-darwin-$arch.zip"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reva-macos
+          path: |
+            dist/darwin-arm64/reva-0.28.0-darwin-arm64.dmg
+            dist/darwin-arm64/reva-0.28.0-darwin-arm64.zip
+            dist/darwin-amd64/reva-0.28.0-darwin-amd64.dmg
+            dist/darwin-amd64/reva-0.28.0-darwin-amd64.zip
+          if-no-files-found: error

@@ -2,9 +2,11 @@ package gui
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -28,12 +30,14 @@ type collectionsState struct {
 	label                           func(int) string
 	collectionIDs                   []string
 	collectionNames                 map[string]string
-	actionsFormat                   string
+	settingsFormat                  string
 	countFormat                     string
 	filter, appliedFilter           string
 	workspaceID                     string
-	addOpen, rowMenuOpen            bool
-	rowMenuID                       string
+	addOpen                         bool
+	favorites                       map[string]bool
+	favoritesDir                    string
+	favoritesErr                    error
 	selected                        collectionNode
 	activeCollection, activeRequest string
 	activeSettings                  bool
@@ -59,7 +63,6 @@ type collectionsState struct {
 
 type collectionNode struct {
 	collectionID, id, parentID, name string
-	actions                          string
 	settings                         string
 	countLabel                       string
 	method                           model.Method
@@ -176,7 +179,6 @@ func (s *collectionsState) appendNode(n collectionNode) {
 		s.keys[k] = s.nextKey
 	}
 	n.key = s.keys[k]
-	n.actions = fmt.Sprintf(s.actionsFormat, n.name)
 	if n.branch {
 		n.countLabel = fmt.Sprintf(s.countFormat, n.requests)
 	}
@@ -269,12 +271,12 @@ func (a *App) refreshCollections() {
 		}
 	}
 	cols := a.Svc.Collections.List()
-	if s.ready && s.actionsFormat == a.S.Collections.Actions && s.countFormat == a.S.Collections.SidebarCount && s.matches(cols) {
+	text := a.S.Collections
+	if s.ready && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount && s.matches(cols) {
 		return
 	}
 	s.ready = true
-	s.actionsFormat = a.S.Collections.Actions
-	s.countFormat = a.S.Collections.SidebarCount
+	s.settingsFormat, s.countFormat = text.SettingsFor, text.SidebarCount
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
 	s.collectionNames = make(map[string]string, len(cols))
 	for _, col := range cols {
@@ -284,19 +286,17 @@ func (a *App) refreshCollections() {
 		s.appendNode(collectionNode{collectionID: col.ID, name: col.Name, branch: true, requests: http + ws + grpc})
 		s.appendItems(col.ID, "", col.Items, 1)
 	}
-	// Duplicate display names still need distinct gear controls for accessibility.
-	branchNames := make(map[string]int)
-	for _, n := range s.all {
-		if n.branch {
-			branchNames[n.name]++
-		}
+	// Distinguish header settings controls for collections with the same name.
+	rootNames := make(map[string]int)
+	for _, col := range cols {
+		rootNames[col.Name]++
 	}
 	for i := range s.all {
 		n := &s.all[i]
-		if n.branch {
-			n.settings = fmt.Sprintf(a.S.Collections.SettingsFor, n.name)
-			if branchNames[n.name] > 1 {
-				n.settings = fmt.Sprintf(a.S.Collections.SettingsForTarget, n.name, s.nodeKey(*n))
+		if n.id == "" {
+			n.settings = fmt.Sprintf(text.SettingsFor, n.name)
+			if rootNames[n.name] > 1 {
+				n.settings = fmt.Sprintf(text.SettingsForTarget, n.name, s.nodeKey(*n))
 			}
 		}
 	}
@@ -317,6 +317,7 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane() {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, ui.PageTheme()
+	a.loadCollectionFavorites()
 	settings := a.Svc.Settings.Get()
 	doubleClickFolders := !settings.SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
@@ -324,7 +325,6 @@ func (a *App) collectionsPane() {
 		s.workspaceID = id
 		s.filter = ""
 		s.selected = collectionNode{}
-		s.rowMenuID, s.rowMenuOpen = "", false
 		s.tree.ScrollTo(0, ui.ListStart)
 		s.flattenVisible()
 	}
@@ -520,7 +520,6 @@ func (a *App) collectionsPane() {
 					}
 				})
 			}
-			rowBtnSize := min(Space6, s.tree.RowHeight-Space1)
 			indent := s.tree.IndentValue(theme)
 			ui.Tree(&s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
@@ -571,24 +570,6 @@ func (a *App) collectionsPane() {
 					}
 					if n.branch {
 						ui.Text(n.countLabel).Muted().FontSize(10).Mono().PadX(Space1).Shrink(0)
-					}
-					if !n.branch {
-						more := ui.Button(n.actions).Icon(icons.Ellipsis).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0)
-						if !selected && !(s.rowMenuOpen && s.rowMenuID == s.nodeKey(n)) {
-							more.Opacity(0).StateFrom(row).Hover(ui.Look{}.Opacity(1)).Focus(ui.Look{}.Opacity(1))
-						}
-						if more.Clicked() {
-							s.selected, s.rowMenuID, s.rowMenuOpen = n, s.nodeKey(n), true
-						}
-						if s.rowMenuID == s.nodeKey(n) {
-							ui.Menu(more, &s.rowMenuOpen, func(menu *ui.MenuItems) { a.collectionMenu(menu, n) })
-						}
-					}
-					if n.branch {
-						gearName := n.settings
-						if ui.Button(gearName).Tooltip(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(rowBtnSize, rowBtnSize).Shrink(0).Clicked() {
-							ui.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
-						}
 					}
 				})
 				ui.ContextMenu(row, func(menu *ui.MenuItems) { a.collectionMenu(menu, n) })
@@ -900,6 +881,76 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 	a.refreshCollections()
 }
 
+// Keep the sidebar preferences alongside the collections so data directory
+// migration carries them along. The collection loader only reads .json files.
+const collectionFavoritesFile = ".favorites"
+
+func (a *App) loadCollectionFavorites() {
+	s := &a.collections
+	dir := a.settings.dir
+	if s.favorites != nil && (dir == "" || dir == s.favoritesDir) {
+		return
+	}
+	var err error
+	if dir == "" {
+		dir, err = storage.ResolveDir()
+	}
+	favorites := make(map[string]bool)
+	if err == nil {
+		err = storage.ReadJSON(filepath.Join(dir, "collections", collectionFavoritesFile), &favorites)
+		if errors.Is(err, os.ErrNotExist) {
+			err = nil
+		}
+	}
+	if favorites == nil {
+		favorites = make(map[string]bool)
+	}
+	s.favorites, s.favoritesDir, s.favoritesErr = favorites, dir, err
+}
+
+func (a *App) toggleCollectionFavorite(key string) {
+	s := &a.collections
+	if a.collectionError(s.favoritesErr) {
+		return
+	}
+	previous := s.favorites[key]
+	if previous {
+		delete(s.favorites, key)
+	} else {
+		s.favorites[key] = true
+	}
+	if a.collectionError(storage.WriteJSON(filepath.Join(s.favoritesDir, "collections", collectionFavoritesFile), s.favorites)) {
+		if previous {
+			s.favorites[key] = true
+		} else {
+			delete(s.favorites, key)
+		}
+	}
+}
+
+func (a *App) collectionAddMenu(menu *ui.MenuItems, n collectionNode) {
+	s := a.S.Collections
+	if menu.Item(s.NewFolder).Icon(icons.Folder).Clicked() {
+		ui.After(func() { a.collectionNameDialog(collectionFolder, n) })
+	}
+	if menu.Item(s.NewRequest).Icon(icons.Send).Clicked() {
+		ui.After(func() { a.newCollectionRequest(n) })
+	}
+	if menu.Item(s.NewWebSocket).Icon(icons.Activity).Clicked() {
+		ui.After(func() { a.newWebSocket(n) })
+	}
+	if menu.Item(s.NewGraphQL).Icon(icons.Braces).Clicked() {
+		ui.After(func() { a.newCollectionGraphQLRequest(n) })
+	}
+	if menu.Item(s.NewSSE).Icon(icons.Radio).Clicked() {
+		ui.After(func() { a.newSSERequest(n) })
+	}
+	if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
+		ui.After(func() { a.newGRPCRequest(n) })
+	}
+	a.soapMenuItems(menu, n)
+}
+
 func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 	s := a.S.Collections
 	if n.branch {
@@ -920,25 +971,16 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 		if n.id != "" && n.parentID == "" && !n.module && !a.Svc.Settings.Get().DisableModuleURLs && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
 			ui.After(func() { a.saveModule(n, "") })
 		}
-		if menu.Item(s.NewFolder).Clicked() {
-			ui.After(func() { a.collectionNameDialog(collectionFolder, n) })
+		a.collectionAddMenu(menu, n)
+		if n.id != "" {
+			key, label := a.collections.nodeKey(n), s.FavoriteFolder
+			if a.collections.favorites[key] {
+				label = s.UnfavoriteFolder
+			}
+			if menu.Item(fmt.Sprintf(label, n.name)).Icon(icons.Star).Clicked() {
+				ui.After(func() { a.toggleCollectionFavorite(key) })
+			}
 		}
-		if menu.Item(s.NewRequest).Icon(icons.Send).Clicked() {
-			ui.After(func() { a.newCollectionRequest(n) })
-		}
-		if menu.Item(s.NewWebSocket).Icon(icons.Activity).Clicked() {
-			ui.After(func() { a.newWebSocket(n) })
-		}
-		if menu.Item(s.NewGraphQL).Icon(icons.Braces).Clicked() {
-			ui.After(func() { a.newCollectionGraphQLRequest(n) })
-		}
-		if menu.Item(s.NewSSE).Icon(icons.Radio).Clicked() {
-			ui.After(func() { a.newSSERequest(n) })
-		}
-		if menu.Item(a.S.GRPC.NewRequest).Icon(icons.Binary).Clicked() {
-			ui.After(func() { a.newGRPCRequest(n) })
-		}
-		a.soapMenuItems(menu, n)
 		if n.id == "" {
 			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
 				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {

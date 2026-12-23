@@ -63,7 +63,7 @@ func TestGRPCCreationAndPersistence(t *testing.T) {
 			if h.App.Active().Request.ID != request.ID || h.App.Active().Request.Body.Text != "082a" || !h.shows(labels.Response) {
 				t.Fatal("stored gRPC request did not reopen in its editor")
 			}
-			h.click(fmt.Sprintf(h.App.S.Collections.SettingsFor, "Echo"))
+			collectionsContext(h, "Echo", h.App.S.Collections.FolderSettings)
 			if h.App.Active().Kind != collectionSettingsTabKind {
 				t.Fatal("folder settings did not open")
 			}

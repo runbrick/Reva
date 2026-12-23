@@ -29,6 +29,7 @@ func TestWorkbenchOrderSample(t *testing.T) {
 		width, height           int
 	}{
 		{"narrow", "en", "light", "large", 960, 600},
+		{"narrow-response", "en", "light", "large", 960, 600},
 		{"errors", "zh", "dark", "medium", 960, 600},
 		{"regular", "zh", "light", "medium", 1280, 800},
 		{"wide", "en", "dark", "medium", 1440, 900},
@@ -44,6 +45,10 @@ func TestWorkbenchOrderSample(t *testing.T) {
 
 			a := New(svc)
 			a.sideSplit.Pos, a.mainSplitH.Ratio = 264, 0.5
+			if config.name == "narrow-response" {
+				// Exercise wrapped diagnostics even on platforms with narrower fonts.
+				a.mainSplitH.Ratio = 0.62
+			}
 			draft := *collection.Items[0].Request
 			a.OpenRequest(draft, collection.ID)
 			tab := a.Active()
@@ -58,6 +63,8 @@ func TestWorkbenchOrderSample(t *testing.T) {
 			frame := func(name string) {
 				t.Helper()
 				switch config.name {
+				case "narrow-response":
+					return
 				case "narrow":
 					if name != "created" && name != "timeout" && name != "failure" {
 						return
@@ -136,12 +143,7 @@ func TestWorkbenchOrderSample(t *testing.T) {
 					t.Fatalf("outcome %d: got %d calls, want %d", status, calls.Load(), step+2)
 				}
 				if status == 0 {
-					// Wrapped text is reported as a separate label for each line.
-					var painted strings.Builder
-					for _, l := range h.D.Snapshot().Labels {
-						painted.WriteString(strings.ReplaceAll(l.Value, " ", ""))
-					}
-					if tab.Response != nil || !strings.Contains(painted.String(), strings.ReplaceAll(diagnostics.Timeout, " ", "")) ||
+					if tab.Response != nil || !orderSampleShowsMessage(h, diagnostics.Timeout) ||
 						!h.shows(context.DeadlineExceeded.Error()) {
 						t.Fatal("timeout was not visible")
 					}
@@ -184,7 +186,7 @@ func TestWorkbenchOrderSample(t *testing.T) {
 						}
 					}
 				} else {
-					if !h.shows(fmt.Sprintf(diagnostics.SuccessfulWithFailures, 1)) {
+					if !orderSampleShowsMessage(h, fmt.Sprintf(diagnostics.SuccessfulWithFailures, 1)) {
 						t.Fatal("order response did not report its failed assertion")
 					}
 					frame("failure")
@@ -200,6 +202,15 @@ func TestWorkbenchOrderSample(t *testing.T) {
 			t.Logf("calls: wait/cancel=1, created=2, assertion=3, timeout=%d", calls.Swap(0))
 		})
 	}
+}
+
+// Viva emits one label per painted line and can consume spaces at wrap points.
+func orderSampleShowsMessage(h *harness, want string) bool {
+	var painted strings.Builder
+	for _, label := range h.D.Snapshot().Labels {
+		painted.WriteString(strings.ReplaceAll(label.Value, " ", ""))
+	}
+	return strings.Contains(painted.String(), strings.ReplaceAll(want, " ", ""))
 }
 
 func workbenchOrderCollection(lang string) model.Collection {

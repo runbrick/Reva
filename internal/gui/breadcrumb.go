@@ -141,7 +141,7 @@ func (a *App) resolveBreadcrumb(t *Tab) ([]breadcrumbSegment, bool) {
 	s.segments = append(s.segments,
 		breadcrumbSegment{
 			kind:    breadcrumbUnsaved,
-			label:   labels.Unsaved,
+			label:   a.draftSaveLabel(t),
 			tooltip: labels.UnsavedTooltip,
 		},
 		breadcrumbSegment{
@@ -185,6 +185,12 @@ func (a *App) breadcrumbBar(t *Tab) (ui.Box, bool) {
 			HitWith(partID("breadcrumb-region"), labels.Region, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 			Children(func() {
 				a.breadcrumbTrail(t, segments)
+				if t.Kind == requestTabKind && !saved {
+					col, _ := a.tabCollection(t)
+					env := a.environmentLabel(col)
+					ui.Text(env).FontSize(theme.Metrics.FontSizeS).Muted().
+						MaxWidth(Space6 * 5).MinWidth(0).Ellipsis().EllipsisTooltip(true)
+				}
 				saveBtn = a.breadcrumbActions(t, segments, saved)
 			})
 		ui.Row().FillWidth().Height(1).Background(theme.Border)
@@ -253,6 +259,9 @@ func (a *App) breadcrumbAncestorSegment(index int, t *Tab, seg breadcrumbSegment
 		Hover(ui.Look{}.Background(theme.Hover)).
 		Pressed(ui.Look{}.Background(theme.Muted)).
 		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+	if seg.kind == breadcrumbUnsaved {
+		link.MaxWidth(Space6 * 14)
+	}
 	if seg.tooltip != "" {
 		link.Tooltip(seg.tooltip)
 	}

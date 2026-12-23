@@ -513,10 +513,7 @@ func requestURLFromParams(req *model.Request) {
 
 func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 	pasted := t.Request.URL
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(s.url)), "curl") || importer.Detect(pasted) != importer.KindCurl {
-		return false
-	}
-	if _, err := importer.Curl(pasted); err != nil {
+	if importer.Detect(pasted) != importer.KindCurl {
 		return false
 	}
 	t.Request.URL = s.url

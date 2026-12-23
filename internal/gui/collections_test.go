@@ -404,12 +404,14 @@ func TestCollectionsSaveErrorRetainsDialogAndDirtyRequest(t *testing.T) {
 	svc := fake.New()
 	failing := &collectionsFailing{CollectionService: svc.Collections, fail: true}
 	svc.Collections = failing
+	if _, err := svc.Collections.Create("Payments"); err != nil {
+		t.Fatal(err)
+	}
 	h := newHarness(t, svc)
 	tab := h.App.Active()
 	tab.Dirty = true
 	h.App.RequestSave(tab)
 	collectionsPaint(h)
-	h.typeInto(h.App.S.Collections.CollectionName, "Payments")
 	collectionsOption(h, h.App.S.Collections.Save)
 	h.pump()
 	if !h.App.collections.saveOpen || !tab.Dirty || tab.CollectionID != "" || !h.shows(h.App.S.Common.Error) || !h.shows("disk unavailable") {

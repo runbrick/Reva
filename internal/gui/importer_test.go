@@ -410,6 +410,9 @@ func TestImportSwitchesWorkspaceToImportedCollection(t *testing.T) {
 			if selected := h.App.collections.selected; selected.collectionID != imported.ID || selected.id != "" {
 				t.Fatalf("saved collection was not selected in the sidebar: %+v", selected)
 			}
+			if tc.name == "apipost" {
+				h.click(h.App.S.Collections.ExpandAll)
+			}
 			if workspaceHasSidebarHit(h, oldReq.Name) || !workspaceHasSidebarHit(h, tc.wantReq) {
 				t.Fatalf("sidebar did not switch from %q to %q", oldReq.Name, tc.wantReq)
 			}

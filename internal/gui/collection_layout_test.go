@@ -23,6 +23,7 @@ import (
 
 func collectionLayoutFixture(t *testing.T) (*harness, model.Collection) {
 	t.Helper()
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, err := svc.Collections.Create("Payments (2026)")
 	authMust(t, err)
@@ -49,6 +50,7 @@ func collectionLayoutFixture(t *testing.T) (*harness, model.Collection) {
 	col.Auth = model.Auth{Type: model.AuthBearer, Token: "{{host}}"}
 	authMust(t, svc.Collections.Save(col))
 	h := newHarness(t, svc)
+	h.click(h.App.S.Collections.ExpandAll)
 	return h, col
 }
 

@@ -29,6 +29,7 @@ func authMust(t *testing.T, err error) {
 
 func authFixture(t *testing.T) (*harness, model.Collection, model.Item, *Tab) {
 	t.Helper()
+	t.Setenv("REVA_HOME", t.TempDir())
 	ui.MemoCheck(true)
 	t.Cleanup(func() { ui.MemoCheck(false) })
 	svc := fake.New()
@@ -45,6 +46,7 @@ func authFixture(t *testing.T) (*harness, model.Collection, model.Item, *Tab) {
 	authMust(t, err)
 	h := newHarness(t, svc)
 	requestEnglish(h)
+	h.click(h.App.S.Collections.ExpandAll)
 	h.click(r.Name)
 	tab := h.App.Active()
 	h.App.requestTab(tab).section = requestAuth

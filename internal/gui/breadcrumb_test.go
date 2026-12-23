@@ -47,6 +47,7 @@ func clickHit(t *testing.T, h *harness, hit gfx.Hit) {
 }
 
 func TestBreadcrumbPathsAndNavigation(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, err := svc.Collections.Create("协议化打包")
 	if err != nil {
@@ -107,15 +108,12 @@ func TestBreadcrumbPathsAndNavigation(t *testing.T) {
 	}
 
 	// 4. Clicking folder ancestor "v1" opens its folder settings tab and reveals it in sidebar.
-	h.App.collections.closed[col.ID+"/f-v1"] = true
-	h.App.collections.flattenVisible()
-	collectionsPaint(h)
 	clickHit(t, h, breadcrumbHitInBar(t, h, "v1"))
 	active := h.App.Active()
 	if active.Kind != collectionSettingsTabKind || active.CollectionID != col.ID || active.TargetID != "f-v1" {
 		t.Fatalf("clicking folder breadcrumb opened kind=%v col=%q target=%q", active.Kind, active.CollectionID, active.TargetID)
 	}
-	if h.App.collections.closed[col.ID+"/f-v1"] {
+	if !collectionsRowHit(h, "v1").Expanded {
 		t.Fatal("clicking folder breadcrumb did not expand folder in sidebar")
 	}
 	segs, saved = h.App.resolveBreadcrumb(active)
@@ -247,6 +245,7 @@ func TestBreadcrumbInlineRenameAndEscape(t *testing.T) {
 }
 
 func TestBreadcrumbSaveLocateAndCopyPath(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, err := svc.Collections.Create("Orders")
 	if err != nil {
@@ -280,8 +279,7 @@ func TestBreadcrumbSaveLocateAndCopyPath(t *testing.T) {
 		t.Fatal("breadcrumb save button did not persist dirty request")
 	}
 
-	// Collapse folder and hide item with filter, then use More -> Locate in sidebar.
-	h.App.collections.closed[col.ID+"/f-ops"] = true
+	// Hide the collapsed folder with a filter, then use More -> Locate in sidebar.
 	h.App.collections.filter = "nonexistent"
 	h.App.collections.flattenVisible()
 	collectionsPaint(h)

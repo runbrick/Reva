@@ -375,6 +375,7 @@ func TestImportedAuthSendPreservesHierarchy(t *testing.T) {
 	if svc.Settings.Get().ActiveEnvID != "" || calls.Load() != 0 || len(svc.History.List()) != 0 {
 		t.Fatal("import activated an environment or performed a send")
 	}
+	h.click(h.App.S.Collections.ExpandAll)
 	h.click("Live inherited")
 	live := h.App.Active()
 	h.click(h.App.S.Env.SelectEnvironment)

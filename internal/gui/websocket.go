@@ -77,18 +77,12 @@ func (a *App) newWebSocket(n collectionNode) {
 	r := model.NewRequest(storage.NewID())
 	r.Method, r.Name = webSocketMethod, a.S.Collections.NewWebSocket
 	if n.collectionID != "" {
-		stored, err := a.Svc.Collections.SaveRequest(n.collectionID, n.id, r)
-		if a.collectionError(err) {
-			return
-		}
-		a.collections.closed[a.collections.nodeKey(n)] = false
-		a.refreshCollections()
-		a.OpenRequest(stored, n.collectionID)
+		a.saveNewCollectionRequest(n, r)
 	} else {
 		t := a.NewTab()
 		t.Request = r
+		a.Main, a.Section = PageWorkbench, SectionAPIs
 	}
-	a.Main, a.Section = PageWorkbench, SectionAPIs
 }
 
 func (a *App) websocketTab(t *Tab) *websocketTab {

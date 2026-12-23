@@ -202,6 +202,7 @@ func TestModuleContextMenuAndSettingsLabels(t *testing.T) {
 
 	for _, lang := range []string{"zh", "en"} {
 		t.Run(lang, func(t *testing.T) {
+			t.Setenv("REVA_HOME", t.TempDir())
 			h := newHarness(t)
 			settings := h.Svc.Settings.Get()
 			settings.Language = lang
@@ -248,6 +249,7 @@ func TestModuleContextMenuAndSettingsLabels(t *testing.T) {
 			}
 
 			// Nested subfolder inside a module still shows "Folder settings".
+			h.click(s.ExpandAll)
 			rightClickRow(h, subFolder.Name)
 			hits = h.hitLabels()
 			if !slices.Contains(hits, s.FolderSettings) || slices.Contains(hits, s.ModuleSettings) {

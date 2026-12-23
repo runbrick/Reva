@@ -23,7 +23,8 @@ import (
 type collectionsState struct {
 	tree                            ui.TreeState
 	all, visible                    []collectionNode
-	closed                          map[string]bool
+	expanded                        map[string]bool
+	expansionDir                    string
 	keys                            map[string]int
 	nextKey                         int
 	ready                           bool
@@ -206,23 +207,40 @@ func (s *collectionsState) workspaceFolderState() (hasFolders, hasCollapsed, has
 			continue
 		}
 		hasFolders = true
-		if s.closed[s.nodeKey(n)] {
-			hasCollapsed = true
-		} else {
+		if s.expanded[s.nodeKey(n)] {
 			hasExpanded = true
+		} else {
+			hasCollapsed = true
 		}
 	}
 	return hasFolders, hasCollapsed, hasExpanded
 }
 
-func (s *collectionsState) setWorkspaceFoldersExpanded(expanded bool) {
-	for _, n := range s.all {
-		if n.collectionID != s.workspaceID || n.id == "" || !n.branch {
-			continue
-		}
-		s.closed[s.nodeKey(n)] = !expanded
+func (s *collectionsState) setFolderExpanded(n collectionNode, expanded bool) bool {
+	key := s.nodeKey(n)
+	if n.id == "" || s.expanded[key] == expanded {
+		return false
 	}
-	s.flattenVisible()
+	if expanded {
+		s.expanded[key] = true
+	} else {
+		delete(s.expanded, key)
+	}
+	return true
+}
+
+func (a *App) setWorkspaceFoldersExpanded(expanded bool) {
+	s := &a.collections
+	changed := false
+	for _, n := range s.all {
+		if n.collectionID == s.workspaceID && n.branch && s.setFolderExpanded(n, expanded) {
+			changed = true
+		}
+	}
+	if changed {
+		s.flattenVisible()
+		a.saveCollectionExpansion()
+	}
 }
 
 func (s *collectionsState) flattenVisible() {
@@ -249,7 +267,7 @@ func (s *collectionsState) flattenVisible() {
 		}
 		hiddenBelow = -1
 		s.visible = append(s.visible, n)
-		if n.branch && s.closed[s.nodeKey(n)] {
+		if n.branch && !s.expanded[s.nodeKey(n)] {
 			hiddenBelow = n.depth
 		}
 	}
@@ -257,8 +275,9 @@ func (s *collectionsState) flattenVisible() {
 
 func (a *App) refreshCollections() {
 	s := &a.collections
+	expansionLoaded := a.loadCollectionExpansion()
 	if !s.ready {
-		s.closed, s.keys = make(map[string]bool), make(map[string]int)
+		s.keys = make(map[string]int)
 		s.tree.Node, s.tree.Key, s.label = s.node, s.rowKey, s.rowLabel
 		s.tree.RowHeight = collectionTreeRowHeight(&a.theme)
 		s.tree.CanDrop = s.canDrop
@@ -273,6 +292,9 @@ func (a *App) refreshCollections() {
 	cols := a.Svc.Collections.List()
 	text := a.S.Collections
 	if s.ready && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount && s.matches(cols) {
+		if expansionLoaded {
+			s.flattenVisible()
+		}
 		return
 	}
 	s.ready = true
@@ -380,7 +402,7 @@ func (a *App) collectionsPane() {
 						ui.Key("sidebar-col-expand")
 						if ui.Button(expandLabel).Icon(expandIcon).IconOnly().Ghost().Size(28, 28).Tooltip(expandLabel).Disabled(strings.TrimSpace(s.filter) != "").Clicked() {
 							next := expandNext
-							ui.After(func() { s.setWorkspaceFoldersExpanded(next) })
+							ui.After(func() { a.setWorkspaceFoldersExpanded(next) })
 						}
 					}
 					gearName := rootNode.settings
@@ -521,23 +543,24 @@ func (a *App) collectionsPane() {
 				})
 			}
 			indent := s.tree.IndentValue(theme)
+			filtering := strings.TrimSpace(s.filter) != ""
 			ui.Tree(&s.tree, len(s.visible), s.label, func(i int) {
 				n := s.visible[i]
 				ui.KeyInt(n.key)
 				node := s.node(i)
 				selected := node.Selected
 				id := s.tree.RowID(i)
-				expanded := n.branch && (s.filter != "" || !s.closed[s.nodeKey(n)])
+				expanded := n.branch && (filtering || s.expanded[s.nodeKey(n)])
 				row := ui.Row().Grow(1).FillHeight().Gap(6).Items(ui.Center).Radius(theme.Metrics.RadiusControl).
 					HitWith(id, n.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Expandable: n.branch, Expanded: expanded})
 				if n.branch {
 					row.Gap(Space1)
 					// In single-click mode, the first click of a double-click already toggled the folder.
-					if row.Clicked() && (row.DoubleClicked() == doubleClickFolders || ui.Canvas().ClickedByKey(id)) {
+					if !filtering && row.Clicked() && (row.DoubleClicked() == doubleClickFolders || ui.Canvas().ClickedByKey(id)) {
 						ui.After(func() {
-							key := s.nodeKey(n)
-							s.closed[key] = !s.closed[key]
+							s.setFolderExpanded(n, !expanded)
 							s.flattenVisible()
+							a.saveCollectionExpansion()
 						})
 					}
 				}
@@ -876,14 +899,69 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 		}
 	}
 	if where == ui.TreeDropInside || intoFirstChild {
-		a.collections.closed[a.collections.nodeKey(to)] = false
+		a.expandCollectionFolder(to)
 	}
 	a.refreshCollections()
 }
 
 // Keep the sidebar preferences alongside the collections so data directory
 // migration carries them along. The collection loader only reads .json files.
-const collectionFavoritesFile = ".favorites"
+const (
+	collectionFavoritesFile = ".favorites"
+	collectionExpansionFile = ".expanded"
+)
+
+func (a *App) loadCollectionExpansion() bool {
+	s := &a.collections
+	dir := a.settings.dir
+	if s.expanded != nil && (dir == "" || dir == s.expansionDir) {
+		return false
+	}
+	if dir == "" {
+		dir, _ = storage.ResolveDir()
+	}
+	var expanded map[string]bool
+	if dir != "" {
+		if err := storage.ReadJSON(filepath.Join(dir, "collections", collectionExpansionFile), &expanded); err != nil {
+			expanded = nil
+		}
+	}
+	if expanded == nil {
+		expanded = make(map[string]bool)
+	}
+	s.expanded, s.expansionDir = expanded, dir
+	return true
+}
+
+func (a *App) saveCollectionExpansion() {
+	s := &a.collections
+	if s.expansionDir != "" {
+		a.collectionError(storage.WriteJSON(filepath.Join(s.expansionDir, "collections", collectionExpansionFile), s.expanded))
+	}
+}
+
+func (a *App) expandCollectionFolder(n collectionNode) {
+	a.loadCollectionExpansion()
+	if a.collections.setFolderExpanded(n, true) {
+		a.saveCollectionExpansion()
+	}
+}
+
+func (a *App) expandCollectionPath(col model.Collection, itemID string) {
+	if itemID == "" {
+		return
+	}
+	a.loadCollectionExpansion()
+	changed := false
+	for _, item := range model.ItemPath(col.Items, itemID) {
+		if item.Type == model.ItemFolder && a.collections.setFolderExpanded(collectionNode{collectionID: col.ID, id: item.ID}, true) {
+			changed = true
+		}
+	}
+	if changed {
+		a.saveCollectionExpansion()
+	}
+}
 
 func (a *App) loadCollectionFavorites() {
 	s := &a.collections
@@ -984,10 +1062,10 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 		if n.id == "" {
 			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
 				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {
-					ui.After(func() { a.collections.setWorkspaceFoldersExpanded(true) })
+					ui.After(func() { a.setWorkspaceFoldersExpanded(true) })
 				}
 				if hasExpanded && menu.Item(s.CollapseAll).Icon(icons.ChevronsDownUp).Clicked() {
-					ui.After(func() { a.collections.setWorkspaceFoldersExpanded(false) })
+					ui.After(func() { a.setWorkspaceFoldersExpanded(false) })
 				}
 			}
 			if menu.Item(s.Variables).Clicked() {
@@ -1075,7 +1153,7 @@ func (a *App) saveNewCollectionRequest(n collectionNode, request model.Request) 
 	if a.collectionError(err) {
 		return false
 	}
-	a.collections.closed[a.collections.nodeKey(n)] = false
+	a.expandCollectionFolder(n)
 	a.refreshCollections()
 	a.OpenRequest(stored, n.collectionID)
 	a.Main, a.Section = PageWorkbench, SectionAPIs
@@ -1307,6 +1385,9 @@ func (a *App) saveCollectionRequest() {
 			r.ID = ""
 		}
 		r, err = a.Svc.Collections.SaveRequest(s.saveCollection, s.saveFolder, r)
+		if err == nil {
+			a.expandCollectionPath(col, s.saveFolder)
+		}
 	}
 	if a.collectionError(err) {
 		s.saveError = a.S.Breadcrumb.SaveFailed
@@ -1406,7 +1487,7 @@ func (a *App) applyCollectionEdit() {
 	case collectionFolder:
 		_, err = a.Svc.Collections.AddFolder(n.collectionID, n.id, name)
 		if err == nil {
-			s.closed[s.nodeKey(n)] = false
+			a.expandCollectionFolder(n)
 		}
 	case collectionRename:
 		if n.id == "" {

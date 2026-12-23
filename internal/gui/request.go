@@ -77,6 +77,8 @@ type requestTabState struct {
 	graphQLSchema                  graphQLSchemaState
 	editorEnhance                  EditorEnhanceState
 	captions                       [requestSettings + 1]requestSectionCaption
+	sectionMenu                    workbenchTabMenu
+	bodyMenu                       requestBodyMenu
 }
 
 type requestSectionCaption struct {
@@ -252,48 +254,23 @@ func (a *App) requestBodyModeLabel(mode model.BodyMode) string {
 
 func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 	b := &t.Request.Body
-	theme := ui.PageTheme()
-	ui.Flow().FillWidth().Pad(Space1).Gap(Space1).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
-		FocusGroup(ui.FocusHorizontal).Children(func() {
-		for _, mode := range model.BodyModes {
-			ui.Key(string(mode))
-			pill := ui.RadioBase(&b.Mode, mode, a.requestBodyModeLabel(mode)).
-				PadX(Space2).Height(theme.Metrics.ControlHeight - 6).Radius(theme.Metrics.RadiusControl - 2).
-				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
-			if pill.Changed() {
-				t.Dirty = true
-				if b.Mode != model.BodyJSON && b.ContentType == graphQLBodyTag {
-					b.ContentType = ""
-				}
-			}
-			fg := theme.MutedForeground
-			if b.Mode == mode {
-				fg = theme.Foreground
-				pill.Background(theme.Card).Border(1, theme.Border)
-			}
-			pill.Children(func() {
-				lbl := ui.Text(a.requestBodyModeLabel(mode)).Color(fg).FontSize(theme.Metrics.FontSizeS)
-				if b.Mode == mode {
-					lbl.Bold()
-				}
-			})
-		}
-	})
+	width := a.requestPaneWidth() - 2*Space4
+	compact := width < a.requestBodyModesWidth()
+	if !compact {
+		a.requestBodyModes(t, s)
+	} else if b.Mode != model.BodyJSON || b.ContentType == graphQLBodyTag {
+		a.requestBodyPicker(t, s, width, "")
+	}
 	a.request.fileDropTarget = gfx.ID{}
 	switch b.Mode {
 	case model.BodyJSON:
 		if b.ContentType == graphQLBodyTag && a.graphQLBodySection(t, s) {
 			return
 		}
+		ui.Key("json-body-content")
 		bodyBox := ui.Column().FillWidth().Grow(1).Gap(Space2).Children(func() {
 			ui.Key("json-enhance")
-			a.editorEnhanceToolbar(&s.editorEnhance, &b.Text, "JSON", true, func() {
-				if text, err := jsonc.Indent(b.Text); err != nil {
-					a.Toast(a.S.Request.InvalidJSON, err.Error(), ui.ToastError)
-				} else if text != b.Text {
-					b.Text, t.Dirty = text, true
-				}
-			}, func() { t.Dirty = true })
+			a.requestJSONToolbar(t, s, width, compact && b.ContentType != graphQLBodyTag)
 			if s.jsonBody.declare(a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
 				t.Dirty = true
 			}
@@ -667,45 +644,36 @@ func requestHasBody(b model.Body) bool {
 }
 
 func (a *App) requestSectionTabs(t *Tab, s *requestTabState) {
-	theme := ui.PageTheme()
-	ui.Flow().FillWidth().Shrink(0).PadX(Space2).Background(a.palette.Subtle).
-		Items(ui.Center).FocusGroup(ui.FocusHorizontal).Children(func() {
-		for _, section := range requestSections {
-			count := 0
-			var rows []model.KV
-			switch section {
-			case requestParams:
-				rows = t.Request.Params
-			case requestHeaders:
-				rows = t.Request.Headers
-			}
-			for _, row := range rows {
-				if !row.Disabled && row.Key != "" {
-					count++
-				}
-			}
-			hasBody := section == requestBody && requestHasBody(t.Request.Body)
-			label := a.requestSectionLabel(section)
-			caption := &s.captions[section]
-			if caption.label != label || caption.count != count {
-				caption.label, caption.count, caption.accessible = label, count, label
-				if count > 0 {
-					caption.countLabel = strconv.Itoa(count)
-					caption.accessible += " " + caption.countLabel
-				}
-			}
-			ui.KeyInt(int(section))
-			tab := ui.TabBase(&s.section, section, caption.accessible)
-			a.workbenchTab(tab, label, s.section == section, func() {
-				if hasBody {
-					statusDot(a.palette.Warning)
-				} else if count > 0 {
-					ui.Text(caption.countLabel).Color(theme.Primary).Background(theme.Card).FontSize(theme.Metrics.FontSizeS - 2).Mono().
-						PadX(Space1).Radius(theme.Metrics.RadiusControl)
-				}
-			})
+	var captions [8]workbenchCaption
+	for _, section := range requestSections {
+		count := 0
+		var rows []model.KV
+		switch section {
+		case requestParams:
+			rows = t.Request.Params
+		case requestHeaders:
+			rows = t.Request.Headers
 		}
-	})
+		for _, row := range rows {
+			if !row.Disabled && row.Key != "" {
+				count++
+			}
+		}
+		label := a.requestSectionLabel(section)
+		caption := &s.captions[section]
+		if caption.label != label || caption.count != count {
+			caption.label, caption.count, caption.accessible, caption.countLabel = label, count, label, ""
+			if count > 0 {
+				caption.countLabel = strconv.Itoa(count)
+				caption.accessible += " " + caption.countLabel
+			}
+		}
+		captions[section] = workbenchCaption{label: label, accessible: caption.accessible, badge: caption.countLabel,
+			dot: section == requestBody && requestHasBody(t.Request.Body)}
+	}
+	row := ui.Row().FillWidth().Shrink(0).PadX(Space2).Background(a.palette.Subtle).Items(ui.Center)
+	workbenchTabs(a, row, a.requestPaneWidth()-2*Space2, &s.sectionMenu, &s.section, requestSections, &captions,
+		a.S.Compact().RequestMore, "", requestParams, 0)
 	ui.Divider()
 }
 

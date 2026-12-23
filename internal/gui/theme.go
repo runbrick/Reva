@@ -52,28 +52,36 @@ func (a *App) compactMethodBadge(method model.Method) ui.Box {
 		PadX(Space1).PadY(1).Background(color.WithAlpha(0.1)).Radius(Space1).Shrink(0)
 }
 
-// workbenchTab keeps the request and response strips aligned, including
-// when the available pane width wraps the tabs onto a second line.
-func (a *App) workbenchTab(tab ui.Box, label string, selected bool, badge func()) {
+// workbenchTab gives both strips the same height and selection treatment.
+func (a *App) workbenchTab(tab ui.Box, caption workbenchCaption, selected bool) {
 	theme := ui.PageTheme()
-	inset := Space2
-	if a.workbenchLayout == model.WorkbenchLayoutVertical || min(a.mainSplitH.Pos, a.responsePaneWidth()) >= Space6*22 {
-		inset = Space3
-	}
-	tab.Height(TabBarHeight).PadX(inset).Gap(Space1).
-		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+	tab.Height(TabBarHeight).PadX(workbenchTabInset).Gap(Space1).
+		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).
+		Tooltip(caption.accessible)
 	tab.Children(func() {
-		title := ui.Text(label).FontSize(theme.Metrics.FontSizeS)
+		title := ui.Text(caption.label).FontSize(theme.Metrics.FontSizeS).MinWidth(0).Ellipsis()
 		if selected {
 			title.Color(theme.Primary).Bold()
-			ui.Slot().Absolute().Left(inset - Space1).Right(inset - Space1).Bottom(0).Height(2).Radius(1).Background(theme.Primary)
+			ui.Slot().Absolute().Left(Space1).Right(Space1).Bottom(0).Height(2).Radius(1).Background(theme.Primary)
 		} else {
 			title.Muted()
 		}
-		if badge != nil {
-			badge()
+		if caption.dot {
+			statusDot(a.palette.Warning)
+		} else if caption.badge != "" {
+			workbenchCountBadge(caption.badge, caption.failure)
 		}
 	})
+}
+
+func workbenchCountBadge(label string, failure bool) {
+	theme := ui.PageTheme()
+	fg, bg := theme.Primary, theme.Card
+	if failure {
+		fg, bg = theme.Danger, theme.Danger.WithAlpha(0.13)
+	}
+	ui.Text(label).Color(fg).Background(bg).FontSize(theme.Metrics.FontSizeS - 2).Mono().
+		PadX(Space1).Radius(theme.Metrics.RadiusControl).Shrink(0)
 }
 
 func statusDot(color ui.Color) {

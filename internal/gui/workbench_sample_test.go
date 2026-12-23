@@ -104,6 +104,11 @@ func TestWorkbenchOrderSample(t *testing.T) {
 
 			var calls atomic.Int32
 			var reply atomic.Int32
+			timeoutErr := context.DeadlineExceeded
+			if config.name == "narrow-response" {
+				// Include transport context so the error detail also wraps.
+				timeoutErr = fmt.Errorf("POST /orders: %w", timeoutErr)
+			}
 			svc.Requests.(*fake.Requests).Fn = func(ctx context.Context, req model.Request) (model.Response, error) {
 				calls.Add(1)
 				if req.Method != draft.Method || req.URL != draft.URL || req.Body.Text != draft.Body.Text {
@@ -118,7 +123,7 @@ func TestWorkbenchOrderSample(t *testing.T) {
 				case 2:
 					return orderSampleResponse(200, "200 OK", 2), nil
 				default:
-					return model.Response{}, context.DeadlineExceeded
+					return model.Response{}, timeoutErr
 				}
 			}
 			labels := a.S.Request
@@ -143,9 +148,13 @@ func TestWorkbenchOrderSample(t *testing.T) {
 					t.Fatalf("outcome %d: got %d calls, want %d", status, calls.Load(), step+2)
 				}
 				if status == 0 {
-					if tab.Response != nil || !orderSampleShowsMessage(h, diagnostics.Timeout) ||
-						!h.shows(context.DeadlineExceeded.Error()) {
-						t.Fatal("timeout was not visible")
+					if tab.Response != nil || tab.Err != timeoutErr.Error() {
+						t.Fatalf("expected timeout without an HTTP response, got response=%+v error=%q", tab.Response, tab.Err)
+					}
+					for _, message := range []string{diagnostics.Timeout, timeoutErr.Error()} {
+						if !orderSampleShowsMessage(h, message) {
+							t.Fatalf("timeout pane did not show %q", message)
+						}
 					}
 					more := tabsHit(t, h, labels.SendMenu)
 					authMust(t, h.D.Key(gfx.KeyTab, 0))

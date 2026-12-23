@@ -39,7 +39,30 @@ func (a *App) varEnvironmentLabel(env scopedEnvironment) string {
 }
 
 func (a *App) varDefinitionForm(t *Tab, s *varFieldState, info varInfo) {
-	d := &s.definition
+	a.varDefinitionFields(t, &s.definition, info)
+	theme, labels := ui.PageTheme(), a.S.Request
+	col, _ := a.tabCollection(t)
+	_, hasEnv := a.activeScopedEnvironment(col)
+	if !hasEnv {
+		ui.Divider()
+		ui.Row().FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
+			ui.Text(a.S.Env.NoEnvironment).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
+			if ui.Button(labels.VarChooseEnv).Small().Ghost().Clicked() {
+				s.cardOpen = false
+				a.env.picker = true
+			}
+			if ui.Button(labels.VarCreateEnv).Small().Ghost().Clicked() {
+				s.cardOpen = false
+				ui.After(func() {
+					a.openEnvironments()
+					a.createEnvironment()
+				})
+			}
+		})
+	}
+}
+
+func (a *App) varDefinitionFields(t *Tab, d *varDefinitionState, info varInfo) {
 	theme, labels := ui.PageTheme(), a.S.Request
 	col, _ := a.tabCollection(t)
 	env, hasEnv := a.activeScopedEnvironment(col)
@@ -118,23 +141,6 @@ func (a *App) varDefinitionForm(t *Tab, s *varFieldState, info varInfo) {
 
 	if d.err != "" {
 		ui.Wrap(d.err).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger).FillWidth()
-	}
-	if !hasEnv {
-		ui.Divider()
-		ui.Row().FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
-			ui.Text(a.S.Env.NoEnvironment).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()
-			if ui.Button(labels.VarChooseEnv).Small().Ghost().Clicked() {
-				s.cardOpen = false
-				a.env.picker = true
-			}
-			if ui.Button(labels.VarCreateEnv).Small().Ghost().Clicked() {
-				s.cardOpen = false
-				ui.After(func() {
-					a.openEnvironments()
-					a.createEnvironment()
-				})
-			}
-		})
 	}
 }
 

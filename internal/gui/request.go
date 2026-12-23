@@ -599,46 +599,7 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 				a.Send(t)
 			}
 		})
-		ui.Row().Height(height).Items(ui.Center).Shrink(0).Radius(theme.Metrics.RadiusControl).Background(theme.Primary).Children(func() {
-			if t.Sending {
-				ui.Key("cancel")
-				if ui.Button(labels.Cancel).Icon(icons.X).Height(height).Clicked() {
-					a.Cancel(t)
-				}
-			} else {
-				ui.Key("send")
-				if ui.Button(labels.SendCaption).Label(labels.SendAccessible).Icon(icons.Send).MinWidth(Space6*3 + Space2).Height(height).Disabled(s.graphQLError).Clicked() {
-					a.Send(t)
-				}
-			}
-			ui.Divider().Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.25))
-			ui.Key("send-menu")
-			more := ui.ButtonBase(labels.SendMenu).Size(28, height).
-				Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.PrimaryForeground.WithAlpha(0.14))).
-				Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-				ui.Icon(icons.ChevronDown).Size(12, 12).Color(theme.PrimaryForeground)
-			})
-			if more.Clicked() {
-				s.menu = !s.menu
-			}
-			ui.Menu(more, &s.menu, func(menu *ui.MenuItems) {
-				if menu.Item(labels.SendDownload).Icon(icons.Download).Disabled(t.Sending || s.graphQLError).Clicked() {
-					ui.After(func() {
-						a.Send(t)
-						if t.Sending {
-							s.downloadJob, s.downloadPath = t.job, ""
-						}
-					})
-				}
-				if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
-					ui.After(a.importCurlFromClipboard)
-				}
-				menu.Separator()
-				if menu.Item(labels.Save).Icon(icons.Save).Clicked() {
-					ui.After(func() { a.RequestSave(t) })
-				}
-			})
-		})
+		a.requestSendControls(t, s, height)
 	})
 	ui.Key("prefix-dialog")
 	a.prefixDialog(t, &s.prefix)

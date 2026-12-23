@@ -239,8 +239,20 @@ skipped items.
 
 Requests support pre-request and response test scripts in a bounded Goja
 JavaScript sandbox with a 2-second execution budget. Scripts can use `const`,
-`let`, arrow functions and template literals. Capture
-rules from successful steps pass variables (for example `{{orderId}}`) to later
+`let`, arrow functions and template literals. Use `pm.request` to inspect or
+edit the request and the legacy `request` object to read its URL, method,
+headers and body data. `pm.sendRequest()` supports callbacks and `await`, and
+expands variables in the subrequest URL, headers and body. Subrequests run
+serially within the script budget. `pm.test()` accepts callbacks using `done`
+or functions that return a Promise.
+
+Use `moment()` or `require("moment")` for date arithmetic and formatting, for
+example `moment().subtract(1, "day").format("YYYY-MM-DD")`. Reva implements
+the common date operations with native JavaScript dates. Inputs include ISO
+strings, Date objects and Unix milliseconds. Use `moment.utc()` for UTC and
+`moment.unix()` for Unix seconds.
+
+Capture rules from successful steps pass variables (for example `{{orderId}}`) to later
 requests in the same collection run, overriding environment and collection
 values.
 

@@ -113,12 +113,27 @@
         }
     });
 
+    function copyRows(rows) {
+        var copy = [];
+        for (var i = 0; i < rows.length; i++) {
+            copy.push({key: rows[i].key, value: rows[i].value});
+        }
+        return copy;
+    }
+
+    function rowsToObject(rows) {
+        return Object.fromEntries(copyRows(rows).map(row => [row.key, row.value]));
+    }
+
     var request = {
         headers: {
             add: function (h) { host.addHeader(String(h.key), String(h.value)); },
             upsert: function (h) { host.upsertHeader(String(h.key), String(h.value)); },
             remove: function (key) { host.removeHeader(String(key)); },
-            get: function (key) { return host.getRequestHeader(String(key)); }
+            get: function (key) { return host.getRequestHeader(String(key)); },
+            has: function (key) { return host.getRequestHeader(String(key)) !== undefined; },
+            all: function () { return copyRows(host.requestHeaders()); },
+            toObject: function () { return rowsToObject(host.requestHeaders()); }
         },
         body: bodyAPI
     };
@@ -132,6 +147,20 @@
             get: function () { return host.method(); },
             set: function (value) { host.setMethod(String(value)); },
             enumerable: true
+        }
+    });
+
+    var legacyRequest = Object.freeze({
+        get url() { return host.url(); },
+        get method() { return host.method(); },
+        get headers() { return rowsToObject(host.requestHeaders()); },
+        get data() {
+            switch (host.bodyMode()) {
+                case "raw": case "json": return host.bodyRaw();
+                case "urlencoded": return rowsToObject(host.bodyURLEncoded());
+                case "form-data": return rowsToObject(host.bodyFormData());
+                default: return {};
+            }
         }
     });
 
@@ -314,13 +343,8 @@
     function responseAPI(meta, headers, readText) {
         headers.has = function (name) { return headers.get(name) !== undefined; };
         var readHeaders = headers.all;
-        headers.all = function () {
-            var rows = readHeaders(), copy = [];
-            for (var i = 0; i < rows.length; i++) {
-                copy.push({key: rows[i].key, value: rows[i].value});
-            }
-            return copy;
-        };
+        headers.all = function () { return copyRows(readHeaders()); };
+        headers.toObject = function () { return rowsToObject(readHeaders()); };
         return {
             code: meta.code,
             status: meta.status,
@@ -367,7 +391,7 @@
     };
 
     // Bounded pm.sendRequest
-    function sendRequest(reqSpec, callback) {
+    function sendRequestSync(reqSpec) {
         var normalized = {};
         if (typeof reqSpec === "string") {
             normalized.url = reqSpec;
@@ -398,16 +422,12 @@
                 normalized.body = reqSpec.body;
             }
         } else {
-            if (typeof callback === "function") callback(new Error("sendRequest requires a URL string or request object"), null);
-            return;
+            throw new TypeError("sendRequest requires a URL string or request object");
         }
         var out = host.sendRequest(normalized);
-        if (out.err) {
-            if (typeof callback === "function") callback(new Error(out.err), null);
-            return;
-        }
+        if (out.err) throw new Error(out.err);
         var hdrs = out.headers || [];
-        var respObj = responseAPI(out, {
+        return responseAPI(out, {
             get: function (name) {
                 var target = String(name).toLowerCase();
                 for (var i = 0; i < hdrs.length; i++) {
@@ -417,7 +437,20 @@
             },
             all: function () { return hdrs; }
         }, function () { return out.body; });
-        if (typeof callback === "function") callback(null, respObj);
+    }
+
+    function sendRequest(reqSpec, callback) {
+        if (typeof callback !== "function") {
+            return Promise.resolve().then(() => sendRequestSync(reqSpec));
+        }
+        var response;
+        try {
+            response = sendRequestSync(reqSpec);
+        } catch (error) {
+            callback(error, null);
+            return;
+        }
+        callback(null, response);
     }
 
     // Built-in CryptoJS subset backed by Go stdlib crypto
@@ -472,11 +505,13 @@
     // Sandboxed CommonJS require()
     var moduleCache = {};
     var loadingModules = {};
+    var moment = global.moment;
     function requireModule(name) {
         name = String(name);
         if (name === "crypto-js" || name === "CryptoJS") {
             return CryptoJS;
         }
+        if (name === "moment") return moment;
         var loaded = host.loadModule(name);
         if (loaded.err) {
             throw new Error(loaded.err);
@@ -514,14 +549,29 @@
         getTimestamp: function () { return host.timestamp(); },
         expect: function (value, message) { return expect(value, message); },
         test: function (name, fn) {
-            name = String(name);
+            var index = host.startTest(String(name));
+            var finished = false;
+            function complete(passed, message) {
+                if (finished) return;
+                finished = true;
+                host.finishTest(index, passed, message);
+            }
+            function fail(error) {
+                complete(false, error && error.message ? String(error.message) : String(error));
+            }
             try {
                 if (typeof fn !== "function") throw new Error("pm.test requires a function");
-                var result = fn();
-                if (result && typeof result.then === "function") throw new Error("Async tests are not supported");
-                host.result(name, true, "");
+                var result = fn.length === 0 ? fn() : fn(error => {
+                    if (error) fail(error);
+                    else complete(true, "");
+                });
+                function finish(result) {
+                    complete(result !== false, result === false ? "Test returned false" : "");
+                }
+                if (result && typeof result.then === "function") Promise.resolve(result).then(finish, fail);
+                else if (fn.length === 0) finish(result);
             } catch (e) {
-                host.result(name, false, e && e.message ? String(e.message) : String(e));
+                fail(e);
             }
             testIndex++;
             return pm;
@@ -540,11 +590,12 @@
     }
 
     global.pm = pm;
+    global.request = legacyRequest;
     global.CryptoJS = CryptoJS;
     global.require = requireModule;
     global.btoa = function (s) { return host.base64Encode(String(s)); };
     global.atob = function (s) { return host.base64Decode(String(s)); };
-    global.console = {log: function () {
+    function log() {
         var args = Array.prototype.slice.call(arguments);
         host.log(args.map(function (value) {
             if (value !== null && typeof value === "object") {
@@ -553,5 +604,6 @@
             }
             return String(value);
         }).join(" "));
-    }};
+    }
+    global.console = {log: log, debug: log, info: log, warn: log, error: log};
 })(this, __revaHost);

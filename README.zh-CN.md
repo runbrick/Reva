@@ -193,7 +193,17 @@ URL 与值替换为输入变量、移除凭据和本地文件路径，并列出�
 ### 测试、Mock、压测与代理抓包
 
 请求支持前置脚本和响应测试脚本，运行在受限的 Goja JavaScript 沙箱（支持 `const`、`let`、箭头函数和模板字符串，单次
-限时 2 秒）。成功步骤的捕获规则可将变量（如 `{{orderId}}`）传递给同一集合运行中的
+限时 2 秒）。通过 `pm.request` 读取或编辑请求，也可以通过旧版 `request` 对象读取 URL、
+方法、请求头和请求体数据。`pm.sendRequest()` 支持回调和 `await`，并展开子请求 URL、
+请求头和请求体中的变量。子请求在脚本限时内串行执行。`pm.test()` 支持使用 `done`
+的回调或返回 Promise 的测试函数。
+
+日期计算可以用 `moment()` 或 `require("moment")`，例如
+`moment().subtract(1, "day").format("YYYY-MM-DD")`。Reva 基于 JavaScript 原生日期实现
+常用操作，支持 ISO 字符串、Date 对象和 Unix 毫秒时间戳。用 `moment.utc()` 按 UTC
+处理日期，用 `moment.unix()` 读取 Unix 秒时间戳。
+
+成功步骤的捕获规则可将变量（如 `{{orderId}}`）传递给同一集合运行中的
 后续请求，优先级高于环境与集合变量。
 
 Reva 提供多个用于自动化与 CI 的无头命令行工具：

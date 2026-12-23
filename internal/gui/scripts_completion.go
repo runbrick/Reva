@@ -14,16 +14,18 @@ type scriptCompletion struct {
 }
 
 var scriptMemberCompletions = map[string][]scriptCompletion{
-	"pm":                  {{name: "request"}, {name: "response"}, {name: "variables"}, {name: "environment"}, {name: "test", call: true}, {name: "expect", call: true}},
-	"pm.request":          {{name: "url"}, {name: "method"}, {name: "headers"}},
-	"pm.request.headers":  {{name: "add", call: true}, {name: "upsert", call: true}, {name: "remove", call: true}},
+	"pm":                  {{name: "request"}, {name: "response"}, {name: "variables"}, {name: "environment"}, {name: "sendRequest", call: true}, {name: "test", call: true}, {name: "expect", call: true}},
+	"request":             {{name: "url"}, {name: "method"}, {name: "headers"}, {name: "data"}},
+	"pm.request":          {{name: "url"}, {name: "method"}, {name: "headers"}, {name: "body"}},
+	"pm.request.headers":  {{name: "add", call: true}, {name: "upsert", call: true}, {name: "remove", call: true}, {name: "get", call: true}, {name: "has", call: true}, {name: "all", call: true}, {name: "toObject", call: true}},
 	"pm.variables":        {{name: "get", call: true}, {name: "set", call: true}},
 	"pm.environment":      {{name: "get", call: true}, {name: "set", call: true}},
 	"pm.response":         {{name: "code"}, {name: "status"}, {name: "responseTime"}, {name: "headers"}, {name: "text", call: true}, {name: "json", call: true}, {name: "to"}},
-	"pm.response.headers": {{name: "get", call: true}},
+	"pm.response.headers": {{name: "get", call: true}, {name: "has", call: true}, {name: "all", call: true}, {name: "toObject", call: true}},
 	"pm.response.to":      {{name: "have"}, {name: "be"}, {name: "equal", call: true}},
 	"pm.response.to.have": {{name: "status", call: true}},
-	"console":             {{name: "log", call: true}},
+	"console":             {{name: "log", call: true}, {name: "debug", call: true}, {name: "info", call: true}, {name: "warn", call: true}, {name: "error", call: true}},
+	"moment":              {{name: "utc", call: true}, {name: "unix", call: true}, {name: "isMoment", call: true}},
 	"Math":                {{name: "floor", call: true}, {name: "ceil", call: true}, {name: "round", call: true}, {name: "abs", call: true}, {name: "max", call: true}, {name: "min", call: true}, {name: "random", call: true}},
 	"Date":                {{name: "now", call: true}, {name: "parse", call: true}},
 	"JSON":                {{name: "parse", call: true}, {name: "stringify", call: true}},
@@ -36,6 +38,8 @@ var scriptRootCompletions = []scriptCompletion{
 	{name: "JSON"}, {name: "Object"}, {name: "Array"}, {name: "parseInt", call: true},
 	{name: "parseFloat", call: true}, {name: "var"}, {name: "function"},
 	{name: "return"}, {name: "if"}, {name: "true"}, {name: "false"},
+	{name: "request"}, {name: "moment", call: true}, {name: "require", call: true},
+	{name: "async"}, {name: "await"},
 }
 
 func (v *scriptCodeEditor) updateCompletions(tests bool) {

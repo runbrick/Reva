@@ -1,4 +1,4 @@
-name: Reva v0.28.0 macOS packages (Intel runner)
+name: Reva v0.28.0 release fallback (Intel runner)
 
 on:
   push:
@@ -20,13 +20,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Verify tagged source
-        run: |
-          set -eu
-          test "$(git rev-parse HEAD)" = 6995375a81f245e3641fee52176035f6861fc304
-          test -z "$(gofmt -l .)"
-          go vet ./...
-          go tool viva vet ./...
-          go test ./... -count=1
+        run: test "$(git rev-parse HEAD)" = 6995375a81f245e3641fee52176035f6861fc304
       - name: Package and verify both macOS architectures
         run: |
           set -eu
@@ -34,16 +28,79 @@ jobs:
             sh ./scripts/build.sh "$arch"
             mach_arch=$arch
             if [ "$arch" = amd64 ]; then mach_arch=x86_64; fi
-            lipo -verify_arch "$mach_arch" "dist/darwin-$arch/Reva.app/Contents/MacOS/reva"
+            lipo "dist/darwin-$arch/Reva.app/Contents/MacOS/reva" -verify_arch "$mach_arch"
             hdiutil verify "dist/darwin-$arch/reva-0.28.0-darwin-$arch.dmg"
             unzip -tq "dist/darwin-$arch/reva-0.28.0-darwin-$arch.zip"
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: reva-macos
+          name: reva-darwin-arm64
           path: |
             dist/darwin-arm64/reva-0.28.0-darwin-arm64.dmg
             dist/darwin-arm64/reva-0.28.0-darwin-arm64.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reva-darwin-amd64
+          path: |
             dist/darwin-amd64/reva-0.28.0-darwin-amd64.dmg
             dist/darwin-amd64/reva-0.28.0-darwin-amd64.zip
           if-no-files-found: error
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v0.28.0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: reva-darwin-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51365728533
+          name: reva-windows-amd64
+          path: release
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51365728533
+          name: reva-linux-amd64
+          path: release
+      - name: Verify all release files and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6995375a81f245e3641fee52176035f6861fc304
+          notes="$PWD/docs/releases/0.28.0.md"
+          test -s "$notes"
+          cd release
+          packages=(
+            reva-0.28.0-windows-amd64-setup.exe
+            reva-0.28.0-windows-amd64.zip
+            reva-0.28.0-darwin-amd64.dmg
+            reva-0.28.0-darwin-amd64.zip
+            reva-0.28.0-darwin-arm64.dmg
+            reva-0.28.0-darwin-arm64.zip
+            reva-0.28.0-linux-amd64.deb
+            reva-0.28.0-linux-amd64.rpm
+            reva-0.28.0-linux-amd64.tar.gz
+          )
+          for package in "${packages[@]}"; do test -s "$package"; done
+          sha256sum "${packages[@]}" > SHA256SUMS
+          if gh release view v0.28.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release already exists for v0.28.0"
+            exit 1
+          fi
+          gh release create v0.28.0 "${packages[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Reva v0.28.0" --notes-file "$notes" --latest

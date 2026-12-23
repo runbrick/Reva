@@ -1046,6 +1046,9 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 		if menu.Item(s.Authentication).Clicked() {
 			ui.After(func() { a.openCollectionAuth(n) })
 		}
+		if n.id != "" && menu.Item(s.DuplicateFolder).Icon(icons.Copy).Clicked() {
+			ui.After(func() { a.duplicateCollectionFolder(n) })
+		}
 		if n.id != "" && n.parentID == "" && !n.module && !a.Svc.Settings.Get().DisableModuleURLs && menu.Item(s.ConvertModule).Icon(icons.Package).Clicked() {
 			ui.After(func() { a.saveModule(n, "") })
 		}
@@ -1209,6 +1212,68 @@ func (a *App) duplicateCollectionRequest(n collectionNode) {
 	}
 	a.refreshCollections()
 	a.OpenRequest(r, n.collectionID)
+}
+
+func (a *App) duplicateCollectionFolder(n collectionNode) {
+	col, ok := a.Svc.Collections.Get(n.collectionID)
+	if !ok || n.id == "" {
+		return
+	}
+	col.Items = cloneCollectionItems(col.Items)
+	siblings := &col.Items
+	if n.parentID != "" {
+		parent := model.FindItem(col.Items, n.parentID)
+		if parent == nil || parent.Type != model.ItemFolder {
+			return
+		}
+		siblings = &parent.Items
+	}
+	index := slices.IndexFunc(*siblings, func(item model.Item) bool {
+		return item.ID == n.id && item.Type == model.ItemFolder
+	})
+	if index < 0 {
+		return
+	}
+
+	folder := cloneItemsWithFreshIDs((*siblings)[index : index+1])[0]
+	labels := a.S.Collections
+	baseName := fmt.Sprintf(labels.CopyName, folder.Name)
+	folder.Name = baseName
+	names := make(map[string]bool, len(*siblings))
+	for _, item := range *siblings {
+		names[item.Name] = true
+	}
+	for number := 2; names[folder.Name]; number++ {
+		folder.Name = fmt.Sprintf(labels.NumberedCopyName, baseName, number)
+	}
+	if folder.ModuleID != "" {
+		duplicateFolderModule(&col, &folder)
+	}
+	*siblings = slices.Insert(*siblings, index+1, folder)
+	if !a.collectionError(a.Svc.Collections.Save(col)) {
+		a.refreshCollections()
+	}
+}
+
+func duplicateFolderModule(col *model.Collection, folder *model.Item) {
+	sourceID := folder.ModuleID
+	folder.ModuleID = storage.NewID()
+	model.WalkRequests(folder.Items, func(req *model.Request) {
+		if req.ModuleID == sourceID {
+			req.ModuleID = folder.ModuleID
+		}
+	})
+	if col.EnvironmentScope == nil {
+		return
+	}
+	scope := col.EnvironmentScope.Clone()
+	for _, row := range col.EnvironmentScope.ModuleURLs {
+		if row.ModuleID == sourceID {
+			row.ModuleID = folder.ModuleID
+			scope.ModuleURLs = append(scope.ModuleURLs, row)
+		}
+	}
+	col.EnvironmentScope = scope
 }
 
 func (a *App) defaultRequestName(req model.Request) string {

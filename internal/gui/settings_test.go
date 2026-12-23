@@ -537,6 +537,7 @@ func TestSettingsFolderClickModeAppliesAndPersists(t *testing.T) {
 	h.click(labels.FolderSingleClick)
 	settingsAssertSelected(t, h, labels.FolderSingleClick)
 	h.click(h.App.S.Shell.APIs)
+	h.click(h.App.S.Collections.ExpandAll)
 
 	b := collectionsRowHit(h, folder.Name).Bounds
 	x, y := b.X+collectionFolderIconSize/2, b.Y+b.Height/2

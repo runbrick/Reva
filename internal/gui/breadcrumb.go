@@ -502,13 +502,7 @@ func (a *App) revealCollectionNode(colID, itemID string) {
 	s := &a.collections
 	s.workspaceID = colID
 	s.filter = ""
-	if itemID != "" {
-		for _, item := range model.ItemPath(col.Items, itemID) {
-			if item.Type == model.ItemFolder {
-				s.closed[colID+"/"+item.ID] = false
-			}
-		}
-	}
+	a.expandCollectionPath(col, itemID)
 	s.flattenVisible()
 	for i, n := range s.visible {
 		if n.collectionID == colID && n.id == itemID {

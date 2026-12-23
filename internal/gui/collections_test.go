@@ -183,6 +183,7 @@ func TestCollectionsSaveCreatesCollectionInline(t *testing.T) {
 }
 
 func TestCollectionsTreeOpensRequestAndTogglesFolders(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, _ := svc.Collections.Create("Payments")
 	folder, _ := svc.Collections.AddFolder(col.ID, "", "Invoices")
@@ -190,6 +191,7 @@ func TestCollectionsTreeOpensRequestAndTogglesFolders(t *testing.T) {
 	r.Name, r.URL, r.Method = "List invoices", "https://example.test/invoices", model.MethodPost
 	_, _ = svc.Collections.SaveRequest(col.ID, folder.ID, r)
 	h := newHarness(t, svc)
+	h.click(h.App.S.Collections.ExpandAll)
 	if !h.shows("POST") {
 		t.Fatal("method badge missing")
 	}
@@ -536,6 +538,7 @@ func TestCollectionsActiveRowAndContextMenuRename(t *testing.T) {
 }
 
 func TestCollectionsDragRequestBetweenFolders(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, _ := svc.Collections.Create("Payments")
 	first, _ := svc.Collections.AddFolder(col.ID, "", "Invoices")
@@ -544,6 +547,7 @@ func TestCollectionsDragRequestBetweenFolders(t *testing.T) {
 	r.Name = "List invoices"
 	_, _ = svc.Collections.SaveRequest(col.ID, first.ID, r)
 	h := newHarness(t, svc)
+	h.click(h.App.S.Collections.ExpandAll)
 	h.click(r.Name)
 	collectionsDrag(h, r.Name, "Receipts")
 	stored, _ := svc.Collections.Get(col.ID)
@@ -580,11 +584,13 @@ func TestCollectionsMoveRequestBetweenCollections(t *testing.T) {
 }
 
 func TestCollectionsRejectFolderDropIntoChild(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, _ := svc.Collections.Create("Payments")
 	parent, _ := svc.Collections.AddFolder(col.ID, "", "Invoices")
 	child, _ := svc.Collections.AddFolder(col.ID, parent.ID, "Archived")
 	h := newHarness(t, svc)
+	h.click(h.App.S.Collections.ExpandAll)
 	collectionsDrag(h, "Invoices", "Archived")
 	stored, _ := svc.Collections.Get(col.ID)
 	if len(stored.Items) != 1 || stored.Items[0].ID != parent.ID || len(stored.Items[0].Items) != 1 || stored.Items[0].Items[0].ID != child.ID {
@@ -753,6 +759,7 @@ func TestCollectionsAddMenuUsesSelectedFolder(t *testing.T) {
 }
 
 func TestCollectionsMoveFolderPreservesChildrenAndOpenTab(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, _ := svc.Collections.Create("Payments")
 	folder, _ := svc.Collections.AddFolder(col.ID, "", "Invoices")
@@ -762,6 +769,7 @@ func TestCollectionsMoveFolderPreservesChildrenAndOpenTab(t *testing.T) {
 	_, _ = svc.Collections.SaveRequest(col.ID, folder.ID, r)
 	h := newHarness(t, svc)
 	workspacePick(h, col.Name)
+	h.click(h.App.S.Collections.ExpandAll)
 	h.click(r.Name)
 	h.App.moveCollectionItem(collectionNode{collectionID: col.ID, id: folder.ID}, collectionNode{collectionID: other.ID})
 	source, _ := svc.Collections.Get(col.ID)
@@ -826,6 +834,7 @@ func collectionsDragEdge(h *harness, from, to string, yFraction float32) {
 }
 
 func TestCollectionsDragReorderAndMoveOutOfFolder(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, _ := svc.Collections.Create("Payments")
 	reqA := model.NewRequest("req-a")
@@ -844,6 +853,7 @@ func TestCollectionsDragReorderAndMoveOutOfFolder(t *testing.T) {
 	_, _ = svc.Collections.SaveRequest(col.ID, "", reqB)
 
 	h := newHarness(t, svc)
+	h.click(h.App.S.Collections.ExpandAll)
 	// Initial top-level order: Health, Auth(Login, Logout), Billing, Ping.
 
 	// 1. Reorder top-level request Health after Ping (bottom edge).
@@ -904,6 +914,7 @@ func TestCollectionsDragReorderAndMoveOutOfFolder(t *testing.T) {
 }
 
 func TestCollectionsExpandAndCollapseAllFolders(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, _ := svc.Collections.Create("Payments")
 	topReq := model.NewRequest("top-req")
@@ -932,15 +943,16 @@ func TestCollectionsExpandAndCollapseAllFolders(t *testing.T) {
 	other, _ := svc.Collections.Create("Z Other")
 	otherFolder, _ := svc.Collections.AddFolder(other.ID, "", "Archive")
 	otherKey := other.ID + "/" + otherFolder.ID
-	h.App.collections.closed[otherKey] = true
+	h.App.collections.expanded[otherKey] = true
 
 	collectionsPaint(h)
 	s := h.App.S.Collections
 
-	// Initially all folders in Payments are expanded -> button offers CollapseAll.
-	if !collectionsTreeHasItem(h, nestedReq.ID) || !collectionsTreeHasItem(h, billingReq.ID) {
-		t.Fatal("expected folders to start expanded")
+	if collectionsTreeHasItem(h, nestedReq.ID) || collectionsTreeHasItem(h, billingReq.ID) {
+		t.Fatal("folders should start collapsed")
 	}
+	h.click(s.ExpandAll)
+	h.pump()
 	h.click(s.CollapseAll)
 	h.pump()
 	if collectionsTreeHasItem(h, nestedFolder.ID) || collectionsTreeHasItem(h, nestedReq.ID) || collectionsTreeHasItem(h, billingReq.ID) {
@@ -956,12 +968,12 @@ func TestCollectionsExpandAndCollapseAllFolders(t *testing.T) {
 	if !collectionsTreeHasItem(h, nestedFolder.ID) || !collectionsTreeHasItem(h, nestedReq.ID) || !collectionsTreeHasItem(h, billingReq.ID) {
 		t.Fatal("ExpandAll did not expand all folders including nested ones")
 	}
-	if !h.App.collections.closed[otherKey] {
-		t.Fatal("ExpandAll modified folder state of another collection")
+	if !h.App.collections.expanded[otherKey] {
+		t.Fatal("bulk controls modified folder state of another collection")
 	}
 
 	// Collapsing a single nested folder flips the toggle back to ExpandAll.
-	h.App.collections.closed[col.ID+"/"+nestedFolder.ID] = true
+	delete(h.App.collections.expanded, col.ID+"/"+nestedFolder.ID)
 	h.App.collections.flattenVisible()
 	collectionsPaint(h)
 	if collectionsTreeHasItem(h, nestedReq.ID) {
@@ -992,6 +1004,59 @@ func TestCollectionsExpandAndCollapseAllFolders(t *testing.T) {
 		if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
 			t.Fatalf("layout problems in %s: %+v", lang, problems)
 		}
+	}
+}
+
+func TestCollectionsRestoreFolderExpansionOnRestart(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("REVA_HOME", dir)
+	h := newDiskHarness(t, dir)
+	settings := h.Svc.Settings.Get()
+	settings.SingleClickFolders = true
+	authMust(t, h.Svc.Settings.Save(settings))
+	col, err := h.Svc.Collections.Create("Payments")
+	authMust(t, err)
+	folder, err := h.Svc.Collections.AddFolder(col.ID, "", "Invoices")
+	authMust(t, err)
+	nested, err := h.Svc.Collections.AddFolder(col.ID, folder.ID, "Archive")
+	authMust(t, err)
+	request := model.NewRequest("list-invoices")
+	request.Name = "List invoices"
+	_, err = h.Svc.Collections.SaveRequest(col.ID, nested.ID, request)
+	authMust(t, err)
+	col, _ = h.Svc.Collections.Get(col.ID)
+	moduleRequest := model.NewRequest("module-status")
+	moduleRequest.Name = "Module status"
+	col.Items = append(col.Items, model.Item{
+		ID: "module", Name: "Billing", Type: model.ItemFolder, ModuleID: "billing",
+		Items: []model.Item{{ID: moduleRequest.ID, Name: moduleRequest.Name, Type: model.ItemRequest, Request: &moduleRequest}},
+	})
+	authMust(t, h.Svc.Collections.Save(col))
+	collectionsPaint(h)
+	if collectionsRowHit(h, folder.Name).Expanded || collectionsRowHit(h, "Billing").Expanded ||
+		collectionsTreeHasItem(h, nested.ID) || collectionsTreeHasItem(h, moduleRequest.ID) {
+		t.Fatal("first launch should show folders and modules collapsed")
+	}
+
+	h.click(folder.Name)
+	h.click(nested.Name)
+	h.click(folder.Name)
+	h.click("Billing")
+	h.typeInto(h.App.S.Collections.WorkspaceFilter, request.Name)
+	if !collectionsTreeHasItem(h, request.ID) {
+		t.Fatal("search should show matches inside collapsed folders")
+	}
+	h.click(folder.Name)
+	h.D.Close()
+
+	reopened := newDiskHarness(t, dir)
+	if collectionsRowHit(reopened, folder.Name).Expanded || !collectionsRowHit(reopened, "Billing").Expanded ||
+		collectionsTreeHasItem(reopened, request.ID) || !collectionsTreeHasItem(reopened, moduleRequest.ID) {
+		t.Fatal("restart did not restore the folder and module expansion states")
+	}
+	reopened.click(folder.Name)
+	if !collectionsRowHit(reopened, nested.Name).Expanded || !collectionsTreeHasItem(reopened, request.ID) {
+		t.Fatal("restart lost the nested folder state under a collapsed parent")
 	}
 }
 

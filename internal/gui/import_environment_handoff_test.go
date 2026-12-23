@@ -157,6 +157,7 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			if request.URL != "{{ base }}/{{fallback}}" || len(request.Params) != 1 || request.Params[0].Key != "marker" || request.Params[0].Value != "private-query" || request.PreScript != "" {
 				t.Fatal("import rewrote the URL or retained a Postman script")
 			}
+			h.click(h.App.S.Collections.ExpandAll)
 			h.click("Migrated request")
 			h.click(h.App.S.Env.SelectEnvironment)
 			collectionsOption(h, "New environment")

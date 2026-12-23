@@ -19,12 +19,8 @@ package gui
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"errors"
 	"net/http"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/runbrick/reva/internal/execution"
@@ -70,7 +66,7 @@ type Tab struct {
 	sse             *sseState
 	failedRedirects *model.Response
 	failedTrace     *model.RequestTrace
-	tlsVerifyErr    bool
+	diagnostics     responseDiagnosticsState
 }
 
 // TestResult is one assertion reported by a test script.
@@ -311,12 +307,14 @@ func (a *App) Send(t *Tab) {
 		Settings:      settings,
 	})
 	if err != nil {
+		t.resetResponseDiagnostics()
 		a.authFailure(t, true)
 		return
 	}
 	// Preserve immediate feedback and the previous response for script-free
 	// invalid auth. Scripts can change auth variables, so those validate in Run.
 	if !plan.HasPreScript() && plan.ValidateAuth() != nil {
+		t.resetResponseDiagnostics()
 		a.authFailure(t, false)
 		return
 	}
@@ -340,9 +338,7 @@ func (a *App) Send(t *Tab) {
 		certs:         p1.certs.List(),
 	}
 	t.Sending, t.Err, t.Response, t.Tests = true, "", nil, nil
-	t.failedRedirects = nil
-	t.failedTrace = nil
-	t.tlsVerifyErr = false
+	t.resetResponseDiagnostics()
 	a.resetScripts(t)
 }
 
@@ -362,7 +358,7 @@ func (a *App) Cancel(t *Tab) {
 		}
 		t.Sending = false
 		t.Err = context.Canceled.Error()
-		t.tlsVerifyErr = false
+		t.diagnostics.failure = responseFailureCanceled
 	}
 }
 
@@ -411,14 +407,15 @@ func (a *App) declareSends() {
 			}
 		}
 		a.applyScripts(t, r)
+		t.diagnostics.record(r)
 		entry := model.HistoryEntry{At: time.Now(), Request: r.HistoryRequest}
 		if r.Err != nil {
 			t.Err = r.Err.Error()
-			t.tlsVerifyErr = isTLSCertError(r.Err)
 			if len(r.FailedRedirects) != 0 {
 				t.failedRedirects = &model.Response{Redirects: r.FailedRedirects}
 				t.Err = i18n.ResponseRedirectsFor(a.S.Lang).RequestFailed
-			} else if r.FailedTrace != nil && len(r.FailedTrace.Hops) > 0 {
+			}
+			if r.FailedTrace != nil && len(r.FailedTrace.Hops) > 0 {
 				t.failedTrace = r.FailedTrace
 			}
 			if r.Err == execution.ErrModuleURL {
@@ -606,39 +603,13 @@ func (a *App) httpWorkbench(t *Tab) {
 }
 
 func (a *App) responseContentPane(t *Tab) {
-	if t.Response == nil && !t.Sending && (len(t.Tests) > 0 || len(a.scriptTab(t).logs) > 0) {
+	if t.Response == nil && !t.Sending && t.diagnostics.failure == responseFailureNone && (len(t.Tests) > 0 || len(a.scriptTab(t).logs) > 0) {
 		ui.KeyInt(t.ID)
 		a.scriptFailurePane(t)
 	} else {
 		ui.KeyInt(t.ID)
 		a.responsePane(t)
 	}
-}
-
-// isTLSCertError reports whether err is a TLS server certificate verification
-// failure (such as an unknown CA, self-signed, expired, or hostname-mismatched cert).
-func isTLSCertError(err error) bool {
-	if err == nil {
-		return false
-	}
-	var verifyErr *tls.CertificateVerificationError
-	if errors.As(err, &verifyErr) {
-		return true
-	}
-	var unknownAuth x509.UnknownAuthorityError
-	if errors.As(err, &unknownAuth) {
-		return true
-	}
-	var certInvalid x509.CertificateInvalidError
-	if errors.As(err, &certInvalid) {
-		return true
-	}
-	var hostErr x509.HostnameError
-	if errors.As(err, &hostErr) {
-		return true
-	}
-	lower := strings.ToLower(err.Error())
-	return strings.Contains(lower, "x509:") || strings.Contains(lower, "tls: failed to verify certificate")
 }
 
 // dialogs declares every feature's modal dialogs; each returns at once when closed.

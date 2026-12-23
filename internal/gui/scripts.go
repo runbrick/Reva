@@ -174,15 +174,31 @@ func (a *App) testsSection(t *Tab) {
 		s.summary = fmt.Sprintf(s.summaryFormat, passed, len(t.Tests))
 	}
 	theme := ui.PageTheme()
-	ui.Scroll().FillWidth().Grow(1).MinHeight(0).Scrollbars().Children(func() {
+	diagnostic := &t.diagnostics
+	first := -1
+	if diagnostic.locateFailure {
+		first = diagnostic.firstFailure
+	}
+	scroll := ui.Scroll().FillWidth().Grow(1).MinHeight(0).Scrollbars()
+	if diagnostic.jumpToFailure {
+		scroll.ScrollState().ScrollTo(0)
+		diagnostic.jumpToFailure = false
+	}
+	scroll.Children(func() {
 		ui.TextSelectionArea(&s.selection).FillWidth().Gap(Space2).Children(func() {
 			ui.Text(s.summary).Bold()
 			if len(t.Tests) == 0 {
 				ui.Wrap(a.S.Scripts.Empty).FillWidth().Muted()
 			}
-			for i, result := range t.Tests {
+			render := func(i int) {
+				result := t.Tests[i]
 				ui.KeyInt(i)
-				ui.Column().FillWidth().Gap(Space1).Children(func() {
+				row := ui.Column().FillWidth().Gap(Space1)
+				if i == first {
+					row.Pad(Space2).Background(theme.Danger.WithAlpha(0.08)).
+						Border(1, theme.Danger.WithAlpha(0.30)).Radius(theme.Metrics.RadiusControl)
+				}
+				row.Children(func() {
 					ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 						marker, color := a.S.Scripts.FailMarker, theme.Danger
 						if result.Passed {
@@ -202,13 +218,32 @@ func (a *App) testsSection(t *Tab) {
 					}
 				})
 			}
-			if len(s.logs) > 0 {
-				ui.Divider()
-				ui.Text(a.S.Scripts.Console).Bold()
-				for _, line := range s.logs {
-					ui.Wrap(line).FillWidth().Mono().FontSize(theme.Metrics.FontSizeS)
+			if first >= 0 {
+				render(first)
+			}
+			for i := range t.Tests {
+				if i != first {
+					render(i)
 				}
 			}
+			a.scriptConsole(s.logs)
 		})
+	})
+}
+
+func (a *App) scriptConsole(logs []string) {
+	if len(logs) == 0 {
+		return
+	}
+	ui.Key("script-console")
+	ui.Column().FillWidth().Gap(Space2).Children(func() {
+		ui.Divider()
+		ui.Text(a.S.Scripts.Console).Bold()
+		for i, line := range logs {
+			ui.KeyInt(i)
+			ui.Row().FillWidth().Children(func() {
+				ui.Wrap(line).Grow(1).MinWidth(0).Mono().FontSize(ui.PageTheme().Metrics.FontSizeS)
+			})
+		}
 	})
 }

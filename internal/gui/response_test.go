@@ -270,7 +270,7 @@ func TestResponseHTMLPreviewAndUnsupportedPreview(t *testing.T) {
 
 func TestResponseErrorAfterSend(t *testing.T) {
 	h := responseHarness(t, model.Response{}, errors.New("connection refused"))
-	if !h.shows(h.App.S.Response.ErrorTitle) || !h.shows("connection refused") {
+	if !h.shows(i18n.ResponseDiagnosticsFor(h.App.S.Lang).TransportFailure) || !h.shows("connection refused") {
 		t.Fatal("error title and transport error must be visible")
 	}
 	for _, label := range h.D.Snapshot().Labels {
@@ -440,10 +440,10 @@ func TestResponseTLSErrorRecoveryAndTrustedCA(t *testing.T) {
 	h.click("Send")
 	h.waitFor("tls error", func() bool { return !tab.Sending })
 	h.pump()
-	if !tab.tlsVerifyErr {
-		t.Fatalf("expected tlsVerifyErr=true, err=%q", tab.Err)
+	if tab.diagnostics.failure != responseFailureTLS {
+		t.Fatalf("expected certificate diagnosis, err=%q", tab.Err)
 	}
-	if !h.shows(h.App.S.Response.TLSErrorTitle) || !h.shows(h.App.S.Response.TLSDisableAndRetry) || !h.shows(h.App.S.Response.TLSOpenSettings) {
+	if !h.shows(h.App.S.Response.TLSErrorTitle) || h.shows(h.App.S.Response.TLSDisableAndRetry) || !h.shows(h.App.S.Response.TLSOpenSettings) {
 		t.Fatalf("expected TLS recovery UI on error pane; err=%q", tab.Err)
 	}
 
@@ -454,20 +454,15 @@ func TestResponseTLSErrorRecoveryAndTrustedCA(t *testing.T) {
 		t.Fatalf("expected Settings -> Requests, got page=%v section=%v", h.App.Main, h.App.settings.section)
 	}
 
-	// 3. Return to workbench and click "Disable TLS verification & retry".
-	h.App.Main = PageWorkbench
-	responsePaint(h)
-	h.click(h.App.S.Response.TLSDisableAndRetry)
-	h.waitFor("retry without tls verify", func() bool { return !tab.Sending })
-	h.pump()
-	if tab.Request.Options.VerifyTLS != model.ToggleOff || !tab.Dirty {
-		t.Fatalf("expected VerifyTLS=off and Dirty=true, got %+v dirty=%v", tab.Request.Options, tab.Dirty)
-	}
-	if tab.Err != "" || tab.Response == nil || tab.Response.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 OK after retry, err=%q resp=%+v", tab.Err, tab.Response)
+	// 3. Settings navigation leaves verification and the request draft intact.
+	if tab.Request.Options.VerifyTLS != model.ToggleInherit || tab.Dirty || tab.Sending ||
+		tab.Response != nil || len(h.App.ensureP1().certs.List()) != 0 {
+		t.Fatalf("certificate settings navigation modified the request or trusted CAs: %+v", tab.Request.Options)
 	}
 
-	// 4. Re-enable VerifyTLS and trust the server's CA certificate (CA-only, no client key).
+	// 4. Return to the workbench and trust the test server's CA (no client key).
+	h.App.Main = PageWorkbench
+	responsePaint(h)
 	caPEM := string(pem.EncodeToMemory(&pem.Block{
 		Type:  "CERTIFICATE",
 		Bytes: server.Certificate().Raw,

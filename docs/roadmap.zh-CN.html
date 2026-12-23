@@ -42,13 +42,13 @@ td:has([data-master]){white-space:nowrap}
 .check input:checked+label strong{color:#18704d}
 @media(max-width:950px){aside{max-height:none;overflow:visible}nav .rounds{margin:0}output{display:inline-block}}
 @media print{.step-count{display:none}pre{background:white;border:1px solid #dce4f0;font-size:9pt}a,code{overflow-wrap:anywhere}}
-</style><body><main><aside><div class="brand"><b>R</b>Reva</div><nav><a href="#s1">一、执行看板</a><a href="#s2">二、现状与取舍</a><a href="#s3">三、样式评审</a><a href="#s4">四、逐项实施</a><span class="rounds"><a href="#round1">第一轮</a><a href="#round2">第二轮</a><a href="#round3">第三轮</a></span><a href="#s5">五、每轮怎么判断值得继续</a></nav><output aria-live="polite">已完成 0 / 9 项 · 0 / 27 步</output><progress aria-label="实施步骤进度" value="0" max="27"></progress><button onclick="window.print()">打印 / 存为 PDF</button><small>点击任务名称查看步骤。看板复选框可整项勾选，工程回归单独记录。进度保存在当前浏览器。代码链接指向 GitHub 上的 01d575c。</small></aside><article><h1>Reva 下一阶段优化路线图</h1>
+</style><body><main><aside><div class="brand"><b>R</b>Reva</div><nav><a href="#s1">一、执行看板</a><a href="#s2">二、现状与取舍</a><a href="#s3">三、样式评审</a><a href="#s4">四、逐项实施</a><span class="rounds"><a href="#round1">第一轮</a><a href="#round2">第二轮</a><a href="#round3">第三轮</a></span><a href="#s5">五、每轮怎么判断值得继续</a></nav><output aria-live="polite">已完成 9 / 9 项 · 27 / 27 步</output><progress aria-label="实施步骤进度" value="27" max="27"></progress><button onclick="window.print()">打印 / 存为 PDF</button><small>点击任务名称查看步骤。看板复选框可整项勾选，工程回归单独记录。进度保存在当前浏览器。代码链接指向 GitHub 上的 9618f6d。</small></aside><article><h1>Reva 下一阶段优化路线图</h1>
 <blockquote>
 <p>Reva 0.26.1 · 规划依据 <a href="https://github.com/runbrick/Reva/tree/01d575ca16c608b8f1be585de9a8e2060fc7dd96">01d575c</a> · 2026-12-22</p>
-<p>适合独立开发者按小版本推进。每项拆成 3 步。先看交付顺序，再按各项的 a、b、c 三步验收。工时按一名熟悉仓库的开发者估算，包含测试，不含发布等待。</p>
+<p><strong>2026-12-23 · 已完成 9/9 项、27/27 步。</strong> 勾选表示功能已实现并通过自动化验证。下文保留原规划、估算与改前截图。真实设备抽查和用户研究另行记录。</p>
 </blockquote>
 <p><strong>建议把 Reva 做成一款让人放心反复调试同一组接口的本地工具。</strong> 开发者今天导入一个请求，明天切换环境后能看懂它将发往哪里，遇到错误能找到原因，修好后能把这次验证留给下次回归。这个过程值得优先打磨。</p>
-<p>如果这周只能做一件事，先做 <strong>01a 样例和 02 发送按钮</strong>。如果能投入一个完整迭代，按 <strong>01 → 02 → 03</strong> 推进。保留现有工作台、左右与上下分栏、亮暗主题和键盘操作，先把最常用的一屏做顺。</p>
+<p><strong>集成验证</strong>　960×600 英文大字号下，正文可输入高度从 171 增至 285 逻辑像素，完整可见行从 7 增至 11。按<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/examples/orders/README.zh-CN.md">离线订单示例</a>运行，桌面端和 CLI 均在第一次迭代的第 2 个请求复现断言失败。修正数据后，4 项断言全部通过。</p>
 <h2 id="s1">一、执行看板</h2>
 <div class="scroll"><table>
 <thead>
@@ -61,62 +61,62 @@ td:has([data-master]){white-space:nowrap}
 </thead>
 <tbody>
 <tr>
-<td><input type="checkbox" name="01" aria-label="01 固定工作台样例" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="01" aria-label="01 固定工作台样例" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task01">01 固定工作台样例</a></td>
 <td>0.5–1 天</td>
 <td>同一份订单请求可复现改前改后界面</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="02" aria-label="02 发送与取消" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="02" aria-label="02 发送与取消" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task02">02 发送与取消</a></td>
 <td>0.5–1 天</td>
 <td>一眼认出主按钮，点箭头只打开菜单</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="03" aria-label="03 窄窗与编辑空间" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="03" aria-label="03 窄窗与编辑空间" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task03">03 窄窗与编辑空间</a></td>
 <td>2–3 天</td>
 <td>960×600 大字号多看至少两行 JSON</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="04" aria-label="04 导入与保存" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="04" aria-label="04 导入与保存" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task04">04 导入与保存</a></td>
 <td>1–2 天</td>
 <td>粘贴 cURL 后知道请求存在哪里</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="05" aria-label="05 发送前看清目标" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="05" aria-label="05 发送前看清目标" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task05">05 发送前看清目标</a></td>
 <td>2–4 天</td>
 <td>能解释当前地址和认证从哪里来</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="06" aria-label="06 失败后能继续" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="06" aria-label="06 失败后能继续" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task06">06 失败后能继续</a></td>
 <td>2–3 天</td>
 <td>能从超时或认证失败直接回到相关配置</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="07" aria-label="07 两次响应对比" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="07" aria-label="07 两次响应对比" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task07">07 两次响应对比</a></td>
 <td>3–5 天</td>
 <td>找到变化字段并跳到对应位置</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="08" aria-label="08 集合运行定位与复现" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="08" aria-label="08 集合运行定位与复现" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task08">08 集合运行定位与复现</a></td>
 <td>2–4 天</td>
 <td>从失败行回到请求，生成可复用的 CLI 参数</td>
 </tr>
 <tr>
-<td><input type="checkbox" name="09" aria-label="09 离线示例与发布说明" data-master="1"><span class="step-count">0/3</span></td>
+<td><input type="checkbox" checked name="09" aria-label="09 离线示例与发布说明" data-master="1"><span class="step-count">3/3</span></td>
 <td><a href="#task09">09 离线示例与发布说明</a></td>
 <td>1–2 天</td>
 <td>新用户可按示例独立跑通调试和回归</td>
 </tr>
 </tbody>
 </table>
-</div><h3>交付顺序与取舍</h3>
+</div><h3>原定交付顺序与取舍</h3>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -153,7 +153,7 @@ td:has([data-master]){white-space:nowrap}
 </tr>
 </tbody>
 </table>
-</div><p>第三轮先完成 09 的离线示例，再看用户卡在哪里。能复现问题却难以说明字段变化时选 A，找不到失败请求或数据行时选 B。两种问题都出现时，优先解决会让用户误判结果的那一项。需求还不明确时，只交付 09，保留两条候选路线。</p>
+</div><p>第三轮的 A、B 两条路线均已交付。07 用于核对字段变化，08 用于定位集合运行中失败的请求和数据行。两者共用 09 的订单示例。</p>
 <p>按以上估算，前两轮加 A 共 <strong>12–21 人日</strong>，加 B 共 <strong>11–20 人日</strong>。09 只计一次。若第一轮只有一天，先留一张 960×600 对照图并验证发送次数，剩余尺寸和布局仍记为待验收。</p>
 <h2 id="s2">二、现状与取舍</h2>
 <p>Reva 已有 HTTP、多协议标签页、变量补全、环境与模块前置 URL、请求链路、代码折叠、集合运行预设、本地 Mock 和命令行工具。现阶段建议优先服务两类工作。第一类是个人开发者反复修改、发送、排错。第二类是小团队把同一套请求交给同事或 CI 复现。这个排序是产品假设，后面用任务测试验证。</p>
@@ -191,7 +191,7 @@ td:has([data-master]){white-space:nowrap}
 </tr>
 </tbody>
 </table>
-</div><p><strong>核对现状时以行为测试为准。</strong> <a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/var_input_test.go" title="internal/gui/var_input_test.go">变量卡测试</a>已覆盖缺失变量与已解析变量的编辑，<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/history_test.go" title="internal/gui/history_test.go">历史测试</a>已覆盖重启后恢复响应。<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/request_test.go" title="internal/gui/request_test.go">请求编辑测试</a>还覆盖了 JSON 行注释和快捷键。05 复用现有编辑入口，07 复用已打开的响应，03 需要保护注释与光标。<a href="https://github.com/runbrick/Reva/blob/885157629ee7546135347c067d294b6dff25c0b1/docs/task.md">旧功能清单（存档）</a>中的嵌套变量、全局变量、mTLS、Mock、MCP、压测和代理抓包等已有实现，只有复现出具体缺口才重新排期。</p>
+</div><p><strong>核对现状时以行为测试为准。</strong> <a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/var_input_test.go" title="internal/gui/var_input_test.go">变量卡测试</a>已覆盖缺失变量与已解析变量的编辑，<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/history_test.go" title="internal/gui/history_test.go">历史测试</a>已覆盖重启后恢复响应。<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/request_test.go" title="internal/gui/request_test.go">请求编辑测试</a>还覆盖了 JSON 行注释和快捷键。05 复用现有编辑入口，07 复用已打开的响应，03 需要保护注释与光标。<a href="https://github.com/runbrick/Reva/blob/885157629ee7546135347c067d294b6dff25c0b1/docs/task.md">旧功能清单（存档）</a>中的嵌套变量、全局变量、mTLS、Mock、MCP、压测和代理抓包等已有实现，只有复现出具体缺口才重新排期。</p>
 <p><strong>本轮暂缓</strong> 新协议、独立插件市场、内置 Git 全套操作和账号服务。若多名用户被同一类导入限制卡住，优先拿脱敏样本补兼容测试。若多人频繁误用项目环境，先验证本地工作区隔离。只有现有分享模板和文件协作持续无法满足需求时，再评估更重的协作功能。</p>
 <h3>三轮之后，未来半年怎么选方向</h3>
 <p>建议每 6–8 周复盘一次，只给一个方向安排主要开发时间。以下数字是立项参考，尚无用户反馈数据支持。</p>
@@ -277,9 +277,9 @@ td:has([data-master]){white-space:nowrap}
 <h3 id="round1">第一轮 · 让工作台更好用</h3>
 <h4 id="task01">01　固定一套可以反复运行的样例</h4>
 <ul>
-<li class="check" data-group="01"><input type="checkbox" id="step-01a" name="01a"><label for="step-01a"><strong>01a　准备可重置的订单请求。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/workbench_layout_test.go" title="internal/gui/workbench_layout_test.go">工作台布局测试</a>中沿用<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/harness_test.go" title="internal/gui/harness_test.go">无窗口驱动</a>和内存服务。建「商城 API」，放入创建、读取、列表、修改、取消 5 个请求。打开「创建订单」，正文用 30 行短 JSON，每行可独立辨认。每次从首行、无选区、未折叠开始。</li>
-<li class="check" data-group="01"><input type="checkbox" id="step-01b" name="01b"><label for="step-01b"><strong>01b　固定测量条件。</strong></label> 侧栏宽 264，左右等分。按下表记录窗口、语言、主题、实际字号、编辑区高度和完整行数。高度取正文可输入区域的上下边界之差，排除工具条。被裁掉一部分或折行的行不计入完整行数。</li>
-<li class="check" data-group="01"><input type="checkbox" id="step-01c" name="01c"><label for="step-01c"><strong>01c　覆盖状态变化。</strong></label> 用同一份请求依次模拟等待、201 成功、200 但断言失败、超时。切到上下分栏后再切回，核对请求、响应和布局选择。将模拟服务的调用计数归零后再跑下一例。</li>
+<li class="check" data-group="01"><input type="checkbox" checked id="step-01a" name="01a"><label for="step-01a"><strong>01a　准备可重置的订单请求。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/workbench_layout_test.go" title="internal/gui/workbench_layout_test.go">工作台布局测试</a>中沿用<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/harness_test.go" title="internal/gui/harness_test.go">无窗口驱动</a>和内存服务。建「商城 API」，放入创建、读取、列表、修改、取消 5 个请求。打开「创建订单」，正文用 30 行短 JSON，每行可独立辨认。每次从首行、无选区、未折叠开始。</li>
+<li class="check" data-group="01"><input type="checkbox" checked id="step-01b" name="01b"><label for="step-01b"><strong>01b　固定测量条件。</strong></label> 侧栏宽 264，左右等分。按下表记录窗口、语言、主题、实际字号、编辑区高度和完整行数。高度取正文可输入区域的上下边界之差，排除工具条。被裁掉一部分或折行的行不计入完整行数。</li>
+<li class="check" data-group="01"><input type="checkbox" checked id="step-01c" name="01c"><label for="step-01c"><strong>01c　覆盖状态变化。</strong></label> 用同一份请求依次模拟等待、201 成功、200 但断言失败、超时。切到上下分栏后再切回，核对请求、响应和布局选择。将模拟服务的调用计数归零后再跑下一例。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -315,9 +315,9 @@ td:has([data-master]){white-space:nowrap}
 </div><p><strong>验收</strong>　同一提交连续运行两次，数据、操作顺序和调用次数一致。每组图标明提交和配置，控件用可访问名称定位。图像供人工核对，自动检查使用控件边界与行为。若当前基线与旧图不同，保留两份记录并说明差异。</p>
 <h4 id="task02">02　让发送成为明确的主操作</h4>
 <ul>
-<li class="check" data-group="02"><input type="checkbox" id="step-02a" name="02a"><label for="step-02a"><strong>02a　核对视觉与文案。</strong></label> 检查 <a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/request.go" title="internal/gui/request.go">requestURLBar</a> 的主色容器和内部按钮分别绘制的背景。发送、取消与箭头使用同组主色，箭头前保留细分隔线。分别核对<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/i18n/request.go" title="internal/i18n/request.go">请求文案</a>中的 <code>SendCaption</code> 与 <code>SendAccessible</code>，中文屏幕显示「发送」，英文显示「Send」。保留主按钮和菜单各自的辅助名称与焦点。</li>
-<li class="check" data-group="02"><input type="checkbox" id="step-02b" name="02b"><label for="step-02b"><strong>02b　走完菜单和键盘路径。</strong></label> 用 Tab 分别聚焦主按钮与箭头。打开菜单后按 Esc，焦点回到箭头。分别选择保存、剪贴板导入、发送并下载，核对原有行为。GraphQL 变量无效时，主按钮、快捷键和发送并下载均不能发送。</li>
-<li class="check" data-group="02"><input type="checkbox" id="step-02c" name="02c"><label for="step-02c"><strong>02c　验证等待与取消。</strong></label> 模拟服务暂缓返回，确认主按钮原位变成「取消」，再次按发送快捷键不会追加请求。取消后重新发送，让第一次操作的结果晚到，确认它不会替换第二次的响应。</li>
+<li class="check" data-group="02"><input type="checkbox" checked id="step-02a" name="02a"><label for="step-02a"><strong>02a　核对视觉与文案。</strong></label> 检查 <a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/request.go" title="internal/gui/request.go">requestURLBar</a> 的主色容器和内部按钮分别绘制的背景。发送、取消与箭头使用同组主色，箭头前保留细分隔线。分别核对<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/i18n/request.go" title="internal/i18n/request.go">请求文案</a>中的 <code>SendCaption</code> 与 <code>SendAccessible</code>，中文屏幕显示「发送」，英文显示「Send」。保留主按钮和菜单各自的辅助名称与焦点。</li>
+<li class="check" data-group="02"><input type="checkbox" checked id="step-02b" name="02b"><label for="step-02b"><strong>02b　走完菜单和键盘路径。</strong></label> 用 Tab 分别聚焦主按钮与箭头。打开菜单后按 Esc，焦点回到箭头。分别选择保存、剪贴板导入、发送并下载，核对原有行为。GraphQL 变量无效时，主按钮、快捷键和发送并下载均不能发送。</li>
+<li class="check" data-group="02"><input type="checkbox" checked id="step-02c" name="02c"><label for="step-02c"><strong>02c　验证等待与取消。</strong></label> 模拟服务暂缓返回，确认主按钮原位变成「取消」，再次按发送快捷键不会追加请求。取消后重新发送，让第一次操作的结果晚到，确认它不会替换第二次的响应。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -350,20 +350,20 @@ td:has([data-master]){white-space:nowrap}
 </tr>
 </tbody>
 </table>
-</div><p><strong>验收</strong>　中英文、亮暗主题均核对。960 宽时 URL 输入区至少是发送主按钮宽度的两倍，发送与取消切换时输入区左右边界不变。扩展<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/request_test.go" title="internal/gui/request_test.go">请求测试</a>中的 <code>TestRequestCancelWhileSending</code> 和 <code>TestRequestSendAndDownloadSavesCompletedBody</code>。</p>
+</div><p><strong>验收</strong>　中英文、亮暗主题均核对。960 宽时 URL 输入区至少是发送主按钮宽度的两倍，发送与取消切换时输入区左右边界不变。扩展<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/request_test.go" title="internal/gui/request_test.go">请求测试</a>中的 <code>TestRequestCancelWhileSending</code> 和 <code>TestRequestSendAndDownloadSavesCompletedBody</code>。</p>
 <h4 id="task03">03　按面板可用宽度收起次要操作</h4>
 <ul>
-<li class="check" data-group="03"><input type="checkbox" id="step-03a" name="03a"><label for="step-03a"><strong>03a　先收正文类型。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/request.go" title="internal/gui/request.go">请求编辑区</a>保留宽窗的平铺选择。放不下时用「JSON ▾」替代整排类型和重复徽标，右边保留格式化、折叠、查找。仍放不下时先把折叠移入菜单。切换类型后，选择器反映实际类型。</li>
-<li class="check" data-group="03"><input type="checkbox" id="step-03b" name="03b"><label for="step-03b"><strong>03b　再收请求和响应页签。</strong></label> 对照<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/response.go" title="internal/gui/response.go">响应页签</a>与<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/theme.go" title="internal/gui/theme.go">公共页签样式</a>，先为当前项和「更多」留宽，再按原顺序容纳常用项。选中隐藏项后将其移到可见区。「测试」隐藏时在「更多」旁显示失败数，两处只显示一次。</li>
-<li class="check" data-group="03"><input type="checkbox" id="step-03c" name="03c"><label for="step-03c"><strong>03c　验证宽度临界点。</strong></label> 保持窗口不动，分别拖动侧栏和中间分隔条，记录首次出现菜单的面板宽度。来回跨过该宽度，检查无反复跳动、无空菜单。再改字号、切换上下布局，确认用户选择保持。回到宽窗后恢复一键入口。</li>
+<li class="check" data-group="03"><input type="checkbox" checked id="step-03a" name="03a"><label for="step-03a"><strong>03a　先收正文类型。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/request.go" title="internal/gui/request.go">请求编辑区</a>保留宽窗的平铺选择。放不下时用「JSON ▾」替代整排类型和重复徽标，右边保留格式化、折叠、查找。仍放不下时先把折叠移入菜单。切换类型后，选择器反映实际类型。</li>
+<li class="check" data-group="03"><input type="checkbox" checked id="step-03b" name="03b"><label for="step-03b"><strong>03b　再收请求和响应页签。</strong></label> 对照<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/response.go" title="internal/gui/response.go">响应页签</a>与<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/theme.go" title="internal/gui/theme.go">公共页签样式</a>，先为当前项和「更多」留宽，再按原顺序容纳常用项。选中隐藏项后将其移到可见区。「测试」隐藏时在「更多」旁显示失败数，两处只显示一次。</li>
+<li class="check" data-group="03"><input type="checkbox" checked id="step-03c" name="03c"><label for="step-03c"><strong>03c　验证宽度临界点。</strong></label> 保持窗口不动，分别拖动侧栏和中间分隔条，记录首次出现菜单的面板宽度。来回跨过该宽度，检查无反复跳动、无空菜单。再改字号、切换上下布局，确认用户选择保持。回到宽窗后恢复一键入口。</li>
 </ul>
 <p><strong>验收</strong>　01 的窄窗主样例须同时达到 <strong>编辑区高 ≥235 逻辑像素、比改前多 ≥2 个完整行</strong>。更新 <code>TestCompactWorkbenchActions</code>，用键盘分别进入二进制、请求设置、请求链路、测试，每项最多打开一次菜单。另在 JSON 草稿中用 Ctrl+/ 添加注释，输入响应筛选词，缩窄再放大，核对正文、注释、光标、筛选词和当前页签。若高度不足，分别记录类型栏和页签占高，先找仍换行的一栏。</p>
 <h3 id="round2">第二轮 · 从导入走到排错</h3>
 <h4 id="task04">04　让草稿有明确归属</h4>
 <ul>
-<li class="check" data-group="04"><input type="checkbox" id="step-04a" name="04a"><label for="step-04a"><strong>04a　把导入和保存分开。</strong></label> 沿用 <a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/importer.go" title="internal/gui/importer.go">cURL 审阅</a>。在已有未保存草稿的 URL 栏粘贴 <code>curl 'http://127.0.0.1:18080/orders/42'</code>。取消时回到原稿，接受时打开独立草稿。两条路径均不发送、不写集合。</li>
-<li class="check" data-group="04"><input type="checkbox" id="step-04b" name="04b"><label for="step-04b"><strong>04b　标出保存目的地。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/breadcrumb.go" title="internal/gui/breadcrumb.go">面包屑</a>显示「未保存 · 保存到商城 API…」和当前环境。点击或按 Ctrl/⌘ + S 进入同一保存流程。切换目标后显示集合与文件夹路径，写入成功才移除「未保存」。</li>
-<li class="check" data-group="04"><input type="checkbox" id="step-04c" name="04c"><label for="step-04c"><strong>04c　验证失败和重试。</strong></label> 模拟一次写入失败，保留输入名称、目标与草稿。重试成功后用临时数据目录重开，按请求 ID 核对新增数量。导入整个集合时直接定位已保存的集合。</li>
+<li class="check" data-group="04"><input type="checkbox" checked id="step-04a" name="04a"><label for="step-04a"><strong>04a　把导入和保存分开。</strong></label> 沿用 <a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/importer.go" title="internal/gui/importer.go">cURL 审阅</a>。在已有未保存草稿的 URL 栏粘贴 <code>curl 'http://127.0.0.1:18080/orders/42'</code>。取消时回到原稿，接受时打开独立草稿。两条路径均不发送、不写集合。</li>
+<li class="check" data-group="04"><input type="checkbox" checked id="step-04b" name="04b"><label for="step-04b"><strong>04b　标出保存目的地。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/breadcrumb.go" title="internal/gui/breadcrumb.go">面包屑</a>显示「未保存 · 保存到商城 API…」和当前环境。点击或按 Ctrl/⌘ + S 进入同一保存流程。切换目标后显示集合与文件夹路径，写入成功才移除「未保存」。</li>
+<li class="check" data-group="04"><input type="checkbox" checked id="step-04c" name="04c"><label for="step-04c"><strong>04c　验证失败和重试。</strong></label> 模拟一次写入失败，保留输入名称、目标与草稿。重试成功后用临时数据目录重开，按请求 ID 核对新增数量。导入整个集合时直接定位已保存的集合。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -396,12 +396,12 @@ td:has([data-master]){white-space:nowrap}
 </tr>
 </tbody>
 </table>
-</div><p><strong>验收</strong>　从<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/importer_clipboard_test.go" title="internal/gui/importer_clipboard_test.go">粘贴审阅测试</a>和<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/importer_test.go" title="internal/gui/importer_test.go">导入测试</a>出发，记录原草稿、目标集合条数、服务调用次数的前后值。原稿和发送次数始终不变，只有保存成功时目标条数加一。</p>
+</div><p><strong>验收</strong>　从<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/importer_clipboard_test.go" title="internal/gui/importer_clipboard_test.go">粘贴审阅测试</a>和<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/importer_test.go" title="internal/gui/importer_test.go">导入测试</a>出发，记录原草稿、目标集合条数、服务调用次数的前后值。原稿和发送次数始终不变，只有保存成功时目标条数加一。</p>
 <h4 id="task05">05　在发送前解释请求目标</h4>
 <ul>
-<li class="check" data-group="05"><input type="checkbox" id="step-05a" name="05a"><label for="step-05a"><strong>05a　先做只读预览。</strong></label> 从 URL 栏打开，按环境、模块、脱敏目标、认证来源、缺失变量排列。复用<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/var_input.go" title="internal/gui/var_input.go">变量来源</a>、<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/modules.go" title="internal/gui/modules.go">模块地址预览</a>与<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/auth.go" title="internal/gui/auth.go">认证继承</a>的规则。第一版只解释当前 HTTP 草稿，脚本改写和动态值标记「发送时确定」。</li>
-<li class="check" data-group="05"><input type="checkbox" id="step-05b" name="05b"><label for="step-05b"><strong>05b　接回现有编辑入口。</strong></label> 缺少 <code>tenantId</code> 时打开<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/var_definition.go" title="internal/gui/var_definition.go">变量定义</a>，未选环境时提供选择入口。只有用户确认编辑才写入。回到预览时按当前标签和环境重新计算，取消编辑不改变原值。</li>
-<li class="check" data-group="05"><input type="checkbox" id="step-05c" name="05c"><label for="step-05c"><strong>05c　单独验证脱敏。</strong></label> 用虚构标记分别填入 URL 用户信息、敏感路径变量、查询值、令牌和 Cookie。预览仅展示必要的主机、可公开的路径、参数名与来源。无法判定的值隐藏。预览中的「复制摘要」只复制可见摘要，与已有「复制 URL」分开。</li>
+<li class="check" data-group="05"><input type="checkbox" checked id="step-05a" name="05a"><label for="step-05a"><strong>05a　先做只读预览。</strong></label> 从 URL 栏打开，按环境、模块、脱敏目标、认证来源、缺失变量排列。复用<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/var_input.go" title="internal/gui/var_input.go">变量来源</a>、<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/modules.go" title="internal/gui/modules.go">模块地址预览</a>与<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/auth.go" title="internal/gui/auth.go">认证继承</a>的规则。第一版只解释当前 HTTP 草稿，脚本改写和动态值标记「发送时确定」。</li>
+<li class="check" data-group="05"><input type="checkbox" checked id="step-05b" name="05b"><label for="step-05b"><strong>05b　接回现有编辑入口。</strong></label> 缺少 <code>tenantId</code> 时打开<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/var_definition.go" title="internal/gui/var_definition.go">变量定义</a>，未选环境时提供选择入口。只有用户确认编辑才写入。回到预览时按当前标签和环境重新计算，取消编辑不改变原值。</li>
+<li class="check" data-group="05"><input type="checkbox" checked id="step-05c" name="05c"><label for="step-05c"><strong>05c　单独验证脱敏。</strong></label> 用虚构标记分别填入 URL 用户信息、敏感路径变量、查询值、令牌和 Cookie。预览仅展示必要的主机、可公开的路径、参数名与来源。无法判定的值隐藏。预览中的「复制摘要」只复制可见摘要，与已有「复制 URL」分开。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -436,9 +436,9 @@ td:has([data-master]){white-space:nowrap}
 </div><p><strong>验收</strong>　连续打开两次再关闭，发送、脚本执行、动态值生成和配置写入次数均为 0。对预览正文、辅助名称、提示和复制结果搜索虚构标记，命中数为 0。静态样例再用模拟服务发送一次，核对预览主机和实际主机一致。</p>
 <h4 id="task06">06　让错误信息能引向下一步</h4>
 <ul>
-<li class="check" data-group="06"><input type="checkbox" id="step-06a" name="06a"><label for="step-06a"><strong>06a　先区分结果。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/response.go" title="internal/gui/response.go">响应面板</a>区分用户取消、传输失败、已收到 HTTP 响应。收到响应时独立统计断言失败数。401 同时有失败断言时，保留 401 为主提示，测试入口仍显示失败数。</li>
-<li class="check" data-group="06"><input type="checkbox" id="step-06b" name="06b"><label for="step-06b"><strong>06b　把提示连到证据。</strong></label> 复用<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/response_trace.go" title="internal/gui/response_trace.go">请求链路</a>、已有 TLS 提示和 05 的认证来源。入口只导航，保留可选取的技术详情。错误缺少结构化依据时显示通用提示，避免从字符串猜测原因。</li>
-<li class="check" data-group="06"><input type="checkbox" id="step-06c" name="06c"><label for="step-06c"><strong>06c　检查下一次发送。</strong></label> 同一标签按「超时 → 401 → 200 但断言失败 → 204」依次返回。每次只显示当前结果对应的提示和动作，再切换标签验证各自独立。</li>
+<li class="check" data-group="06"><input type="checkbox" checked id="step-06a" name="06a"><label for="step-06a"><strong>06a　先区分结果。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/response.go" title="internal/gui/response.go">响应面板</a>区分用户取消、传输失败、已收到 HTTP 响应。收到响应时独立统计断言失败数。401 同时有失败断言时，保留 401 为主提示，测试入口仍显示失败数。</li>
+<li class="check" data-group="06"><input type="checkbox" checked id="step-06b" name="06b"><label for="step-06b"><strong>06b　把提示连到证据。</strong></label> 复用<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/response_trace.go" title="internal/gui/response_trace.go">请求链路</a>、已有 TLS 提示和 05 的认证来源。入口只导航，保留可选取的技术详情。错误缺少结构化依据时显示通用提示，避免从字符串猜测原因。</li>
+<li class="check" data-group="06"><input type="checkbox" checked id="step-06c" name="06c"><label for="step-06c"><strong>06c　检查下一次发送。</strong></label> 同一标签按「超时 → 401 → 200 但断言失败 → 204」依次返回。每次只显示当前结果对应的提示和动作，再切换标签验证各自独立。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -481,14 +481,14 @@ td:has([data-master]){white-space:nowrap}
 </tr>
 </tbody>
 </table>
-</div><p><strong>验收</strong>　从异常到配置或证据最多两次点击，返回后草稿仍在原位置。对照<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/response_trace_test.go" title="internal/gui/response_trace_test.go">链路测试</a>与<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/response_test.go" title="internal/gui/response_test.go">证书恢复测试</a>，检查查看详情不会重放 POST、写入配置或降低证书校验要求。</p>
+</div><p><strong>验收</strong>　从异常到配置或证据最多两次点击，返回后草稿仍在原位置。对照<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/response_trace_test.go" title="internal/gui/response_trace_test.go">链路测试</a>与<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/response_test.go" title="internal/gui/response_test.go">证书恢复测试</a>，检查查看详情不会重放 POST、写入配置或降低证书校验要求。</p>
 <h3 id="round3">第三轮 · 让一次调试可以复用</h3>
 <p>先做 09。只需要两个请求即可验证下面两条路线。沿用 01 的订单字段，单独建示例集合，避免把另外三个请求算进运行结果。</p>
 <h4 id="task09">09　用一个离线示例串起发布内容</h4>
 <ul>
-<li class="check" data-group="09"><input type="checkbox" id="step-09a" name="09a"><label for="step-09a"><strong>09a　准备回环服务。</strong></label> 用<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/mockserver/mockserver_test.go" title="internal/mockserver/mockserver_test.go">本地 Mock</a>配置下表两条固定路由。示例集合变量 <code>baseUrl</code> 指向 <code>http://127.0.0.1:18080</code>。只有用户明确启动才监听。端口占用时允许改端口，同步提示更新示例的 <code>baseUrl</code>，不影响其他集合。</li>
-<li class="check" data-group="09"><input type="checkbox" id="step-09b" name="09b"><label for="step-09b"><strong>09b　复现一次失败。</strong></label> 按表中顺序保存请求，每个只放一条测试。在集合运行器中选择下方 CSV，按两行数据依次执行，关闭「失败即停」。检查第一次读取失败、第二次读取通过。把第一行数据的 3 改成 2 再跑，全部通过。</li>
-<li class="check" data-group="09"><input type="checkbox" id="step-09c" name="09c"><label for="step-09c"><strong>09c　交付可清理的示例。</strong></label> 中英文快速入门各给出启动、运行、定位、修正、停止与删除步骤。版本截图标明示例数据。空目录和已有同名集合的目录各走一次，记录新建对象的 ID，清理时只移除本次创建的对象。</li>
+<li class="check" data-group="09"><input type="checkbox" checked id="step-09a" name="09a"><label for="step-09a"><strong>09a　准备回环服务。</strong></label> 用<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/mockserver/mockserver_test.go" title="internal/mockserver/mockserver_test.go">本地 Mock</a>配置下表两条固定路由。示例集合变量 <code>baseUrl</code> 指向 <code>http://127.0.0.1:18080</code>。只有用户明确启动才监听。端口占用时允许改端口，同步提示更新示例的 <code>baseUrl</code>，不影响其他集合。</li>
+<li class="check" data-group="09"><input type="checkbox" checked id="step-09b" name="09b"><label for="step-09b"><strong>09b　复现一次失败。</strong></label> 按表中顺序保存请求，每个只放一条测试。在集合运行器中选择下方 CSV，按两行数据依次执行，关闭「失败即停」。检查第一次读取失败、第二次读取通过。把第一行数据的 3 改成 2 再跑，全部通过。</li>
+<li class="check" data-group="09"><input type="checkbox" checked id="step-09c" name="09c"><label for="step-09c"><strong>09c　交付可清理的示例。</strong></label> 中英文快速入门各给出启动、运行、定位、修正、停止与删除步骤。版本截图标明示例数据。空目录和已有同名集合的目录各走一次，记录新建对象的 ID，清理时只移除本次创建的对象。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -533,9 +533,9 @@ td:has([data-master]){white-space:nowrap}
 <p><strong>验收</strong>　从空的临时 <code>REVA_HOME</code> 开始，所有请求只访问回环地址。两轮数据产生 4 次请求，修正前 3 项断言通过、1 项失败，修正后 4 项通过。停止后端口释放，原有集合、环境和草稿不变。先展示失败再展示修正，便于读者分辨 HTTP 成功和业务校验通过。</p>
 <h4 id="task07">07　对比本次与上次响应</h4>
 <ul>
-<li class="check" data-group="07"><input type="checkbox" id="step-07a" name="07a"><label for="step-07a"><strong>07a　明确基准的来源和寿命。</strong></label> 在当前标签为已显示的响应提供「固定为基准」。可从<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/history.go" title="internal/gui/history.go">历史记录</a>重开后再固定。<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/service/history.go" title="internal/service/history.go">历史服务</a>已支持按需读取独立响应文件。比较功能只保留一份标签内快照，不新增历史写入。后续发送只更新比较右侧，替换、清除或关闭标签才释放基准。</li>
-<li class="check" data-group="07"><input type="checkbox" id="step-07b" name="07b"><label for="step-07b"><strong>07b　按路径计算差异。</strong></label> 分开显示状态码和正文变化。沿用 <a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/responsejson/document.go" title="internal/responsejson/document.go">JSON 文档解析</a>的路径与数值规则。忽略对象键顺序，数组按索引比较。整棵子树新增、删除或类型变化时只计根路径一次。点击新增或修改项定位当前字段，删除项显示原路径与旧值。</li>
-<li class="check" data-group="07"><input type="checkbox" id="step-07c" name="07c"><label for="step-07c"><strong>07c　说明无法比较的原因。</strong></label> 两侧标出各自发送时的环境，旧记录缺少来源时显示「未知」。每份基准正文试行上限 1 MiB。现有 JSON 解析器上限为 512 KiB，超过解析限制、内容截断或 JSON 无效时仅列可确认的元数据。超过基准上限时不替换原基准。没有正文的旧记录不能固定正文。</li>
+<li class="check" data-group="07"><input type="checkbox" checked id="step-07a" name="07a"><label for="step-07a"><strong>07a　明确基准的来源和寿命。</strong></label> 在当前标签为已显示的响应提供「固定为基准」。可从<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/history.go" title="internal/gui/history.go">历史记录</a>重开后再固定。<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/service/history.go" title="internal/service/history.go">历史服务</a>已支持按需读取独立响应文件。比较功能只保留一份标签内快照，不新增历史写入。后续发送只更新比较右侧，替换、清除或关闭标签才释放基准。</li>
+<li class="check" data-group="07"><input type="checkbox" checked id="step-07b" name="07b"><label for="step-07b"><strong>07b　按路径计算差异。</strong></label> 分开显示状态码和正文变化。沿用 <a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/responsejson/document.go" title="internal/responsejson/document.go">JSON 文档解析</a>的路径与数值规则。忽略对象键顺序，数组按索引比较。整棵子树新增、删除或类型变化时只计根路径一次。点击新增或修改项定位当前字段，删除项显示原路径与旧值。</li>
+<li class="check" data-group="07"><input type="checkbox" checked id="step-07c" name="07c"><label for="step-07c"><strong>07c　说明无法比较的原因。</strong></label> 两侧标出各自发送时的环境，旧记录缺少来源时显示「未知」。每份基准正文试行上限 1 MiB。现有 JSON 解析器上限为 512 KiB，超过解析限制、内容截断或 JSON 无效时仅列可确认的元数据。超过基准上限时不替换原基准。没有正文的旧记录不能固定正文。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -570,9 +570,9 @@ td:has([data-master]){white-space:nowrap}
 </div><p><strong>验收</strong>　用 09 的读取响应作基准，改 Mock 后连发两次，最终仍与最初的响应比较。各测 512 KiB、1 MiB 及分别多 1 字节的有效 JSON。切换标签互不影响，清除后重开不恢复固定状态，原有历史仍可正常读取。解析失败时不能显示「无变化」。</p>
 <h4 id="task08">08　从集合运行失败回到可复现的请求</h4>
 <ul>
-<li class="check" data-group="08"><input type="checkbox" id="step-08a" name="08a"><label for="step-08a"><strong>08a　定位一次执行。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/collection_runner.go" title="internal/gui/collection_runner.go">运行汇总</a>加「只看失败」。保留原迭代号、全局序号和失败阶段，跳过与取消单独计数。通过本次运行的请求顺序定位<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/collection_runner_tabs.go" title="internal/gui/collection_runner_tabs.go">对应请求标签</a>。只剩后一次响应时提示「本次详情不可用」。不覆盖编辑中的标签，不自动发送。</li>
-<li class="check" data-group="08"><input type="checkbox" id="step-08b" name="08b"><label for="step-08b"><strong>08b　预览 CLI 参数。</strong></label> 将<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/runner/presets.go" title="internal/runner/presets.go">运行预设</a>和本次选择按下表映射到 <a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/cmd/reva-run/main.go" title="cmd/reva-run/main.go">reva-run</a>。用执行时的选项生成命令，之后切环境不改变这份记录。复制前展示待补齐的路径和失效的选择。缺失的文件夹或环境不能静默退回整集合或无环境。</li>
-<li class="check" data-group="08"><input type="checkbox" id="step-08c" name="08c"><label for="step-08c"><strong>08c　核对两端结果。</strong></label> 用 09 的原始 CSV 在 GUI 和 CLI 各跑一次，再开启「失败即停」重复。按<a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/runner/report.go" title="internal/runner/report.go">报告字段</a>对齐迭代、序号、状态、断言数和跳过数。无需匹配耗时，报告中继续省略请求名称、ID 和正文。</li>
+<li class="check" data-group="08"><input type="checkbox" checked id="step-08a" name="08a"><label for="step-08a"><strong>08a　定位一次执行。</strong></label> 在<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/collection_runner.go" title="internal/gui/collection_runner.go">运行汇总</a>加「只看失败」。保留原迭代号、全局序号和失败阶段，跳过与取消单独计数。通过本次运行的请求顺序定位<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/collection_runner_tabs.go" title="internal/gui/collection_runner_tabs.go">对应请求标签</a>。只剩后一次响应时提示「本次详情不可用」。不覆盖编辑中的标签，不自动发送。</li>
+<li class="check" data-group="08"><input type="checkbox" checked id="step-08b" name="08b"><label for="step-08b"><strong>08b　预览 CLI 参数。</strong></label> 将<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/runner/presets.go" title="internal/runner/presets.go">运行预设</a>和本次选择按下表映射到 <a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/cmd/reva-run/main.go" title="cmd/reva-run/main.go">reva-run</a>。用执行时的选项生成命令，之后切环境不改变这份记录。复制前展示待补齐的路径和失效的选择。缺失的文件夹或环境不能静默退回整集合或无环境。</li>
+<li class="check" data-group="08"><input type="checkbox" checked id="step-08c" name="08c"><label for="step-08c"><strong>08c　核对两端结果。</strong></label> 用 09 的原始 CSV 在 GUI 和 CLI 各跑一次，再开启「失败即停」重复。按<a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/runner/report.go" title="internal/runner/report.go">报告字段</a>对齐迭代、序号、状态、断言数和跳过数。无需匹配耗时，报告中继续省略请求名称、ID 和正文。</li>
 </ul>
 <div class="scroll"><table>
 <thead>
@@ -635,7 +635,7 @@ td:has([data-master]){white-space:nowrap}
 </tbody>
 </table>
 </div><p><strong>CLI 实测记录（01d575c）</strong>　用临时原生集合、回环 HTTP 服务和 09 的两段脚本运行上述三组数据，实际发送次数依次为 4、2、4，退出码依次为 1、1、0。桌面端的筛选和定位仍是待实施目标。</p>
-<p><strong>验收</strong>　选中序号 2 时不能把序号 4 的响应当作证据。对照 <a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/internal/gui/collection_runner_workflows_test.go" title="internal/gui/collection_runner_workflows_test.go">GUI 数据运行测试</a>和 <a href="https://github.com/runbrick/Reva/blob/01d575ca16c608b8f1be585de9a8e2060fc7dd96/cmd/reva-run/workflows_test.go" title="cmd/reva-run/workflows_test.go">CLI 数据运行测试</a>，检查复制结果中没有令牌、Cookie 值或个人绝对路径。表中退出码指编译后的 <code>reva-run</code>。</p>
+<p><strong>验收</strong>　选中序号 2 时不能把序号 4 的响应当作证据。对照 <a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/internal/gui/collection_runner_workflows_test.go" title="internal/gui/collection_runner_workflows_test.go">GUI 数据运行测试</a>和 <a href="https://github.com/runbrick/Reva/blob/9618f6dcd423eca50898af4cdb6adcb94df56fcb/cmd/reva-run/workflows_test.go" title="cmd/reva-run/workflows_test.go">CLI 数据运行测试</a>，检查复制结果中没有令牌、Cookie 值或个人绝对路径。表中退出码指编译后的 <code>reva-run</code>。</p>
 <h2 id="s5">五、每轮怎么判断值得继续</h2>
 <p>邀请 5 位目标用户各自操作一次。至少两人没有用过 Reva。用同一台设备和等价样例，对照改前、改后各跑一遍，交换任务顺序以减轻记忆影响。只记录完成时间、误操作和卡住的步骤，不收集真实请求。下面是建议目标，尚未做用户实测。</p>
 <div class="scroll"><table>
@@ -719,10 +719,11 @@ go test ./internal/mockserver ./internal/gui ./cmd/reva-run -run 'Test(MockServe
 </code></pre>
 <h3>工程回归清单</h3>
 <ul>
-<li class="check" data-group="qa"><input type="checkbox" id="step-qa-12" name="qa-12"><label for="step-qa-12">沿用 Viva 当前版本、主题色、间距常量和中英双语文案。循环行使用稳定标识，异步任务沿用 ui.Effect。新面板优先复用已有服务和状态。</label></li>
-<li class="check" data-group="qa"><input type="checkbox" id="step-qa-13" name="qa-13"><label for="step-qa-13">GUI 用内存服务与无窗口驱动，网络行为用本地测试服务器。检查亮暗主题、中英文、默认与大字号、左右与上下布局。另在真实设备抽查输入法、缩放和键盘焦点。</label></li>
-<li class="check" data-group="qa"><input type="checkbox" id="step-qa-14" name="qa-14"><label for="step-qa-14">每次只改一个可见行为，附改前和改后截图、行为测试和撤回方式。若引入紧凑布局，保留原平铺路径，出现回归可单独撤回。</label></li>
-<li class="check" data-group="qa"><input type="checkbox" id="step-qa-15" name="qa-15"><label for="step-qa-15">提交前运行以下检查。涉及界面绘制时再运行最后一条基准命令。</label></li>
+<li class="check" data-group="qa"><input type="checkbox" checked id="step-qa-12" name="qa-12"><label for="step-qa-12">沿用 Viva 当前版本、主题色、间距常量和中英双语文案。循环行使用稳定标识，异步任务沿用 ui.Effect。新面板优先复用已有服务和状态。</label></li>
+<li class="check" data-group="qa"><input type="checkbox" checked id="step-qa-13" name="qa-13"><label for="step-qa-13">GUI 用内存服务与无窗口驱动，网络行为用本地测试服务器。检查亮暗主题、中英文、默认与大字号、左右与上下布局。</label></li>
+<li class="check" data-group="qa"><input type="checkbox" checked id="step-qa-14" name="qa-14"><label for="step-qa-14">工作台保留宽窗平铺路径，记录改前和改后截图及行为测试。各组保留独立提交，出现回归时可按功能撤回。</label></li>
+<li class="check" data-group="qa"><input type="checkbox" id="step-qa-device" name="qa-device"><label for="step-qa-device">在真实设备上抽查输入法、高分屏缩放和键盘焦点。</label></li>
+<li class="check" data-group="qa"><input type="checkbox" checked id="step-qa-15" name="qa-15"><label for="step-qa-15">提交前运行以下检查。涉及界面绘制时再运行最后一条基准命令。</label></li>
 </ul>
 <pre><code class="language-sh">gofmt -l .
 go vet ./...
@@ -762,7 +763,7 @@ go test ./internal/gui -run '^$' -bench '^(BenchmarkRequestJSONBodyPaint|Benchma
 </tbody>
 </table>
 </div><p>建议同机复测时，耗时中位数持续上升超过 10% 或每次分配次数增加就排查。先复跑排除机器负载影响，再决定是否调整实现。</p>
-<h3>可直接复制的首个开发任务</h3>
+<h3>首个开发任务（已完成）</h3>
 <blockquote>
 <p>以当前工作台为基础，完成 01a 和 02，按 01b 的条件记录发送区尺寸。只调整发送、取消及下拉菜单的视觉层级和本地化，保留现有菜单、快捷键、辅助名称和请求逻辑。先复现 960×600 和 1280×800 下的中英文亮暗界面，再提交改前改后截图。用模拟服务验证箭头不发送、主按钮只发送一次、取消可恢复、地址栏宽度达标。跑完工程检查后记录结果。窄窗页签调整留给下一次提交。</p>
 </blockquote>
@@ -771,13 +772,9 @@ go test ./internal/gui -run '^$' -bench '^(BenchmarkRequestJSONBodyPaint|Benchma
 const masters = [...document.querySelectorAll('[data-master]')];
 const boxes = [...document.querySelectorAll('li input')];
 const steps = boxes.filter(box => box.parentNode.dataset.group !== 'qa');
-const key = 'reva-plan-v0261';
+const key = 'reva-plan-20261223-complete';
 const note = document.querySelector('aside small');
 const progress = document.querySelector('progress');
-const legacy = {
-  '01a':'01-1', '02a':'02-2', '03a':'03-3', '03b':'03-4', '04a':'04-5',
-  '05a':'05-6', '06a':'06-7', '07a':'07-8', '08a':'08-9', '08b':'08-10', '09a':'09-11'
-};
 function group(master) {
   return steps.filter(box => box.parentNode.dataset.group === master.name);
 }
@@ -801,9 +798,8 @@ function ephemeral() {
 }
 try {
   const data = JSON.parse(localStorage.getItem(key) || '{}');
-  for (const box of boxes) box.checked = (data[box.name] ?? data[legacy[box.name]]) === true;
-  if (Object.values(legacy).some(id => data[id])) {
-    note.textContent += '旧版勾选已对应到原步骤，新增步骤请另行核对。';
+  for (const box of boxes) {
+    if (typeof data?.[box.name] === 'boolean') box.checked = data[box.name];
   }
 } catch { ephemeral(); }
 document.addEventListener('change', event => {

@@ -55,14 +55,19 @@ func (a *App) compactMethodBadge(method model.Method) ui.Box {
 // workbenchTab gives both strips the same height and selection treatment.
 func (a *App) workbenchTab(tab ui.Box, caption workbenchCaption, selected bool) {
 	theme := ui.PageTheme()
-	tab.Height(TabBarHeight).PadX(workbenchTabInset).Gap(Space1).
-		Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring)).
+	tab.Height(TabBarHeight - 2*Space1).MarginY(Space1).PadX(workbenchTabInset).Gap(Space1).
+		Radius(theme.Metrics.RadiusControl).
+		Focus(ui.Look{}.Ring(2, theme.Ring)).
 		Tooltip(caption.accessible)
+	if selected {
+		tab.Background(theme.Card).Border(1, theme.Border).PadX(workbenchTabInset - 1)
+	} else {
+		tab.Hover(ui.Look{}.Background(theme.Hover)).Transition()
+	}
 	tab.Children(func() {
 		title := ui.Text(caption.label).FontSize(theme.Metrics.FontSizeS).MinWidth(0).Ellipsis()
 		if selected {
-			title.Color(theme.Primary).Bold()
-			ui.Slot().Absolute().Left(Space1).Right(Space1).Bottom(0).Height(2).Radius(1).Background(theme.Primary)
+			title.Color(theme.Foreground).Weight(gfx.WeightMedium)
 		} else {
 			title.Muted()
 		}
@@ -76,7 +81,7 @@ func (a *App) workbenchTab(tab ui.Box, caption workbenchCaption, selected bool) 
 
 func workbenchCountBadge(label string, failure bool) {
 	theme := ui.PageTheme()
-	fg, bg := theme.Primary, theme.Card
+	fg, bg := theme.MutedForeground, theme.Secondary
 	if failure {
 		fg, bg = theme.Danger, theme.Danger.WithAlpha(0.13)
 	}

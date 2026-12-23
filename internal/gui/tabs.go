@@ -223,42 +223,30 @@ func (a *App) tabBar() {
 							s.bindings = append(s.bindings, requestTabBinding{hit: id, id: t.ID})
 							isDragSource := dragging && s.drag.Source() == id
 							isDragTarget := dragging && s.drag.Target() == id && !isDragSource
-							bg := theme.Card
-							if isDragTarget {
-								bg = theme.Accent
-							}
-							accent := theme.Primary
-							border := theme.Border
-							if isDragSource {
-								bg = bg.WithAlpha(0.45)
-								accent = accent.WithAlpha(0.45)
-							}
-							ui.Slot().Fill().Draw(func(d *ui.DrawContext) {
-								r := d.Rect
-								if active {
-									d.Canvas.Fill(r, bg)
-									// Crisp 2px top accent bar across the active tab.
-									d.Canvas.Fill(gfx.Rect{X: r.X, Y: r.Y, Width: r.Width, Height: 2}, accent)
-									d.Canvas.Fill(gfx.Rect{X: r.X + r.Width - 1, Y: r.Y, Width: 1, Height: r.Height}, border)
-									return
-								}
-								bodyH := max(r.Height-1, 0)
+							if active || isDragTarget {
+								background := theme.Card
 								if isDragTarget {
-									d.Canvas.Fill(gfx.Rect{X: r.X, Y: r.Y, Width: r.Width, Height: bodyH}, bg)
+									background = theme.Accent
 								}
-								d.Canvas.Fill(gfx.Rect{X: r.X + r.Width - 1, Y: r.Y, Width: 1, Height: bodyH}, border)
-							})
-							row = ui.Row().Fill().PadX(Space3).Gap(Space2).Items(ui.Center)
+								plate := ui.Column().Fill().Pad(Space1)
+								if isDragSource {
+									plate.Opacity(0.45)
+								}
+								plate.Children(func() {
+									ui.Slot().Fill().Radius(theme.Metrics.RadiusControl).
+										Background(background).Border(1, theme.Border)
+								})
+							}
+							row = ui.Row().Fill().PadX(Space3).Gap(Space2).Items(ui.Center).
+								Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
+							if !active && !isDragTarget {
+								row.Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover))
+							}
 							if isDragSource {
 								row.Opacity(0.45)
 							}
-							if active {
-								row.Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
-							} else {
-								row.MarginBottom(1).Hover(ui.Look{}.Background(theme.Hover)).
-									Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
-							}
-							row.Hit(id, title).DragSource(&s.drag).DropTarget(&s.drag, s.accept, s.drop)
+							row.HitWith(id, title, gfx.HitOptions{Role: gfx.RoleTab, Selected: active}).
+								DragSource(&s.drag).DropTarget(&s.drag, s.accept, s.drop)
 							row.Children(func() {
 								if t.Kind == collectionSettingsTabKind {
 									kind := a.S.Collections.Settings

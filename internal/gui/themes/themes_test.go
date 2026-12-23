@@ -115,6 +115,8 @@ func TestThemeHierarchyAndContrast(t *testing.T) {
 			assertContrast(t, "primary text on card", theme.Primary, theme.Card, 4.5)
 			assertContrast(t, "accent text on rail active", theme.AccentForeground, palette.RailActive, 4.5)
 			assertContrast(t, "accent text on accent", theme.AccentForeground, theme.Accent, 4.5)
+			assertContrast(t, "inactive workbench tab", theme.MutedForeground, palette.Subtle, 4.5)
+			assertContrast(t, "workbench count badge", theme.MutedForeground, theme.Secondary, 4.5)
 
 			for _, surface := range []namedColor{
 				{"card", theme.Card},

@@ -43,6 +43,7 @@ var requestAPIKeyLocations = []model.APIKeyIn{model.APIKeyInHeader, model.APIKey
 // requestState keeps section selection and table identities separately per tab.
 type requestState struct {
 	completion     variableCompletion
+	preview        requestPreviewState
 	tabs           map[int]*requestTabState
 	cookies        manualCookieState
 	fileDropTarget gfx.ID
@@ -525,21 +526,49 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := ui.PageTheme(), &a.S.Request
 	height := theme.Metrics.ControlHeight + Space1
 	innerHeight := height - 2
-	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Row().Grow(1).MinWidth(Space6*8).Height(height).Items(ui.Center).
-			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
+	available := ui.PageBounds().Width - RailWidth - a.sideSplit.Pos - Space4*2
+	compact := available < Space6*28
+	stackSend, stackMethod := available < Space6*21, available < Space6*17
+	var bar ui.Box
+	if stackSend {
+		bar = ui.Column().FillWidth().Gap(Space2).Items(ui.End)
+	} else {
+		bar = ui.Row().FillWidth().Gap(Space2).Items(ui.Center)
+	}
+	bar.Children(func() {
+		hint := "https://"
+		methodWidth := Space6 * 4
+		if stackMethod {
+			methodWidth = Space6 * 3
+		}
+		methodAndModule := func() {
 			method := ui.Select(&t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
-				Width(Space6*4).Height(innerHeight).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
+				Width(methodWidth).Height(innerHeight).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
 			color := a.palette.MethodColor(t.Request.Method)
 			method.Color(color).Background(a.palette.InputBg.WithAlpha(0)).Bold()
 			if method.Changed() {
 				t.Dirty = true
 			}
 			ui.Divider().Vertical().Height(innerHeight - Space3)
-			hint := "https://"
 			ui.Key("module-prefix")
-			if a.requestModulePrefix(t, &s.prefix, innerHeight) {
+			if a.requestModulePrefix(t, &s.prefix, innerHeight, compact) {
 				hint = "/"
+			}
+		}
+		if stackMethod {
+			ui.Key("method-and-module")
+			ui.Row().FillWidth().Height(height).Items(ui.Center).Children(methodAndModule)
+		}
+		urlRow := ui.Row().MinWidth(Space6*8).Height(height).Items(ui.Center).
+			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip()
+		if stackSend {
+			urlRow.FillWidth()
+		} else {
+			urlRow.Grow(1)
+		}
+		urlRow.Children(func() {
+			if !stackMethod {
+				methodAndModule()
 			}
 			ui.Part("url")
 			field := a.varTextField(t, &s.urlField, &t.Request.URL, labels.URL, hint, varFieldStyle{
@@ -562,6 +591,7 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 					a.openSettings()
 				})
 			}
+			a.requestPreviewButton(t, compact, innerHeight)
 			if field.Changed() && !pastedCurl {
 				if !a.tryImportPastedCurl(t, s) {
 					t.Dirty = true
@@ -577,6 +607,7 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 	})
 	ui.Key("prefix-dialog")
 	a.prefixDialog(t, &s.prefix)
+	a.requestPreviewDialog(t)
 }
 
 func requestHasBody(b model.Body) bool {

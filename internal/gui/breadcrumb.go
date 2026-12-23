@@ -185,12 +185,7 @@ func (a *App) breadcrumbBar(t *Tab) (ui.Box, bool) {
 			HitWith(partID("breadcrumb-region"), labels.Region, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 			Children(func() {
 				a.breadcrumbTrail(t, segments)
-				if t.Kind == requestTabKind && !saved {
-					col, _ := a.tabCollection(t)
-					env := a.environmentLabel(col)
-					ui.Text(env).FontSize(theme.Metrics.FontSizeS).Muted().
-						MaxWidth(Space6 * 5).MinWidth(0).Ellipsis().EllipsisTooltip(true)
-				}
+				a.envSelector()
 				saveBtn = a.breadcrumbActions(t, segments, saved)
 			})
 		ui.Row().FillWidth().Height(1).Background(theme.Border)

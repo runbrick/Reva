@@ -26,7 +26,7 @@ type scopedEnvironment struct {
 	scope envScope
 }
 
-// envState owns the titlebar picker, sidebar menus and independent editor drafts.
+// envState owns the environment picker, sidebar menus and independent editor drafts.
 type envState struct {
 	moduleCollection string
 	picker           bool
@@ -262,7 +262,7 @@ func (a *App) UnresolvedVars() []string {
 	return out
 }
 
-// envSelector is a compact titlebar menu that separates collection and global environments.
+// envSelector is a breadcrumb menu that separates collection and global environments.
 func (a *App) envSelector() {
 	s, theme := &a.env, ui.PageTheme()
 	col := a.environmentCollection()
@@ -273,7 +273,8 @@ func (a *App) envSelector() {
 		name = active.env.Name
 		tooltip = a.envScopeLabel(active.scope) + " · " + name
 	}
-	trigger := ui.ButtonBase(a.S.Env.SelectEnvironment).Height(30).MaxWidth(Space6*8).
+	ui.Key("breadcrumb-environment")
+	trigger := ui.ButtonBase(a.S.Env.SelectEnvironment).Height(breadcrumbActionSize).MaxWidth(Space6*8).
 		PadX(Space2).Gap(Space1+2).Radius(theme.Metrics.RadiusControl).
 		Border(1, theme.Border).Background(theme.Card).Tooltip(tooltip).
 		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "orders",
+  "name": "Orders (sample data)",
+  "variables": [
+    {"key": "baseUrl", "value": "http://127.0.0.1:18080"}
+  ],
+  "items": [
+    {
+      "id": "orders-create",
+      "type": "request",
+      "name": "Create order",
+      "request": {
+        "id": "orders-create",
+        "name": "Create order",
+        "method": "POST",
+        "url": "{{baseUrl}}/orders",
+        "body": {"mode": "none"},
+        "auth": {"type": "none"},
+        "testScript": "pm.test(\"Capture order ID\", () => {\n  pm.expect(pm.response.captureJSON(\"/id\", \"orderId\")).to.equal(true)\n})"
+      }
+    },
+    {
+      "id": "orders-read",
+      "type": "request",
+      "name": "Read order",
+      "request": {
+        "id": "orders-read",
+        "name": "Read order",
+        "method": "GET",
+        "url": "{{baseUrl}}/orders/{{orderId}}",
+        "body": {"mode": "none"},
+        "auth": {"type": "none"},
+        "testScript": "pm.test(\"Order count\", () => {\n  const expected = Number(pm.iterationData.get(\"expectedCount\"))\n  pm.expect(pm.response.json().count).to.equal(expected)\n})"
+      }
+    }
+  ]
+}

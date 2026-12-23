@@ -40,6 +40,7 @@ type Collections struct {
 	SaveRequest, Save, Saved, Cancel                                   string
 	Rename, Delete, DeleteTitle, DeletePrompt                          string
 	Open, Duplicate, CopyName, Create                                  string
+	DuplicateFolder, NumberedCopyName                                  string
 	InlineCollection, CollectionName                                   string
 	NamePlaceholder, RequestNamePlaceholder, CollectionNamePlaceholder string
 	FolderNamePlaceholder                                              string
@@ -130,6 +131,7 @@ var collectionsZh = Collections{
 	SaveRequest: "保存请求", Save: "保存", Saved: "请求已保存", Cancel: "取消",
 	Rename: "重命名", Delete: "删除", DeleteTitle: "确认删除", DeletePrompt: "删除“%s”及其所有内容？",
 	Open: "打开", Duplicate: "创建副本", CopyName: "%s 副本", Create: "创建",
+	DuplicateFolder: "复制文件夹", NumberedCopyName: "%s (%d)",
 	InlineCollection: "创建新集合", CollectionName: "集合名称",
 	NamePlaceholder: "输入名称", RequestNamePlaceholder: "输入请求名称", CollectionNamePlaceholder: "输入集合名称", FolderNamePlaceholder: "输入文件夹名称",
 	Add: "添加集合项", Filter: "筛选集合与请求", NoMatches: "没有匹配的请求",
@@ -225,6 +227,7 @@ var collectionsEn = Collections{
 	SaveRequest: "Save request", Save: "Save", Saved: "Request saved", Cancel: "Cancel",
 	Rename: "Rename", Delete: "Delete", DeleteTitle: "Confirm deletion", DeletePrompt: "Delete “%s” and all its contents?",
 	Open: "Open", Duplicate: "Duplicate", CopyName: "%s copy", Create: "Create",
+	DuplicateFolder: "Duplicate folder", NumberedCopyName: "%s (%d)",
 	InlineCollection: "Create a new collection", CollectionName: "Collection name",
 	NamePlaceholder: "Enter name", RequestNamePlaceholder: "Enter request name", CollectionNamePlaceholder: "Enter collection name", FolderNamePlaceholder: "Enter folder name",
 	Add: "Create collection item", Filter: "Filter collections and requests", NoMatches: "No matching requests",

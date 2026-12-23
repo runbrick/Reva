@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service"
 	"github.com/runbrick/reva/internal/service/fake"
+	"github.com/runbrick/reva/internal/service/store"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
@@ -301,6 +303,148 @@ func TestCollectionsNewRequestDuplicateRenameAndDelete(t *testing.T) {
 	h.pump()
 	if collectionsTreeHasItem(h, copy.ID) || !collectionsTreeHasItem(h, r.ID) {
 		t.Fatal("request deletion affected wrong row")
+	}
+}
+
+func TestCollectionsDuplicateNestedFolder(t *testing.T) {
+	svc := fake.New()
+	col, err := svc.Collections.Create("Payments")
+	authMust(t, err)
+	parent, err := svc.Collections.AddFolder(col.ID, "", "Invoices")
+	authMust(t, err)
+	folder, err := svc.Collections.AddFolder(col.ID, parent.ID, "Overdue")
+	authMust(t, err)
+	nested, err := svc.Collections.AddFolder(col.ID, folder.ID, "Archived")
+	authMust(t, err)
+	empty, err := svc.Collections.AddFolder(col.ID, folder.ID, "Empty folder")
+	authMust(t, err)
+	request := model.NewRequest("invoice")
+	request.Name, request.Method, request.URL = "Get invoice", model.MethodPost, "https://example.test/invoices"
+	request.Auth.Type = model.AuthInherit
+	request.Headers = []model.KV{{Key: "X-Client", Value: "payments", Description: "Caller"}}
+	request.Body = model.Body{Mode: model.BodyJSON, Text: `{"id": 7}`}
+	request.PreScript, request.TestScript = "const before = 1;", "const after = 2;"
+	request.Options.TimeoutMs = 5000
+	_, err = svc.Collections.SaveRequest(col.ID, nested.ID, request)
+	authMust(t, err)
+	col, _ = svc.Collections.Get(col.ID)
+	folderAuth := model.Auth{Type: model.AuthBearer, Token: "token"}
+	model.FindItem(col.Items, folder.ID).Auth = folderAuth
+	authMust(t, svc.Collections.Save(col))
+
+	h := newHarness(t, svc)
+	collectionsContext(h, request.Name, h.App.S.Collections.Open)
+	originalTab := h.App.Active()
+	originalTab.Request.Headers[0].Value, originalTab.Dirty = "draft", true
+	labels := h.App.S.Collections
+	collectionsContext(h, folder.Name, labels.DuplicateFolder)
+	stored, _ := svc.Collections.Get(col.ID)
+	children := stored.Items[0].Items
+	if len(stored.Items) != 1 || len(children) != 2 || children[0].ID != folder.ID {
+		t.Fatal("duplicate did not appear beside the original folder")
+	}
+	dup := children[1]
+	name := fmt.Sprintf(labels.CopyName, folder.Name)
+	if dup.ID == "" || dup.ID == folder.ID || dup.Name != name || dup.Auth != folderAuth || !h.shows(name) {
+		t.Fatal("duplicate folder lost its identity, display name, or authentication")
+	}
+	if len(dup.Items) != 2 || dup.Items[0].ID == nested.ID || dup.Items[0].Name != nested.Name || len(dup.Items[0].Items) != 1 || dup.Items[1].ID == empty.ID || dup.Items[1].Name != empty.Name || len(dup.Items[1].Items) != 0 {
+		t.Fatal("duplicate folder lost child folders, their order, or their independent identities")
+	}
+	item := dup.Items[0].Items[0]
+	if item.Request == nil || item.ID == "" || item.ID == request.ID || item.ID != item.Request.ID {
+		t.Fatal("duplicate request did not receive a new matching item and request ID")
+	}
+	want := request
+	want.ID = item.ID
+	if !reflect.DeepEqual(*item.Request, want) || h.App.Active() != originalTab || !originalTab.Dirty || originalTab.Request.Headers[0].Value != "draft" {
+		t.Fatal("duplicate lost saved request settings or changed the open draft")
+	}
+	item.Request.Headers[0].Value = "edited copy"
+	if original := model.FindItem(stored.Items, request.ID); !reflect.DeepEqual(*original.Request, request) {
+		t.Fatal("editing a copy changed the original saved request")
+	}
+
+	collectionsContext(h, folder.Name, labels.DuplicateFolder)
+	stored, _ = svc.Collections.Get(col.ID)
+	children = stored.Items[0].Items
+	if len(children) != 3 || children[1].Name != fmt.Sprintf(labels.NumberedCopyName, name, 2) || children[2].ID != dup.ID {
+		t.Fatal("second duplicate did not get a distinct name beside the source")
+	}
+}
+
+func TestCollectionsDuplicateModuleFolderPersistsPrefixes(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("REVA_HOME", dir)
+	disk, err := store.Open(dir)
+	authMust(t, err)
+	svc := fake.New()
+	svc.Collections = disk.Collections()
+	settings := svc.Settings.Get()
+	settings.Language, settings.Theme = "en", "dark"
+	authMust(t, svc.Settings.Save(settings))
+	col, err := svc.Collections.Create("Shop")
+	authMust(t, err)
+	folder, err := svc.Collections.AddFolder(col.ID, "", "Orders")
+	authMust(t, err)
+	col, _ = svc.Collections.Get(col.ID)
+	col.Items[0].ModuleID = "orders"
+	col.EnvironmentScope.ModuleURLs = []model.ModuleURL{
+		{EnvironmentID: "dev", ModuleID: "orders", URL: "https://dev.example.test"},
+		{EnvironmentID: "prod", ModuleID: "orders", URL: "https://prod.example.test"},
+		{EnvironmentID: "prod", ModuleID: model.DefaultModule, URL: "https://shop.example.test"},
+	}
+	authMust(t, svc.Collections.Save(col))
+	for _, moduleID := range []string{"", "orders", model.DefaultModule} {
+		r := model.NewRequest("")
+		r.Name, r.URL, r.ModuleID = "List orders", "/orders", moduleID
+		_, err := svc.Collections.SaveRequest(col.ID, folder.ID, r)
+		authMust(t, err)
+	}
+	h := newHarness(t, svc)
+	collectionsContext(h, folder.Name, h.App.S.Collections.DuplicateFolder)
+	reopened, err := store.Open(dir)
+	authMust(t, err)
+	stored, ok := reopened.Collections().Get(col.ID)
+	if !ok || len(stored.Items) != 2 || stored.Items[1].Name != "Orders copy" {
+		t.Fatal("module copy did not persist as a new root folder")
+	}
+	dup := stored.Items[1]
+	if dup.ModuleID == "" || dup.ModuleID == "orders" || len(dup.Items) != 3 {
+		t.Fatal("module copy lost its own identity or requests")
+	}
+	for i, wantModule := range []string{"", dup.ModuleID, model.DefaultModule} {
+		r := dup.Items[i].Request
+		original := stored.Items[0].Items[i].Request
+		if r.ModuleID != wantModule || stored.ModulePrefix(*r, "dev") != stored.ModulePrefix(*original, "dev") || stored.ModulePrefix(*r, "prod") != stored.ModulePrefix(*original, "prod") {
+			t.Fatalf("request %d did not preserve its module choice and prefixes", i)
+		}
+	}
+}
+
+func TestCollectionsDuplicateFolderSaveFailureCanRetry(t *testing.T) {
+	svc := fake.New()
+	col, err := svc.Collections.Create("Payments")
+	authMust(t, err)
+	parent, err := svc.Collections.AddFolder(col.ID, "", "Invoices")
+	authMust(t, err)
+	folder, err := svc.Collections.AddFolder(col.ID, parent.ID, "Overdue")
+	authMust(t, err)
+	failing := &collectionsFailingSave{CollectionService: svc.Collections, sourceID: col.ID}
+	svc.Collections = failing
+	h := newHarness(t, svc)
+	labels := h.App.S.Collections
+	name := fmt.Sprintf(labels.CopyName, folder.Name)
+	collectionsContext(h, folder.Name, labels.DuplicateFolder)
+	stored, _ := svc.Collections.Get(col.ID)
+	if len(stored.Items[0].Items) != 1 || h.shows(name) || !h.shows("disk unavailable") {
+		t.Fatal("failed copy changed the saved tree or did not report the error")
+	}
+	failing.sourceID = ""
+	collectionsContext(h, folder.Name, labels.DuplicateFolder)
+	stored, _ = svc.Collections.Get(col.ID)
+	if len(stored.Items[0].Items) != 2 || stored.Items[0].Items[1].Name != name || !h.shows(name) {
+		t.Fatal("retry did not create exactly one copy of the empty folder")
 	}
 }
 
@@ -771,12 +915,12 @@ func TestCollectionsMoveFolderPreservesChildrenAndOpenTab(t *testing.T) {
 	}
 }
 
-type collectionsFailingMove struct {
+type collectionsFailingSave struct {
 	service.CollectionService
 	sourceID string
 }
 
-func (s *collectionsFailingMove) Save(col model.Collection) error {
+func (s *collectionsFailingSave) Save(col model.Collection) error {
 	if col.ID == s.sourceID {
 		return errors.New("disk unavailable")
 	}
@@ -790,7 +934,7 @@ func TestCollectionsFailedCrossCollectionMoveKeepsOriginal(t *testing.T) {
 	r := model.NewRequest("invoice")
 	r.Name = "List invoices"
 	_, _ = svc.Collections.SaveRequest(col.ID, "", r)
-	svc.Collections = &collectionsFailingMove{CollectionService: svc.Collections, sourceID: col.ID}
+	svc.Collections = &collectionsFailingSave{CollectionService: svc.Collections, sourceID: col.ID}
 	h := newHarness(t, svc)
 	workspacePick(h, col.Name)
 	h.click(r.Name)

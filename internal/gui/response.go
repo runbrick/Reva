@@ -74,6 +74,7 @@ type responseView struct {
 	countIndex, countTotal      int
 	findKey                     func(gfx.KeyEvent) gfx.EventResult
 	filter                      responseFilterState
+	compare                     *responseCompareState
 	previewText                 string
 	previewHTML                 bool
 	previewImage                gfx.Bitmap
@@ -95,6 +96,9 @@ func (v *responseView) prepare(r *model.Response) {
 		return
 	}
 	v.source = r
+	if v.compare != nil {
+		v.compare.resetResult()
+	}
 	v.filter = responseFilterState{query: v.filter.query}
 	body := r.Body
 	v.rawLimited = len(body) > responseDisplayLimit
@@ -356,8 +360,11 @@ func (a *App) responseResult(t *Tab) {
 	}
 	v := a.response.views[t.ID]
 	if v == nil {
-		v = &responseView{}
+		v = &responseView{compare: &t.responseContext.compare}
 		a.response.views[t.ID] = v
+	}
+	if v.compare == nil {
+		v.compare = &t.responseContext.compare
 	}
 	if v.openLink == nil {
 		v.openLink = a.openResponseLink
@@ -390,7 +397,7 @@ func (a *App) responseResult(t *Tab) {
 	statusColor := a.palette.StatusColor(theme, t.Response.StatusCode)
 	labels := &a.S.Response
 	stacked := a.responsePaneWidth() < 560
-	renderMeta := func() {
+	renderFacts := func() {
 		ui.Row().MaxWidth(Space6*9).MinWidth(Space6*2).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
 			Hit(partID("response-status"), t.Response.Status).Tooltip(t.Response.Status).
 			Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.14)).Children(func() {
@@ -399,18 +406,27 @@ func (a *App) responseResult(t *Tab) {
 		})
 		ui.Text(v.duration).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		ui.Text(v.size).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
-		if stacked {
-			ui.Spacer()
-		} else {
-			ui.Divider().Vertical().Height(Space4)
-		}
+	}
+	renderActions := func() {
 		a.responseCopyButton(t.Response)
+		a.responseCompareButton(t, v)
+	}
+	renderMeta := func() {
+		if !stacked {
+			renderFacts()
+			ui.Divider().Vertical().Height(Space4)
+			renderActions()
+			return
+		}
+		ui.Row().Gap(Space2).Items(ui.Center).Children(renderFacts)
+		ui.Row().Gap(Space1).Items(ui.Center).Children(renderActions)
 	}
 	if stacked {
 		ui.Column().FillWidth().Shrink(0).Background(a.palette.Subtle).Children(func() {
 			a.responseTabs(v, sections, true)
 			ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
-			ui.Row().FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space2).Items(ui.Center).Children(renderMeta)
+			ui.Flow().FillWidth().MinHeight(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space1).
+				Items(ui.Center).Justify(ui.Between).Children(renderMeta)
 		})
 	} else {
 		ui.Row().FillWidth().Shrink(0).PadX(Space2).Gap(Space2).Items(ui.Center).
@@ -420,6 +436,7 @@ func (a *App) responseResult(t *Tab) {
 		})
 	}
 	ui.Divider()
+	a.responseCompareModal(t, v)
 	if t.Response.Truncated {
 		ui.Paragraph(labels.Truncated, 0).Pad(Space2).Color(a.palette.Warning)
 	}

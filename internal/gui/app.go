@@ -26,6 +26,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"weak"
 
 	"github.com/runbrick/reva/internal/execution"
 	"github.com/runbrick/reva/internal/gui/themes"
@@ -71,6 +72,7 @@ type Tab struct {
 	failedRedirects *model.Response
 	failedTrace     *model.RequestTrace
 	tlsVerifyErr    bool
+	responseContext tabResponseContext
 }
 
 // TestResult is one assertion reported by a test script.
@@ -87,6 +89,7 @@ type sendJob struct {
 	cookieSession *request.CookieSession
 	persistentJar http.CookieJar
 	certs         []mtls.CertEntry
+	responseEnv   responseEnvironment
 }
 
 type sendKey struct {
@@ -338,6 +341,7 @@ func (a *App) Send(t *Tab) {
 		cookieSession: a.manualCookieSessionFor(t),
 		persistentJar: persistentJar,
 		certs:         p1.certs.List(),
+		responseEnv:   responseEnvironment{id: env.ID, name: env.Name, known: true},
 	}
 	t.Sending, t.Err, t.Response, t.Tests = true, "", nil, nil
 	t.failedRedirects = nil
@@ -435,6 +439,7 @@ func (a *App) declareSends() {
 		}
 		if r.Response != nil && (r.Err == nil || t.sse != nil) {
 			t.Response = r.Response
+			t.responseContext.origin = responseOrigin{response: weak.Make(r.Response), env: res.job.responseEnv}
 			entry.StatusCode, entry.Duration = r.Response.StatusCode, r.Response.Duration
 		}
 		if !r.TransportStarted {

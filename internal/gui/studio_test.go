@@ -126,7 +126,7 @@ func TestLegacyAppearanceLoadsInStudio(t *testing.T) {
 		t.Fatal("appearance change did not persist as a plain mode")
 	}
 	studioResize(t, restarted, 1586, 992)
-	if !restarted.shows(restarted.App.S.Request.SendAccessible) {
+	if !restarted.shows(restarted.App.S.Request.SendCaption) {
 		t.Fatal("legacy settings did not open in the current workbench")
 	}
 }

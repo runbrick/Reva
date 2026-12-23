@@ -36,4 +36,4 @@ Remove-Item Env:REVA_ORDER_CAPTURE_DIR
 
 ## 既有测试的兼容调整
 
-`studio_test.go` 的 `TestLegacyAppearanceLoadsInStudio` 与 `titlebar_test.go` 的 `TestRailNavigationShowsPages` 按绘制文本匹配旧双语名称。合入时将它们的绘制文本预期改用 `Request.SendCaption`。如需检查辅助技术读取的主按钮名称，可在命中树中按 `Request.SendAccessible` 查找。相关文件属于其他工作范围。
+`TestLegacyAppearanceLoadsInStudio` 和 `TestRailNavigationShowsPages` 使用当前语言的 `Request.SendCaption` 核对工作台的绘制文案。`TestRequestSendSplitCaptionAndKeyboard` 同时验证绘制文案、通过 `Request.SendAccessible` 定位主按钮、独立的按钮角色和键盘焦点。

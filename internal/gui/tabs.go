@@ -178,9 +178,9 @@ func (a *App) tabBar() {
 	theme := ui.PageTheme()
 	height := TabBarHeight
 	tabs := a.Tabs()
-	ui.Column().FillWidth().Height(height).Shrink(0).Background(a.palette.Subtle).Children(func() {
+	ui.Row().FillWidth().Height(height).Shrink(0).Background(a.palette.Subtle).Children(func() {
 		ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-		stripRow := ui.Row().FillWidth().Grow(1).Items(ui.Start)
+		stripRow := ui.Row().Grow(1).MinWidth(0).FillHeight().Items(ui.Start)
 		s.stripHit = partID("tab-strip")
 		if dragging {
 			stripRow.Hit(s.stripHit, a.S.Tabs.Title).DropTarget(&s.drag, s.accept, s.drop)
@@ -455,6 +455,10 @@ func (a *App) tabBar() {
 				a.soapMenuItems(menu, collectionNode{})
 			})
 		})
+		ui.Key("tab-bar-environment")
+		// Reserve space for the longest selector and the unresolved-variable indicator.
+		ui.Row().Width(environmentPickerMaxWidth + 2*Space4 + 2*Space2).Height(height - 1).Shrink(0).
+			PadX(Space4).Gap(Space2).Items(ui.Center).Justify(ui.End).Children(a.envSelector)
 	})
 
 	if dragging && draggedTab != nil {

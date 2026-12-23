@@ -86,7 +86,6 @@ func (a *App) titlebarStrip() {
 			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
 			a.titlebarBrand(width)
 			a.studioCollectionPicker(width)
-			a.envSelector()
 			ui.Row().Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
 			ui.Row().Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox() })
 			ui.Row().Grow(1).MinWidth(Space2).FillHeight().MovesWindow()

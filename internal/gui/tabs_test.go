@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -729,6 +730,53 @@ func TestTabsDragHalfTargetsTrailingStripAndCancel(t *testing.T) {
 	}
 }
 
+func TestTabsEnvironmentPickerAtRightEdge(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		width, count int
+	}{{"single tab", 1280, 1}, {"overflow", 960, 8}} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.App.Active().Request.Name = "Health"
+			env := model.Environment{ID: "dev", Name: "Development"}
+			if err := h.Svc.Environments.Save(env); err != nil {
+				t.Fatal(err)
+			}
+			for i := 1; i < tc.count; i++ {
+				h.App.NewTab().Request.Name = fmt.Sprintf("Endpoint %d", i)
+			}
+			lastTitle := h.App.requestTabTitle(h.App.Active())
+			h.App.active = 0
+			studioResize(t, h, tc.width, 800)
+			studioResize(t, h, tc.width, 800)
+			picker := tabsHit(t, h, h.App.S.Env.SelectEnvironment).Bounds
+			add := tabsHit(t, h, h.App.S.Tabs.New).Bounds
+			if gap := add.Y + add.Height/2 - picker.Y - picker.Height/2; gap < -1 || gap > 1 {
+				t.Fatalf("environment picker is not aligned with the tab controls: picker=%+v add=%+v", picker, add)
+			}
+			if right := picker.X + picker.Width; picker.X < add.X+add.Width || right != float32(tc.width)-Space4 {
+				t.Fatalf("environment picker is not at the right edge: picker=%+v add=%+v window width=%d", picker, add, tc.width)
+			}
+			if tc.count > 1 {
+				all := tabsHit(t, h, h.App.S.Tabs.AllTabs).Bounds
+				if all.X+all.Width > picker.X {
+					t.Fatalf("tab overflow button overlaps environment picker: overflow=%+v picker=%+v", all, picker)
+				}
+				h.click(h.App.S.Tabs.AllTabs)
+				clickTabsContextItem(t, h, lastTitle)
+			}
+			envSelect(h, env.Name)
+			if h.Svc.Settings.Get().ActiveEnvID != env.ID || !h.shows(env.Name) {
+				t.Fatal("choosing an environment from the tab bar did not update the selection")
+			}
+			active := tabsHit(t, h, lastTitle).Bounds
+			if active.Y != TitlebarHeight || active.Width < requestTabWidth-1 {
+				t.Fatalf("the active tab was clipped after switching environments: %+v", active)
+			}
+		})
+	}
+}
+
 func TestTabsBarLayoutAndOverflowActions(t *testing.T) {
 	for _, theme := range []string{"light", "latte", "dark"} {
 		t.Run(theme, func(t *testing.T) {
@@ -747,8 +795,16 @@ func TestTabsBarLayoutAndOverflowActions(t *testing.T) {
 			repaintTabs(t, h)
 			repaintTabs(t, h)
 
-			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
-				t.Fatalf("overflow tab bar layout problems (%s): %+v", theme, problems)
+			snapshot := h.D.Snapshot()
+			for _, problem := range headless.CheckLayout(snapshot) {
+				// An inactive tab can sit partly outside the horizontal scroll viewport.
+				partialTab := problem.Kind == headless.LayoutClipped && problem.Text != h.App.Active().Request.Name &&
+					slices.ContainsFunc(snapshot.Hits, func(hit gfx.Hit) bool {
+						return hit.Label == problem.Text && hit.Bounds.Y == TitlebarHeight && hit.Bounds.Width < requestTabWidth
+					})
+				if !partialTab {
+					t.Fatalf("overflow tab bar layout problem (%s): %+v", theme, problem)
+				}
 			}
 
 			activeHit := tabsHit(t, h, h.App.Active().Request.Name).Bounds

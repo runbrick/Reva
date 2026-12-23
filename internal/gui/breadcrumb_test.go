@@ -358,6 +358,11 @@ func TestBreadcrumbLayoutCleanThemesLanguagesAndLongNames(t *testing.T) {
 							{ID: req.ID, Name: req.Name, Type: model.ItemRequest, Request: &req},
 						}},
 					}
+					env := model.Environment{ID: "dev", Name: strings.Repeat("Development", 8)}
+					if err := svc.Environments.Save(env); err != nil {
+						t.Fatal(err)
+					}
+					col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID}
 					if err := svc.Collections.Save(col); err != nil {
 						t.Fatal(err)
 					}

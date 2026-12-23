@@ -309,6 +309,7 @@ func TestCollectionsNewRequestDuplicateRenameAndDelete(t *testing.T) {
 }
 
 func TestCollectionsDuplicateNestedFolder(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, err := svc.Collections.Create("Payments")
 	authMust(t, err)
@@ -335,6 +336,7 @@ func TestCollectionsDuplicateNestedFolder(t *testing.T) {
 	authMust(t, svc.Collections.Save(col))
 
 	h := newHarness(t, svc)
+	h.click(h.App.S.Collections.ExpandAll)
 	collectionsContext(h, request.Name, h.App.S.Collections.Open)
 	originalTab := h.App.Active()
 	originalTab.Request.Headers[0].Value, originalTab.Dirty = "draft", true
@@ -425,6 +427,7 @@ func TestCollectionsDuplicateModuleFolderPersistsPrefixes(t *testing.T) {
 }
 
 func TestCollectionsDuplicateFolderSaveFailureCanRetry(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col, err := svc.Collections.Create("Payments")
 	authMust(t, err)
@@ -436,6 +439,7 @@ func TestCollectionsDuplicateFolderSaveFailureCanRetry(t *testing.T) {
 	svc.Collections = failing
 	h := newHarness(t, svc)
 	labels := h.App.S.Collections
+	h.click(labels.ExpandAll)
 	name := fmt.Sprintf(labels.CopyName, folder.Name)
 	collectionsContext(h, folder.Name, labels.DuplicateFolder)
 	stored, _ := svc.Collections.Get(col.ID)

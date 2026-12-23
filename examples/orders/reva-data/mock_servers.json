@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "servers": [
+    {
+      "id": "orders-mock",
+      "name": "Orders Mock (sample data)",
+      "host": "127.0.0.1",
+      "port": 18080,
+      "routes": [
+        {
+          "id": "orders-create-route",
+          "name": "Create order",
+          "method": "POST",
+          "path": "/orders",
+          "examples": [
+            {
+              "id": "orders-created",
+              "name": "Created",
+              "statusCode": 201,
+              "headers": [{"key": "Content-Type", "value": "application/json"}],
+              "body": "{\"id\":\"42\"}",
+              "default": true
+            }
+          ]
+        },
+        {
+          "id": "orders-read-route",
+          "name": "Read order",
+          "method": "GET",
+          "path": "/orders/42",
+          "examples": [
+            {
+              "id": "orders-found",
+              "name": "Found",
+              "statusCode": 200,
+              "headers": [{"key": "Content-Type", "value": "application/json"}],
+              "body": "{\"id\":\"42\",\"count\":2}",
+              "default": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

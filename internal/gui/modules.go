@@ -116,7 +116,19 @@ func showModulePicker(col model.Collection, requestID string) bool {
 	return true
 }
 
-func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32) bool {
+func (a *App) moduleName(col model.Collection, id string) string {
+	if id == model.DefaultModule {
+		return a.S.Collections.DefaultModule
+	}
+	for _, item := range col.Items {
+		if item.ModuleID == id {
+			return item.Name
+		}
+	}
+	return a.S.Collections.MissingModule
+}
+
+func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32, compact bool) bool {
 	if a.Svc.Settings.Get().DisableModuleURLs {
 		edit.open = false
 		return false
@@ -144,16 +156,10 @@ func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32) bo
 		return false
 	}
 	s := a.S.Collections
-	name := func(id string) string {
-		if id == model.DefaultModule {
-			return s.DefaultModule
-		}
-		for _, item := range col.Items {
-			if item.ModuleID == id {
-				return item.Name
-			}
-		}
-		return s.MissingModule
+	name := func(id string) string { return a.moduleName(col, id) }
+	pickerWidth, prefixMax := float32(Space6*6), float32(Space6*14)
+	if compact {
+		pickerWidth, prefixMax = Space6*3, Space6*3
 	}
 	theme := ui.PageTheme()
 	available := ids
@@ -166,7 +172,7 @@ func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32) bo
 				return s.InheritedModule + name(col.RequestModule(model.Request{ID: req.ID}))
 			}
 			return name(id)
-		}).Label(s.Module).Width(Space6*6).MinWidth(Space6*3).Height(height).Border(0, theme.Border).Background(a.palette.InputBg).Changed() {
+		}).Label(s.Module).Width(pickerWidth).MinWidth(Space6*3).Height(height).Border(0, theme.Border).Background(a.palette.InputBg).Changed() {
 			t.Dirty = true
 		}
 		ui.Divider().Vertical().Height(height - Space3)
@@ -180,7 +186,7 @@ func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32) bo
 	}
 	ui.Key("prefix")
 	btn := ui.ButtonBase(s.EditURLs + " · " + name(id)).
-		Height(height).MinWidth(Space6 * 3).MaxWidth(Space6 * 14).PadX(Space2).Items(ui.Center).
+		Height(height).MinWidth(Space6 * 3).MaxWidth(prefixMax).PadX(Space2).Items(ui.Center).
 		Tooltip(label).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 	btn.Children(func() { ui.Text(label).Color(theme.Primary).Ellipsis() })
 	if btn.Clicked() {

@@ -2,13 +2,11 @@ package gui
 
 import (
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
-	"github.com/runbrick/reva/internal/service/store"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
@@ -433,133 +431,50 @@ func TestConfigDoesNotReadClipboardBeforeWindowActivates(t *testing.T) {
 	}
 }
 
-func TestImportCurlDefaultsToCurrentWorkspaceCollection(t *testing.T) {
-	svc, dir := importRegressionServices(t)
+func TestClipboardCurlOpensDraftInCurrentWorkspace(t *testing.T) {
+	svc, _ := importRegressionServices(t)
 	first, err := svc.Collections.Create("Alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := svc.Collections.Create("协议采集标准化")
+	second, err := svc.Collections.Create("Orders")
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := New(svc)
-	d, err := app.NewDriver(a.Config(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(d.Close)
-	h := &harness{t: t, App: a, Svc: svc, D: d}
+	h := newHarness(t, svc)
 	h.App.focusWorkspaceCollection(second.ID)
 	h.pump()
 
-	// 1. Add menu -> Import cURL from clipboard saves directly to the current collection.
-	cmd1 := `curl 'http://119.3.193.162:7688/api_check/web/index.php'`
-	h.D.SetClipboard(cmd1)
+	h.D.SetClipboard(`curl 'http://127.0.0.1:18080/orders/42'`)
 	h.click(h.App.S.Collections.Add)
 	collectionsOption(h, h.App.S.Import.ClipboardCurl)
-	h.waitFor("clipboard curl review", func() bool { return !h.App.importer.parsing && h.App.importer.preview != nil })
-	h.pump()
-
-	if !h.App.importer.appendToCollection || h.App.importer.collectionID != second.ID {
-		t.Fatalf("clipboard curl destination = append:%t col:%q, want true/%q", h.App.importer.appendToCollection, h.App.importer.collectionID, second.ID)
-	}
-	if !h.shows(fmt.Sprintf(h.App.S.Import.AppendRequestDestination, second.Name)) {
-		t.Fatal("review modal did not show current collection destination")
-	}
+	h.waitFor("clipboard curl review", func() bool { return h.App.importer.preview != nil })
 	for _, lang := range []string{"zh", "en"} {
 		for _, theme := range []string{"light", "dark"} {
 			settings := h.Svc.Settings.Get()
 			settings.Language, settings.Theme = lang, theme
 			h.App.ApplySettings(settings)
-			h.pump()
+			collectionsPaint(h)
+			if !h.shows(h.App.S.Breadcrumb.DraftImport) {
+				t.Fatal("review did not describe the draft")
+			}
 			if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
 				t.Fatalf("layout problems in request import review (%s/%s): %+v", lang, theme, problems)
 			}
 		}
 	}
 	h.click(h.App.S.Import.Submit)
-	h.pump()
-
 	tab := h.App.Active()
-	if h.App.importer.open || tab.CollectionID != second.ID || tab.Request.URL != "http://119.3.193.162:7688/api_check/web/index.php" || tab.Request.Name == "" {
-		t.Fatalf("imported clipboard curl tab = open:%t col:%q req:%#v", h.App.importer.open, tab.CollectionID, tab.Request)
+	if h.App.importer.open || tab.CollectionID != "" || !tab.Dirty || tab.Request.URL != "http://127.0.0.1:18080/orders/42" {
+		t.Fatal("clipboard import did not open a draft")
 	}
-	// Editing and saving updates in place without opening the Save Request modal.
-	tab.Request.URL, tab.Dirty = "http://119.3.193.162:7688/api_check/web/v2", true
-	h.App.RequestSave(tab)
-	h.pump()
-	if h.App.collections.saveOpen || tab.Dirty || tab.CollectionID != second.ID {
-		t.Fatalf("saving imported request unexpectedly opened save modal or stayed dirty: saveOpen=%t dirty=%t col=%q", h.App.collections.saveOpen, tab.Dirty, tab.CollectionID)
+	if h.App.workspaceCollectionID() != second.ID || !h.shows(h.App.draftSaveLabel(tab)) {
+		t.Fatal("draft did not offer the current workspace as its save destination")
 	}
-
-	// 2. Add menu -> Import (Auto detect) with cURL also defaults to the current collection.
-	openImportForTest(h)
-	h.click(h.App.S.Import.AutoSource)
-	if h.App.importer.appendToCollection {
-		t.Fatal("switching to Auto source before explicit choice should keep NewCollection for projects")
-	}
-	importTypeInto(h, `curl 'https://example.test/from-dialog-auto'`)
-	reviewImportForTest(h)
-	if !h.App.importer.appendToCollection || h.App.importer.collectionID != second.ID {
-		t.Fatalf("auto-detected cURL destination = append:%t col:%q, want true/%q", h.App.importer.appendToCollection, h.App.importer.collectionID, second.ID)
-	}
-	h.click(h.App.S.Import.Submit)
-	h.pump()
-	if h.App.importer.open || h.App.Active().CollectionID != second.ID || h.App.Active().Request.URL != "https://example.test/from-dialog-auto" {
-		t.Fatalf("dialog auto cURL import did not save to current collection: col=%q url=%q", h.App.Active().CollectionID, h.App.Active().Request.URL)
-	}
-
-	// 3. Switching source to cURL auto-selects current collection; explicitly choosing NewCollection overrides it.
-	openImportForTest(h)
-	h.click(h.App.S.Import.CurlSource)
-	if !h.App.importer.appendToCollection || h.App.importer.collectionID != second.ID {
-		t.Fatalf("selecting cURL source did not default to current collection: append=%t col=%q", h.App.importer.appendToCollection, h.App.importer.collectionID)
-	}
-	h.click(h.App.S.Import.PostmanSource)
-	if h.App.importer.appendToCollection {
-		t.Fatal("switching from cURL to Postman without explicit location choice should reset appendToCollection")
-	}
-	h.click(h.App.S.Import.CurlSource)
-	h.click(h.App.S.Import.NewCollection)
-	importTypeInto(h, `curl 'https://example.test/explicit-unsaved'`)
-	reviewImportForTest(h)
-	if h.App.importer.appendToCollection {
-		t.Fatal("explicit NewCollection choice was overridden on review")
-	}
-	h.click(h.App.S.Import.Submit)
-	h.pump()
-	if h.App.importer.open || h.App.Active().CollectionID != "" || h.App.Active().Request.URL != "https://example.test/explicit-unsaved" {
-		t.Fatalf("explicit unsaved cURL import failed: col=%q url=%q", h.App.Active().CollectionID, h.App.Active().Request.URL)
-	}
-
-	// 4. Clipboard monitor prompt imports directly into the current workspace collection.
-	h.App.importer.clipLastSeen = ""
-	h.D.SetClipboard(`curl 'https://example.test/from-monitor'`)
-	if err := h.D.ActivateWindow(); err != nil {
-		t.Fatal(err)
-	}
-	h.pump()
-	if !h.App.importer.clipPromptOpen {
-		t.Fatal("clipboard monitor prompt did not open")
-	}
-	h.click(h.App.S.Import.ClipboardDetectedImport)
-	h.pump()
-	if h.App.importer.clipPromptOpen || h.App.Active().CollectionID != second.ID || h.App.Active().Request.URL != "https://example.test/from-monitor" {
-		t.Fatalf("clipboard monitor import did not save to current collection: col=%q url=%q", h.App.Active().CollectionID, h.App.Active().Request.URL)
-	}
-
-	// Verify disk persistence: 0 in first collection, 3 in second collection.
-	reloaded, err := store.Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotFirst, _ := reloaded.Collections().Get(first.ID)
-	gotSecond, _ := reloaded.Collections().Get(second.ID)
-	if len(gotFirst.Items) != 0 || len(gotSecond.Items) != 3 {
-		t.Fatalf("persisted counts = first:%d second:%d, want 0 and 3", len(gotFirst.Items), len(gotSecond.Items))
-	}
-	if gotSecond.Items[0].Request == nil || gotSecond.Items[0].Request.URL != "http://119.3.193.162:7688/api_check/web/v2" {
-		t.Fatalf("in-place save did not persist updated URL: %#v", gotSecond.Items[0])
+	for _, id := range []string{first.ID, second.ID} {
+		col, _ := svc.Collections.Get(id)
+		if len(col.Items) != 0 {
+			t.Fatalf("confirming import wrote collection %q", col.Name)
+		}
 	}
 }

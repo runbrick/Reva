@@ -7,6 +7,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -61,6 +62,10 @@ type responseView struct {
 	json, xml                   bool
 	testsCount                  int
 	testsPattern, testsLabel    string
+	failedCount                 int
+	failedBadge, failedLabel    string
+	failedPattern               string
+	sectionMenu                 workbenchTabMenu
 	traceCount                  int
 	tracePattern, traceLabel    string
 	rawTokens, prettyTokens     [][]format.Token
@@ -74,6 +79,7 @@ type responseView struct {
 	countIndex, countTotal      int
 	findKey                     func(gfx.KeyEvent) gfx.EventResult
 	filter                      responseFilterState
+	compare                     *responseCompareState
 	previewText                 string
 	previewHTML                 bool
 	previewImage                gfx.Bitmap
@@ -95,6 +101,9 @@ func (v *responseView) prepare(r *model.Response) {
 		return
 	}
 	v.source = r
+	if v.compare != nil {
+		v.compare.resetResult()
+	}
 	v.filter = responseFilterState{query: v.filter.query}
 	body := r.Body
 	v.rawLimited = len(body) > responseDisplayLimit
@@ -254,27 +263,31 @@ func (a *App) responsePane(t *Tab) {
 				ui.Text(a.S.Response.Sending).Muted()
 			})
 		case t.Err != "":
-			ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
-				ui.Icon(icons.CircleX).Size(Space4, Space4).Color(ui.PageTheme().Danger)
+			if !a.responseFailureTitle(t) {
 				ui.Text(a.S.Response.ErrorTitle).Bold().Color(ui.PageTheme().Danger)
-			})
+			}
+			if t.diagnostics.failure == responseFailureCanceled {
+				return
+			}
 			ui.Scroll().FillWidth().Grow(1).Scrollbars().Children(func() {
 				ui.Column().FillWidth().Gap(Space3).Children(func() {
-					message := t.Err
-					if t.failedRedirects != nil {
-						message = i18n.ResponseRedirectsFor(a.S.Lang).RequestFailed
-					}
-					ui.Paragraph(message, 0).Color(ui.PageTheme().Danger)
-					if t.tlsVerifyErr && t.failedRedirects == nil {
-						ui.Key("tls-error-help")
-						a.responseTLSErrorHelp(t)
-					}
+					ui.TextSelectionArea(&t.diagnostics.details).FillWidth().Children(func() {
+						ui.Wrap(t.Err).FillWidth().Color(ui.PageTheme().Danger)
+					})
 					if t.failedRedirects != nil {
 						ui.Key("failed-redirects")
 						a.responseRedirects(t.failedRedirects)
-					} else if t.failedTrace != nil {
+					}
+					if t.failedTrace != nil && (t.diagnostics.showTrace ||
+						t.diagnostics.failure != responseFailureTimeout && t.failedRedirects == nil) {
 						ui.Key("failed-trace")
 						a.responseTraceContent(nil, t.failedTrace)
+					}
+					if logs := a.scriptTab(t).logs; t.diagnostics.failure != responseFailureNone && len(logs) != 0 {
+						ui.Key("failed-send-console")
+						ui.TextSelectionArea(&a.scriptTab(t).selection).FillWidth().Gap(Space2).Children(func() {
+							a.scriptConsole(logs)
+						})
 					}
 				})
 			})
@@ -282,36 +295,15 @@ func (a *App) responsePane(t *Tab) {
 	})
 }
 
-func (a *App) responseTLSErrorHelp(t *Tab) {
-	theme, s := ui.PageTheme(), &a.S.Response
-	verifyOn := t.Request.Options.Resolve(a.Svc.Settings.Get()).VerifyTLS != model.ToggleOff
-	ui.Column().FillWidth().Pad(Space3).Gap(Space2).Background(a.palette.Subtle).
-		Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Icon(icons.TriangleAlert).Size(Space4, Space4).Color(a.palette.Warning)
-			ui.Text(s.TLSErrorTitle).Bold().FontSize(theme.Metrics.FontSizeS)
-		})
-		ui.Paragraph(s.TLSErrorHint, 0).FillWidth().Muted().FontSize(theme.Metrics.FontSizeS)
-		ui.Flow().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			if verifyOn {
-				ui.Key("tls-disable-retry")
-				if ui.Button(s.TLSDisableAndRetry).Icon(icons.RefreshCw).Small().Clicked() {
-					ui.After(func() {
-						t.Request.Options.VerifyTLS = model.ToggleOff
-						t.Dirty = true
-						a.Send(t)
-					})
-				}
-			}
-			ui.Key("tls-open-settings")
-			if ui.Button(s.TLSOpenSettings).Icon(icons.Settings).Small().Outline().Clicked() {
-				ui.After(func() {
-					a.settings.section = studioRequests
-					a.openSettings()
-				})
-			}
+func (a *App) responseTLSErrorHelp() {
+	theme := ui.PageTheme()
+	responseDiagnosticBanner(a.S.Response.TLSErrorTitle, theme.Danger, icons.TriangleAlert, func() {
+		responseDiagnosticAction("tls-settings", a.S.Response.TLSOpenSettings, func() {
+			a.settings.section = studioRequests
+			a.openSettings()
 		})
 	})
+	ui.Wrap(i18n.ResponseDiagnosticsFor(a.S.Lang).TLSHint).FillWidth().Muted()
 }
 
 func (a *App) responsePlaceholder() {
@@ -356,8 +348,11 @@ func (a *App) responseResult(t *Tab) {
 	}
 	v := a.response.views[t.ID]
 	if v == nil {
-		v = &responseView{}
+		v = &responseView{compare: &t.responseContext.compare}
 		a.response.views[t.ID] = v
+	}
+	if v.compare == nil {
+		v.compare = &t.responseContext.compare
 	}
 	if v.openLink == nil {
 		v.openLink = a.openResponseLink
@@ -382,6 +377,20 @@ func (a *App) responseResult(t *Tab) {
 		v.testsPattern, v.testsCount = a.S.Response.TestsCount, len(t.Tests)
 		v.testsLabel = fmt.Sprintf(v.testsPattern, v.testsCount)
 	}
+	failures := 0
+	for _, result := range t.Tests {
+		if !result.Passed {
+			failures++
+		}
+	}
+	if pattern := a.S.Compact().Failed; v.failedCount != failures || v.failedPattern != pattern {
+		v.failedCount, v.failedPattern = failures, pattern
+		v.failedBadge, v.failedLabel = "", ""
+		if failures > 0 {
+			v.failedBadge = strconv.Itoa(failures)
+			v.failedLabel = a.S.Response.Tests + ", " + fmt.Sprintf(pattern, failures)
+		}
+	}
 	if hops := responseTraceHopCount(t.Response); v.tracePattern != a.S.Response.TraceCount || v.traceCount != hops {
 		v.tracePattern, v.traceCount = a.S.Response.TraceCount, hops
 		v.traceLabel = fmt.Sprintf(v.tracePattern, v.traceCount)
@@ -389,8 +398,20 @@ func (a *App) responseResult(t *Tab) {
 	theme := ui.PageTheme()
 	statusColor := a.palette.StatusColor(theme, t.Response.StatusCode)
 	labels := &a.S.Response
-	stacked := a.responsePaneWidth() < 560
-	renderMeta := func() {
+	_, paneWidth := a.workbenchPaneWidths()
+	// Reserve the status, measurements and actions before placing tabs.
+	m := theme.Metrics
+	cell, _ := ui.Canvas().MonoCellSize(m.FontSizeS, 0)
+	statusWidth := min(Space6*9, max(Space6*2, workbenchTextWidth(t.Response.Status, m.FontSizeS)+Space2-1+Space1+2*Space2))
+	metaWidth := statusWidth + float32(len(v.duration)+len(v.size))*cell + m.ControlHeight + 1 + 5*Space2
+	if t.sse == nil {
+		compare := i18n.ResponseCompareFor(a.S.Lang)
+		// Keep the layout stable when pinning switches the action to Compare.
+		metaWidth += max(workbenchTextWidth(compare.Pin, m.FontSizeS), workbenchTextWidth(compare.Open, m.FontSizeS)) + 2*Space3 + Space2
+	}
+	captions := a.responseTabCaptions(v, sections)
+	stacked := paneWidth < max(560, workbenchTabsWidth(&captions, sections)+metaWidth+2*Space2)
+	renderFacts := func() {
 		ui.Row().MaxWidth(Space6*9).MinWidth(Space6*2).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
 			Hit(partID("response-status"), t.Response.Status).Tooltip(t.Response.Status).
 			Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.14)).Children(func() {
@@ -399,27 +420,38 @@ func (a *App) responseResult(t *Tab) {
 		})
 		ui.Text(v.duration).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
 		ui.Text(v.size).FontSize(theme.Metrics.FontSizeS).Mono().Muted().Shrink(0)
-		if stacked {
-			ui.Spacer()
-		} else {
-			ui.Divider().Vertical().Height(Space4)
-		}
+	}
+	renderActions := func() {
 		a.responseCopyButton(t.Response)
+		a.responseCompareButton(t, v)
+	}
+	renderMeta := func() {
+		if !stacked {
+			renderFacts()
+			ui.Divider().Vertical().Height(Space4)
+			renderActions()
+			return
+		}
+		ui.Row().Gap(Space2).Items(ui.Center).Children(renderFacts)
+		ui.Row().Gap(Space1).Items(ui.Center).Children(renderActions)
 	}
 	if stacked {
 		ui.Column().FillWidth().Shrink(0).Background(a.palette.Subtle).Children(func() {
-			a.responseTabs(v, sections, true)
+			a.responseTabs(v, sections, &captions, paneWidth-2*Space2, true)
 			ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
-			ui.Row().FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space2).Items(ui.Center).Children(renderMeta)
+			ui.Flow().FillWidth().MinHeight(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space1).
+				Items(ui.Center).Justify(ui.Between).Children(renderMeta)
 		})
 	} else {
 		ui.Row().FillWidth().Shrink(0).PadX(Space2).Gap(Space2).Items(ui.Center).
 			Background(a.palette.Subtle).Children(func() {
-			a.responseTabs(v, sections, false)
+			a.responseTabs(v, sections, &captions, paneWidth-2*Space2-metaWidth, false)
 			renderMeta()
 		})
 	}
 	ui.Divider()
+	a.responseResultDiagnostic(t, v)
+	a.responseCompareModal(t, v)
 	if t.Response.Truncated {
 		ui.Paragraph(labels.Truncated, 0).Pad(Space2).Color(a.palette.Warning)
 	}
@@ -445,42 +477,49 @@ func (a *App) responseResult(t *Tab) {
 	})
 }
 
-func (a *App) responseTabs(v *responseView, sections []responseSection, stacked bool) {
+func (a *App) responseTabCaptions(v *responseView, sections []responseSection) [8]workbenchCaption {
 	labels := &a.S.Response
-	tabs := ui.Flow().FocusGroup(ui.FocusHorizontal)
+	var captions [8]workbenchCaption
+	for _, section := range sections {
+		label := labels.Body
+		switch section {
+		case responseEvents:
+			label = labels.SSEEvents
+		case responseHeaders:
+			label = labels.Headers
+		case responseCookies:
+			label = labels.Cookies
+		case responseTimeline:
+			label = labels.Timeline
+		case responseTrace:
+			label = labels.Trace
+			if v.traceCount > 1 {
+				label = v.traceLabel
+			}
+		case responseTests:
+			label = labels.Tests
+			if v.testsCount > 0 && v.failedCount == 0 {
+				label = v.testsLabel
+			}
+		}
+		caption := workbenchCaption{label: label, accessible: label}
+		if section == responseTests && v.failedCount > 0 {
+			caption.accessible, caption.badge, caption.failure = v.failedLabel, v.failedBadge, true
+		}
+		captions[section] = caption
+	}
+	return captions
+}
+
+func (a *App) responseTabs(v *responseView, sections []responseSection, captions *[8]workbenchCaption, width float32, stacked bool) {
+	tabs := ui.Row().Items(ui.Center)
 	if stacked {
 		tabs.FillWidth().PadX(Space2)
 	} else {
 		tabs.Basis(0).Grow(1).MinWidth(0)
 	}
-	tabs.Children(func() {
-		for _, section := range sections {
-			label := labels.Body
-			switch section {
-			case responseEvents:
-				label = labels.SSEEvents
-			case responseHeaders:
-				label = labels.Headers
-			case responseCookies:
-				label = labels.Cookies
-			case responseTimeline:
-				label = labels.Timeline
-			case responseTrace:
-				label = labels.Trace
-				if v.traceCount > 1 {
-					label = v.traceLabel
-				}
-			case responseTests:
-				label = labels.Tests
-				if v.testsCount > 0 {
-					label = v.testsLabel
-				}
-			}
-			ui.KeyInt(int(section))
-			tab := ui.TabBase(&v.section, section, label)
-			a.workbenchTab(tab, label, v.section == section, nil)
-		}
-	})
+	workbenchTabs(a, tabs, width, &v.sectionMenu, &v.section, sections, captions,
+		a.S.Compact().ResponseMore, a.S.Compact().Failed, responseTests, v.failedCount)
 }
 
 func (a *App) responseCopy(body string) {

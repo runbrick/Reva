@@ -28,34 +28,34 @@ type importParseJob struct {
 }
 
 type importerState struct {
-	source                                             importSource
-	paste, details, appendToCollection, locationChosen bool
-	basePath, host                                     bool
-	fileName, collectionID                             string
-	collectionIDs                                      []string
-	collectionNames                                    map[string]string
-	collectionLabel                                    func(string) string
-	open, loading, parsing, committing                 bool
-	input, err                                         string
-	url                                                string
-	file                                               *importFile
-	read                                               *ui.EffectState[string, *importFile]
-	fileDropTarget                                     gfx.ID
-	fileDropOver                                       bool
-	job                                                *importParseJob
-	parse                                              *ui.EffectState[importer.Result, *importParseJob]
-	preview                                            *importer.Result
-	reviewedInput                                      string
-	acknowledged                                       bool
-	continueWithEnvironment                            bool
-	environmentHandoff                                 *importEnvironmentHandoff
-	warnings                                           *ui.ListState
-	filters                                            [3]app.FileFilter
-	clipLastSeen                                       string
-	clipPromptOpen                                     bool
-	clipPromptRaw                                      string
-	clipPromptMethod                                   model.Method
-	clipPromptURL                                      string
+	source                             importSource
+	paste, details, appendToCollection bool
+	basePath, host                     bool
+	fileName, collectionID             string
+	collectionIDs                      []string
+	collectionNames                    map[string]string
+	collectionLabel                    func(string) string
+	open, loading, parsing, committing bool
+	input, err                         string
+	url                                string
+	file                               *importFile
+	read                               *ui.EffectState[string, *importFile]
+	fileDropTarget                     gfx.ID
+	fileDropOver                       bool
+	job                                *importParseJob
+	parse                              *ui.EffectState[importer.Result, *importParseJob]
+	preview                            *importer.Result
+	reviewedInput                      string
+	acknowledged                       bool
+	continueWithEnvironment            bool
+	environmentHandoff                 *importEnvironmentHandoff
+	warnings                           *ui.ListState
+	filters                            [3]app.FileFilter
+	clipLastSeen                       string
+	clipPromptOpen                     bool
+	clipPromptRaw                      string
+	clipPromptMethod                   model.Method
+	clipPromptURL                      string
 }
 
 type importSource uint8
@@ -168,8 +168,7 @@ func (a *App) openImportDialog() {
 	if s.collectionID == "" && len(s.collectionIDs) > 0 {
 		s.collectionID = s.collectionIDs[0]
 	}
-	s.locationChosen = false
-	s.appendToCollection = s.source == importCurl && s.collectionID != ""
+	s.appendToCollection = false
 	if s.collectionLabel == nil {
 		s.collectionLabel = func(id string) string { return s.collectionNames[id] }
 	}
@@ -182,7 +181,6 @@ func (a *App) openImportCurl(text string) {
 	s.dismissClipboardPrompt()
 	s.clipLastSeen = normalizeClipboardCurl(text)
 	s.source = importCurl
-	s.appendToCollection = s.collectionID != ""
 	s.paste = true
 	s.input = text
 	s.fileName = ""
@@ -281,22 +279,7 @@ func (a *App) confirmClipboardCurlPrompt() {
 		a.openImportCurl(raw)
 		return
 	}
-	request, collectionID := result.Request.Clone(), a.workspaceCollectionID()
-	if collectionID != "" {
-		request.ID = ""
-		if strings.TrimSpace(request.Name) == "" {
-			request.Name = a.defaultRequestName(request)
-		}
-		saved, err := a.Svc.Collections.SaveRequest(collectionID, "", request)
-		if err != nil {
-			a.Toast(a.S.Import.ClipboardCurl, a.S.Import.SaveError, ui.ToastError)
-			return
-		}
-		request = saved
-		a.refreshCollections()
-	}
-	a.SelectSection(SectionAPIs)
-	a.OpenRequest(request, collectionID)
+	a.openImportedDraft(*result.Request)
 	a.Toast(a.S.Import.RequestSuccess, "", ui.ToastSuccess)
 }
 
@@ -316,7 +299,7 @@ func (a *App) clipboardCurlPromptDialog() {
 	}
 	theme, text := ui.PageTheme(), a.S.Import
 	ui.Modal(&s.clipPromptOpen, text.ClipboardDetectedTitle, ui.ModalSpec{
-		Description: text.ClipboardDetectedDescription,
+		Description: a.S.Breadcrumb.DraftImport,
 		Width:       Space6 * 22,
 	}, func() {
 		ui.Column().FillWidth().Gap(Space3).Children(func() {
@@ -427,9 +410,6 @@ func (a *App) importDialog() {
 						s.err = a.S.Import.HandoffEnvironmentOnly
 					}
 				} else {
-					if !s.locationChosen && s.environmentHandoff == nil && s.source != importCurl {
-						s.appendToCollection = result.Request != nil && s.collectionID != ""
-					}
 					if destinationError := a.importDestinationError(result); destinationError != "" {
 						s.err = destinationError
 					} else {
@@ -572,38 +552,41 @@ func (a *App) importSetup(busy bool) {
 	} else {
 		a.importSources(busy, compact)
 	}
-	ui.Divider()
-	ui.Flow().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-		ui.Text(text.Location).Width(Space6 * 4).Shrink(0)
-		a.importLocationOption(true, text.CurrentCollection, busy || len(s.collectionIDs) == 0)
-		a.importLocationOption(false, text.NewCollection, busy)
-		if s.appendToCollection {
-			if busy {
-				ui.Text(s.collectionNames[s.collectionID]).Ellipsis().MaxWidth(Space6 * 10)
-			} else if ui.Select(&s.collectionID, s.collectionIDs, s.collectionLabel).Label(text.SelectCollection).Width(Space6 * 10).Changed() {
-				s.locationChosen = true
-				s.invalidateReview()
-			}
-		}
-	})
-	ui.Divider()
-	ui.Flow().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
-		ui.Text(text.PathHandling).Width(Space6 * 4).Shrink(0)
-		pathDisabled := busy || s.source != importSwagger && s.source != importSwaggerURL && s.source != importApiPost && s.source != importAuto
-		ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(text.AddBasePath).Muted()
-			if ui.Switch(&s.basePath, "").Label(text.AddBasePath).Disabled(pathDisabled).Changed() {
-				s.invalidateReview()
+	if s.source != importCurl {
+		ui.Divider()
+		ui.Flow().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+			ui.Text(text.Location).Width(Space6 * 4).Shrink(0)
+			a.importLocationOption(true, text.CurrentCollection, busy || len(s.collectionIDs) == 0)
+			a.importLocationOption(false, text.NewCollection, busy)
+			if s.appendToCollection {
+				if busy {
+					ui.Text(s.collectionNames[s.collectionID]).Ellipsis().MaxWidth(Space6 * 10)
+				} else if ui.Select(&s.collectionID, s.collectionIDs, s.collectionLabel).Label(text.SelectCollection).Width(Space6 * 10).Changed() {
+					s.invalidateReview()
+				}
 			}
 		})
-		ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Text(text.AddHost).Muted()
-			if ui.Switch(&s.host, "").Label(text.AddHost).Disabled(pathDisabled).Changed() {
-				s.invalidateReview()
-			}
+		ui.Divider()
+		ui.Flow().FillWidth().Gap(Space3).Items(ui.Center).Children(func() {
+			ui.Text(text.PathHandling).Width(Space6 * 4).Shrink(0)
+			pathDisabled := busy || s.source != importSwagger && s.source != importSwaggerURL && s.source != importApiPost && s.source != importAuto
+			ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.Text(text.AddBasePath).Muted()
+				if ui.Switch(&s.basePath, "").Label(text.AddBasePath).Disabled(pathDisabled).Changed() {
+					s.invalidateReview()
+				}
+			})
+			ui.Row().Gap(Space2).Items(ui.Center).Children(func() {
+				ui.Text(text.AddHost).Muted()
+				if ui.Switch(&s.host, "").Label(text.AddHost).Disabled(pathDisabled).Changed() {
+					s.invalidateReview()
+				}
+			})
+			ui.Button(text.KeepPaths).Icon(icons.Info).IconOnly().Ghost().Tooltip(text.KeepPaths)
 		})
-		ui.Button(text.KeepPaths).Icon(icons.Info).IconOnly().Ghost().Tooltip(text.KeepPaths)
-	})
+	} else {
+		ui.Wrap(a.S.Breadcrumb.DraftImport).FillWidth().Muted()
+	}
 	ui.Divider()
 	if s.source == importSwaggerURL {
 		ui.Wrap(text.SwaggerURLHelp).FillWidth().FontSize(theme.Metrics.FontSizeS).Muted()
@@ -711,7 +694,6 @@ func (a *App) importLocationOption(appendToCollection bool, label string, disabl
 	}
 	if !disabled && b.Clicked() {
 		s.appendToCollection = appendToCollection
-		s.locationChosen = true
 		s.invalidateReview()
 	}
 }
@@ -804,9 +786,6 @@ func (a *App) importSources(busy, compact bool) {
 					}
 					if !busy && entry.source != importUnsupported && card.Clicked() {
 						s.source = entry.source
-						if !s.locationChosen {
-							s.appendToCollection = s.source == importCurl && s.collectionID != ""
-						}
 						s.invalidateReview()
 						if s.source == importCurl {
 							s.paste = true
@@ -955,22 +934,17 @@ func (a *App) importReview() {
 	}
 	if r.Request != nil {
 		requests = 1
-		if s.appendToCollection {
-			name = a.defaultRequestName(*r.Request)
-		}
 	}
 	ui.Text(fmt.Sprintf(text.Format, format)).Bold()
 	ui.Wrap(fmt.Sprintf(text.Destination, name)).FillWidth().MaxLines(2)
 	ui.Text(fmt.Sprintf(text.Counts, requests, folders, variables))
 	if s.environmentHandoff != nil {
 		a.importEnvironmentReadiness(true)
+	} else if r.Request != nil {
+		ui.Wrap(a.S.Breadcrumb.DraftImport).FillWidth().Muted()
 	} else if s.appendToCollection {
-		if r.Request != nil {
-			ui.Wrap(fmt.Sprintf(text.AppendRequestDestination, s.collectionNames[s.collectionID])).FillWidth()
-		} else {
-			ui.Wrap(fmt.Sprintf(text.AppendDestination, s.collectionNames[s.collectionID])).FillWidth()
-			ui.Wrap(text.CurrentHelp).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
-		}
+		ui.Wrap(fmt.Sprintf(text.AppendDestination, s.collectionNames[s.collectionID])).FillWidth()
+		ui.Wrap(text.CurrentHelp).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
 	} else {
 		ui.Wrap(text.NewEntity).FillWidth().FontSize(ui.PageTheme().Metrics.FontSizeS).Muted()
 	}
@@ -1058,7 +1032,7 @@ func (a *App) performImport() {
 			return
 		}
 		a.focusWorkspaceCollection(col.ID)
-		a.refreshCollections()
+		a.revealCollectionNode(col.ID, "")
 		if s.canContinueWithEnvironment(r.Kind) && s.continueWithEnvironment {
 			a.beginEnvironmentHandoff(col)
 			return
@@ -1073,24 +1047,7 @@ func (a *App) performImport() {
 		}
 		title, name = a.S.Import.EnvironmentSuccess, env.Name
 	case r.Request != nil:
-		request, collectionID := r.Request.Clone(), ""
-		if s.appendToCollection {
-			collectionID = s.collectionID
-			request.ID = ""
-			if strings.TrimSpace(request.Name) == "" {
-				request.Name = a.defaultRequestName(request)
-			}
-			var err error
-			request, err = a.Svc.Collections.SaveRequest(collectionID, "", request)
-			if err != nil {
-				s.err = a.S.Import.SaveError
-				return
-			}
-			a.selectWorkspaceCollection(collectionID)
-			a.SelectSection(SectionAPIs)
-			a.refreshCollections()
-		}
-		a.OpenRequest(request, collectionID)
+		a.openImportedDraft(*r.Request)
 		title = a.S.Import.RequestSuccess
 	default:
 		return
@@ -1104,7 +1061,7 @@ func (a *App) performImport() {
 // Recheck immediately before saving, so a deleted destination or a variable
 // edited since review cannot silently change the meaning of imported requests.
 func (a *App) importDestinationError(result importer.Result) string {
-	if a.importer.environmentHandoff != nil || !a.importer.appendToCollection {
+	if result.Request != nil || a.importer.environmentHandoff != nil || !a.importer.appendToCollection {
 		return ""
 	}
 	col, ok := a.Svc.Collections.Get(a.importer.collectionID)

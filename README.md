@@ -104,6 +104,10 @@ and the `reva-backup-v1` envelope.
 
 ## Quick start
 
+Try the [offline Orders example](examples/orders/README.md) to run a native
+collection against a loopback Mock, diagnose one failed assertion, and fix its
+CSV input in a disposable workspace.
+
 1. Launch Reva. On first launch with no collections, Reva creates one starter
    collection in the current language.
 2. Pick a method, enter a URL (with optional `{{variable}}` placeholders), and

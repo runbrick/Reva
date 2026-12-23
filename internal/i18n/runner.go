@@ -2,16 +2,23 @@ package i18n
 
 // Runner holds human-facing runner setup and CLI text.
 type Runner struct {
-	Help, Scope, WholeCollection, MissingFolder, FolderPath string
-	BrowseData, ClearData, DataSelected, InvalidData        string
-	IterationLimit, Iterations, Iteration, IterationRows    string
-	EmptyScope                                              string
-	CollectionTarget, TargetChanged, UnavailableChoice      string
-	Preset, CustomPreset, PresetName                        string
-	SavePreset, UpdatePreset, DeletePreset, RetryPresets    string
-	LoadingPresets, WritingPresets, PresetLoadError         string
-	PresetWriteError, EmptyPresetName, DuplicatePresetName  string
-	PresetUnavailable                                       string
+	Help, Scope, WholeCollection, MissingFolder, FolderPath  string
+	BrowseData, ClearData, DataSelected, InvalidData         string
+	IterationLimit, Iterations, Iteration, IterationRows     string
+	EmptyScope                                               string
+	CollectionTarget, TargetChanged, UnavailableChoice       string
+	Preset, CustomPreset, PresetName                         string
+	SavePreset, UpdatePreset, DeletePreset, RetryPresets     string
+	LoadingPresets, WritingPresets, PresetLoadError          string
+	PresetWriteError, EmptyPresetName, DuplicatePresetName   string
+	PresetUnavailable                                        string
+	FailuresOnly, NoFailures, OpenRequest, DetailUnavailable string
+	FailureStage, StagePrepare, StageValidation, StagePre    string
+	StageTransport, StageTests, StageUnknown                 string
+	PreviewCommand, CopyCommand, BackToRunner                string
+	ShellCommand, PowerShellCommand, CommandInvalidID        string
+	CommandDataDir, CommandDataFile, CommandSavedData        string
+	CommandCopied, CommandCopyFailed                         string
 }
 
 // RunnerFor returns runner strings without requiring data access.
@@ -24,6 +31,28 @@ func RunnerFor(lang Lang) Runner {
 }
 
 var runnerZh = Runner{
+	FailuresOnly:      "只看失败",
+	NoFailures:        "没有失败的请求。",
+	OpenRequest:       "打开所选请求",
+	DetailUnavailable: "本次详情不可用",
+	FailureStage:      "失败阶段",
+	StagePrepare:      "请求准备",
+	StageValidation:   "请求校验",
+	StagePre:          "前置脚本",
+	StageTransport:    "请求发送",
+	StageTests:        "响应测试",
+	StageUnknown:      "未知",
+	PreviewCommand:    "预览 CLI 命令",
+	CopyCommand:       "复制命令",
+	BackToRunner:      "返回运行器",
+	ShellCommand:      "reva-run 命令（POSIX shell）",
+	PowerShellCommand: "reva-run 命令（PowerShell）",
+	CommandInvalidID:  "当前选择包含 reva-run 无法使用的 ID。",
+	CommandDataDir:    "将 <DATA_DIR> 替换为本次运行使用的 Reva 数据目录。",
+	CommandDataFile:   "将 <DATA_FILE> 替换为本次运行使用的 CSV 或 JSON 数据文件。",
+	CommandSavedData:  "reva-run 会读取执行时的已保存数据。桌面端的全局变量、持久 Cookie、客户端证书和本地脚本模块可能影响复现。",
+	CommandCopied:     "已复制命令",
+	CommandCopyFailed: "无法写入剪贴板",
 	Help: `用法：reva-run --collection ID [--folder ID] [--environment ID] [--data-dir DIR]
                [--data-file FILE] [--report-format json|junit] [--cookie-session] [--stop-on-failure]
 
@@ -72,6 +101,28 @@ var runnerZh = Runner{
 }
 
 var runnerEn = Runner{
+	FailuresOnly:      "Failures only",
+	NoFailures:        "No failed requests.",
+	OpenRequest:       "Open selected request",
+	DetailUnavailable: "Details for this execution are unavailable",
+	FailureStage:      "Failure stage",
+	StagePrepare:      "Preparation",
+	StageValidation:   "Validation",
+	StagePre:          "Pre-request",
+	StageTransport:    "Transport",
+	StageTests:        "Test phase",
+	StageUnknown:      "Unknown",
+	PreviewCommand:    "Preview CLI command",
+	CopyCommand:       "Copy command",
+	BackToRunner:      "Back to runner",
+	ShellCommand:      "reva-run command (POSIX shell)",
+	PowerShellCommand: "reva-run command (PowerShell)",
+	CommandInvalidID:  "The selection contains an ID that reva-run cannot use.",
+	CommandDataDir:    "Replace <DATA_DIR> with the Reva data directory used for this run.",
+	CommandDataFile:   "Replace <DATA_FILE> with the CSV or JSON file used for this run.",
+	CommandSavedData:  "reva-run reads saved data at execution time. Desktop globals, persistent cookies, client certificates, and local script modules can affect reproduction.",
+	CommandCopied:     "Command copied",
+	CommandCopyFailed: "Could not write to the clipboard",
 	Help: `Usage: reva-run --collection ID [--folder ID] [--environment ID] [--data-dir DIR]
                       [--data-file FILE] [--report-format json|junit] [--cookie-session] [--stop-on-failure]
 

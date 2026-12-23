@@ -43,6 +43,7 @@ var requestAPIKeyLocations = []model.APIKeyIn{model.APIKeyInHeader, model.APIKey
 // requestState keeps section selection and table identities separately per tab.
 type requestState struct {
 	completion     variableCompletion
+	preview        requestPreviewState
 	tabs           map[int]*requestTabState
 	cookies        manualCookieState
 	fileDropTarget gfx.ID
@@ -77,6 +78,8 @@ type requestTabState struct {
 	graphQLSchema                  graphQLSchemaState
 	editorEnhance                  EditorEnhanceState
 	captions                       [requestSettings + 1]requestSectionCaption
+	sectionMenu                    workbenchTabMenu
+	bodyMenu                       requestBodyMenu
 }
 
 type requestSectionCaption struct {
@@ -252,48 +255,23 @@ func (a *App) requestBodyModeLabel(mode model.BodyMode) string {
 
 func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 	b := &t.Request.Body
-	theme := ui.PageTheme()
-	ui.Flow().FillWidth().Pad(Space1).Gap(Space1).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
-		FocusGroup(ui.FocusHorizontal).Children(func() {
-		for _, mode := range model.BodyModes {
-			ui.Key(string(mode))
-			pill := ui.RadioBase(&b.Mode, mode, a.requestBodyModeLabel(mode)).
-				PadX(Space2).Height(theme.Metrics.ControlHeight - 6).Radius(theme.Metrics.RadiusControl - 2).
-				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
-			if pill.Changed() {
-				t.Dirty = true
-				if b.Mode != model.BodyJSON && b.ContentType == graphQLBodyTag {
-					b.ContentType = ""
-				}
-			}
-			fg := theme.MutedForeground
-			if b.Mode == mode {
-				fg = theme.Foreground
-				pill.Background(theme.Card).Border(1, theme.Border)
-			}
-			pill.Children(func() {
-				lbl := ui.Text(a.requestBodyModeLabel(mode)).Color(fg).FontSize(theme.Metrics.FontSizeS)
-				if b.Mode == mode {
-					lbl.Bold()
-				}
-			})
-		}
-	})
+	width := a.requestPaneWidth() - 2*Space4
+	compact := width < a.requestBodyModesWidth()
+	if !compact {
+		a.requestBodyModes(t, s)
+	} else if b.Mode != model.BodyJSON || b.ContentType == graphQLBodyTag {
+		a.requestBodyPicker(t, s, width, "")
+	}
 	a.request.fileDropTarget = gfx.ID{}
 	switch b.Mode {
 	case model.BodyJSON:
 		if b.ContentType == graphQLBodyTag && a.graphQLBodySection(t, s) {
 			return
 		}
+		ui.Key("json-body-content")
 		bodyBox := ui.Column().FillWidth().Grow(1).Gap(Space2).Children(func() {
 			ui.Key("json-enhance")
-			a.editorEnhanceToolbar(&s.editorEnhance, &b.Text, "JSON", true, func() {
-				if text, err := jsonc.Indent(b.Text); err != nil {
-					a.Toast(a.S.Request.InvalidJSON, err.Error(), ui.ToastError)
-				} else if text != b.Text {
-					b.Text, t.Dirty = text, true
-				}
-			}, func() { t.Dirty = true })
+			a.requestJSONToolbar(t, s, width, compact && b.ContentType != graphQLBodyTag)
 			if s.jsonBody.declare(a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
 				t.Dirty = true
 			}
@@ -536,10 +514,7 @@ func requestURLFromParams(req *model.Request) {
 
 func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 	pasted := t.Request.URL
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(s.url)), "curl") || importer.Detect(pasted) != importer.KindCurl {
-		return false
-	}
-	if _, err := importer.Curl(pasted); err != nil {
+	if importer.Detect(pasted) != importer.KindCurl {
 		return false
 	}
 	t.Request.URL = s.url
@@ -551,21 +526,49 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 	theme, labels := ui.PageTheme(), &a.S.Request
 	height := theme.Metrics.ControlHeight + Space1
 	innerHeight := height - 2
-	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-		ui.Row().Grow(1).MinWidth(Space6*8).Height(height).Items(ui.Center).
-			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
+	available := ui.PageBounds().Width - RailWidth - a.sideSplit.Pos - Space4*2
+	compact := available < Space6*28
+	stackSend, stackMethod := available < Space6*21, available < Space6*17
+	var bar ui.Box
+	if stackSend {
+		bar = ui.Column().FillWidth().Gap(Space2).Items(ui.End)
+	} else {
+		bar = ui.Row().FillWidth().Gap(Space2).Items(ui.Center)
+	}
+	bar.Children(func() {
+		hint := "https://"
+		methodWidth := Space6 * 4
+		if stackMethod {
+			methodWidth = Space6 * 3
+		}
+		methodAndModule := func() {
 			method := ui.Select(&t.Request.Method, model.Methods, requestMethodLabel).Label(labels.Method).
-				Width(Space6*4).Height(innerHeight).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
+				Width(methodWidth).Height(innerHeight).Border(0, theme.Border).Radius(theme.Metrics.RadiusControl).Shrink(0)
 			color := a.palette.MethodColor(t.Request.Method)
 			method.Color(color).Background(a.palette.InputBg.WithAlpha(0)).Bold()
 			if method.Changed() {
 				t.Dirty = true
 			}
 			ui.Divider().Vertical().Height(innerHeight - Space3)
-			hint := "https://"
 			ui.Key("module-prefix")
-			if a.requestModulePrefix(t, &s.prefix, innerHeight) {
+			if a.requestModulePrefix(t, &s.prefix, innerHeight, compact) {
 				hint = "/"
+			}
+		}
+		if stackMethod {
+			ui.Key("method-and-module")
+			ui.Row().FillWidth().Height(height).Items(ui.Center).Children(methodAndModule)
+		}
+		urlRow := ui.Row().MinWidth(Space6*8).Height(height).Items(ui.Center).
+			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip()
+		if stackSend {
+			urlRow.FillWidth()
+		} else {
+			urlRow.Grow(1)
+		}
+		urlRow.Children(func() {
+			if !stackMethod {
+				methodAndModule()
 			}
 			ui.Part("url")
 			field := a.varTextField(t, &s.urlField, &t.Request.URL, labels.URL, hint, varFieldStyle{
@@ -588,6 +591,7 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 					a.openSettings()
 				})
 			}
+			a.requestPreviewButton(t, compact, innerHeight)
 			if field.Changed() && !pastedCurl {
 				if !a.tryImportPastedCurl(t, s) {
 					t.Dirty = true
@@ -599,49 +603,11 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 				a.Send(t)
 			}
 		})
-		ui.Row().Height(height).Items(ui.Center).Shrink(0).Radius(theme.Metrics.RadiusControl).Background(theme.Primary).Children(func() {
-			if t.Sending {
-				ui.Key("cancel")
-				if ui.Button(labels.Cancel).Icon(icons.X).Height(height).Clicked() {
-					a.Cancel(t)
-				}
-			} else {
-				ui.Key("send")
-				if ui.Button(labels.SendCaption).Label(labels.SendAccessible).Icon(icons.Send).MinWidth(Space6*3 + Space2).Height(height).Disabled(s.graphQLError).Clicked() {
-					a.Send(t)
-				}
-			}
-			ui.Divider().Vertical().Height(Space6).Background(theme.PrimaryForeground.WithAlpha(0.25))
-			ui.Key("send-menu")
-			more := ui.ButtonBase(labels.SendMenu).Size(28, height).
-				Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.PrimaryForeground.WithAlpha(0.14))).
-				Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-				ui.Icon(icons.ChevronDown).Size(12, 12).Color(theme.PrimaryForeground)
-			})
-			if more.Clicked() {
-				s.menu = !s.menu
-			}
-			ui.Menu(more, &s.menu, func(menu *ui.MenuItems) {
-				if menu.Item(labels.SendDownload).Icon(icons.Download).Disabled(t.Sending || s.graphQLError).Clicked() {
-					ui.After(func() {
-						a.Send(t)
-						if t.Sending {
-							s.downloadJob, s.downloadPath = t.job, ""
-						}
-					})
-				}
-				if menu.Item(a.S.Import.ClipboardCurl).Icon(icons.SquareTerminal).Clicked() {
-					ui.After(a.importCurlFromClipboard)
-				}
-				menu.Separator()
-				if menu.Item(labels.Save).Icon(icons.Save).Clicked() {
-					ui.After(func() { a.RequestSave(t) })
-				}
-			})
-		})
+		a.requestSendControls(t, s, height)
 	})
 	ui.Key("prefix-dialog")
 	a.prefixDialog(t, &s.prefix)
+	a.requestPreviewDialog(t)
 }
 
 func requestHasBody(b model.Body) bool {
@@ -667,45 +633,36 @@ func requestHasBody(b model.Body) bool {
 }
 
 func (a *App) requestSectionTabs(t *Tab, s *requestTabState) {
-	theme := ui.PageTheme()
-	ui.Flow().FillWidth().Shrink(0).PadX(Space2).Background(a.palette.Subtle).
-		Items(ui.Center).FocusGroup(ui.FocusHorizontal).Children(func() {
-		for _, section := range requestSections {
-			count := 0
-			var rows []model.KV
-			switch section {
-			case requestParams:
-				rows = t.Request.Params
-			case requestHeaders:
-				rows = t.Request.Headers
-			}
-			for _, row := range rows {
-				if !row.Disabled && row.Key != "" {
-					count++
-				}
-			}
-			hasBody := section == requestBody && requestHasBody(t.Request.Body)
-			label := a.requestSectionLabel(section)
-			caption := &s.captions[section]
-			if caption.label != label || caption.count != count {
-				caption.label, caption.count, caption.accessible = label, count, label
-				if count > 0 {
-					caption.countLabel = strconv.Itoa(count)
-					caption.accessible += " " + caption.countLabel
-				}
-			}
-			ui.KeyInt(int(section))
-			tab := ui.TabBase(&s.section, section, caption.accessible)
-			a.workbenchTab(tab, label, s.section == section, func() {
-				if hasBody {
-					statusDot(a.palette.Warning)
-				} else if count > 0 {
-					ui.Text(caption.countLabel).Color(theme.Primary).Background(theme.Card).FontSize(theme.Metrics.FontSizeS - 2).Mono().
-						PadX(Space1).Radius(theme.Metrics.RadiusControl)
-				}
-			})
+	var captions [8]workbenchCaption
+	for _, section := range requestSections {
+		count := 0
+		var rows []model.KV
+		switch section {
+		case requestParams:
+			rows = t.Request.Params
+		case requestHeaders:
+			rows = t.Request.Headers
 		}
-	})
+		for _, row := range rows {
+			if !row.Disabled && row.Key != "" {
+				count++
+			}
+		}
+		label := a.requestSectionLabel(section)
+		caption := &s.captions[section]
+		if caption.label != label || caption.count != count {
+			caption.label, caption.count, caption.accessible, caption.countLabel = label, count, label, ""
+			if count > 0 {
+				caption.countLabel = strconv.Itoa(count)
+				caption.accessible += " " + caption.countLabel
+			}
+		}
+		captions[section] = workbenchCaption{label: label, accessible: caption.accessible, badge: caption.countLabel,
+			dot: section == requestBody && requestHasBody(t.Request.Body)}
+	}
+	row := ui.Row().FillWidth().Shrink(0).PadX(Space2).Background(a.palette.Subtle).Items(ui.Center)
+	workbenchTabs(a, row, a.requestPaneWidth()-2*Space2, &s.sectionMenu, &s.section, requestSections, &captions,
+		a.S.Compact().RequestMore, "", requestParams, 0)
 	ui.Divider()
 }
 

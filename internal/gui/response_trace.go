@@ -439,3 +439,9 @@ func formatTracePlainText(trace *model.RequestTrace, labels i18n.ResponseTrace) 
 	}
 	return b.String()
 }
+
+func (a *App) responseFailedTraceAction(t *Tab, label string) {
+	if !t.diagnostics.showTrace {
+		responseDiagnosticAction("trace", label, func() { t.diagnostics.showTrace = true })
+	}
+}

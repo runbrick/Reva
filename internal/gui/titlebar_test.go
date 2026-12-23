@@ -69,7 +69,7 @@ func TestRailNavigationShowsPages(t *testing.T) {
 		if h.App.Main != p {
 			t.Fatalf("Main = %v, want %v", h.App.Main, p)
 		}
-		text := h.App.S.Request.Send
+		text := h.App.S.Request.SendCaption
 		switch p {
 		case PageHistory:
 			text = h.App.S.History.Empty

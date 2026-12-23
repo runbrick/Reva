@@ -46,32 +46,6 @@ func clickHit(t *testing.T, h *harness, hit gfx.Hit) {
 	h.pump()
 }
 
-func TestBreadcrumbEnvironmentPickerBesideSave(t *testing.T) {
-	h := newHarness(t)
-	env := model.Environment{ID: "dev", Name: "Development"}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	h.pump()
-
-	label := h.App.S.Env.SelectEnvironment
-	picker := breadcrumbHitInBar(t, h, label)
-	save := breadcrumbHitInBar(t, h, h.App.S.Breadcrumb.Save)
-	if gap := save.Bounds.X - picker.Bounds.X - picker.Bounds.Width; gap < 0 || gap > Space2 {
-		t.Fatalf("environment picker is not beside Save: picker=%+v save=%+v", picker.Bounds, save.Bounds)
-	}
-	for _, hit := range h.D.Snapshot().Hits {
-		if hit.Label == label && hit.Bounds.Y < TitlebarHeight {
-			t.Fatal("environment picker is still present in the titlebar")
-		}
-	}
-	clickHit(t, h, picker)
-	collectionsOption(h, env.Name)
-	if h.Svc.Settings.Get().ActiveEnvID != env.ID || !h.shows(env.Name) {
-		t.Fatal("choosing an environment from the breadcrumb did not update the selection")
-	}
-}
-
 func TestBreadcrumbPathsAndNavigation(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()

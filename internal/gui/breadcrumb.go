@@ -185,7 +185,6 @@ func (a *App) breadcrumbBar(t *Tab) (ui.Box, bool) {
 			HitWith(partID("breadcrumb-region"), labels.Region, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 			Children(func() {
 				a.breadcrumbTrail(t, segments)
-				a.envSelector()
 				saveBtn = a.breadcrumbActions(t, segments, saved)
 			})
 		ui.Row().FillWidth().Height(1).Background(theme.Border)

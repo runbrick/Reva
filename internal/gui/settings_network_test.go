@@ -99,7 +99,7 @@ func TestCertificateDialogTrustsLocalServer(t *testing.T) {
 	h.click(h.App.S.Request.Send)
 	h.waitFor("untrusted server", func() bool { return !tab.Sending })
 	h.pump()
-	if !tab.tlsVerifyErr {
+	if tab.diagnostics.failure != responseFailureTLS {
 		t.Fatalf("expected a certificate error, got %q", tab.Err)
 	}
 

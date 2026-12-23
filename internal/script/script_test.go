@@ -323,9 +323,9 @@ func TestRunPreNilRequest(t *testing.T) {
 	}
 }
 
-func TestRunTestsRejectsAsyncCallbacks(t *testing.T) {
+func TestRunTestsReportsUnfinishedAsyncCallback(t *testing.T) {
 	results, _, err := RunTests(`pm.test("async", function() { return {then: function() {}}; });`, model.Request{}, testResponse(), nil, 0)
-	if err != nil || len(results) != 1 || results[0].Passed || !strings.Contains(results[0].Error, "Async") {
+	if err != nil || len(results) != 1 || results[0].Passed || !strings.Contains(results[0].Error, "did not finish") {
 		t.Fatalf("results=%+v err=%v", results, err)
 	}
 }

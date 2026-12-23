@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -72,13 +73,16 @@ type RunOutcome struct {
 //go:embed api.js
 var apiSource string
 
+//go:embed moment.js
+var momentSource string
+
 func init() {
 	// Goja's native regexp fallback cannot be interrupted by the VM.
 	regexp2.DefaultMatchTimeout = DefaultTimeout
 }
 
 var apiProgram = func() *goja.Program {
-	program, err := goja.Compile("reva-api.js", apiSource, false)
+	program, err := goja.Compile("reva-api.js", momentSource+"\n"+apiSource, false)
 	if err != nil {
 		panic(err)
 	}
@@ -272,6 +276,7 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			}
 			return goja.Undefined()
 		},
+		"requestHeaders": func() []map[string]string { return enabledHeaders(req.Headers) },
 		"removeHeader": func(key string) {
 			out := req.Headers[:0]
 			for _, h := range req.Headers {
@@ -409,7 +414,7 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			req.Body.Mode = model.BodyFormData
 			form := make([]model.FormField, 0, len(rows))
 			for _, kv := range rows {
-				form = append(form, model.FormField{Key: kv.Key, Value: kv.Value})
+				form = append(form, model.FormField{Key: kv.Key, Value: kv.Value, Disabled: kv.Disabled})
 			}
 			req.Body.Form = form
 			return goja.Undefined()
@@ -477,11 +482,7 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			return kvToMap(r.iterationData)
 		},
 		"replaceIn": func(template string) string {
-			combined := make([]model.KV, 0, len(r.globals)+len(r.iterationData)+len(r.vars))
-			combined = append(combined, r.globals...)
-			combined = append(combined, r.iterationData...)
-			combined = append(combined, r.vars...)
-			return vars.Expand(template, combined)
+			return vars.Expand(template, r.effectiveVars())
 		},
 		// Info & Utility helpers
 		"info": map[string]any{
@@ -607,13 +608,19 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			return map[string]any{"id": id, "source": src}
 		},
 		"log": func(line string) { r.logs = append(r.logs, line) },
-		"result": func(name string, passed bool, message string) {
-			r.results = append(r.results, Result{Name: name, Passed: passed, Error: message})
+		"startTest": func(name string) int {
+			index := len(r.results)
+			r.results = append(r.results, Result{Name: name, Error: "Test did not finish"})
+			return index
+		},
+		"finishTest": func(index int, passed bool, message string) {
+			r.results[index].Passed = passed
+			r.results[index].Error = message
 		},
 	}
 	if resp != nil {
 		host["response"] = responseMetadata(*resp)
-		host["responseHeaders"] = func() []map[string]string { return responseHeaders(resp.Headers) }
+		host["responseHeaders"] = func() []map[string]string { return enabledHeaders(resp.Headers) }
 		host["text"] = func() string { return string(resp.Body) }
 		document := sync.OnceValue(func() *responsejson.Document {
 			mediaType, _, _ := strings.Cut(resp.Header("Content-Type"), ";")
@@ -681,7 +688,7 @@ func (r *runner) execSubRequest(arg goja.Value, sender SubRequestSender) map[str
 		case "formdata", "form-data":
 			req.Body.Mode = model.BodyFormData
 			for _, kv := range r.extractKVSlice(body.Get("formdata")) {
-				req.Body.Form = append(req.Body.Form, model.FormField{Key: kv.Key, Value: kv.Value})
+				req.Body.Form = append(req.Body.Form, model.FormField{Key: kv.Key, Value: kv.Value, Disabled: kv.Disabled})
 			}
 		default:
 			req.Body.Mode = model.BodyRaw
@@ -702,17 +709,17 @@ func (r *runner) execSubRequest(arg goja.Value, sender SubRequestSender) map[str
 	subCtx, cancel = context.WithTimeout(subCtx, budget)
 	defer cancel()
 
-	resp, err := sender(subCtx, req)
+	resp, err := sender(subCtx, vars.Apply(req, r.effectiveVars()))
 	if err != nil {
 		return map[string]any{"err": err.Error()}
 	}
 	out := responseMetadata(resp)
-	out["headers"] = responseHeaders(resp.Headers)
+	out["headers"] = enabledHeaders(resp.Headers)
 	out["body"] = string(resp.Body)
 	return out
 }
 
-func responseHeaders(headers []model.KV) []map[string]string {
+func enabledHeaders(headers []model.KV) []map[string]string {
 	rows := make([]map[string]string, 0, len(headers))
 	for _, h := range headers {
 		if !h.Disabled {
@@ -729,6 +736,13 @@ func responseMetadata(resp model.Response) map[string]any {
 		"responseTime": float64(resp.Duration) / float64(time.Millisecond),
 		"responseSize": max(resp.Size, int64(len(resp.Body))),
 	}
+}
+
+func (r *runner) effectiveVars() []model.KV {
+	combined := make([]model.KV, 0, len(r.globals)+len(r.iterationData)+len(r.vars))
+	combined = append(combined, r.globals...)
+	combined = append(combined, r.iterationData...)
+	return append(combined, r.vars...)
 }
 
 func (r *runner) setKV(list *[]model.KV, key, value string) {
@@ -789,7 +803,8 @@ func (r *runner) extractKVSlice(v goja.Value) []model.KV {
 			continue
 		}
 		if key := jsString(elem.Get("key")); key != "" {
-			out = append(out, model.KV{Key: key, Value: jsString(elem.Get("value"))})
+			disabled := elem.Get("disabled")
+			out = append(out, model.KV{Key: key, Value: jsString(elem.Get("value")), Disabled: disabled != nil && disabled.ToBoolean()})
 		}
 	}
 	return out
@@ -859,6 +874,15 @@ func (r *runner) run(src string, timeout time.Duration) error {
 		return err
 	}
 	tree, err := parser.ParseFile(nil, "", src, 0, parser.WithDisableSourceMaps)
+	topLevelAwait := false
+	if err != nil && strings.Contains(src, "await") && !strings.Contains(err.Error(), "Illegal return statement") {
+		// Goja parses await inside async functions. Preserve the existing script
+		// scope and parser diagnostics for sources that do not need this wrapper.
+		wrapped, wrapErr := parser.ParseFile(nil, "", "(async () => {\n"+src+"\n})()", 0, parser.WithDisableSourceMaps)
+		if wrapErr == nil {
+			tree, err, topLevelAwait = wrapped, nil, true
+		}
+	}
 	if err != nil {
 		return formatScriptError(err, src)
 	}
@@ -866,11 +890,46 @@ func (r *runner) run(src string, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.vm.RunProgram(program)
+	toString, _ := goja.AssertFunction(r.vm.Get("String"))
+	unhandled := make(map[*goja.Promise]struct{})
+	r.vm.SetPromiseRejectionTracker(func(p *goja.Promise, operation goja.PromiseRejectionOperation) {
+		if operation == goja.PromiseRejectionReject {
+			unhandled[p] = struct{}{}
+		} else {
+			delete(unhandled, p)
+		}
+	})
+	value, err := r.vm.RunProgram(program)
 	if errors.Is(err, ErrTimeout) || !time.Now().Before(r.deadline) {
 		return ErrTimeout
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if len(unhandled) > 1 {
+		return fmt.Errorf("%d unhandled Promise rejections", len(unhandled))
+	}
+	for promise := range unhandled {
+		// Convert the rejection using JS under the same interruption budget.
+		// An object supplied by a script may run custom code on conversion.
+		message, err := toString(goja.Undefined(), promise.Result())
+		if errors.Is(err, ErrTimeout) || !time.Now().Before(r.deadline) {
+			return ErrTimeout
+		}
+		if err == nil && goja.IsString(message) {
+			return fmt.Errorf("unhandled Promise rejection: %s", message)
+		}
+		return errors.New("unhandled Promise rejection")
+	}
+	if topLevelAwait {
+		if value.ExportType() != reflect.TypeFor[*goja.Promise]() {
+			return errors.New("expected an async script to return a Promise")
+		}
+		if value.Export().(*goja.Promise).State() == goja.PromiseStatePending {
+			return errors.New("script did not finish awaiting a Promise")
+		}
+	}
+	return nil
 }
 
 // formatScriptError shows each parser diagnostic with its source line.

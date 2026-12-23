@@ -373,6 +373,33 @@ func TestScriptCompletionClickAndIgnoreStrings(t *testing.T) {
 	}
 }
 
+func TestScriptCompletionDateAndSubrequest(t *testing.T) {
+	h := newHarness(t)
+	tab := h.App.Active()
+	h.click(h.App.S.Request.Scripts)
+	focusScriptEditor(t, h, h.App.S.Scripts.PreRequest)
+	if err := h.D.Type("await pm.sendR"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Key(gfx.KeyTab, 0); err != nil {
+		t.Fatal(err)
+	}
+	if tab.Request.PreScript != "await pm.sendRequest()" {
+		t.Fatalf("subrequest completion = %q", tab.Request.PreScript)
+	}
+	h.click(h.App.S.Scripts.Tests)
+	focusScriptEditor(t, h, h.App.S.Scripts.Tests)
+	if err := h.D.Type("moment.ut"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Key(gfx.KeyTab, 0); err != nil {
+		t.Fatal(err)
+	}
+	if tab.Request.TestScript != "moment.utc()" {
+		t.Fatalf("date completion = %q", tab.Request.TestScript)
+	}
+}
+
 func TestScriptCompletionNavigationAndDismiss(t *testing.T) {
 	h := newHarness(t)
 	tab := h.App.Active()

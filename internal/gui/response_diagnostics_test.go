@@ -93,10 +93,11 @@ func TestResponseDiagnosticsAcrossSendsAndTabs(t *testing.T) {
 			show(labels.Unauthorized)
 			show("auth-body-evidence")
 			h.click(labels.ViewAuth)
-			if h.App.requestTab(tab).section != requestAuth || calls.Load() != 2 {
-				t.Fatal("401 navigation did not open the request auth without sending")
+			if !h.App.request.preview.open || h.App.request.preview.tabID != tab.ID || calls.Load() != 2 {
+				t.Fatal("401 navigation did not open the current request preview without sending")
 			}
 			show(fmt.Sprintf(h.App.S.Request.AuthFromCollection, h.App.requestAuthTypeLabel(model.AuthBearer), "Shop"))
+			h.click(h.App.S.Common.Close)
 			h.click(fmt.Sprintf(labels.ViewFailedTests, 2))
 			show("first failed assertion")
 

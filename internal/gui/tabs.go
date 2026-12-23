@@ -646,6 +646,7 @@ func (a *App) discardRequestTab(id int) {
 		}
 		s.closed = append(s.closed, closed)
 		a.Cancel(a.Tabs()[i])
+		tab.responseContext.compare = responseCompareState{}
 		a.CloseTab(i)
 	}
 }

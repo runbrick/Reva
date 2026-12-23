@@ -97,7 +97,7 @@ func (a *App) responseResultDiagnostic(t *Tab, v *responseView) {
 		responseDiagnosticBanner(title, color, icon, func() {
 			switch {
 			case status == http.StatusUnauthorized:
-				a.responseAuthAction(t, labels.ViewAuth)
+				responseDiagnosticAction("auth", labels.ViewAuth, func() { a.openRequestPreview(t) })
 			case s.failedAssertions == 0 && status == http.StatusNoContent:
 				responseDiagnosticAction("headers", labels.ViewHeaders, func() { v.section = responseHeaders })
 			}
@@ -114,11 +114,6 @@ func (a *App) responseResultDiagnostic(t *Tab, v *responseView) {
 			}
 		})
 	})
-}
-
-// Keep the 401 destination here so the request preview can replace it later.
-func (a *App) responseAuthAction(t *Tab, label string) {
-	responseDiagnosticAction("auth", label, func() { a.requestTab(t).section = requestAuth })
 }
 
 func responseDiagnosticAction(key, label string, navigate func()) {

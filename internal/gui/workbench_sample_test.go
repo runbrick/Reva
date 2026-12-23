@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/runbrick/reva/internal/storage"
@@ -58,7 +59,7 @@ func TestWorkbenchOrderSample(t *testing.T) {
 				t.Helper()
 				switch config.name {
 				case "narrow":
-					if name != "created" {
+					if name != "created" && name != "timeout" && name != "failure" {
 						return
 					}
 				case "errors":
@@ -66,7 +67,7 @@ func TestWorkbenchOrderSample(t *testing.T) {
 						return
 					}
 				case "regular":
-					if name != "idle" && name != "waiting" && name != "canceled" {
+					if name != "idle" && name != "waiting" && name != "canceled" && name != "failure" {
 						return
 					}
 				case "wide":
@@ -114,6 +115,7 @@ func TestWorkbenchOrderSample(t *testing.T) {
 				}
 			}
 			labels := a.S.Request
+			diagnostics := i18n.ResponseDiagnosticsFor(a.S.Lang)
 			measure("idle")
 			h.click(labels.SendAccessible)
 			h.waitFor("waiting request", func() bool { return calls.Load() == 1 && h.shows(a.S.Response.Sending) })
@@ -134,7 +136,13 @@ func TestWorkbenchOrderSample(t *testing.T) {
 					t.Fatalf("outcome %d: got %d calls, want %d", status, calls.Load(), step+2)
 				}
 				if status == 0 {
-					if tab.Response != nil || !h.shows(a.S.Response.ErrorTitle) || !h.shows(context.DeadlineExceeded.Error()) {
+					// Wrapped text is reported as a separate label for each line.
+					var painted strings.Builder
+					for _, l := range h.D.Snapshot().Labels {
+						painted.WriteString(strings.ReplaceAll(l.Value, " ", ""))
+					}
+					if tab.Response != nil || !strings.Contains(painted.String(), strings.ReplaceAll(diagnostics.Timeout, " ", "")) ||
+						!h.shows(context.DeadlineExceeded.Error()) {
 						t.Fatal("timeout was not visible")
 					}
 					more := tabsHit(t, h, labels.SendMenu)
@@ -176,7 +184,11 @@ func TestWorkbenchOrderSample(t *testing.T) {
 						}
 					}
 				} else {
-					responseClickTab(h, fmt.Sprintf(a.S.Response.TestsCount, 1))
+					if !h.shows(fmt.Sprintf(diagnostics.SuccessfulWithFailures, 1)) {
+						t.Fatal("order response did not report its failed assertion")
+					}
+					frame("failure")
+					h.click(diagnostics.ViewTests)
 					summary := fmt.Sprintf(a.S.Scripts.PassedSummary, 0, 1)
 					if !h.shows(summary) || !h.shows("200 OK") {
 						t.Fatal("HTTP status and assertion failure summary must both be visible")

@@ -183,6 +183,12 @@ func TestCollectionRunnerOrderReplay(t *testing.T) {
 				(selected.Response != nil) != tc.stop {
 				t.Fatalf("wrong request or response selected: %+v", selected)
 			}
+			if tc.stop {
+				env := selected.displayedResponseEnvironment()
+				if !env.known || env.id != "run-env" || env.name != "run-env" || selected.diagnostics.failedAssertions != 1 {
+					t.Fatalf("failed result lost its run environment or assertion count: %+v, %d", env, selected.diagnostics.failedAssertions)
+				}
+			}
 			if !draft.Dirty || draft.Request.URL != "http://dirty-draft.invalid" || draft.Response.StatusCode != 202 ||
 				sends.Load() != int32(tc.counts.Total-tc.counts.Skipped) {
 				t.Fatal("locating failed execution changed draft or sent a request")

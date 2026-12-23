@@ -1,6 +1,8 @@
 package gui
 
 import (
+	"weak"
+
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/runner"
@@ -106,10 +108,18 @@ func (a *App) openCollectionRunEntry(entry runner.RequestReport) {
 func (a *App) applyCollectionRunResult(tab *Tab, result runner.RequestResult) {
 	text := a.S.Collections
 	tab.Response, tab.Err, tab.Tests = nil, "", nil
-	tab.failedRedirects, tab.failedTrace = nil, nil
+	tab.resetResponseDiagnostics()
 	if detail := result.Execution; detail != nil {
+		tab.diagnostics.record(*detail)
 		tab.Response = detail.Response
-		if tab.Response == nil {
+		if tab.Response != nil {
+			state := &a.collections.runner
+			id := state.replay.EnvironmentID
+			tab.responseContext.origin = responseOrigin{
+				response: weak.Make(tab.Response),
+				env:      responseEnvironment{id: id, name: state.environmentNames[id], known: true},
+			}
+		} else {
 			if len(detail.FailedRedirects) > 0 {
 				tab.failedRedirects = &model.Response{Redirects: detail.FailedRedirects}
 			}

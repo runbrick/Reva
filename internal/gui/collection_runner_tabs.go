@@ -1,8 +1,10 @@
 package gui
 
 import (
+	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/runner"
+	"github.com/vivaui/viva/ui"
 )
 
 func (a *App) openCollectionRunTabs() {
@@ -22,7 +24,7 @@ func (a *App) openCollectionRunTabs() {
 		tab := available[req.ID]
 		if tab == nil {
 			tab = a.NewTab()
-			tab.Request, tab.CollectionID = req, state.collectionID
+			tab.Request, tab.CollectionID = req.Clone(), state.collectionID
 		}
 		state.tabs[req.ID] = collectionRunTab{id: tab.ID, send: tab.job}
 		if first == 0 {
@@ -30,7 +32,6 @@ func (a *App) openCollectionRunTabs() {
 		}
 	}
 	state.hasTabs = true
-	state.requests = nil
 	a.SelectSection(SectionAPIs)
 	a.active = a.requestTabIndex(first)
 }
@@ -44,14 +45,62 @@ func (a *App) applyCollectionRunResults(results map[string]runner.RequestResult)
 			continue
 		}
 		target := state.tabs[id]
-		if target.id != tab.ID || tab.job != target.send || tab.Sending || tab.CollectionID != state.collectionID ||
-			(result.Outcome == runner.Skipped && target.attempted) {
+		if target.id != tab.ID || tab.job != target.send || tab.Dirty || tab.Sending || tab.sse != nil ||
+			tab.CollectionID != state.collectionID || (result.Outcome == runner.Skipped && target.ordinal != 0 && target.outcome != runner.Skipped) {
 			continue
 		}
-		target.attempted = result.Outcome != runner.Skipped
+		target.ordinal, target.outcome = result.Ordinal, result.Outcome
 		state.tabs[id] = target
 		a.applyCollectionRunResult(tab, result)
 	}
+}
+
+func (a *App) collectionRunEntryRequest(entry runner.RequestReport) (model.Request, bool) {
+	state := &a.collections.runner
+	count := len(state.requests)
+	if count == 0 || entry.Ordinal <= 0 {
+		return model.Request{}, false
+	}
+	position := entry.Ordinal - 1
+	if state.report.Iterations != 0 && entry.Iteration != position/count+1 {
+		return model.Request{}, false
+	}
+	return state.requests[position%count], true
+}
+
+func (a *App) collectionRunEntryTab(req model.Request, entry runner.RequestReport) *Tab {
+	state := &a.collections.runner
+	target := state.tabs[req.ID]
+	if target.ordinal != entry.Ordinal || target.id == 0 {
+		return nil
+	}
+	index := a.requestTabIndex(target.id)
+	if index < 0 {
+		return nil
+	}
+	tab := a.tabs[index]
+	if tab.Dirty || tab.Sending || tab.sse != nil || tab.job != target.send ||
+		tab.CollectionID != state.collectionID || tab.Request.ID != req.ID {
+		return nil
+	}
+	return tab
+}
+
+func (a *App) openCollectionRunEntry(entry runner.RequestReport) {
+	req, ok := a.collectionRunEntryRequest(entry)
+	if !ok {
+		return
+	}
+	state := &a.collections.runner
+	tab := a.collectionRunEntryTab(req, entry)
+	if tab == nil {
+		tab = a.NewTab()
+		tab.Request, tab.CollectionID = req.Clone(), state.collectionID
+		a.Toast(i18n.RunnerFor(a.S.Lang).DetailUnavailable, "", ui.ToastInfo)
+	}
+	a.SelectSection(SectionAPIs)
+	a.active = a.requestTabIndex(tab.ID)
+	a.viewCollectionRunTabs()
 }
 
 func (a *App) applyCollectionRunResult(tab *Tab, result runner.RequestResult) {

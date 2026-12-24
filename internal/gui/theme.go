@@ -47,9 +47,10 @@ func (a *App) MethodBadge(method model.Method) ui.Box {
 }
 
 func (a *App) compactMethodBadge(method model.Method) ui.Box {
+	theme := ui.PageTheme()
 	color := a.palette.MethodColor(method)
-	return ui.Text(string(method)).FontSize(ui.PageTheme().Metrics.FontSizeS - 1).Mono().Bold().Color(color).
-		PadX(Space1).PadY(1).Background(color.WithAlpha(0.1)).Radius(Space1).Shrink(0)
+	return ui.Text(string(method)).FontSize(theme.Metrics.FontSizeS - 1).Mono().Bold().Color(color).
+		PadX(Space1).PadY(1).Background(color.WithAlpha(0.1)).Radius(theme.Metrics.RadiusItem()).Shrink(0)
 }
 
 // workbenchTab gives both strips the same height and selection treatment.
@@ -211,7 +212,7 @@ func (a *App) themeModeControl(mode string) {
 			chosen := mode == option.mode
 			ui.Key("theme-mode-" + option.mode)
 			button := ui.ButtonBase(option.label).Height(theme.Metrics.ControlHeight-8).
-				PadX(Space3).Gap(Space1+2).Items(ui.Center).Radius(theme.Metrics.RadiusControl-2).
+				PadX(Space3).Gap(Space1+2).Items(ui.Center).Radius(theme.Metrics.RadiusItem()).
 				HitWith(ui.ID(), option.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: chosen}).
 				Hover(ui.Look{}.Background(theme.Hover)).
 				Pressed(ui.Look{}.Background(theme.Muted)).

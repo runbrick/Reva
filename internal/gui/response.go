@@ -417,7 +417,7 @@ func (a *App) responseResult(t *Tab) {
 	renderFacts := func() {
 		ui.Row().MaxWidth(Space6*9).MinWidth(Space6*2).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
 			Hit(partID("response-status"), t.Response.Status).Tooltip(t.Response.Status).
-			Radius(gfx.RadiusFull).Background(statusColor.WithAlpha(0.14)).Children(func() {
+			Radius(theme.Metrics.RadiusItem()).Background(statusColor.WithAlpha(0.14)).Children(func() {
 			statusDot(statusColor)
 			ui.Text(t.Response.Status).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Bold().Color(statusColor).Ellipsis()
 		})
@@ -629,7 +629,7 @@ func (a *App) responseBodyContent(t *Tab, v *responseView) {
 					label := a.responseModeLabel(mode)
 					ui.KeyInt(int(mode))
 					pill := ui.RadioBase(&v.mode, mode, label).
-						PadX(pillPadX).Height(22).Radius(Space1).Shrink(0).
+						PadX(pillPadX).Height(22).Radius(theme.Metrics.RadiusItem()).Shrink(0).
 						Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 					fg := theme.MutedForeground
 					if v.mode == mode {
@@ -647,10 +647,10 @@ func (a *App) responseBodyContent(t *Tab, v *responseView) {
 			if !ultraCompact {
 				if v.json {
 					ui.Text("JSON").FontSize(10).Mono().Bold().Muted().PadX(6).
-						Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+						Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).Shrink(0)
 				} else if v.xml {
 					ui.Text("XML").FontSize(10).Mono().Bold().Muted().PadX(6).
-						Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+						Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).Shrink(0)
 				}
 			}
 		})
@@ -703,7 +703,7 @@ func (a *App) responseBodyContent(t *Tab, v *responseView) {
 	}
 	// Recessed prototype .code-view container inside response card
 	ui.Column().FillWidth().Grow(1).MinHeight(0).PadX(Space3).PadBottom(Space2).Children(func() {
-		ui.Column().Fill().Background(a.palette.InputBg).Border(1, a.palette.BorderSubtle).Radius(8).Clip().Children(func() {
+		ui.Column().Fill().Background(a.palette.InputBg).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Clip().Children(func() {
 			v.code.declare(a.S.Response.CodeBody, a.palette, v.wrap, marks)
 		})
 	})

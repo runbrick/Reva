@@ -11,7 +11,6 @@ import (
 	"github.com/runbrick/reva/internal/singleinstance"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -83,7 +82,7 @@ func (a *App) dataDirectoryCard() {
 					if customActive {
 						ui.Text(s.DataDirCustomBadge).FontSize(10).Bold().Color(theme.Primary).
 							Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
-							Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+							Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 					}
 				})
 				if directory != "" {

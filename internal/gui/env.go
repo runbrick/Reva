@@ -214,7 +214,7 @@ func (a *App) envScopeBadge(scope envScope, compact bool) {
 		padX = Space1 + 1
 	}
 	ui.Text(text).FontSize(fontSize).Bold().Color(fg).Background(bg).
-		Border(1, border).Radius(gfx.RadiusFull).PadX(padX).Shrink(0)
+		Border(1, border).Radius(theme.Metrics.RadiusItem()).PadX(padX).Shrink(0)
 }
 
 func envEnabledCount(list []model.KV) int {
@@ -458,7 +458,7 @@ func (a *App) envSidebar() {
 				ui.Icon(icons.Globe).Size(12, 12).Color(theme.MutedForeground).Shrink(0)
 				ui.Text(a.S.Env.ScopeGlobal).FontSize(11).Bold().Muted().Grow(1).Ellipsis()
 				ui.Text(strconv.Itoa(len(envs))).FontSize(10).Mono().Muted().
-					Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+					Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 			})
 			activeID := a.Svc.Settings.Get().ActiveEnvID
 			query := strings.ToLower(strings.TrimSpace(s.filter))
@@ -510,7 +510,7 @@ func (a *App) envSidebarRow(env model.Environment, draft *envDraft, active bool)
 			}
 			if count := len(draft.variables); count > 0 {
 				ui.Text(strconv.Itoa(count)).FontSize(10).Mono().Muted().
-					Background(a.palette.Subtle).Radius(gfx.RadiusFull).PadX(5).Shrink(0)
+					Background(a.palette.Subtle).Radius(theme.Metrics.RadiusItem()).PadX(5).Shrink(0)
 			}
 			if active {
 				ui.Icon(icons.Check).Size(14, 14).Color(theme.Success).Shrink(0)
@@ -620,7 +620,7 @@ func (a *App) envEditorHeader(spec envHeaderSpec) {
 	ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
 		Background(a.palette.Sidebar).Children(func() {
 		ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-		ui.Row().Size(34, 34).Shrink(0).Center().Radius(Space2).
+		ui.Row().Size(34, 34).Shrink(0).Center().Radius(theme.Metrics.RadiusControl).
 			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
 			ui.Icon(spec.icon).Size(17, 17).Color(theme.Primary)
 		})
@@ -628,13 +628,13 @@ func (a *App) envEditorHeader(spec envHeaderSpec) {
 		if spec.isGlobals {
 			ui.Text(a.S.Env.ScopeGlobalsTag).FontSize(11).Bold().Color(theme.Primary).
 				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).
-				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 		} else {
 			a.envScopeBadge(envScopeGlobal, false)
 		}
 		if spec.active {
 			ui.Text(a.S.Env.Active).FontSize(11).Bold().Color(theme.Success).
-				PadX(Space2).Radius(gfx.RadiusFull).Background(theme.Success.WithAlpha(0.12)).
+				PadX(Space2).Radius(theme.Metrics.RadiusItem()).Background(theme.Success.WithAlpha(0.12)).
 				Border(1, theme.Success.WithAlpha(0.28)).Shrink(0)
 		}
 		if spec.dirty {
@@ -704,7 +704,7 @@ func (a *App) envMain() {
 					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 						ui.Text(a.S.Env.Variables).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
 						ui.Text(strconv.Itoa(len(d.variables))).FontSize(11).Mono().Muted().
-							Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+							Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 					})
 					labeledField(a.S.Env.Name, func() {
 						name := ui.TextField(&d.nameField, a.S.Env.Name, a.S.Env.NewEnvironment).FillWidth().Background(a.palette.InputBg)
@@ -737,7 +737,7 @@ func (a *App) envPrecedenceBar(highlightGlobals bool) {
 	theme, labels := ui.PageTheme(), &a.S.Env
 	tag := func(text string, fg, bg, border ui.Color) {
 		ui.Text(text).FontSize(11).Color(fg).Background(bg).
-			Border(1, border).Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+			Border(1, border).Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 	}
 	globalFg, globalBg, globalBorder := theme.MutedForeground, a.palette.Subtle, theme.Border
 	envFg, envBg, envBorder := theme.Primary, a.palette.RailActive, theme.Primary.WithAlpha(0.28)

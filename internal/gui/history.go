@@ -198,7 +198,7 @@ func (a *App) historyPage() {
 		ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
 			Background(a.palette.Sidebar).Children(func() {
 			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-			ui.Row().Size(34, 34).Center().Radius(Space2).
+			ui.Row().Size(34, 34).Center().Radius(theme.Metrics.RadiusControl).
 				Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
 				ui.Icon(icons.History).Size(17, 17).Color(theme.Primary)
 			})

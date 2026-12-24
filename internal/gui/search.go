@@ -81,7 +81,7 @@ func (a *App) searchBox() {
 		ui.Icon(icons.Search).Size(14, 14).Color(theme.MutedForeground)
 		ui.Text(a.S.Search.Placeholder).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
 		ui.Text(hint).FontSize(10).Mono().Muted().Background(theme.Card).Border(1, theme.Border).
-			PadX(Space1).Radius(Space1).Shrink(0)
+			PadX(Space1).Radius(theme.Metrics.RadiusItem()).Shrink(0)
 	})
 	if box.Clicked() {
 		a.openSearch()

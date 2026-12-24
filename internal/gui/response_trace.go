@@ -9,7 +9,6 @@ import (
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/vivaui/viva/app"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -209,7 +208,7 @@ func (a *App) responseTraceHopCard(state *responseTraceState, trace *model.Reque
 		case !isLast || hop.Location != "":
 			roleLabel, roleColor = labels.RedirectHop, a.palette.Options
 		}
-		ui.Row().Shrink(0).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).Background(roleColor.WithAlpha(0.14)).Children(func() {
+		ui.Row().Shrink(0).PadX(Space2).PadY(2).Radius(theme.Metrics.RadiusItem()).Background(roleColor.WithAlpha(0.14)).Children(func() {
 			ui.Text(roleLabel).FontSize(theme.Metrics.FontSizeS).Color(roleColor).Bold()
 		})
 		if hop.Method != "" {
@@ -221,7 +220,7 @@ func (a *App) responseTraceHopCard(state *responseTraceState, trace *model.Reque
 			if statusText == "" {
 				statusText = fmt.Sprintf("%d", hop.StatusCode)
 			}
-			ui.Row().Shrink(0).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).Background(sc.WithAlpha(0.14)).Children(func() {
+			ui.Row().Shrink(0).PadX(Space2).PadY(2).Radius(theme.Metrics.RadiusItem()).Background(sc.WithAlpha(0.14)).Children(func() {
 				ui.Text(statusText).FontSize(theme.Metrics.FontSizeS).Color(sc).Bold()
 			})
 		}

@@ -44,7 +44,7 @@ func (a *App) requestBodyModes(t *Tab, s *requestTabState) {
 			ui.Key(string(mode))
 			pill := ui.RadioBase(&b.Mode, mode, label).Shrink(0).PadX(Space2).
 				Width(workbenchTextWidth(label, theme.Metrics.FontSizeS) + 2*Space2 + 2).
-				Height(theme.Metrics.ControlHeight - 6).Radius(theme.Metrics.RadiusControl - 2).
+				Height(theme.Metrics.ControlHeight - 6).Radius(theme.Metrics.RadiusItem()).
 				Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 			m.pills[i] = pill.N().ID
 			if pill.Changed() {

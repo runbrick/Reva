@@ -41,8 +41,8 @@ func ResolvePreset(mode string, systemDark bool) (ui.Theme, Palette, bool) {
 		theme = ui.DarkTheme()
 	}
 	theme.Metrics.ControlHeight = 34
-	theme.Metrics.RadiusSurface = 12
-	theme.Metrics.RadiusControl = 8
+	theme.Metrics.RadiusSurface = 6
+	theme.Metrics.RadiusControl = 4
 
 	var palette Palette
 	if apply, ok := painters[resolved]; ok {

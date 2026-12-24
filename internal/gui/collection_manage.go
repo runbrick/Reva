@@ -13,7 +13,6 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -272,13 +271,13 @@ func (a *App) collectionsManagePage() {
 		ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
 			Background(a.palette.Sidebar).Children(func() {
 			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-			ui.Row().Size(34, 34).Center().Radius(Space2).
+			ui.Row().Size(34, 34).Center().Radius(theme.Metrics.RadiusControl).
 				Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
 				ui.Icon(icons.FolderOpen).Size(17, 17).Color(theme.Primary)
 			})
 			ui.Text(text.ManageTitle).Bold().FontSize(theme.Metrics.FontSizeL - 2).Shrink(0)
 			ui.Text(fmt.Sprintf(text.ManageCount, s.allCount)).FontSize(theme.Metrics.FontSizeS).Muted().
-				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+				Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 			ui.Spacer()
 			if ui.Button(a.S.Import.Title).Icon(icons.Download).Small().Outline().Shrink(0).Clicked() {
 				ui.After(a.openImportDialog)
@@ -457,7 +456,7 @@ func (a *App) collectionsManageRow(row ui.ListRow) {
 			if item.active {
 				ui.Text(text.ManageActiveBadge).FontSize(10).Bold().Color(theme.Primary).
 					Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
-					Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+					Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 			}
 		})
 		ui.Part("reqs")
@@ -469,7 +468,7 @@ func (a *App) collectionsManageRow(row ui.ListRow) {
 		ui.Text(item.variablesText).Width(Space6*2 + Space4 + Space1).Shrink(0).FontSize(theme.Metrics.FontSizeS).Mono().Muted()
 		ui.Row().Width(Space6 * 4).Shrink(0).Items(ui.Center).Children(func() {
 			authBadge := ui.Text(item.authText).FontSize(min(theme.Metrics.FontSizeS, 11)).
-				Radius(gfx.RadiusFull).PadX(Space2).Ellipsis()
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Ellipsis()
 			if item.authType != model.AuthNone {
 				authBadge.Color(theme.Primary).Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).Bold()
 			} else {

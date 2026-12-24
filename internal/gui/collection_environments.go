@@ -8,7 +8,6 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/storage"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -79,7 +78,7 @@ func (a *App) collectionEnvironments(d *collectionEnvironmentDraft) {
 			ui.Text(s.LocalEnvironments).Bold().FontSize(theme.Metrics.FontSizeM).Shrink(0)
 			a.envScopeBadge(envScopeCollection, true)
 			ui.Text(strconv.Itoa(len(d.scope.Local))).FontSize(11).Mono().Muted().
-				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+				Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 			ui.Spacer()
 			if ui.Button(s.NewLocalEnvironment).Small().Outline().Icon(icons.Plus).Shrink(0).Clicked() {
 				ui.After(func() { d.addLocal(a.S.Env.NewEnvironment) })
@@ -99,12 +98,12 @@ func (a *App) collectionEnvironments(d *collectionEnvironmentDraft) {
 					ui.Spacer()
 					if count := len(env.Variables); count > 0 {
 						ui.Text(strconv.Itoa(count)).FontSize(10).Mono().Muted().
-							Background(theme.Card).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+							Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 					}
 					if env.ID == activeID {
 						ui.Text(a.S.Env.Active).FontSize(10).Bold().Color(theme.Success).
 							Background(theme.Success.WithAlpha(0.12)).Border(1, theme.Success.WithAlpha(0.28)).
-							Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+							Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 					}
 					edit, icon := a.S.Env.Edit, icons.Pencil
 					if d.editedID == env.ID {
@@ -132,7 +131,7 @@ func (a *App) collectionEnvironments(d *collectionEnvironmentDraft) {
 			ui.Text(s.SharedEnvironments).Bold().FontSize(theme.Metrics.FontSizeM).Shrink(0)
 			a.envScopeBadge(envScopeGlobal, true)
 			ui.Text(strconv.Itoa(len(shared))).FontSize(11).Mono().Muted().
-				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+				Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 			ui.Spacer()
 			if ui.Button(a.S.Env.Manage).Small().Ghost().Icon(icons.Globe).Shrink(0).Clicked() {
 				ui.After(a.openEnvironments)
@@ -150,7 +149,7 @@ func (a *App) collectionEnvironments(d *collectionEnvironmentDraft) {
 				ui.Spacer()
 				if count := len(env.Variables); count > 0 {
 					ui.Text(strconv.Itoa(count)).FontSize(10).Mono().Muted().
-						Background(theme.Card).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+						Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 				}
 				if modulesEnabled {
 					ui.Key("editURLs:" + env.ID)
@@ -161,7 +160,7 @@ func (a *App) collectionEnvironments(d *collectionEnvironmentDraft) {
 				if env.ID == activeID {
 					ui.Text(a.S.Env.Active).FontSize(10).Bold().Color(theme.Success).
 						Background(theme.Success.WithAlpha(0.12)).Border(1, theme.Success.WithAlpha(0.28)).
-						Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+						Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 				}
 			})
 			if modulesEnabled && d.editedID == env.ID {

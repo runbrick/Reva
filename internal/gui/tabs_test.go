@@ -1097,20 +1097,22 @@ func TestTabsSelectedSurfaceFollowsSelection(t *testing.T) {
 		if selected.Bounds.Height != TabBarHeight {
 			t.Fatalf("selected tab height = %.1f, want %.1f", selected.Bounds.Height, TabBarHeight)
 		}
-		painted := func(hit gfx.Hit) bool {
+		hasFill := func(bounds gfx.Rect, color gfx.Color) bool {
 			for _, p := range h.D.Snapshot().Primitives {
-				r := hit.Bounds
-				if p.Color == h.App.theme.Card && p.Radius > 0 &&
-					p.Bounds.X > r.X && p.Bounds.X+p.Bounds.Width < r.X+r.Width &&
-					p.Bounds.Y > r.Y && p.Bounds.Y+p.Bounds.Height < r.Y+r.Height &&
-					p.Bounds.Width >= r.Width-Space6 && p.Bounds.Height >= r.Height-Space3 {
+				if p.Color == color && p.Radius == 0 && p.Bounds == bounds {
 					return true
 				}
 			}
 			return false
 		}
-		if !painted(selected) || painted(other) {
-			t.Fatalf("rounded tab surface does not match selection %q", active)
+		accent := selected.Bounds
+		accent.Height = 2
+		if !hasFill(selected.Bounds, h.App.theme.Card) || !hasFill(accent, h.App.theme.Primary) {
+			t.Fatalf("missing square surface or top accent on %q", active)
+		}
+		accent.X = other.Bounds.X
+		if hasFill(accent, h.App.theme.Primary) {
+			t.Fatalf("inactive tab %q still has a top accent", inactive)
 		}
 	}
 	check("TabOne", "TabTwo")
@@ -1298,6 +1300,24 @@ func BenchmarkTabsPaint(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		if err := d.Resize(1280, 800); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkTabBarPaint(b *testing.B) {
+	a := New(fake.New())
+	a.NewTab()
+	page := ui.NewPage(ui.PageConfig{View: a.tabBar, Theme: &a.theme})
+	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(d.Close)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if err := d.Resize(1280+i%2, 800); err != nil {
 			b.Fatal(err)
 		}
 	}

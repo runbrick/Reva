@@ -386,7 +386,7 @@ func (a *App) collectionsPane() {
 						if totalCount != "" {
 							ui.Text(totalCount).FontSize(theme.Metrics.FontSizeS).Mono().Color(theme.Primary).
 								Background(a.palette.RailActive).
-								Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+								Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 						}
 					})
 					if headerHit.Clicked() {

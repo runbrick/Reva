@@ -286,7 +286,7 @@ func (a *App) studioRailSyncButton() {
 		tooltip = a.S.Settings.Working
 	}
 	ui.Row().FillWidth().Height(38).Center().Children(func() {
-		button := ui.Row().Size(40, 38).Center().Radius(Space2).
+		button := ui.Row().Size(40, 38).Center().Radius(theme.Metrics.RadiusControl).
 			HitWith(ui.ID(), label, gfx.HitOptions{Role: gfx.RoleButton, Disabled: running}).Tooltip(tooltip).
 			Hover(ui.Look{}.Background(theme.Hover)).
 			Pressed(ui.Look{}.Background(theme.Muted)).
@@ -313,7 +313,7 @@ func (a *App) studioRailUpdateButton() {
 	if version := a.settings.latest.release.Version; version != "" {
 		tooltip = a.S.Settings.UpdateAvailable + " v" + version
 	}
-	button := ui.Row().Size(40, 38).Center().Radius(Space2).
+	button := ui.Row().Size(40, 38).Center().Radius(theme.Metrics.RadiusControl).
 		Background(a.palette.RailActive).
 		HitWith(ui.ID(), label, gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(tooltip).
 		Hover(ui.Look{}.Background(theme.Accent)).

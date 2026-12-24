@@ -34,7 +34,7 @@ func (a *App) studioSettingsPage(mode string, appearance, requests, data, about 
 		ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space2).Gap(Space3).Items(ui.Center).
 			Background(a.palette.Sidebar).Children(func() {
 			ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-			ui.Row().Size(32, 32).Center().Radius(Space2).
+			ui.Row().Size(32, 32).Center().Radius(theme.Metrics.RadiusControl).
 				Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
 				ui.Icon(icons.Settings).Size(16, 16).Color(theme.Primary)
 			})
@@ -48,7 +48,7 @@ func (a *App) studioSettingsPage(mode string, appearance, requests, data, about 
 					color := theme.MutedForeground
 					ui.KeyInt(index)
 					button := ui.ButtonBase(section.label).FillWidth().Height(theme.Metrics.ControlHeight).
-						Justify(ui.Start).Gap(Space2).PadX(Space3).Radius(Space2).
+						Justify(ui.Start).Gap(Space2).PadX(Space3).Radius(theme.Metrics.RadiusControl).
 						Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
 						Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 					if selected {
@@ -144,10 +144,10 @@ func (a *App) studioThemePreview(mode string) {
 		if isSystem {
 			ui.Text(labels.ThemeSystemAutoHint).FontSize(11).Bold().Color(theme.Primary).
 				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
-				Radius(gfx.RadiusFull).PadX(Space2)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2)
 		} else {
 			ui.Text(labels.ThemeGalleryHint).FontSize(11).Muted().
-				Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2)
+				Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(Space2)
 		}
 	}, func() {
 		cols := 3
@@ -177,10 +177,10 @@ func (a *App) studioThemePresetGroup(title string, icon gfx.Icon, presets []them
 			ui.Text(title).FontSize(11).Bold().Muted().Grow(1).Ellipsis()
 			if activeNow {
 				ui.Text(activeBadge).FontSize(10).Bold().Color(theme.Primary).
-					Background(a.palette.RailActive).Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+					Background(a.palette.RailActive).Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 			} else {
 				ui.Text(slotBadge).FontSize(10).Muted().
-					Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+					Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 			}
 		})
 		for rowStart := 0; rowStart < len(presets); rowStart += cols {
@@ -203,7 +203,7 @@ func (a *App) studioThemePresetGroup(title string, icon gfx.Icon, presets []them
 						hitLabel = a.settings.previewLabels[idx]
 					}
 					tile := ui.Column().Basis(0).Grow(1).MinWidth(0).Pad(Space1+2).Gap(Space1+2).
-						Background(a.palette.InputBg).Radius(Space2).Border(1, theme.Border).
+						Background(a.palette.InputBg).Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).
 						HitWith(ui.ID(), hitLabel, gfx.HitOptions{Role: gfx.RoleButton, Selected: chosen}).
 						Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 						Pressed(ui.Look{}.Background(theme.Muted)).

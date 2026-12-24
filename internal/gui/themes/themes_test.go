@@ -309,3 +309,13 @@ func relativeLuminance(c ui.Color) float64 {
 	}
 	return 0.2126*linear(c.Red) + 0.7152*linear(c.Green) + 0.0722*linear(c.Blue)
 }
+
+func TestCompactCornersAcrossPresets(t *testing.T) {
+	for _, preset := range Presets {
+		theme, _, _ := ResolvePreset(preset.ID, false)
+		m := theme.Metrics
+		if m.RadiusControl != 4 || m.RadiusSurface != 6 || m.RadiusItem() != 2 {
+			t.Errorf("%s: control, surface and item radii = %v, %v, %v", preset.ID, m.RadiusControl, m.RadiusSurface, m.RadiusItem())
+		}
+	}
+}

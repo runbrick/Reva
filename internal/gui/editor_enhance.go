@@ -300,7 +300,7 @@ func (a *App) editorEnhanceToolbar(state *EditorEnhanceState, source *string, ba
 		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
 		if badge != "" {
 			ui.Text(badge).FontSize(10).Mono().Bold().Muted().PadX(6).
-				Background(theme.Card).Border(1, theme.Border).Radius(gfx.RadiusFull).Shrink(0)
+				Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).Shrink(0)
 		}
 		ui.Spacer()
 		if onFormat != nil {

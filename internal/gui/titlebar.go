@@ -199,7 +199,7 @@ func (a *App) titlebarBrand(width float32) {
 		if width >= 1200 {
 			ui.Text("v"+settingsVersion).Mono().FontSize(10).Muted().
 				Background(a.palette.Subtle).Border(1, theme.Border).
-				Radius(Space1).PadX(Space1).Shrink(0)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space1).Shrink(0)
 		}
 		ui.Divider().Vertical().Height(18)
 	})

@@ -273,7 +273,7 @@ func (a *App) syncSettings() {
 	statusBadge := func() {
 		switch {
 		case s.running:
-			ui.Row().Shrink(0).Items(ui.Center).Gap(Space1).PadX(Space2).PadY(2).Radius(gfx.RadiusFull).
+			ui.Row().Shrink(0).Items(ui.Center).Gap(Space1).PadX(Space2).PadY(2).Radius(theme.Metrics.RadiusItem()).
 				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
 				ui.Spinner()
 				ui.Text(labels.SyncStatusWorking).FontSize(11).Bold().Color(theme.Primary).Shrink(0)
@@ -281,19 +281,19 @@ func (a *App) syncSettings() {
 		case s.errorText != "":
 			ui.Text(labels.SyncStatusError).FontSize(11).Bold().Color(theme.Danger).
 				Background(theme.Danger.WithAlpha(0.12)).Border(1, theme.Danger.WithAlpha(0.32)).
-				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 		case configured && !s.last.IsZero():
 			ui.Text(fmt.Sprintf(labels.SyncStatusSyncedAt, s.last.Format("15:04"))).FontSize(11).Bold().Color(theme.Success).
 				Background(theme.Success.WithAlpha(0.12)).Border(1, theme.Success.WithAlpha(0.32)).
-				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 		case configured:
 			ui.Text(labels.SyncStatusConnected).FontSize(11).Bold().Color(theme.Primary).
 				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
-				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 		default:
 			ui.Text(labels.NotConfigured).FontSize(11).Muted().
 				Background(a.palette.Subtle).Border(1, theme.Border).
-				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 		}
 	}
 
@@ -329,7 +329,7 @@ func (a *App) syncSettings() {
 						ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 							ui.Text(a.syncProviderLabel(s.config.Provider)).FontSize(10).Bold().Color(theme.Primary).
 								Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
-								Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+								Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 							ui.Text(target).Bold().Grow(1).MinWidth(0).Ellipsis()
 						})
 						ui.Text(meta).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth().Ellipsis()
@@ -452,7 +452,7 @@ func (a *App) syncConfigureModal() {
 					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).PadY(Space1).Children(func() {
 						ui.Text(a.syncProviderLabel(s.editProvider)).FontSize(theme.Metrics.FontSizeS).Bold().Color(theme.Primary).
 							Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
-							Radius(gfx.RadiusFull).PadX(Space2)
+							Radius(theme.Metrics.RadiusItem()).PadX(Space2)
 					})
 				}
 			})
@@ -743,7 +743,7 @@ func (a *App) syncRemoteRestoreModal() {
 				ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 					ui.Text(a.syncProviderLabel(s.config.Provider)).FontSize(10).Bold().Color(theme.Primary).
 						Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.32)).
-						Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+						Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 					ui.Text(a.syncServerTarget(s.config)).Bold().Grow(1).MinWidth(0).Ellipsis()
 				})
 				ui.Text(a.syncRemoteFileDisplay(s.config)).FontSize(theme.Metrics.FontSizeS).Muted().Mono().FillWidth().Ellipsis()

@@ -8,7 +8,6 @@ import (
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -234,7 +233,7 @@ func (a *App) requestHeadersSection(t *Tab, s *requestTabState) bool {
 							badgeBg = theme.Primary.WithAlpha(0.14)
 							badgeFg = theme.Primary
 						}
-						ui.Row().Shrink(0).PadX(Space1 + 2).PadY(1).Radius(gfx.RadiusFull).Background(badgeBg).Children(func() {
+						ui.Row().Shrink(0).PadX(Space1 + 2).PadY(1).Radius(theme.Metrics.RadiusItem()).Background(badgeBg).Children(func() {
 							ui.Text(badgeText).FontSize(10).Color(badgeFg).Bold()
 						})
 						ui.Text(headerSpec.description).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).MinWidth(0).Ellipsis()

@@ -7,7 +7,6 @@ import (
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -63,7 +62,7 @@ func (a *App) envGlobalsSidebarRow() {
 		}
 		if count := len(g.variables); count > 0 {
 			ui.Text(strconv.Itoa(count)).FontSize(10).Mono().Muted().
-				Background(a.palette.Subtle).Radius(gfx.RadiusFull).PadX(5).Shrink(0)
+				Background(a.palette.Subtle).Radius(theme.Metrics.RadiusItem()).PadX(5).Shrink(0)
 		}
 	})
 	if row.Clicked() {
@@ -99,7 +98,7 @@ func (a *App) envGlobalsMain() {
 					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 						ui.Text(a.S.P1.GlobalsTitle).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
 						ui.Text(strconv.Itoa(len(g.variables))).FontSize(11).Mono().Muted().
-							Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+							Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 					})
 					ui.Wrap(a.S.P1.GlobalsDescription).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
 					ui.Wrap(a.S.P1.GlobalsPrecedence).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()

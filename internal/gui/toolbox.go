@@ -132,14 +132,14 @@ func (a *App) toolboxPageHeader() {
 	ui.Row().FillWidth().Height(46).PadX(Space4 + Space1).Gap(Space3).Items(ui.Center).
 		Background(a.palette.Sidebar).Children(func() {
 		ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-		ui.Row().Size(30, 30).Shrink(0).Center().Radius(Space2).
+		ui.Row().Size(30, 30).Shrink(0).Center().Radius(theme.Metrics.RadiusControl).
 			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
 			ui.Icon(icons.Package).Size(15, 15).Color(theme.Primary)
 		})
 		ui.Text(labels.Title).FontSize(theme.Metrics.FontSizeM + 4).Bold().Shrink(0)
 		ui.Text(toolboxTotalCount).FontSize(10).Mono().Muted().
 			Background(a.palette.Subtle).Border(1, theme.Border).
-			Radius(gfx.RadiusFull).PadX(6).Shrink(0)
+			Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
 		ui.Row().Width(1).Height(18).Background(theme.Border).Shrink(0)
 		ui.Row().Grow(1).MinWidth(0).Items(ui.Center).Gap(Space2).Children(func() {
 			ui.Row().Size(26, 26).Shrink(0).Center().Radius(theme.Metrics.RadiusControl).
@@ -149,7 +149,7 @@ func (a *App) toolboxPageHeader() {
 			ui.Text(a.toolboxName(tool)).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
 			ui.Text(a.toolboxGroupName(tool)).FontSize(10).Muted().
 				Background(a.palette.Subtle).Border(1, theme.Border).
-				Radius(gfx.RadiusFull).PadX(Space2).Shrink(0)
+				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
 		})
 		busy := state.job != nil && state.job.job.Tool == tool
 		if ui.Button(labels.Clear).Small().Icon(icons.Trash2).Outline().
@@ -182,7 +182,7 @@ func (a *App) toolboxNavigation() {
 							ui.Text(groupNames[index]).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Grow(1).Ellipsis()
 							ui.Text(toolboxGroupCounts[index]).FontSize(10).Mono().Muted().
 								Background(a.palette.Subtle).Border(1, theme.Border).
-								Radius(gfx.RadiusFull).PadX(5).Shrink(0)
+								Radius(theme.Metrics.RadiusItem()).PadX(5).Shrink(0)
 							ui.Icon(chevron).Size(14, 14).Color(theme.MutedForeground).Shrink(0)
 						})
 						if header.Clicked() {
@@ -220,7 +220,7 @@ func (a *App) toolboxTile(tool toolbox.Tool) {
 	iconColor := theme.MutedForeground
 	textColor := theme.Foreground
 	tile := ui.Column().Basis(0).Grow(1).MinWidth(0).Height(50).PadX(Space1).Gap(Space1).Center().
-		Background(theme.Card).Border(1, a.palette.BorderSubtle).Radius(Space2).
+		Background(theme.Card).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).
 		HitWith(ui.ID(), name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).Tooltip(name).
 		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 		Pressed(ui.Look{}.Background(theme.Muted)).
@@ -567,7 +567,7 @@ func (a *App) toolboxOutputCard(tool toolbox.Tool, draft *toolboxDraft) {
 				})
 				if tool == toolbox.QRCode && draft.result.qrMeta != "" {
 					ui.Text(draft.result.qrMeta).FontSize(theme.Metrics.FontSizeS).Mono().Muted().
-						Background(a.palette.Subtle).Border(1, theme.Border).Radius(gfx.RadiusFull).PadX(Space2)
+						Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(Space2)
 				}
 			})
 			return

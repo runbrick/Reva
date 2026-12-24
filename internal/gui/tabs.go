@@ -284,7 +284,7 @@ func (a *App) tabBar() {
 								}
 								ui.Stack().Size(18, 18).Shrink(0).Children(func() {
 									close := ui.ButtonBase(a.S.Tabs.Close).Tooltip(a.S.Tabs.Close).Size(18, 18).
-										Radius(Space1).Hover(ui.Look{}.Background(theme.Hover)).
+										Radius(theme.Metrics.RadiusItem()).Hover(ui.Look{}.Background(theme.Hover)).
 										Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 									close.Children(func() {
 										ui.Stack().Fill().Center().Children(func() {

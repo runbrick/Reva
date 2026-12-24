@@ -15,7 +15,6 @@ import (
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/update"
 	"github.com/vivaui/viva/app"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -598,7 +597,7 @@ func (a *App) railVisibilityToggleCell(id railItemID) {
 func (a *App) experimentalBadge() {
 	theme := ui.PageTheme()
 	color := a.palette.Warning
-	ui.Row().Shrink(0).Items(ui.Center).PadX(Space2).Radius(gfx.RadiusFull).
+	ui.Row().Shrink(0).Items(ui.Center).PadX(Space2).Radius(theme.Metrics.RadiusItem()).
 		Background(color.WithAlpha(0.16)).Border(1, color.WithAlpha(0.45)).Children(func() {
 		ui.Text(a.S.Settings.Experimental).FontSize(theme.Metrics.FontSizeS).Bold().Color(color)
 	})

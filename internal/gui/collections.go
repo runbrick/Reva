@@ -2,7 +2,6 @@ package gui
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -36,9 +35,6 @@ type collectionsState struct {
 	filter, appliedFilter           string
 	workspaceID                     string
 	addOpen                         bool
-	favorites                       map[string]bool
-	favoritesDir                    string
-	favoritesErr                    error
 	selected                        collectionNode
 	activeCollection, activeRequest string
 	activeSettings                  bool
@@ -339,7 +335,6 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane() {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, ui.PageTheme()
-	a.loadCollectionFavorites()
 	settings := a.Svc.Settings.Get()
 	doubleClickFolders := !settings.SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
@@ -906,10 +901,7 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 
 // Keep the sidebar preferences alongside the collections so data directory
 // migration carries them along. The collection loader only reads .json files.
-const (
-	collectionFavoritesFile = ".favorites"
-	collectionExpansionFile = ".expanded"
-)
+const collectionExpansionFile = ".expanded"
 
 func (a *App) loadCollectionExpansion() bool {
 	s := &a.collections
@@ -963,49 +955,6 @@ func (a *App) expandCollectionPath(col model.Collection, itemID string) {
 	}
 }
 
-func (a *App) loadCollectionFavorites() {
-	s := &a.collections
-	dir := a.settings.dir
-	if s.favorites != nil && (dir == "" || dir == s.favoritesDir) {
-		return
-	}
-	var err error
-	if dir == "" {
-		dir, err = storage.ResolveDir()
-	}
-	favorites := make(map[string]bool)
-	if err == nil {
-		err = storage.ReadJSON(filepath.Join(dir, "collections", collectionFavoritesFile), &favorites)
-		if errors.Is(err, os.ErrNotExist) {
-			err = nil
-		}
-	}
-	if favorites == nil {
-		favorites = make(map[string]bool)
-	}
-	s.favorites, s.favoritesDir, s.favoritesErr = favorites, dir, err
-}
-
-func (a *App) toggleCollectionFavorite(key string) {
-	s := &a.collections
-	if a.collectionError(s.favoritesErr) {
-		return
-	}
-	previous := s.favorites[key]
-	if previous {
-		delete(s.favorites, key)
-	} else {
-		s.favorites[key] = true
-	}
-	if a.collectionError(storage.WriteJSON(filepath.Join(s.favoritesDir, "collections", collectionFavoritesFile), s.favorites)) {
-		if previous {
-			s.favorites[key] = true
-		} else {
-			delete(s.favorites, key)
-		}
-	}
-}
-
 func (a *App) collectionAddMenu(menu *ui.MenuItems, n collectionNode) {
 	s := a.S.Collections
 	if menu.Item(s.NewFolder).Icon(icons.Folder).Clicked() {
@@ -1053,15 +1002,6 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 			ui.After(func() { a.saveModule(n, "") })
 		}
 		a.collectionAddMenu(menu, n)
-		if n.id != "" {
-			key, label := a.collections.nodeKey(n), s.FavoriteFolder
-			if a.collections.favorites[key] {
-				label = s.UnfavoriteFolder
-			}
-			if menu.Item(fmt.Sprintf(label, n.name)).Icon(icons.Star).Clicked() {
-				ui.After(func() { a.toggleCollectionFavorite(key) })
-			}
-		}
 		if n.id == "" {
 			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
 				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {

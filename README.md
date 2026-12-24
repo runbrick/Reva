@@ -495,4 +495,4 @@ desktop framework capabilities belong in Viva instead.
 - [Lucide](https://lucide.dev) — interface icons (ISC license; see [`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)).
 - [LINUX DO](https://linux.do/) - 学AI，上L站！
 - [Antigravity](https://antigravity.google) — agentic AI coding assistant powering development.
-- [Orca](https://orca.dev/) — AI agent workspace and orchestration environment.
+- [T3 Code](https://t3.codes/) — AI agent workspace and orchestration environment.

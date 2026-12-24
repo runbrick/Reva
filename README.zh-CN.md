@@ -424,4 +424,4 @@ API 协议、运行器与产品逻辑留在本仓库；属于桌面框架的通�
 - [Lucide](https://lucide.dev) — 界面图标（ISC 许可证，见 [`internal/gui/icons/LICENSE-lucide.txt`](internal/gui/icons/LICENSE-lucide.txt)）。
 - [LINUX DO](https://linux.do/) - 学AI，上L站！
 - [Antigravity](https://antigravity.google) — 协助 Reva 开发的智能体 AI 编程助手。
-- [Orca](https://orca.dev/) — AI 智能体工作区与多任务编排环境。
+- [T3 Code](https://t3.codes/) — AI 智能体工作区与多任务编排环境。

@@ -2,7 +2,6 @@ package gui
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -35,10 +34,12 @@ type collectionsState struct {
 	countFormat                     string
 	filter, appliedFilter           string
 	workspaceID                     string
+	rootEnd                         collectionNode
+	dropIndent                      float32
+	dropSibling                     int
+	dropWhere                       ui.TreeDrop
+	dropOnGuide                     bool
 	addOpen                         bool
-	favorites                       map[string]bool
-	favoritesDir                    string
-	favoritesErr                    error
 	selected                        collectionNode
 	activeCollection, activeRequest string
 	activeSettings                  bool
@@ -83,6 +84,7 @@ const (
 )
 
 const collectionFolderIconSize float32 = 14
+const collectionTreePadding float32 = 6
 
 func collectionTreeGuides(indent float32, depth int) {
 	// Viva caps the displayed depth at 31. Align guides with ancestor icons.
@@ -121,16 +123,27 @@ func (a *App) collectionMethodBadge(method model.Method) ui.Box {
 	})
 }
 
+// The temporary drop row uses key zero. Real item keys start at one.
+func (s *collectionsState) treeRow(i int) collectionNode {
+	if i == len(s.visible) {
+		return s.rootEnd
+	}
+	return s.visible[i]
+}
+
 func (s *collectionsState) node(i int) ui.TreeNode {
-	n := s.visible[i]
+	n := s.treeRow(i)
+	if i == len(s.visible) {
+		return ui.TreeNode{Height: 2 * s.tree.RowHeight}
+	}
 	depth := max(n.depth-1, 0)
 	// The row handles folder activation. Branch would add Viva's disclosure button.
 	return ui.TreeNode{Depth: depth, Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
 }
 
 func (s *collectionsState) nodeKey(n collectionNode) string { return n.collectionID + "/" + n.id }
-func (s *collectionsState) rowKey(i int) int                { return s.visible[i].key }
-func (s *collectionsState) rowLabel(i int) string           { return s.visible[i].name }
+func (s *collectionsState) rowKey(i int) int                { return s.treeRow(i).key }
+func (s *collectionsState) rowLabel(i int) string           { return s.treeRow(i).name }
 
 // sameItems compares the service's hierarchy with the cached descriptions without
 // allocating another flattened tree. Request contents are read fresh on opening.
@@ -339,7 +352,6 @@ func (a *App) refreshCollections() {
 func (a *App) collectionsPane() {
 	a.refreshCollections()
 	s, text, theme := &a.collections, a.S.Collections, ui.PageTheme()
-	a.loadCollectionFavorites()
 	settings := a.Svc.Settings.Get()
 	doubleClickFolders := !settings.SingleClickFolders
 	s.tree.RowHeight = collectionTreeRowHeight(theme)
@@ -527,7 +539,7 @@ func (a *App) collectionsPane() {
 		if s.appliedFilter != s.filter {
 			s.flattenVisible()
 		}
-		ui.Column().FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
+		ui.Column().FillWidth().Grow(1).MinHeight(0).Pad(collectionTreePadding).Children(func() {
 			if len(s.visible) == 0 {
 				filtering := strings.TrimSpace(s.filter) != ""
 				message, icon := text.WorkspaceStart, icons.FolderOpen
@@ -543,10 +555,22 @@ func (a *App) collectionsPane() {
 				})
 			}
 			indent := s.tree.IndentValue(theme)
+			s.dropIndent = indent
 			filtering := strings.TrimSpace(s.filter) != ""
-			ui.Tree(&s.tree, len(s.visible), s.label, func(i int) {
-				n := s.visible[i]
+			rows := len(s.visible)
+			if s.tree.Dragging() && rows > 0 {
+				s.rootEnd = collectionNode{collectionID: s.workspaceID, name: text.MoveToRootEnd}
+				rows++
+			}
+			ui.Tree(&s.tree, rows, s.label, func(i int) {
+				n := s.treeRow(i)
 				ui.KeyInt(n.key)
+				if i == len(s.visible) {
+					ui.Row().Grow(1).FillHeight().Items(ui.Center).Children(func() {
+						ui.Text(n.name).Muted().FontSize(theme.Metrics.FontSizeS).Ellipsis()
+					})
+					return
+				}
 				node := s.node(i)
 				selected := node.Selected
 				id := s.tree.RowID(i)
@@ -599,6 +623,13 @@ func (a *App) collectionsPane() {
 			}).FillWidth().Grow(1)
 			if dragSrc, dragAt, dragging := s.tree.DragSource(); dragging && dragSrc >= 0 && dragSrc < len(s.visible) {
 				dragged := s.visible[dragSrc]
+				if s.dropOnGuide && s.dropSibling < len(s.visible) {
+					format := text.DropBefore
+					if s.dropWhere == ui.TreeDropAfter {
+						format = text.DropAfter
+					}
+					dragged.name = fmt.Sprintf(format, s.visible[s.dropSibling].name)
+				}
 				bounds := ui.PageBounds()
 				ghostW := min(max(a.sideSplit.Pos-Space4, 160), 240)
 				ghostH := s.tree.RowHeight
@@ -622,7 +653,7 @@ func (a *App) collectionsPane() {
 					})
 				})
 			}
-			if i, ok := s.tree.Chosen(); ok {
+			if i, ok := s.tree.Chosen(); ok && i < len(s.visible) {
 				n := s.visible[i]
 				ui.After(func() {
 					s.selected = n
@@ -632,10 +663,15 @@ func (a *App) collectionsPane() {
 				})
 			}
 			if move, ok := s.tree.Dropped(); ok {
-				from, to := s.visible[move.From], s.visible[move.To]
+				from, to := s.visible[move.From], s.treeRow(move.To)
 				intoFirstChild := move.Where == ui.TreeDropAfter && s.hasVisibleChildren(move.To)
+				if s.dropOnGuide && s.dropSibling < len(s.visible) {
+					to, intoFirstChild = s.visible[s.dropSibling], false
+				}
 				ui.After(func() { a.moveCollectionItemAt(from, to, move.Where, intoFirstChild) })
 			}
+			// Viva evaluates CanDrop during painting for the next frame.
+			s.dropOnGuide = false
 		})
 		ui.Divider()
 		folderOverview := a.Active().Kind == collectionSettingsTabKind && a.Active().TargetID != ""
@@ -743,11 +779,41 @@ func (s *collectionsState) isImmediatelyBeforeSibling(a, b int) bool {
 // Collection roots cannot themselves be moved, and a folder cannot drop into
 // or around its own descendants.
 func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
+	if to == len(s.visible) && s.tree.Dragging() {
+		return where == ui.TreeDropAfter && from >= 0 && from < len(s.visible) && s.visible[from].collectionID == s.workspaceID
+	}
 	if from < 0 || to < 0 || from >= len(s.visible) || to >= len(s.visible) || from == to {
 		return false
 	}
+	// Pointing at a guide selects that ancestor as a sibling anchor.
+	// Over an expanded folder's own icon, its lower edge means after
+	// the whole subtree. Over its name it still means first child.
+	sibling := false
+	if _, at, dragging := s.tree.DragSource(); dragging && s.dropIndent > 0 {
+		level := max(0, int((at.X-RailWidth-collectionTreePadding)/s.dropIndent))
+		depth := s.visible[to].depth - 1
+		if level < depth {
+			if where == ui.TreeDropInside {
+				return false
+			}
+			for to > 0 && s.visible[to].depth > level+1 {
+				to--
+			}
+			sibling = true
+		} else if level == depth && where == ui.TreeDropAfter && s.hasVisibleChildren(to) {
+			sibling = true
+		}
+	}
+	if !s.canPlace(from, to, where, sibling) {
+		return false
+	}
+	s.dropOnGuide, s.dropSibling, s.dropWhere = sibling, to, where
+	return true
+}
+
+func (s *collectionsState) canPlace(from, to int, where ui.TreeDrop, sibling bool) bool {
 	source, target := s.visible[from], s.visible[to]
-	if source.module && (target.collectionID != source.collectionID || target.parentID != "" || where == ui.TreeDropInside || where == ui.TreeDropAfter && s.hasVisibleChildren(to)) {
+	if source.module && (target.collectionID != source.collectionID || target.parentID != "" || where == ui.TreeDropInside || where == ui.TreeDropAfter && !sibling && s.hasVisibleChildren(to)) {
 		return false
 	}
 	if source.id == "" {
@@ -769,18 +835,20 @@ func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
 		if target.id == "" {
 			return false
 		}
-		return !s.isImmediatelyBeforeSibling(from, to)
+		// Accept an unchanged guide position so Viva won't fall back to
+		// the opposite side of the folder.
+		return sibling || !s.isImmediatelyBeforeSibling(from, to)
 	case ui.TreeDropAfter:
 		if target.id == "" {
 			return false
 		}
-		if s.hasVisibleChildren(to) {
+		if !sibling && s.hasVisibleChildren(to) {
 			if source.collectionID == target.collectionID && source.parentID == target.id && to+1 == from {
 				return false
 			}
 			return true
 		}
-		return !s.isImmediatelyBeforeSibling(to, from)
+		return sibling || !s.isImmediatelyBeforeSibling(to, from)
 	default:
 		return false
 	}
@@ -838,7 +906,7 @@ func prependCollectionItem(items []model.Item, parentID string, item model.Item)
 
 func placeCollectionItem(items []model.Item, to collectionNode, where ui.TreeDrop, intoFirstChild bool, moved model.Item) ([]model.Item, bool) {
 	switch {
-	case where == ui.TreeDropInside:
+	case where == ui.TreeDropInside || (where == ui.TreeDropAfter && to.id == ""):
 		return model.InsertItem(items, to.id, moved)
 	case intoFirstChild:
 		return prependCollectionItem(items, to.id, moved)
@@ -906,10 +974,7 @@ func (a *App) moveCollectionItemAt(from, to collectionNode, where ui.TreeDrop, i
 
 // Keep the sidebar preferences alongside the collections so data directory
 // migration carries them along. The collection loader only reads .json files.
-const (
-	collectionFavoritesFile = ".favorites"
-	collectionExpansionFile = ".expanded"
-)
+const collectionExpansionFile = ".expanded"
 
 func (a *App) loadCollectionExpansion() bool {
 	s := &a.collections
@@ -963,49 +1028,6 @@ func (a *App) expandCollectionPath(col model.Collection, itemID string) {
 	}
 }
 
-func (a *App) loadCollectionFavorites() {
-	s := &a.collections
-	dir := a.settings.dir
-	if s.favorites != nil && (dir == "" || dir == s.favoritesDir) {
-		return
-	}
-	var err error
-	if dir == "" {
-		dir, err = storage.ResolveDir()
-	}
-	favorites := make(map[string]bool)
-	if err == nil {
-		err = storage.ReadJSON(filepath.Join(dir, "collections", collectionFavoritesFile), &favorites)
-		if errors.Is(err, os.ErrNotExist) {
-			err = nil
-		}
-	}
-	if favorites == nil {
-		favorites = make(map[string]bool)
-	}
-	s.favorites, s.favoritesDir, s.favoritesErr = favorites, dir, err
-}
-
-func (a *App) toggleCollectionFavorite(key string) {
-	s := &a.collections
-	if a.collectionError(s.favoritesErr) {
-		return
-	}
-	previous := s.favorites[key]
-	if previous {
-		delete(s.favorites, key)
-	} else {
-		s.favorites[key] = true
-	}
-	if a.collectionError(storage.WriteJSON(filepath.Join(s.favoritesDir, "collections", collectionFavoritesFile), s.favorites)) {
-		if previous {
-			s.favorites[key] = true
-		} else {
-			delete(s.favorites, key)
-		}
-	}
-}
-
 func (a *App) collectionAddMenu(menu *ui.MenuItems, n collectionNode) {
 	s := a.S.Collections
 	if menu.Item(s.NewFolder).Icon(icons.Folder).Clicked() {
@@ -1053,15 +1075,6 @@ func (a *App) collectionMenu(menu *ui.MenuItems, n collectionNode) {
 			ui.After(func() { a.saveModule(n, "") })
 		}
 		a.collectionAddMenu(menu, n)
-		if n.id != "" {
-			key, label := a.collections.nodeKey(n), s.FavoriteFolder
-			if a.collections.favorites[key] {
-				label = s.UnfavoriteFolder
-			}
-			if menu.Item(fmt.Sprintf(label, n.name)).Icon(icons.Star).Clicked() {
-				ui.After(func() { a.toggleCollectionFavorite(key) })
-			}
-		}
 		if n.id == "" {
 			if hasFolders, hasCollapsed, hasExpanded := a.collections.workspaceFolderState(); hasFolders && n.collectionID == a.collections.workspaceID {
 				if hasCollapsed && menu.Item(s.ExpandAll).Icon(icons.ChevronsUpDown).Clicked() {

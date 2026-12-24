@@ -1231,3 +1231,74 @@ func TestCollectionsSaveModalDefaultsToWorkspaceCollection(t *testing.T) {
 		t.Fatalf("save modal defaulted to open=%t collection=%q, want true/%q", h.App.collections.saveOpen, h.App.collections.saveCollection, second.ID)
 	}
 }
+
+func TestCollectionsDragBelowExpandedLastFolder(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	for _, from := range []string{"Health", "Login"} {
+		t.Run(from, func(t *testing.T) {
+			svc := fake.New()
+			col, _ := svc.Collections.Create("Payments")
+			req := model.NewRequest("health")
+			req.Name = "Health"
+			_, _ = svc.Collections.SaveRequest(col.ID, "", req)
+			folder, _ := svc.Collections.AddFolder(col.ID, "", "Auth")
+			child := model.NewRequest("login")
+			child.Name = "Login"
+			_, _ = svc.Collections.SaveRequest(col.ID, folder.ID, child)
+			h := newHarness(t, svc)
+			h.click(h.App.S.Collections.ExpandAll)
+			collectionsDragEdge(h, from, "Login", 1.8)
+			saved, _ := svc.Collections.Get(col.ID)
+			if saved.Items[len(saved.Items)-1].Name != from || h.shows(h.App.S.Collections.MoveToRootEnd) {
+				t.Fatalf("expected %s at root end and drop hint dismissed, got %v", from, saved.Items)
+			}
+		})
+	}
+}
+
+func TestCollectionsDropAtAncestorGuide(t *testing.T) {
+	for _, tc := range []struct {
+		name, from string
+		level      int
+		fraction   float32
+		parent     string
+		index      int
+		anchor     string
+	}{
+		{"before outer", "root-ws", 0, .2, "", 1, "Invoices"},
+		{"already before outer", "root-http", 0, .2, "", 0, "Invoices"},
+		{"already after outer", "root-ws", 0, .8, "", 2, "Invoices"},
+		{"after outer", "root-http", 0, .8, "", 1, "Invoices"},
+		{"before nested", "root-http", 1, .2, "folder", 2, "Events"},
+		{"after nested", "root-http", 1, .8, "folder", 3, "Events"},
+		{"move child out", "graphql", 0, .8, "", 2, "Invoices"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, col := collectionLayoutFixture(t)
+			src := collectionsRowHit(h, tc.from).Bounds
+			target := collectionsRowHit(h, "nested-ws").Bounds
+			x := RailWidth + collectionTreePadding + (float32(tc.level)+.5)*h.App.collections.dropIndent
+			y := target.Y + target.Height*tc.fraction
+			authMust(t, h.D.Press(src.X+src.Width/2, src.Y+src.Height/2, gfx.PointerButtonPrimary))
+			authMust(t, h.D.Move(x, y))
+			h.pump()
+			format := h.App.S.Collections.DropBefore
+			if tc.fraction > .5 {
+				format = h.App.S.Collections.DropAfter
+			}
+			if !h.shows(fmt.Sprintf(format, tc.anchor)) {
+				t.Errorf("missing guide hint for %s", tc.anchor)
+			}
+			authMust(t, h.D.Release(x, y, gfx.PointerButtonPrimary))
+			h.pump()
+			saved, _ := h.Svc.Collections.Get(col.ID)
+			items := saved.Items
+			if tc.parent != "" {
+				items = model.FindItem(items, tc.parent).Items
+			}
+			if len(items) <= tc.index || items[tc.index].Name != tc.from {
+				t.Fatalf("expected %s at index %d, got %v", tc.from, tc.index, items)
+			}
+		})
+	}
+}

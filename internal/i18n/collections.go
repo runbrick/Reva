@@ -45,11 +45,11 @@ type Collections struct {
 	NamePlaceholder, RequestNamePlaceholder, CollectionNamePlaceholder string
 	FolderNamePlaceholder                                              string
 	Add, Filter, NoMatches                                             string
-	FavoriteFolder, UnfavoriteFolder                                   string
 	WorkspaceDefaultName, WorkspaceFilter                              string
 	WorkspaceEmpty, WorkspaceNoMatches                                 string
 	WorkspaceStart, WorkspaceImport, ClearFilter                       string
-	ExpandAll, CollapseAll                                             string
+	DropBefore, DropAfter                                              string
+	ExpandAll, CollapseAll, MoveToRootEnd                              string
 	Variables, Export, VariablesSaved, Exported                        string
 
 	ManageTitle, ManageEntry, ManageBack, ManageCount, ManageSelectedCount  string
@@ -135,11 +135,12 @@ var collectionsZh = Collections{
 	InlineCollection: "创建新集合", CollectionName: "集合名称",
 	NamePlaceholder: "输入名称", RequestNamePlaceholder: "输入请求名称", CollectionNamePlaceholder: "输入集合名称", FolderNamePlaceholder: "输入文件夹名称",
 	Add: "添加集合项", Filter: "筛选集合与请求", NoMatches: "没有匹配的请求",
-	FavoriteFolder: "收藏 %s", UnfavoriteFolder: "取消收藏 %s",
 	WorkspaceDefaultName: "我的集合", WorkspaceFilter: "筛选当前集合内的请求",
 	WorkspaceStart: "保存的请求会显示在这里", WorkspaceImport: "导入请求", ClearFilter: "清除筛选",
 	WorkspaceEmpty: "当前没有集合。请新建或导入集合。", WorkspaceNoMatches: "当前集合中没有匹配的请求。",
-	ExpandAll: "全部展开", CollapseAll: "全部折叠",
+	DropBefore: "放在「%s」之前", DropAfter: "放在「%s」之后",
+	MoveToRootEnd: "移至集合末尾",
+	ExpandAll:     "全部展开", CollapseAll: "全部折叠",
 	Variables: "集合变量", Export: "导出集合",
 	VariablesSaved: "集合变量已保存", Exported: "集合已导出",
 
@@ -231,11 +232,12 @@ var collectionsEn = Collections{
 	InlineCollection: "Create a new collection", CollectionName: "Collection name",
 	NamePlaceholder: "Enter name", RequestNamePlaceholder: "Enter request name", CollectionNamePlaceholder: "Enter collection name", FolderNamePlaceholder: "Enter folder name",
 	Add: "Create collection item", Filter: "Filter collections and requests", NoMatches: "No matching requests",
-	FavoriteFolder: "Favorite %s", UnfavoriteFolder: "Unfavorite %s",
 	WorkspaceDefaultName: "My collection", WorkspaceFilter: "Filter requests",
 	WorkspaceStart: "Saved requests appear here", WorkspaceImport: "Import requests", ClearFilter: "Clear filter",
 	WorkspaceEmpty: "No collections available. Create or import a collection to get started.", WorkspaceNoMatches: "No matching requests in this collection.",
-	ExpandAll: "Expand all", CollapseAll: "Collapse all",
+	DropBefore: "Before %s", DropAfter: "After %s",
+	MoveToRootEnd: "Move to end of collection",
+	ExpandAll:     "Expand all", CollapseAll: "Collapse all",
 	Variables: "Collection variables", Export: "Export collection",
 	VariablesSaved: "Collection variables saved", Exported: "Collection exported",
 

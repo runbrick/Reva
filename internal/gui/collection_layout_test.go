@@ -103,13 +103,20 @@ func TestCollectionTreeRowsHaveNoInlineActions(t *testing.T) {
 	}
 }
 
-func TestCollectionFolderContextMenuAddsAndFavorites(t *testing.T) {
-	t.Setenv("REVA_HOME", t.TempDir())
+func TestCollectionFolderContextMenuAddsChild(t *testing.T) {
 	h, col := collectionLayoutFixture(t)
 	s := h.App.S.Collections
 	const folder = "Invoices"
 	const child = "Receipts"
-	collectionsContext(h, folder, s.NewFolder)
+	b := collectionsRowHit(h, folder).Bounds
+	authMust(t, h.D.ClickButton(b.X+b.Width/2, b.Y+b.Height/2, gfx.PointerButtonSecondary))
+	for _, label := range []string{"收藏 ", "取消收藏 ", "Favorite ", "Unfavorite "} {
+		if h.shows(label + folder) {
+			t.Fatalf("folder menu still offers %q", label+folder)
+		}
+	}
+	collectionsOption(h, s.NewFolder)
+	h.pump()
 	h.typeInto(s.Name, child)
 	h.click(s.Create)
 	stored, _ := h.Svc.Collections.Get(col.ID)
@@ -118,14 +125,6 @@ func TestCollectionFolderContextMenuAddsAndFavorites(t *testing.T) {
 	}) {
 		t.Fatal("the folder's add menu created the child outside its target")
 	}
-	favorite, unfavorite := fmt.Sprintf(s.FavoriteFolder, folder), fmt.Sprintf(s.UnfavoriteFolder, folder)
-	before := h.App.Active()
-	collectionsContext(h, folder, favorite)
-	if h.App.Active() != before || !collectionsRowHit(h, folder).Expanded {
-		t.Fatal("favoriting the folder changed the active tab or collapsed the folder")
-	}
-	collectionsContext(newHarness(t, h.Svc), folder, unfavorite)
-	collectionsContext(newHarness(t, h.Svc), folder, favorite)
 }
 
 func TestCollectionOverviewGearCountsReuseAndDisclosure(t *testing.T) {

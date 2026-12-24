@@ -1231,3 +1231,27 @@ func TestCollectionsSaveModalDefaultsToWorkspaceCollection(t *testing.T) {
 		t.Fatalf("save modal defaulted to open=%t collection=%q, want true/%q", h.App.collections.saveOpen, h.App.collections.saveCollection, second.ID)
 	}
 }
+
+func TestCollectionsDragBelowExpandedLastFolder(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	for _, from := range []string{"Health", "Login"} {
+		t.Run(from, func(t *testing.T) {
+			svc := fake.New()
+			col, _ := svc.Collections.Create("Payments")
+			req := model.NewRequest("health")
+			req.Name = "Health"
+			_, _ = svc.Collections.SaveRequest(col.ID, "", req)
+			folder, _ := svc.Collections.AddFolder(col.ID, "", "Auth")
+			child := model.NewRequest("login")
+			child.Name = "Login"
+			_, _ = svc.Collections.SaveRequest(col.ID, folder.ID, child)
+			h := newHarness(t, svc)
+			h.click(h.App.S.Collections.ExpandAll)
+			collectionsDragEdge(h, from, "Login", 1.8)
+			saved, _ := svc.Collections.Get(col.ID)
+			if saved.Items[len(saved.Items)-1].Name != from || h.shows(h.App.S.Collections.MoveToRootEnd) {
+				t.Fatalf("expected %s at root end and drop hint dismissed, got %v", from, saved.Items)
+			}
+		})
+	}
+}

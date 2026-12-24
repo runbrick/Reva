@@ -34,6 +34,7 @@ type collectionsState struct {
 	countFormat                     string
 	filter, appliedFilter           string
 	workspaceID                     string
+	rootEnd                         collectionNode
 	addOpen                         bool
 	selected                        collectionNode
 	activeCollection, activeRequest string
@@ -117,16 +118,27 @@ func (a *App) collectionMethodBadge(method model.Method) ui.Box {
 	})
 }
 
+// The temporary drop row uses key zero. Real item keys start at one.
+func (s *collectionsState) treeRow(i int) collectionNode {
+	if i == len(s.visible) {
+		return s.rootEnd
+	}
+	return s.visible[i]
+}
+
 func (s *collectionsState) node(i int) ui.TreeNode {
-	n := s.visible[i]
+	n := s.treeRow(i)
+	if i == len(s.visible) {
+		return ui.TreeNode{Height: 2 * s.tree.RowHeight}
+	}
 	depth := max(n.depth-1, 0)
 	// The row handles folder activation. Branch would add Viva's disclosure button.
 	return ui.TreeNode{Depth: depth, Selected: n.branch == s.activeSettings && n.collectionID == s.activeCollection && n.id == s.activeRequest}
 }
 
 func (s *collectionsState) nodeKey(n collectionNode) string { return n.collectionID + "/" + n.id }
-func (s *collectionsState) rowKey(i int) int                { return s.visible[i].key }
-func (s *collectionsState) rowLabel(i int) string           { return s.visible[i].name }
+func (s *collectionsState) rowKey(i int) int                { return s.treeRow(i).key }
+func (s *collectionsState) rowLabel(i int) string           { return s.treeRow(i).name }
 
 // sameItems compares the service's hierarchy with the cached descriptions without
 // allocating another flattened tree. Request contents are read fresh on opening.
@@ -539,9 +551,20 @@ func (a *App) collectionsPane() {
 			}
 			indent := s.tree.IndentValue(theme)
 			filtering := strings.TrimSpace(s.filter) != ""
-			ui.Tree(&s.tree, len(s.visible), s.label, func(i int) {
-				n := s.visible[i]
+			rows := len(s.visible)
+			if s.tree.Dragging() && rows > 0 {
+				s.rootEnd = collectionNode{collectionID: s.workspaceID, name: text.MoveToRootEnd}
+				rows++
+			}
+			ui.Tree(&s.tree, rows, s.label, func(i int) {
+				n := s.treeRow(i)
 				ui.KeyInt(n.key)
+				if i == len(s.visible) {
+					ui.Row().Grow(1).FillHeight().Items(ui.Center).Children(func() {
+						ui.Text(n.name).Muted().FontSize(theme.Metrics.FontSizeS).Ellipsis()
+					})
+					return
+				}
 				node := s.node(i)
 				selected := node.Selected
 				id := s.tree.RowID(i)
@@ -617,7 +640,7 @@ func (a *App) collectionsPane() {
 					})
 				})
 			}
-			if i, ok := s.tree.Chosen(); ok {
+			if i, ok := s.tree.Chosen(); ok && i < len(s.visible) {
 				n := s.visible[i]
 				ui.After(func() {
 					s.selected = n
@@ -627,7 +650,7 @@ func (a *App) collectionsPane() {
 				})
 			}
 			if move, ok := s.tree.Dropped(); ok {
-				from, to := s.visible[move.From], s.visible[move.To]
+				from, to := s.visible[move.From], s.treeRow(move.To)
 				intoFirstChild := move.Where == ui.TreeDropAfter && s.hasVisibleChildren(move.To)
 				ui.After(func() { a.moveCollectionItemAt(from, to, move.Where, intoFirstChild) })
 			}
@@ -738,6 +761,9 @@ func (s *collectionsState) isImmediatelyBeforeSibling(a, b int) bool {
 // Collection roots cannot themselves be moved, and a folder cannot drop into
 // or around its own descendants.
 func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
+	if to == len(s.visible) && s.tree.Dragging() {
+		return where == ui.TreeDropAfter && from >= 0 && from < len(s.visible) && s.visible[from].collectionID == s.workspaceID
+	}
 	if from < 0 || to < 0 || from >= len(s.visible) || to >= len(s.visible) || from == to {
 		return false
 	}
@@ -833,7 +859,7 @@ func prependCollectionItem(items []model.Item, parentID string, item model.Item)
 
 func placeCollectionItem(items []model.Item, to collectionNode, where ui.TreeDrop, intoFirstChild bool, moved model.Item) ([]model.Item, bool) {
 	switch {
-	case where == ui.TreeDropInside:
+	case where == ui.TreeDropInside || (where == ui.TreeDropAfter && to.id == ""):
 		return model.InsertItem(items, to.id, moved)
 	case intoFirstChild:
 		return prependCollectionItem(items, to.id, moved)

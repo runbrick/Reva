@@ -35,6 +35,10 @@ type collectionsState struct {
 	filter, appliedFilter           string
 	workspaceID                     string
 	rootEnd                         collectionNode
+	dropIndent                      float32
+	dropSibling                     int
+	dropWhere                       ui.TreeDrop
+	dropOnGuide                     bool
 	addOpen                         bool
 	selected                        collectionNode
 	activeCollection, activeRequest string
@@ -80,6 +84,7 @@ const (
 )
 
 const collectionFolderIconSize float32 = 14
+const collectionTreePadding float32 = 6
 
 func collectionTreeGuides(indent float32, depth int) {
 	// Viva caps the displayed depth at 31. Align guides with ancestor icons.
@@ -534,7 +539,7 @@ func (a *App) collectionsPane() {
 		if s.appliedFilter != s.filter {
 			s.flattenVisible()
 		}
-		ui.Column().FillWidth().Grow(1).MinHeight(0).Pad(6).Children(func() {
+		ui.Column().FillWidth().Grow(1).MinHeight(0).Pad(collectionTreePadding).Children(func() {
 			if len(s.visible) == 0 {
 				filtering := strings.TrimSpace(s.filter) != ""
 				message, icon := text.WorkspaceStart, icons.FolderOpen
@@ -550,6 +555,7 @@ func (a *App) collectionsPane() {
 				})
 			}
 			indent := s.tree.IndentValue(theme)
+			s.dropIndent = indent
 			filtering := strings.TrimSpace(s.filter) != ""
 			rows := len(s.visible)
 			if s.tree.Dragging() && rows > 0 {
@@ -617,6 +623,13 @@ func (a *App) collectionsPane() {
 			}).FillWidth().Grow(1)
 			if dragSrc, dragAt, dragging := s.tree.DragSource(); dragging && dragSrc >= 0 && dragSrc < len(s.visible) {
 				dragged := s.visible[dragSrc]
+				if s.dropOnGuide && s.dropSibling < len(s.visible) {
+					format := text.DropBefore
+					if s.dropWhere == ui.TreeDropAfter {
+						format = text.DropAfter
+					}
+					dragged.name = fmt.Sprintf(format, s.visible[s.dropSibling].name)
+				}
 				bounds := ui.PageBounds()
 				ghostW := min(max(a.sideSplit.Pos-Space4, 160), 240)
 				ghostH := s.tree.RowHeight
@@ -652,8 +665,13 @@ func (a *App) collectionsPane() {
 			if move, ok := s.tree.Dropped(); ok {
 				from, to := s.visible[move.From], s.treeRow(move.To)
 				intoFirstChild := move.Where == ui.TreeDropAfter && s.hasVisibleChildren(move.To)
+				if s.dropOnGuide && s.dropSibling < len(s.visible) {
+					to, intoFirstChild = s.visible[s.dropSibling], false
+				}
 				ui.After(func() { a.moveCollectionItemAt(from, to, move.Where, intoFirstChild) })
 			}
+			// Viva evaluates CanDrop during painting for the next frame.
+			s.dropOnGuide = false
 		})
 		ui.Divider()
 		folderOverview := a.Active().Kind == collectionSettingsTabKind && a.Active().TargetID != ""
@@ -767,8 +785,35 @@ func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
 	if from < 0 || to < 0 || from >= len(s.visible) || to >= len(s.visible) || from == to {
 		return false
 	}
+	// Pointing at a guide selects that ancestor as a sibling anchor.
+	// Over an expanded folder's own icon, its lower edge means after
+	// the whole subtree. Over its name it still means first child.
+	sibling := false
+	if _, at, dragging := s.tree.DragSource(); dragging && s.dropIndent > 0 {
+		level := max(0, int((at.X-RailWidth-collectionTreePadding)/s.dropIndent))
+		depth := s.visible[to].depth - 1
+		if level < depth {
+			if where == ui.TreeDropInside {
+				return false
+			}
+			for to > 0 && s.visible[to].depth > level+1 {
+				to--
+			}
+			sibling = true
+		} else if level == depth && where == ui.TreeDropAfter && s.hasVisibleChildren(to) {
+			sibling = true
+		}
+	}
+	if !s.canPlace(from, to, where, sibling) {
+		return false
+	}
+	s.dropOnGuide, s.dropSibling, s.dropWhere = sibling, to, where
+	return true
+}
+
+func (s *collectionsState) canPlace(from, to int, where ui.TreeDrop, sibling bool) bool {
 	source, target := s.visible[from], s.visible[to]
-	if source.module && (target.collectionID != source.collectionID || target.parentID != "" || where == ui.TreeDropInside || where == ui.TreeDropAfter && s.hasVisibleChildren(to)) {
+	if source.module && (target.collectionID != source.collectionID || target.parentID != "" || where == ui.TreeDropInside || where == ui.TreeDropAfter && !sibling && s.hasVisibleChildren(to)) {
 		return false
 	}
 	if source.id == "" {
@@ -790,18 +835,20 @@ func (s *collectionsState) canDrop(from, to int, where ui.TreeDrop) bool {
 		if target.id == "" {
 			return false
 		}
-		return !s.isImmediatelyBeforeSibling(from, to)
+		// Accept an unchanged guide position so Viva won't fall back to
+		// the opposite side of the folder.
+		return sibling || !s.isImmediatelyBeforeSibling(from, to)
 	case ui.TreeDropAfter:
 		if target.id == "" {
 			return false
 		}
-		if s.hasVisibleChildren(to) {
+		if !sibling && s.hasVisibleChildren(to) {
 			if source.collectionID == target.collectionID && source.parentID == target.id && to+1 == from {
 				return false
 			}
 			return true
 		}
-		return !s.isImmediatelyBeforeSibling(to, from)
+		return sibling || !s.isImmediatelyBeforeSibling(to, from)
 	default:
 		return false
 	}

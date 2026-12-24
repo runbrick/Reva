@@ -1255,3 +1255,50 @@ func TestCollectionsDragBelowExpandedLastFolder(t *testing.T) {
 		})
 	}
 }
+
+func TestCollectionsDropAtAncestorGuide(t *testing.T) {
+	for _, tc := range []struct {
+		name, from string
+		level      int
+		fraction   float32
+		parent     string
+		index      int
+		anchor     string
+	}{
+		{"before outer", "root-ws", 0, .2, "", 1, "Invoices"},
+		{"already before outer", "root-http", 0, .2, "", 0, "Invoices"},
+		{"already after outer", "root-ws", 0, .8, "", 2, "Invoices"},
+		{"after outer", "root-http", 0, .8, "", 1, "Invoices"},
+		{"before nested", "root-http", 1, .2, "folder", 2, "Events"},
+		{"after nested", "root-http", 1, .8, "folder", 3, "Events"},
+		{"move child out", "graphql", 0, .8, "", 2, "Invoices"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, col := collectionLayoutFixture(t)
+			src := collectionsRowHit(h, tc.from).Bounds
+			target := collectionsRowHit(h, "nested-ws").Bounds
+			x := RailWidth + collectionTreePadding + (float32(tc.level)+.5)*h.App.collections.dropIndent
+			y := target.Y + target.Height*tc.fraction
+			authMust(t, h.D.Press(src.X+src.Width/2, src.Y+src.Height/2, gfx.PointerButtonPrimary))
+			authMust(t, h.D.Move(x, y))
+			h.pump()
+			format := h.App.S.Collections.DropBefore
+			if tc.fraction > .5 {
+				format = h.App.S.Collections.DropAfter
+			}
+			if !h.shows(fmt.Sprintf(format, tc.anchor)) {
+				t.Errorf("missing guide hint for %s", tc.anchor)
+			}
+			authMust(t, h.D.Release(x, y, gfx.PointerButtonPrimary))
+			h.pump()
+			saved, _ := h.Svc.Collections.Get(col.ID)
+			items := saved.Items
+			if tc.parent != "" {
+				items = model.FindItem(items, tc.parent).Items
+			}
+			if len(items) <= tc.index || items[tc.index].Name != tc.from {
+				t.Fatalf("expected %s at index %d, got %v", tc.from, tc.index, items)
+			}
+		})
+	}
+}

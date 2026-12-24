@@ -48,6 +48,7 @@ type Collections struct {
 	WorkspaceDefaultName, WorkspaceFilter                              string
 	WorkspaceEmpty, WorkspaceNoMatches                                 string
 	WorkspaceStart, WorkspaceImport, ClearFilter                       string
+	DropBefore, DropAfter                                              string
 	ExpandAll, CollapseAll, MoveToRootEnd                              string
 	Variables, Export, VariablesSaved, Exported                        string
 
@@ -137,6 +138,7 @@ var collectionsZh = Collections{
 	WorkspaceDefaultName: "我的集合", WorkspaceFilter: "筛选当前集合内的请求",
 	WorkspaceStart: "保存的请求会显示在这里", WorkspaceImport: "导入请求", ClearFilter: "清除筛选",
 	WorkspaceEmpty: "当前没有集合。请新建或导入集合。", WorkspaceNoMatches: "当前集合中没有匹配的请求。",
+	DropBefore: "放在「%s」之前", DropAfter: "放在「%s」之后",
 	MoveToRootEnd: "移至集合末尾",
 	ExpandAll:     "全部展开", CollapseAll: "全部折叠",
 	Variables: "集合变量", Export: "导出集合",
@@ -233,6 +235,7 @@ var collectionsEn = Collections{
 	WorkspaceDefaultName: "My collection", WorkspaceFilter: "Filter requests",
 	WorkspaceStart: "Saved requests appear here", WorkspaceImport: "Import requests", ClearFilter: "Clear filter",
 	WorkspaceEmpty: "No collections available. Create or import a collection to get started.", WorkspaceNoMatches: "No matching requests in this collection.",
+	DropBefore: "Before %s", DropAfter: "After %s",
 	MoveToRootEnd: "Move to end of collection",
 	ExpandAll:     "Expand all", CollapseAll: "Collapse all",
 	Variables: "Collection variables", Export: "Export collection",

@@ -25,6 +25,7 @@ import (
 	"weak"
 
 	"github.com/runbrick/reva/internal/execution"
+	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
@@ -570,6 +571,13 @@ func (a *App) workbench() {
 			if ui.Shortcut(ui.Primary, "t") {
 				ui.After(a.newCollectionTab)
 			}
+			theme := ui.PageTheme()
+			ui.Column().Fill().Center().Children(func() {
+				ui.Row().Size(Space6*4, Space6*4).Radius(Space6).
+					Background(theme.Primary.WithAlpha(0.08)).Center().Children(func() {
+					ui.Icon(icons.Reva).Size(Space4*4, Space4*4).Color(theme.Primary)
+				})
+			})
 			return
 		}
 		a.tabBar()

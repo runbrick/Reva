@@ -15,14 +15,27 @@ func assertBlankStartup(t *testing.T, h *harness) {
 	if len(h.App.Tabs()) != 0 || h.App.Active() != nil {
 		t.Fatal("startup opened a tab")
 	}
-	for _, label := range h.D.Snapshot().Labels {
-		if label.Bounds.X >= RailWidth+h.App.sideSplit.Pos && label.Bounds.Y >= TitlebarHeight && label.Bounds.Y < 600-StatusBarHeight {
+	snapshot := h.D.Snapshot()
+	left := RailWidth + h.App.sideSplit.Pos
+	bottom := float32(snapshot.Height) - StatusBarHeight
+	for _, label := range snapshot.Labels {
+		if label.Bounds.X >= left && label.Bounds.Y >= TitlebarHeight && label.Bounds.Y < bottom {
 			t.Fatalf("unexpected startup workbench label %q", label.Value)
 		}
 	}
-	if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
+	if problems := headless.CheckLayout(snapshot); len(problems) > 0 {
 		t.Fatalf("startup layout: %v", problems)
 	}
+	for _, p := range snapshot.Primitives {
+		r := p.Bounds
+		if p.Color == h.App.theme.Primary.WithAlpha(0.08) && r.Width == Space6*4 && r.Height == r.Width {
+			x, y := r.X+r.Width/2, r.Y+r.Height/2
+			if x >= (left+float32(snapshot.Width))/2-1 && x <= (left+splitDividerThickness+float32(snapshot.Width))/2+1 && y == (TitlebarHeight+bottom)/2 {
+				return
+			}
+		}
+	}
+	t.Fatal("missing centered Reva logo background")
 }
 
 func TestStartupOpensOnlySelectedRequest(t *testing.T) {

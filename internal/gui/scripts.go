@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/execution"
+	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -14,10 +15,11 @@ type scriptsState struct {
 }
 
 type scriptEditorsState struct {
-	testsEditor bool
-	menuOpen    bool
-	preEditor   scriptCodeEditor
-	testEditor  scriptCodeEditor
+	preFind, testFind EditorEnhanceState
+	testsEditor       bool
+	menuOpen          bool
+	preEditor         scriptCodeEditor
+	testEditor        scriptCodeEditor
 }
 
 type scriptTabState struct {
@@ -104,7 +106,7 @@ func (a *App) scriptsSection(t *Tab) {
 // scriptEditors declares the shared pre-request/test editor pair for a request
 // or collection draft.
 func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, help string, markDirty func()) {
-	ui.Column().FillWidth().Gap(Space2).Children(func() {
+	panel := ui.Column().FillWidth().Gap(Space2).Children(func() {
 		ui.Row().FillWidth().Gap(Space2).Children(func() {
 			ui.Choice(&st.testsEditor, scriptEditorChoices, func(tests bool) string {
 				if tests {
@@ -113,6 +115,9 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, help stri
 				return a.S.Scripts.PreRequest
 			})
 			ui.Spacer()
+			if ui.Button(a.S.P3.EditorFind).Icon(icons.Search).IconOnly().Ghost().Tooltip(a.S.P3.EditorFind).Clicked() {
+				st.findState().toggleFind()
+			}
 			button := ui.Button(a.S.Scripts.Snippets).Outline()
 			if button.Clicked() {
 				st.menuOpen = !st.menuOpen
@@ -139,10 +144,23 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, help stri
 			text, label = test, a.S.Scripts.Tests
 			editor = &st.testEditor
 		}
+		find := st.findState()
+		a.editorFindBar(find, text, markDirty)
 		if editor.declare(a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
 			markDirty()
 		}
+		find.reveal(editor.editor, &editor.view)
 	})
+	if panel.Shortcut(ui.Primary, "f") {
+		st.findState().openFind()
+	}
+}
+
+func (st *scriptEditorsState) findState() *EditorEnhanceState {
+	if st.testsEditor {
+		return &st.testFind
+	}
+	return &st.preFind
 }
 
 func insertScriptInto(st *scriptEditorsState, test *string, source string) {

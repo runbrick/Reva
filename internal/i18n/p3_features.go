@@ -163,6 +163,12 @@ type P3Features struct {
 	EditorReplaceOne   string
 	EditorReplaceAll   string
 	EditorCase         string
+	EditorPrevious     string
+	EditorNext         string
+	EditorWholeWord    string
+	EditorRegex        string
+	EditorInvalidRegex string
+	EditorQuery        string
 	EditorFoldAll      string
 	EditorUnfoldAll    string
 	EditorMatches      string
@@ -348,6 +354,12 @@ var p3Zh = P3Features{
 	EditorReplaceOne:   "替换当前",
 	EditorReplaceAll:   "全部替换",
 	EditorCase:         "区分大小写",
+	EditorPrevious:     "向上搜索",
+	EditorNext:         "向下搜索",
+	EditorWholeWord:    "全词匹配",
+	EditorRegex:        "正则表达式",
+	EditorInvalidRegex: "正则表达式无效",
+	EditorQuery:        "查找内容",
 	EditorFoldAll:      "折叠块",
 	EditorUnfoldAll:    "展开块",
 	EditorMatches:      "匹配",
@@ -532,6 +544,12 @@ var p3En = P3Features{
 	EditorReplaceOne:   "Replace",
 	EditorReplaceAll:   "Replace All",
 	EditorCase:         "Match Case",
+	EditorPrevious:     "Find Previous",
+	EditorNext:         "Find Next",
+	EditorWholeWord:    "Whole Word",
+	EditorRegex:        "Regex",
+	EditorInvalidRegex: "Invalid regular expression",
+	EditorQuery:        "Find text",
 	EditorFoldAll:      "Fold Blocks",
 	EditorUnfoldAll:    "Unfold All",
 	EditorMatches:      "Matches",

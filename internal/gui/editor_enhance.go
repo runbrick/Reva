@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"unicode"
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
@@ -24,6 +23,7 @@ type FoldRegion struct {
 
 // EditorEnhanceState holds in-editor find/replace and code folding UI state.
 type EditorEnhanceState struct {
+	editorSearch
 	FindOpen      bool
 	FindQuery     string
 	ReplaceText   string
@@ -210,63 +210,6 @@ func FoldTopLevelBlocks(src string) string {
 	return strings.Join(out, "\n")
 }
 
-// CountEditorMatches counts occurrences of query in src.
-func CountEditorMatches(src, query string, caseSensitive bool) int {
-	if query == "" {
-		return 0
-	}
-	if !caseSensitive {
-		return strings.Count(strings.ToLower(src), strings.ToLower(query))
-	}
-	return strings.Count(src, query)
-}
-
-// ReplaceEditorMatches replaces either the first match (all=false) or all matches (all=true).
-func ReplaceEditorMatches(src, query, replacement string, caseSensitive, all bool) (string, int) {
-	if query == "" {
-		return src, 0
-	}
-	if caseSensitive {
-		if all {
-			n := strings.Count(src, query)
-			return strings.ReplaceAll(src, query, replacement), n
-		}
-		if strings.Contains(src, query) {
-			return strings.Replace(src, query, replacement, 1), 1
-		}
-		return src, 0
-	}
-	srcRunes := []rune(src)
-	qRunes := []rune(query)
-	qLen := len(qRunes)
-	var out strings.Builder
-	count := 0
-	for i := 0; i < len(srcRunes); {
-		if i+qLen <= len(srcRunes) && runesEqualFold(srcRunes[i:i+qLen], qRunes) {
-			out.WriteString(replacement)
-			i += qLen
-			count++
-			if !all {
-				out.WriteString(string(srcRunes[i:]))
-				break
-			}
-			continue
-		}
-		out.WriteRune(srcRunes[i])
-		i++
-	}
-	return out.String(), count
-}
-
-func runesEqualFold(a, b []rune) bool {
-	for i := range a {
-		if a[i] != b[i] && unicode.ToLower(a[i]) != unicode.ToLower(b[i]) {
-			return false
-		}
-	}
-	return true
-}
-
 func (a *App) editorActionChip(label string, icon gfx.Icon, active bool) ui.Box {
 	theme := ui.PageTheme()
 	fg := theme.MutedForeground
@@ -323,43 +266,10 @@ func (a *App) editorEnhanceToolbar(state *EditorEnhanceState, source *string, ba
 		}
 		ui.Key("find")
 		if a.editorActionChip(l.EditorFind, icons.Search, state.FindOpen).Clicked() {
-			state.FindOpen = !state.FindOpen
+			state.toggleFind()
 		}
 	})
-	if !state.FindOpen {
-		return
-	}
-	matches := CountEditorMatches(*source, state.FindQuery, state.CaseSensitive)
-	ui.Column().FillWidth().Gap(Space1+2).Pad(Space2).
-		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.TextField(&state.FindQuery, l.EditorFind, l.EditorFind).Height(28).Grow(1).MinWidth(0)
-			ui.TextField(&state.ReplaceText, l.EditorReplace, l.EditorReplace).Height(28).Grow(1).MinWidth(0)
-		})
-		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.Checkbox(&state.CaseSensitive, l.EditorCase)
-			ui.Text(fmt.Sprintf("%s: %d", l.EditorMatches, matches)).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
-			ui.Spacer()
-			if ui.Button(l.EditorReplaceOne).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
-				ui.After(func() {
-					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, false)
-					if n > 0 {
-						*source = next
-						onChange()
-					}
-				})
-			}
-			if ui.Button(l.EditorReplaceAll).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
-				ui.After(func() {
-					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, true)
-					if n > 0 {
-						*source = next
-						onChange()
-					}
-				})
-			}
-		})
-	})
+	a.editorFindBar(state, source, onChange)
 }
 
 // AttachDroppedFiles is a clean file-drop handler hook for Binary and Form-Data

@@ -1,0 +1,57 @@
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:89: live heap delta 5997568 bytes
+--- PASS: TestWorkspaceHeap (0.11s)
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:89: live heap delta 5997632 bytes
+--- PASS: TestWorkspaceHeap (0.07s)
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:89: live heap delta 5997632 bytes
+--- PASS: TestWorkspaceHeap (0.07s)
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:89: live heap delta 5997648 bytes
+--- PASS: TestWorkspaceHeap (0.09s)
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:89: live heap delta 5997632 bytes
+--- PASS: TestWorkspaceHeap (0.07s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: AMD Ryzen 7 7735H with Radeon Graphics         
+BenchmarkHistoryRepaint
+BenchmarkHistoryRepaint-4             	    1183	    368408 ns/op	  114840 B/op	      22 allocs/op
+BenchmarkHistoryRepaint-4             	    1448	    353783 ns/op	  114840 B/op	      22 allocs/op
+BenchmarkHistoryRepaint-4             	    1170	    368700 ns/op	  114840 B/op	      22 allocs/op
+BenchmarkHistoryRepaint-4             	    1357	    376605 ns/op	  114840 B/op	      22 allocs/op
+BenchmarkHistoryRepaint-4             	    1353	    365229 ns/op	  114840 B/op	      22 allocs/op
+BenchmarkResponseRepaint5000Lines
+BenchmarkResponseRepaint5000Lines-4   	     789	    664058 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkResponseRepaint5000Lines-4   	     735	    695321 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkResponseRepaint5000Lines-4   	     740	    630097 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkResponseRepaint5000Lines-4   	     757	    632024 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkResponseRepaint5000Lines-4   	     852	    582639 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkStartupPagePaint
+BenchmarkStartupPagePaint-4           	    2725	    186129 ns/op	     517 B/op	       9 allocs/op
+BenchmarkStartupPagePaint-4           	    2355	    225921 ns/op	     519 B/op	       9 allocs/op
+BenchmarkStartupPagePaint-4           	    2125	    248622 ns/op	     520 B/op	       9 allocs/op
+BenchmarkStartupPagePaint-4           	    2210	    218047 ns/op	     520 B/op	       9 allocs/op
+BenchmarkStartupPagePaint-4           	    2311	    237957 ns/op	     519 B/op	       9 allocs/op
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4             	      21	  20793352 ns/op	19045525 B/op	   19294 allocs/op
+BenchmarkWorkspaceStart-4             	      26	  17376092 ns/op	19031149 B/op	   19294 allocs/op
+BenchmarkWorkspaceStart-4             	      28	  15465954 ns/op	19032958 B/op	   19294 allocs/op
+BenchmarkWorkspaceStart-4             	      30	  15100240 ns/op	19019188 B/op	   19293 allocs/op
+BenchmarkWorkspaceStart-4             	      30	  15375437 ns/op	19034522 B/op	   19294 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4             	     322	   1494468 ns/op	 2777311 B/op	    4046 allocs/op
+BenchmarkWorkspacePaint-4             	     343	   1451513 ns/op	 2777311 B/op	    4046 allocs/op
+BenchmarkWorkspacePaint-4             	     270	   1689130 ns/op	 2777313 B/op	    4046 allocs/op
+BenchmarkWorkspacePaint-4             	     264	   1793641 ns/op	 2777310 B/op	    4046 allocs/op
+BenchmarkWorkspacePaint-4             	     248	   1986728 ns/op	 2777325 B/op	    4047 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4     	     120	   3985808 ns/op	 6710367 B/op	    2215 allocs/op
+BenchmarkWorkspaceHistoryFilter-4     	     121	   3918569 ns/op	 6710132 B/op	    2213 allocs/op
+BenchmarkWorkspaceHistoryFilter-4     	     128	   3721309 ns/op	 6710163 B/op	    2215 allocs/op
+BenchmarkWorkspaceHistoryFilter-4     	     100	   4024502 ns/op	 6710948 B/op	    2215 allocs/op
+BenchmarkWorkspaceHistoryFilter-4     	     140	   3228124 ns/op	 6709787 B/op	    2214 allocs/op
+PASS
+ok  	github.com/runbrick/reva/internal/gui	15.650s

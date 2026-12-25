@@ -5,10 +5,11 @@ package netlog
 import (
 	"slices"
 	"strings"
-	"sync"
+
 	"time"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/recent"
 	"github.com/runbrick/reva/internal/storage"
 )
 
@@ -37,9 +38,7 @@ type Event struct {
 
 // Log is a thread-safe bounded ring buffer of network events, returned newest first.
 type Log struct {
-	mu       sync.RWMutex
-	capacity int
-	events   []Event
+	buffer *recent.Buffer[Event]
 }
 
 // New creates a Log retaining at most capacity events (DefaultCapacity if <= 0).
@@ -47,7 +46,7 @@ func New(capacity int) *Log {
 	if capacity <= 0 {
 		capacity = DefaultCapacity
 	}
-	return &Log{capacity: capacity}
+	return &Log{buffer: recent.New(capacity, cloneEvent)}
 }
 
 // Add records an event, assigning ID, At, and ErrorCategory when empty.
@@ -64,26 +63,26 @@ func (l *Log) Add(e Event) {
 	if e.ErrorCategory == "" {
 		e.ErrorCategory = CategorizeError(e.StatusCode, e.Error)
 	}
+	l.buffer.Add(e)
+}
+
+func cloneEvent(e Event) Event {
 	e.RequestHeaders = slices.Clone(e.RequestHeaders)
 	e.ResponseHeaders = slices.Clone(e.ResponseHeaders)
 	e.Timeline = slices.Clone(e.Timeline)
 
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.events = append([]Event{e}, l.events...)
-	if len(l.events) > l.capacity {
-		l.events = l.events[:l.capacity]
-	}
+	return e
 }
+
+// Version changes on every Add and Clear.
+func (l *Log) Version() uint64 { return l.buffer.Version() }
 
 // List returns a copy of all recorded events, newest first.
 func (l *Log) List() []Event {
 	if l == nil {
 		return nil
 	}
-	l.mu.RLock()
-	defer l.mu.RUnlock()
-	return slices.Clone(l.events)
+	return l.buffer.Snapshot()
 }
 
 // Clear removes all recorded events.
@@ -91,9 +90,7 @@ func (l *Log) Clear() {
 	if l == nil {
 		return
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.events = nil
+	l.buffer.Clear()
 }
 
 // CategorizeError classifies a response status or transport error into a

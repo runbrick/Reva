@@ -79,13 +79,13 @@ func init() {
 	regexp2.DefaultMatchTimeout = DefaultTimeout
 }
 
-var apiProgram = func() *goja.Program {
+var apiProgram = sync.OnceValue(func() *goja.Program {
 	program, err := goja.Compile("reva-api.js", apiSource, false)
 	if err != nil {
 		panic(err)
 	}
 	return program
-}()
+})
 
 type runner struct {
 	vm              *goja.Runtime
@@ -803,11 +803,12 @@ func (r *runner) run(src string, timeout time.Duration) error {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
+	bootstrap := apiProgram()
 	r.deadline = time.Now().Add(timeout)
 	timer := time.AfterFunc(timeout, func() { r.vm.Interrupt(ErrTimeout) })
 	defer timer.Stop()
 
-	if _, err := r.vm.RunProgram(apiProgram); err != nil {
+	if _, err := r.vm.RunProgram(bootstrap); err != nil {
 		return err
 	}
 	tree, err := parser.ParseFile(nil, "", src, 0, parser.WithDisableSourceMaps)

@@ -651,6 +651,29 @@ func TestScriptScopedCompletionAndVisualizer(t *testing.T) {
 	}
 }
 
+func BenchmarkScriptEditorsPaint(b *testing.B) {
+	a, _ := authBenchmarkApp(b)
+	tab := a.Active()
+	authBenchmarkPaint(b, a, func() { a.scriptsSection(tab) }, 800, 400)
+}
+
+func TestScriptToolbarAboveEditor(t *testing.T) {
+	h := newHarness(t)
+	h.click(h.App.S.Request.Scripts)
+	l := h.App.S.Scripts
+	bounds := make(map[string]gfx.Rect)
+	for _, hit := range h.D.Snapshot().Hits {
+		bounds[hit.Label] = hit.Bounds
+	}
+	editor := bounds[l.PreRequest]
+	for _, label := range []string{l.HelpLabel, h.App.S.P3.EditorFind, l.Snippets} {
+		button := bounds[label]
+		if button.Height == 0 || button.Y+button.Height > editor.Y {
+			t.Errorf("%q should be above the script editor, got %v and %v", label, button, editor)
+		}
+	}
+}
+
 func TestScriptStageNavigationAndHints(t *testing.T) {
 	h := newHarness(t)
 	l := h.App.S.Scripts

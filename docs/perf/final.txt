@@ -1,0 +1,110 @@
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:92: live heap delta 5686464 bytes
+--- PASS: TestWorkspaceHeap (0.09s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: AMD Ryzen 7 7735H with Radeon Graphics
+BenchmarkHistoryRepaint
+BenchmarkHistoryRepaint-4             	    1215	    439371 ns/op	  107352 B/op	       9 allocs/op
+BenchmarkResponseRepaint5000Lines
+BenchmarkResponseRepaint5000Lines-4   	     769	    777890 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkStartupPagePaint
+BenchmarkStartupPagePaint-4           	    1544	    314806 ns/op	     527 B/op	       9 allocs/op
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4             	      18	  23941844 ns/op	16046068 B/op	   16248 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4             	    1159	    391221 ns/op	    4474 B/op	      39 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4     	    6487	    107526 ns/op	   26580 B/op	    1211 allocs/op
+BenchmarkWorkspaceRequestPaint
+BenchmarkWorkspaceRequestPaint-4      	     394	   1222680 ns/op	    4783 B/op	      42 allocs/op
+PASS
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:92: live heap delta 5686288 bytes
+--- PASS: TestWorkspaceHeap (0.10s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: AMD Ryzen 7 7735H with Radeon Graphics
+BenchmarkHistoryRepaint
+BenchmarkHistoryRepaint-4             	    1048	    405553 ns/op	  107352 B/op	       9 allocs/op
+BenchmarkResponseRepaint5000Lines
+BenchmarkResponseRepaint5000Lines-4   	     848	    541085 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkStartupPagePaint
+BenchmarkStartupPagePaint-4           	    2596	    175861 ns/op	     517 B/op	       9 allocs/op
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4             	      34	  12953812 ns/op	16051745 B/op	   16249 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4             	    1377	    299652 ns/op	    4474 B/op	      39 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4     	    7593	     61940 ns/op	   26578 B/op	    1211 allocs/op
+BenchmarkWorkspaceRequestPaint
+BenchmarkWorkspaceRequestPaint-4      	     877	   1060809 ns/op	    4770 B/op	      42 allocs/op
+PASS
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:92: live heap delta 5686176 bytes
+--- PASS: TestWorkspaceHeap (0.08s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: AMD Ryzen 7 7735H with Radeon Graphics
+BenchmarkHistoryRepaint
+BenchmarkHistoryRepaint-4             	    1341	    360975 ns/op	  107352 B/op	       9 allocs/op
+BenchmarkResponseRepaint5000Lines
+BenchmarkResponseRepaint5000Lines-4   	     918	    521679 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkStartupPagePaint
+BenchmarkStartupPagePaint-4           	    2826	    174041 ns/op	     516 B/op	       9 allocs/op
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4             	      34	  13342721 ns/op	16038138 B/op	   16248 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4             	    1284	    335324 ns/op	    4474 B/op	      39 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4     	    6537	     76138 ns/op	   26580 B/op	    1211 allocs/op
+BenchmarkWorkspaceRequestPaint
+BenchmarkWorkspaceRequestPaint-4      	     342	   1388477 ns/op	    4787 B/op	      42 allocs/op
+PASS
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:92: live heap delta 5686144 bytes
+--- PASS: TestWorkspaceHeap (0.12s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: AMD Ryzen 7 7735H with Radeon Graphics
+BenchmarkHistoryRepaint
+BenchmarkHistoryRepaint-4             	    1257	    417419 ns/op	  107352 B/op	       9 allocs/op
+BenchmarkResponseRepaint5000Lines
+BenchmarkResponseRepaint5000Lines-4   	     748	    645968 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkStartupPagePaint
+BenchmarkStartupPagePaint-4           	    2287	    199967 ns/op	     519 B/op	       9 allocs/op
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4             	      36	  12698131 ns/op	16047922 B/op	   16249 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4             	    1600	    295137 ns/op	    4474 B/op	      39 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4     	    7317	     71464 ns/op	   26579 B/op	    1211 allocs/op
+BenchmarkWorkspaceRequestPaint
+BenchmarkWorkspaceRequestPaint-4      	     459	    997250 ns/op	    4780 B/op	      42 allocs/op
+PASS
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:92: live heap delta 5686256 bytes
+--- PASS: TestWorkspaceHeap (0.08s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: AMD Ryzen 7 7735H with Radeon Graphics
+BenchmarkHistoryRepaint
+BenchmarkHistoryRepaint-4             	    1308	    350361 ns/op	  107352 B/op	       9 allocs/op
+BenchmarkResponseRepaint5000Lines
+BenchmarkResponseRepaint5000Lines-4   	     912	    517002 ns/op	    1208 B/op	      16 allocs/op
+BenchmarkStartupPagePaint
+BenchmarkStartupPagePaint-4           	    2734	    174206 ns/op	     517 B/op	       9 allocs/op
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4             	      36	  12723919 ns/op	16055195 B/op	   16249 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4             	    1480	    314871 ns/op	    4474 B/op	      39 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4     	    6909	     62379 ns/op	   26579 B/op	    1211 allocs/op
+BenchmarkWorkspaceRequestPaint
+BenchmarkWorkspaceRequestPaint-4      	     436	   1058439 ns/op	    4781 B/op	      42 allocs/op
+PASS

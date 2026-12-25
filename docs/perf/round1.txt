@@ -4,7 +4,7 @@
 goos: windows
 goarch: amd64
 pkg: github.com/runbrick/reva/internal/gui
-cpu: AMD Ryzen 7 7735H with Radeon Graphics         
+cpu: AMD Ryzen 7 7735H with Radeon Graphics
 BenchmarkWorkspaceStart
 BenchmarkWorkspaceStart-4           	      34	  13171797 ns/op	16949710 B/op	   16287 allocs/op
 BenchmarkWorkspacePaint

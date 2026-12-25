@@ -29,39 +29,36 @@ func (a *App) InitializeCollectionWorkspace(defaultName string) error {
 }
 
 func (a *App) workspaceCollectionID() string {
-	if snapshotRevision(a.Svc.Collections) != 0 {
+	cached := snapshotRevision(a.Svc.Collections) != 0
+	if cached {
 		a.refreshCollections()
-		s := &a.collections
-		if a.active >= 0 && a.active < len(a.tabs) && s.collectionNames[a.tabs[a.active].CollectionID] != "" {
-			return a.tabs[a.active].CollectionID
-		}
-		id := a.collectionWorkspace.selectedID
-		if id == "" {
-			id = a.Svc.Settings.Get().WorkspaceCollectionID
-		}
-		if s.collectionNames[id] != "" {
-			return id
-		}
-		if len(s.collectionIDs) > 0 {
-			return s.collectionIDs[0]
-		}
-		return ""
 	}
-	if a.active >= 0 && a.active < len(a.tabs) {
-		if id := a.Active().CollectionID; id != "" {
-			if _, ok := a.Svc.Collections.Get(id); ok {
-				return id
-			}
+	exists := func(id string) bool {
+		if id == "" {
+			return false
 		}
+		if cached {
+			_, ok := a.collections.collectionNames[id]
+			return ok
+		}
+		_, ok := a.Svc.Collections.Get(id)
+		return ok
+	}
+	if a.active >= 0 && a.active < len(a.tabs) && exists(a.tabs[a.active].CollectionID) {
+		return a.tabs[a.active].CollectionID
 	}
 	selectedID := a.collectionWorkspace.selectedID
 	if selectedID == "" {
 		selectedID = a.Svc.Settings.Get().WorkspaceCollectionID
 	}
-	if selectedID != "" {
-		if _, ok := a.Svc.Collections.Get(selectedID); ok {
-			return selectedID
+	if exists(selectedID) {
+		return selectedID
+	}
+	if cached {
+		if len(a.collections.collectionIDs) > 0 {
+			return a.collections.collectionIDs[0]
 		}
+		return ""
 	}
 	var firstID, firstName string
 	for _, col := range a.Svc.Collections.List() {

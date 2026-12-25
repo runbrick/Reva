@@ -98,7 +98,8 @@ func (h historyService) LatestResult(collectionID, requestID string) (*model.Res
 	h.s.mu.RLock()
 	defer h.s.mu.RUnlock()
 	var draft *historyRecord
-	for _, record := range h.s.history {
+	for i := range h.s.history {
+		record := &h.s.history[i]
 		if record.Request.ID != requestID {
 			continue
 		}
@@ -107,7 +108,7 @@ func (h historyService) LatestResult(collectionID, requestID string) (*model.Res
 			return response, record.Error, err
 		}
 		if draft == nil && record.CollectionID == "" && record.ResponseID != "" {
-			draft = &record
+			draft = record
 		}
 	}
 	// Saving a draft into a collection keeps its request ID.

@@ -426,6 +426,7 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	a.collections.keys = nil
 	a.collections.all = nil
 	a.collections.visible = nil
+	a.collections.filtered = nil
 	a.collections.ready = false
 	a.collections.workspaceID = ""
 	a.collections.settings = nil

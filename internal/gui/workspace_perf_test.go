@@ -63,6 +63,7 @@ func BenchmarkWorkspaceStart(b *testing.B) {
 		d.Close()
 	}
 }
+
 func BenchmarkWorkspacePaint(b *testing.B) {
 	d := workspaceDriver(b, workspaceFixture(b))
 	defer d.Close()
@@ -72,6 +73,7 @@ func BenchmarkWorkspacePaint(b *testing.B) {
 		}
 	}
 }
+
 func TestWorkspaceHeap(t *testing.T) {
 	dir := workspaceFixture(t)
 	workspaceDriver(t, dir).Close()
@@ -89,6 +91,7 @@ func TestWorkspaceHeap(t *testing.T) {
 	runtime.ReadMemStats(&end)
 	t.Logf("live heap delta %d bytes", int64(end.HeapAlloc)-int64(start.HeapAlloc))
 }
+
 func BenchmarkWorkspaceHistoryFilter(b *testing.B) {
 	a := New(fake.New())
 	var entries []model.HistoryEntry

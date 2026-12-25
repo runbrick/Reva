@@ -34,7 +34,7 @@ type historyState struct {
 type historyRow struct {
 	key                                                 int
 	header                                              bool
-	entry                                               model.HistoryEntry
+	entry                                               *model.HistoryEntry
 	label, status, at, duration, headers, body, preview string
 }
 
@@ -98,8 +98,9 @@ func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, 
 	query := strings.ToLower(s.search)
 	today, yesterday := now.Format(time.DateOnly), now.AddDate(0, 0, -1).Format(time.DateOnly)
 	lastDay, selected := "", -1
-	for _, entry := range entries {
-		if !s.matches(entry, query) {
+	for i := range entries {
+		entry := &entries[i]
+		if !s.matches(*entry, query) {
 			continue
 		}
 		at := entry.At.In(now.Location())
@@ -150,17 +151,6 @@ func (a *App) historyViewTabLabel(tab historyViewTab) string {
 func (a *App) historyPage() {
 	s, text, theme := &a.history, a.S.History, ui.PageTheme()
 	var entries []model.HistoryEntry
-	if a.p1.historyTab == historyTabList {
-		revision := snapshotRevision(a.Svc.History)
-		if revision == 0 || s.revision != revision {
-			if revision != s.revision {
-				s.ready = false
-			}
-			s.revision = revision
-			s.entries = a.Svc.History.List()
-		}
-		entries = s.entries
-	}
 	ui.Column().Fill().Children(func() {
 		ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
 			Background(a.palette.Sidebar).Children(func() {
@@ -173,6 +163,23 @@ func (a *App) historyPage() {
 			ui.Choice(&a.p1.historyTab, historyViewTabs, a.historyViewTabLabel)
 			ui.Spacer()
 			if a.p1.historyTab == historyTabList {
+				revision := snapshotRevision(a.Svc.History)
+				if revision == 0 {
+					if s.revision != 0 {
+						s.ready = false
+						s.revision = 0
+					}
+					s.entries = nil
+					entries = a.Svc.History.List()
+				} else {
+					if s.revision != revision {
+						s.ready = false
+						s.revision = revision
+						s.entries = a.Svc.History.List()
+					}
+					entries = s.entries
+				}
+
 				if ui.Button(text.Clear).Icon(icons.Trash2).Small().Danger().Disabled(len(entries) == 0).Clicked() {
 					s.confirmClear = true
 				}
@@ -295,7 +302,7 @@ func (a *App) historyTable() {
 	})
 	ui.List(&s.list, len(s.rows), a.historyRow).Label(text.Title).FillWidth().Grow(1)
 	if i, ok := s.list.Submitted(); ok && i >= 0 && i < len(s.rows) && !s.rows[i].header {
-		a.openHistory(s.rows[i].entry, false)
+		a.openHistory(*s.rows[i].entry, false)
 	}
 }
 
@@ -327,7 +334,7 @@ func (a *App) historyRow(row ui.ListRow) {
 		}
 		actions.Children(func() {
 			if ui.Button(text.Open).Icon(icons.ExternalLink).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
-				ui.After(func() { a.openHistory(entry, false) })
+				ui.After(func() { a.openHistory(*entry, false) })
 			}
 			if ui.Button(text.CopyURL).Icon(icons.Copy).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
 				ui.After(func() { a.copyHistoryURL(entry.Request.URL) })
@@ -339,7 +346,7 @@ func (a *App) historyRow(row ui.ListRow) {
 	})
 	ui.ContextMenu(box, func(menu *ui.MenuItems) {
 		if menu.Item(text.Open).Icon(icons.ExternalLink).Clicked() {
-			ui.After(func() { a.openHistory(entry, false) })
+			ui.After(func() { a.openHistory(*entry, false) })
 		}
 		if menu.Item(text.CopyURL).Icon(icons.Copy).Clicked() {
 			ui.After(func() { a.copyHistoryURL(entry.Request.URL) })
@@ -452,10 +459,10 @@ func (a *App) historyDetail() {
 	})
 	ui.Row().FillWidth().Gap(Space2).Children(func() {
 		if ui.Button(text.Open).Icon(icons.ExternalLink).Outline().Clicked() {
-			ui.After(func() { a.openHistory(item.entry, false) })
+			ui.After(func() { a.openHistory(*item.entry, false) })
 		}
 		if ui.Button(text.Resend).Icon(icons.Send).Clicked() {
-			ui.After(func() { a.openHistory(item.entry, true) })
+			ui.After(func() { a.openHistory(*item.entry, true) })
 		}
 	})
 }

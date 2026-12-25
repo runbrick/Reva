@@ -22,7 +22,7 @@ import (
 type collectionsState struct {
 	revision                        uint64
 	tree                            ui.TreeState
-	all, visible                    []collectionNode
+	all, visible, filtered          []collectionNode
 	expanded                        map[string]bool
 	expansionDir                    string
 	keys                            map[string]int
@@ -120,8 +120,7 @@ func (a *App) collectionMethodBadge(method model.Method) ui.Box {
 	}
 	color := a.palette.MethodColor(method)
 	return ui.Row().MinWidth(minWidth).Shrink(0).Items(ui.Center).Children(func() {
-		ui.Text(string(method)).FontSize(fontSize).Mono().Bold().Color(color).PadX(Space1).PadY(1).
-			Background(color.WithAlpha(0.10)).Radius(ui.PageTheme().Metrics.RadiusControl).Shrink(0)
+		ui.Text(string(method)).FontSize(fontSize).Mono().Bold().Color(color).Shrink(0)
 	})
 }
 
@@ -188,7 +187,9 @@ func (s *collectionsState) matches(cols []model.Collection) bool {
 	return at == len(s.all)
 }
 
-func (s *collectionsState) appendNode(n collectionNode, previous map[string]int) {
+// Build the tree in display order and accumulate counts on the way back
+// up. Each item is visited once, even in deeply nested folders.
+func (s *collectionsState) appendBranch(n collectionNode, items []model.Item, previous map[string]int) int {
 	k := s.nodeKey(n)
 	n.key = previous[k]
 	if n.key == 0 {
@@ -196,25 +197,25 @@ func (s *collectionsState) appendNode(n collectionNode, previous map[string]int)
 		n.key = s.nextKey
 	}
 	s.keys[k] = n.key
-	if n.branch {
-		n.countLabel = fmt.Sprintf(s.countFormat, n.requests)
-	}
+	index := len(s.all)
 	s.all = append(s.all, n)
-}
-
-func (s *collectionsState) appendItems(colID, parentID string, items []model.Item, depth int, previous map[string]int) {
-	for _, item := range items {
-		n := collectionNode{collectionID: colID, id: item.ID, parentID: parentID, name: item.Name, depth: depth, module: item.ModuleID != "", branch: item.Type == model.ItemFolder}
-		if n.branch {
-			http, ws, grpc := collectionRequestCounts(item.Items)
-			n.requests = http + ws + grpc
-		}
+	total := 0
+	for i := range items {
+		item := &items[i]
+		child := collectionNode{collectionID: n.collectionID, id: item.ID, parentID: n.id, name: item.Name, depth: n.depth + 1, module: item.ModuleID != "", branch: item.Type == model.ItemFolder}
 		if item.Request != nil {
-			n.method = item.Request.Method
+			child.method = item.Request.Method
+			if item.Type == model.ItemRequest {
+				total++
+			}
 		}
-		s.appendNode(n, previous)
-		s.appendItems(colID, item.ID, item.Items, depth+1, previous)
+		total += s.appendBranch(child, item.Items, previous)
 	}
+	if n.branch {
+		s.all[index].requests = total
+		s.all[index].countLabel = fmt.Sprintf(s.countFormat, total)
+	}
+	return total
 }
 
 func (s *collectionsState) workspaceFolderState() (hasFolders, hasCollapsed, hasExpanded bool) {
@@ -260,10 +261,26 @@ func (a *App) setWorkspaceFoldersExpanded(expanded bool) {
 }
 
 func (s *collectionsState) flattenVisible() {
-	clear(s.visible)
-	s.visible = s.visible[:0]
+	clear(s.filtered)
+	s.filtered = s.filtered[:0]
 	query := strings.ToLower(strings.TrimSpace(s.filter))
 	s.appliedFilter = s.filter
+	// Flat workspaces need no second copy. Keep the filtered buffer separate
+	// so clearing a search never overwrites the canonical nodes.
+	if query == "" {
+		start := slices.IndexFunc(s.all, func(n collectionNode) bool { return n.collectionID == s.workspaceID && n.id == "" })
+		if start >= 0 {
+			start++
+			end := start
+			for end < len(s.all) && s.all[end].depth == 1 && !s.all[end].branch && s.all[end].id != "" {
+				end++
+			}
+			if end == len(s.all) || s.all[end].depth == 0 {
+				s.visible = s.all[start:end:end]
+				return
+			}
+		}
+	}
 	hiddenBelow := -1
 	for i, n := range s.all {
 		if n.collectionID != s.workspaceID || n.id == "" {
@@ -275,7 +292,7 @@ func (s *collectionsState) flattenVisible() {
 				match = strings.Contains(strings.ToLower(s.all[j].name), query)
 			}
 			if match {
-				s.visible = append(s.visible, n)
+				s.filtered = append(s.filtered, n)
 			}
 			continue
 		}
@@ -283,11 +300,12 @@ func (s *collectionsState) flattenVisible() {
 			continue
 		}
 		hiddenBelow = -1
-		s.visible = append(s.visible, n)
+		s.filtered = append(s.filtered, n)
 		if n.branch && !s.expanded[s.nodeKey(n)] {
 			hiddenBelow = n.depth
 		}
 	}
+	s.visible = s.filtered
 }
 
 func (a *App) refreshCollections() {
@@ -326,17 +344,22 @@ func (a *App) refreshCollections() {
 	s.settingsFormat, s.countFormat = text.SettingsFor, text.SidebarCount
 	// Reuse identities for surviving nodes without retaining deleted IDs.
 	previousKeys := s.keys
-	s.keys = make(map[string]int, len(s.all))
+	capacity := len(cols)
+	for i := range cols {
+		capacity += len(cols[i].Items)
+	}
+	s.keys = make(map[string]int, capacity)
 	clear(s.all)
 	clear(s.collectionIDs)
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
+	if cap(s.all) < capacity || cap(s.all) > 4*capacity && cap(s.all) > 1024 {
+		s.all = make([]collectionNode, 0, capacity)
+	}
 	s.collectionNames = make(map[string]string, len(cols))
 	for _, col := range cols {
 		s.collectionIDs = append(s.collectionIDs, col.ID)
 		s.collectionNames[col.ID] = col.Name
-		http, ws, grpc := collectionRequestCounts(col.Items)
-		s.appendNode(collectionNode{collectionID: col.ID, name: col.Name, branch: true, requests: http + ws + grpc}, previousKeys)
-		s.appendItems(col.ID, "", col.Items, 1, previousKeys)
+		s.appendBranch(collectionNode{collectionID: col.ID, name: col.Name, branch: true}, col.Items, previousKeys)
 	}
 	// Distinguish header settings controls for collections with the same name.
 	rootNames := make(map[string]int)

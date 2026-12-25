@@ -65,3 +65,9 @@ func (b *Buffer[T]) Version() uint64 {
 	defer b.mu.RUnlock()
 	return b.revision
 }
+
+func (b *Buffer[T]) Len() int {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return len(b.values)
+}

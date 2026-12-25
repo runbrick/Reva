@@ -3,7 +3,6 @@ package gui
 import (
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,7 +18,9 @@ import (
 type netlogUIState struct {
 	filter     string
 	errorsOnly bool
-	selectedID string
+	trafficList
+	events   []netlog.Event
+	selected int
 }
 
 func (a *App) recordNetworkEvent(job *sendJob, r execution.Result) {
@@ -68,12 +69,12 @@ func (a *App) netlogView() {
 	st := &p.netlogUI
 	s := &a.S.P1
 	theme := ui.PageTheme()
-	events := p.netlog.List()
+	revision := p.netlog.Version()
 
 	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		ui.TextField(&st.filter, s.NetLogFilter, s.NetLogFilter).Icon(icons.Search).Grow(1)
 		ui.Checkbox(&st.errorsOnly, s.NetLogErrorsOnly)
-		if ui.Button(s.NetLogClear).Icon(icons.Trash2).Small().Danger().Disabled(len(events) == 0).Clicked() {
+		if ui.Button(s.NetLogClear).Icon(icons.Trash2).Small().Danger().Disabled(p.netlog.Len() == 0).Clicked() {
 			ui.After(func() {
 				p.netlog.Clear()
 				st.selectedID = ""
@@ -81,21 +82,30 @@ func (a *App) netlogView() {
 		}
 	})
 
-	query := strings.ToLower(strings.TrimSpace(st.filter))
-	var filtered []netlog.Event
-	for _, ev := range events {
-		if st.errorsOnly && ev.Error == "" && ev.StatusCode < 400 {
-			continue
-		}
-		if query != "" && !strings.Contains(strings.ToLower(ev.URL), query) &&
-			!strings.Contains(strings.ToLower(string(ev.Method)), query) &&
-			!strings.Contains(strings.ToLower(ev.Error), query) {
-			continue
-		}
-		filtered = append(filtered, ev)
-	}
+	if st.refresh(revision, st.filter, "", st.errorsOnly) {
+		st.events = p.netlog.List()
 
-	if len(filtered) == 0 {
+		query := strings.ToLower(strings.TrimSpace(st.filter))
+		filtered := st.events[:0]
+		for _, ev := range st.events {
+			if st.errorsOnly && ev.Error == "" && ev.StatusCode < 400 {
+				continue
+			}
+			if query != "" && !strings.Contains(strings.ToLower(ev.URL), query) && !strings.Contains(strings.ToLower(string(ev.Method)), query) && !strings.Contains(strings.ToLower(ev.Error), query) {
+				continue
+			}
+			failure := ""
+			if ev.Error != "" || ev.StatusCode == 0 {
+				failure = ev.ErrorCategory
+			}
+			st.add(ev.ID, ev.Method, ev.URL, ev.StatusCode, failure, ev.At, ev.Duration)
+			filtered = append(filtered, ev)
+		}
+		clear(st.events[len(filtered):])
+		st.events = filtered
+		st.selected = st.finish()
+	}
+	if len(st.events) == 0 {
 		ui.Column().FillWidth().Grow(1).Center().Gap(Space3).Children(func() {
 			ui.Icon(icons.Activity).Size(2*Space6, 2*Space6).Color(theme.MutedForeground)
 			ui.Paragraph(s.NetLogEmpty, 0).Muted()
@@ -103,51 +113,12 @@ func (a *App) netlogView() {
 		return
 	}
 
-	var selected *netlog.Event
-	for i := range filtered {
-		if filtered[i].ID == st.selectedID {
-			selected = &filtered[i]
-			break
+	ui.Row().FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space4).Children(func() {
+		ui.Column().Grow(1).MinWidth(0).MinHeight(0).FillHeight().Children(func() { a.trafficRows(&st.trafficList, s.HistoryTabNetLog) })
+		if st.list.Changed() && st.list.Selected() >= 0 && st.list.Selected() < len(st.events) {
+			st.selected = st.list.Selected()
 		}
-	}
-	if selected == nil {
-		selected = &filtered[0]
-		st.selectedID = selected.ID
-	}
-
-	ui.Row().FillWidth().Grow(1).MinHeight(0).Gap(Space4).Children(func() {
-		ui.Scroll().Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
-			ui.Column().FillWidth().Gap(Space1).Children(func() {
-				for _, ev := range filtered {
-					item := ev
-					isSel := item.ID == st.selectedID
-					ui.Key("nl-" + item.ID)
-					row := ui.ButtonBase(string(item.Method) + " " + item.URL).FillWidth().
-						PadX(Space3).PadY(Space2).Gap(Space2).Justify(ui.Start).Radius(theme.Metrics.RadiusControl).
-						Hover(ui.Look{}.Background(theme.Hover))
-					if isSel {
-						row.Background(theme.Accent)
-					}
-					row.Children(func() {
-						ui.Text(item.At.Local().Format("15:04:05")).Muted().FontSize(theme.Metrics.FontSizeS).Width(4 * Space4)
-						a.MethodBadge(item.Method).Width(4 * Space4)
-						ui.Text(item.URL).Grow(1).MinWidth(0).Ellipsis()
-						statusLabel := strconv.Itoa(item.StatusCode)
-						code := item.StatusCode
-						if item.Error != "" || item.StatusCode == 0 {
-							statusLabel = item.ErrorCategory
-							code = 0
-						}
-						ui.Text(statusLabel).Color(a.palette.StatusColor(theme, code)).FontSize(theme.Metrics.FontSizeS).Width(4 * Space4)
-						ui.Text(formatNetDuration(item.Duration)).Muted().FontSize(theme.Metrics.FontSizeS).Width(4 * Space4)
-					})
-					if row.Clicked() {
-						st.selectedID = item.ID
-					}
-				}
-			})
-		})
-
+		selected := &st.events[st.selected]
 		ui.Column().Width(22*Space4).FillHeight().Background(theme.Card).Border(1, theme.Border).
 			Radius(theme.Metrics.RadiusSurface).Pad(Space4).Gap(Space2).Children(func() {
 			ui.Text(s.NetLogDetail).Bold()

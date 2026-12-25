@@ -5,7 +5,6 @@ package netlog
 import (
 	"slices"
 	"strings"
-
 	"time"
 
 	"github.com/runbrick/reva/internal/model"
@@ -73,6 +72,8 @@ func cloneEvent(e Event) Event {
 
 	return e
 }
+
+func (l *Log) Len() int { return l.buffer.Len() }
 
 // Version changes on every Add and Clear.
 func (l *Log) Version() uint64 { return l.buffer.Version() }

@@ -1,6 +1,8 @@
 package gui
 
 import (
+	"fmt"
+	"os"
 	"runtime"
 	"testing"
 
@@ -40,4 +42,31 @@ func TestInitialHeap(t *testing.T) {
 	var stats runtime.MemStats
 	runtime.ReadMemStats(&stats)
 	t.Logf("initial heap %d bytes", stats.HeapAlloc)
+}
+
+// These two opt-in probes let the comparison driver prepare the fixture
+// outside the measured process and sample Windows memory at its first frame.
+func TestSeedLaunchFixture(t *testing.T) {
+	dir := os.Getenv("REVA_BENCH_FIXTURE")
+	if dir == "" {
+		t.Skip("requires an empty benchmark directory")
+	}
+	if err := os.CopyFS(dir, os.DirFS(workspaceFixture(t))); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWorkspaceProcess(t *testing.T) {
+	dir := os.Getenv("REVA_BENCH_FIXTURE")
+	if dir == "" {
+		t.Skip("requires the comparison driver")
+	}
+	t.Setenv("REVA_HOME", dir)
+	d := workspaceDriver(t, dir)
+	defer d.Close()
+	fmt.Println("FRAME")
+	var signal [1]byte
+	if _, err := os.Stdin.Read(signal[:]); err != nil {
+		t.Fatal(err)
+	}
 }

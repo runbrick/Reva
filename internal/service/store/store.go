@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service"
@@ -19,22 +20,28 @@ import (
 // ErrNotFound indicates that a collection, environment, folder or item is absent.
 var ErrNotFound = errors.New("not found")
 
+// Revisions are unique across stores, including after a data directory switch.
+// Publish them under mu only after a successful write.
+var nextRevision atomic.Uint64
+
 // Store holds a snapshot of the data directory, shared by its four services.
 // A Store is safe for concurrent use; open only one Store per directory.
 type Store struct {
-	mu           sync.RWMutex
-	dir          string
-	settings     model.Settings
-	history      []historyRecord
-	collections  map[string]model.Collection
-	environments map[string]model.Environment
-	loadErrors   []error
+	mu                                  sync.RWMutex
+	collectionRevision, historyRevision uint64
+	dir                                 string
+	settings                            model.Settings
+	history                             []historyRecord
+	collections                         map[string]model.Collection
+	environments                        map[string]model.Environment
+	loadErrors                          []error
 }
 
 // Open loads all local data. Bad individual files are left untouched and
 // reported by LoadErrors; errors preparing the data directories are fatal.
 func Open(dir string) (*Store, error) {
 	s := &Store{
+		collectionRevision: nextRevision.Add(1), historyRevision: nextRevision.Add(1),
 		dir: dir, settings: model.DefaultSettings(),
 		collections:  make(map[string]model.Collection),
 		environments: make(map[string]model.Environment),

@@ -53,6 +53,22 @@ func (a *App) compactMethodBadge(method model.Method) ui.Box {
 		PadX(Space1).PadY(1).Background(color.WithAlpha(0.1)).Radius(theme.Metrics.RadiusItem()).Shrink(0)
 }
 
+// modeLabel keeps request and response mode switches visually consistent.
+func (a *App) modeLabel(pill ui.Box, label string, size float32, selected bool) {
+	theme := ui.PageTheme()
+	fg := theme.MutedForeground
+	if selected {
+		fg = theme.Primary
+		pill.Background(theme.Card).Radius(theme.Metrics.RadiusControl)
+	}
+	pill.Children(func() {
+		text := ui.Text(label).FontSize(size).Color(fg)
+		if selected {
+			text.Bold()
+		}
+	})
+}
+
 // workbenchTab gives both strips the same height and selection treatment.
 func (a *App) workbenchTab(tab ui.Box, caption workbenchCaption, selected bool) {
 	theme := ui.PageTheme()
@@ -61,14 +77,14 @@ func (a *App) workbenchTab(tab ui.Box, caption workbenchCaption, selected bool) 
 		Focus(ui.Look{}.Ring(2, theme.Ring)).
 		Tooltip(caption.accessible)
 	if selected {
-		tab.Background(theme.Card).Border(1, theme.Border).PadX(workbenchTabInset - 1)
+		tab.Background(a.palette.RailActive)
 	} else {
 		tab.Hover(ui.Look{}.Background(theme.Hover)).Transition()
 	}
 	tab.Children(func() {
 		title := ui.Text(caption.label).FontSize(theme.Metrics.FontSizeS).MinWidth(0).Ellipsis()
 		if selected {
-			title.Color(theme.Foreground).Weight(gfx.WeightMedium)
+			title.Color(theme.Primary).Weight(gfx.WeightMedium)
 		} else {
 			title.Muted()
 		}

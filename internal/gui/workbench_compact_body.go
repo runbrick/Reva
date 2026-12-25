@@ -37,7 +37,7 @@ func setRequestBodyMode(t *Tab, mode model.BodyMode) {
 func (a *App) requestBodyModes(t *Tab, s *requestTabState) {
 	b, m, theme := &t.Request.Body, &s.bodyMenu, ui.PageTheme()
 	m.open = false
-	ui.Row().FillWidth().Pad(Space1).Gap(Space1).Background(a.palette.InputBg).Border(1, theme.Border).
+	ui.Row().FillWidth().Pad(Space1).Gap(Space1).Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).
 		Radius(theme.Metrics.RadiusControl).FocusGroup(ui.FocusHorizontal).Children(func() {
 		for i, mode := range model.BodyModes {
 			label := a.requestBodyModeLabel(mode)
@@ -53,17 +53,7 @@ func (a *App) requestBodyModes(t *Tab, s *requestTabState) {
 			if b.Mode == mode && !m.focus.IsZero() && ui.Canvas().Focused() == m.focus {
 				pill.RequestFocus()
 			}
-			fg := theme.MutedForeground
-			if b.Mode == mode {
-				fg = theme.Foreground
-				pill.Background(theme.Card).Border(1, theme.Border)
-			}
-			pill.Children(func() {
-				lbl := ui.Text(label).Color(fg).FontSize(theme.Metrics.FontSizeS)
-				if b.Mode == mode {
-					lbl.Bold()
-				}
-			})
+			a.modeLabel(pill, label, theme.Metrics.FontSizeS, b.Mode == mode)
 		}
 	})
 }

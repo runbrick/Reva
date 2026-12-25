@@ -1,0 +1,15 @@
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:89: live heap delta 5997472 bytes
+--- PASS: TestWorkspaceHeap (0.09s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: AMD Ryzen 7 7735H with Radeon Graphics
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4           	      34	  13171797 ns/op	16949710 B/op	   16287 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4           	    1554	    295255 ns/op	    4474 B/op	      39 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4   	    5997	     75372 ns/op	   26636 B/op	    1211 allocs/op
+PASS
+ok  	github.com/runbrick/reva/internal/gui	1.895s

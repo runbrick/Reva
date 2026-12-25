@@ -13,6 +13,12 @@ import (
 
 type collectionService struct{ s *Store }
 
+func (v collectionService) Revision() uint64 {
+	v.s.mu.RLock()
+	defer v.s.mu.RUnlock()
+	return v.s.collectionRevision
+}
+
 func (c collectionService) List() []model.Collection {
 	c.s.mu.RLock()
 	defer c.s.mu.RUnlock()
@@ -36,6 +42,16 @@ func (c collectionService) Get(id string) (model.Collection, bool) {
 	return cloneCollection(col), ok
 }
 
+// Scope returns detached collection settings and variables without copying
+// the request tree. It is for readers, never for saving a collection.
+func (c collectionService) Scope(id string) (model.Collection, bool) {
+	c.s.mu.RLock()
+	defer c.s.mu.RUnlock()
+	col, ok := c.s.collections[id]
+	col.Items = nil
+	return cloneCollection(col), ok
+}
+
 func (c collectionService) Create(name string) (model.Collection, error) {
 	col := model.Collection{Version: model.SchemaVersion, ID: storage.NewID(), Name: name, Items: []model.Item{}, EnvironmentScope: &model.CollectionEnvironmentScope{}}
 	return col, c.Save(col)
@@ -56,6 +72,7 @@ func (s *Store) saveCollection(col model.Collection) error {
 		return err
 	}
 	s.collections[col.ID] = col
+	s.collectionRevision = nextRevision.Add(1)
 	return nil
 }
 
@@ -105,6 +122,7 @@ func (c collectionService) Delete(id string) error {
 		return err
 	}
 	delete(c.s.collections, id)
+	c.s.collectionRevision = nextRevision.Add(1)
 	return nil
 }
 

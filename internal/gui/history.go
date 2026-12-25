@@ -16,6 +16,8 @@ import (
 
 // historyState owns the page's filters, selection and cached display strings.
 type historyState struct {
+	revision             uint64
+	entries              []model.HistoryEntry
 	search, cachedSearch string
 	method, cachedMethod int
 	status, cachedStatus int
@@ -32,7 +34,7 @@ type historyState struct {
 type historyRow struct {
 	key                                                 int
 	header                                              bool
-	entry                                               model.HistoryEntry
+	entry                                               *model.HistoryEntry
 	label, status, at, duration, headers, body, preview string
 }
 
@@ -43,7 +45,7 @@ func (s *historyState) rowHeader(i int) bool  { return s.rows[i].header }
 var historyMethods = [...]model.Method{"", model.MethodGet, model.MethodPost, model.MethodPut, model.MethodPatch, model.MethodDelete}
 
 func (s *historyState) matches(entry model.HistoryEntry, query string) bool {
-	if !strings.Contains(strings.ToLower(entry.Request.URL), query) && !strings.Contains(strings.ToLower(string(entry.Request.Method)), query) {
+	if query != "" && !strings.Contains(strings.ToLower(entry.Request.URL), query) && !strings.Contains(strings.ToLower(string(entry.Request.Method)), query) {
 		return false
 	}
 	if s.method > 0 && s.method < len(historyMethods) && entry.Request.Method != historyMethods[s.method] {
@@ -96,8 +98,9 @@ func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, 
 	query := strings.ToLower(s.search)
 	today, yesterday := now.Format(time.DateOnly), now.AddDate(0, 0, -1).Format(time.DateOnly)
 	lastDay, selected := "", -1
-	for _, entry := range entries {
-		if !s.matches(entry, query) {
+	for i := range entries {
+		entry := &entries[i]
+		if !s.matches(*entry, query) {
 			continue
 		}
 		at := entry.At.In(now.Location())
@@ -117,58 +120,12 @@ func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, 
 		if entry.Error != "" || entry.StatusCode == 0 {
 			status = text.Error
 		}
-		headers := strings.Builder{}
-		for _, header := range entry.Request.Headers {
-			if header.Disabled || header.Key == "" {
-				continue
-			}
-			if headers.Len() > 0 {
-				headers.WriteByte('\n')
-			}
-			headers.WriteString(header.Key)
-			headers.WriteString(": ")
-			headers.WriteString(header.Value)
-		}
-		headerText := headers.String()
-		if headerText == "" {
-			headerText = text.NoHeaders
-		}
-		body, preview := text.NoBody, ""
-		b := entry.Request.Body
-		switch b.Mode {
-		case model.BodyJSON, model.BodyRaw:
-			body = fmt.Sprintf(text.BodyText, b.Mode, len(b.Text))
-			// Bound a detail preview; opening always restores the complete request.
-			preview = b.Text
-			if len(preview) > 512 {
-				runes := []rune(preview)
-				preview = string(runes[:min(len(runes), 512)])
-			}
-		case model.BodyBinary:
-			body = fmt.Sprintf(text.BodyFile, b.FilePath)
-		case model.BodyFormData:
-			n := 0
-			for _, f := range b.Form {
-				if !f.Disabled {
-					n++
-				}
-			}
-			body = fmt.Sprintf(text.BodyFields, n)
-		case model.BodyURLEncoded:
-			n := 0
-			for _, f := range b.URLEncoded {
-				if !f.Disabled {
-					n++
-				}
-			}
-			body = fmt.Sprintf(text.BodyFields, n)
-		}
 		if entry.ID == selectedID {
 			selected = len(s.rows)
 		}
 		s.rows = append(s.rows, historyRow{key: key("entry:" + entry.ID), entry: entry,
 			label: string(entry.Request.Method) + " " + entry.Request.URL, status: status,
-			at: at.Format(text.TimeFormat), duration: entry.Duration.String(), headers: headerText, body: body, preview: preview})
+			at: at.Format(text.TimeFormat), duration: entry.Duration.String()})
 	}
 	s.list.Key, s.list.Label, s.list.Header = s.rowKey, s.rowLabel, s.rowHeader
 	s.list.Select(selected)
@@ -193,7 +150,7 @@ func (a *App) historyViewTabLabel(tab historyViewTab) string {
 
 func (a *App) historyPage() {
 	s, text, theme := &a.history, a.S.History, ui.PageTheme()
-	entries := a.Svc.History.List()
+	var entries []model.HistoryEntry
 	ui.Column().Fill().Children(func() {
 		ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
 			Background(a.palette.Sidebar).Children(func() {
@@ -206,6 +163,23 @@ func (a *App) historyPage() {
 			ui.Choice(&a.p1.historyTab, historyViewTabs, a.historyViewTabLabel)
 			ui.Spacer()
 			if a.p1.historyTab == historyTabList {
+				revision := snapshotRevision(a.Svc.History)
+				if revision == 0 {
+					if s.revision != 0 {
+						s.ready = false
+						s.revision = 0
+					}
+					s.entries = nil
+					entries = a.Svc.History.List()
+				} else {
+					if s.revision != revision {
+						s.ready = false
+						s.revision = revision
+						s.entries = a.Svc.History.List()
+					}
+					entries = s.entries
+				}
+
 				if ui.Button(text.Clear).Icon(icons.Trash2).Small().Danger().Disabled(len(entries) == 0).Clicked() {
 					s.confirmClear = true
 				}
@@ -328,7 +302,7 @@ func (a *App) historyTable() {
 	})
 	ui.List(&s.list, len(s.rows), a.historyRow).Label(text.Title).FillWidth().Grow(1)
 	if i, ok := s.list.Submitted(); ok && i >= 0 && i < len(s.rows) && !s.rows[i].header {
-		a.openHistory(s.rows[i].entry, false)
+		a.openHistory(*s.rows[i].entry, false)
 	}
 }
 
@@ -360,7 +334,7 @@ func (a *App) historyRow(row ui.ListRow) {
 		}
 		actions.Children(func() {
 			if ui.Button(text.Open).Icon(icons.ExternalLink).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
-				ui.After(func() { a.openHistory(entry, false) })
+				ui.After(func() { a.openHistory(*entry, false) })
 			}
 			if ui.Button(text.CopyURL).Icon(icons.Copy).Small().IconOnly().Ghost().Width(2 * Space4).Clicked() {
 				ui.After(func() { a.copyHistoryURL(entry.Request.URL) })
@@ -372,7 +346,7 @@ func (a *App) historyRow(row ui.ListRow) {
 	})
 	ui.ContextMenu(box, func(menu *ui.MenuItems) {
 		if menu.Item(text.Open).Icon(icons.ExternalLink).Clicked() {
-			ui.After(func() { a.openHistory(entry, false) })
+			ui.After(func() { a.openHistory(*entry, false) })
 		}
 		if menu.Item(text.CopyURL).Icon(icons.Copy).Clicked() {
 			ui.After(func() { a.copyHistoryURL(entry.Request.URL) })
@@ -383,6 +357,67 @@ func (a *App) historyRow(row ui.ListRow) {
 	})
 }
 
+// Format details only on selection, once per row and locale.
+func (item *historyRow) prepareDetail(text i18n.History) {
+	if item.body != "" {
+		return
+	}
+	entry := item.entry
+	headers := strings.Builder{}
+	for _, header := range entry.Request.Headers {
+		if header.Disabled || header.Key == "" {
+			continue
+		}
+		if headers.Len() > 0 {
+			headers.WriteByte('\n')
+		}
+		headers.WriteString(header.Key)
+		headers.WriteString(": ")
+		headers.WriteString(header.Value)
+	}
+	headerText := headers.String()
+	if headerText == "" {
+		headerText = text.NoHeaders
+	}
+	body, preview := text.NoBody, ""
+	b := entry.Request.Body
+	switch b.Mode {
+	case model.BodyJSON, model.BodyRaw:
+		body = fmt.Sprintf(text.BodyText, b.Mode, len(b.Text))
+		// Bound a detail preview; opening always restores the complete request.
+		preview = b.Text
+		if len(preview) > 512 {
+			n := 0
+			for offset := range preview {
+				if n == 512 {
+					preview = preview[:offset]
+					break
+				}
+				n++
+			}
+		}
+	case model.BodyBinary:
+		body = fmt.Sprintf(text.BodyFile, b.FilePath)
+	case model.BodyFormData:
+		n := 0
+		for _, f := range b.Form {
+			if !f.Disabled {
+				n++
+			}
+		}
+		body = fmt.Sprintf(text.BodyFields, n)
+	case model.BodyURLEncoded:
+		n := 0
+		for _, f := range b.URLEncoded {
+			if !f.Disabled {
+				n++
+			}
+		}
+		body = fmt.Sprintf(text.BodyFields, n)
+	}
+	item.headers, item.body, item.preview = headerText, body, preview
+}
+
 func (a *App) historyDetail() {
 	s, text, theme := &a.history, a.S.History, ui.PageTheme()
 	ui.Text(text.Detail).Bold()
@@ -391,6 +426,7 @@ func (a *App) historyDetail() {
 		ui.Paragraph(text.SelectEntry, 0).Muted().FillWidth()
 		return
 	}
+	s.rows[i].prepareDetail(text)
 	item := s.rows[i]
 	ui.Scroll().FillWidth().Grow(1).MinHeight(0).Scrollbars().Children(func() {
 		ui.Column().FillWidth().Gap(Space2).Children(func() {
@@ -423,10 +459,10 @@ func (a *App) historyDetail() {
 	})
 	ui.Row().FillWidth().Gap(Space2).Children(func() {
 		if ui.Button(text.Open).Icon(icons.ExternalLink).Outline().Clicked() {
-			ui.After(func() { a.openHistory(item.entry, false) })
+			ui.After(func() { a.openHistory(*item.entry, false) })
 		}
 		if ui.Button(text.Resend).Icon(icons.Send).Clicked() {
-			ui.After(func() { a.openHistory(item.entry, true) })
+			ui.After(func() { a.openHistory(*item.entry, true) })
 		}
 	})
 }

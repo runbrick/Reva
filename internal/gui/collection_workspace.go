@@ -1,5 +1,13 @@
 package gui
 
+// Zero means the service cannot signal changes and must be read directly.
+func snapshotRevision(v any) uint64 {
+	if source, ok := v.(interface{ Revision() uint64 }); ok {
+		return source.Revision()
+	}
+	return 0
+}
+
 type collectionWorkspaceState struct {
 	selectedID string
 }
@@ -21,21 +29,36 @@ func (a *App) InitializeCollectionWorkspace(defaultName string) error {
 }
 
 func (a *App) workspaceCollectionID() string {
-	if a.active >= 0 && a.active < len(a.tabs) {
-		if id := a.Active().CollectionID; id != "" {
-			if _, ok := a.Svc.Collections.Get(id); ok {
-				return id
-			}
+	cached := snapshotRevision(a.Svc.Collections) != 0
+	if cached {
+		a.refreshCollections()
+	}
+	exists := func(id string) bool {
+		if id == "" {
+			return false
 		}
+		if cached {
+			_, ok := a.collections.collectionNames[id]
+			return ok
+		}
+		_, ok := a.Svc.Collections.Get(id)
+		return ok
+	}
+	if a.active >= 0 && a.active < len(a.tabs) && exists(a.tabs[a.active].CollectionID) {
+		return a.tabs[a.active].CollectionID
 	}
 	selectedID := a.collectionWorkspace.selectedID
 	if selectedID == "" {
 		selectedID = a.Svc.Settings.Get().WorkspaceCollectionID
 	}
-	if selectedID != "" {
-		if _, ok := a.Svc.Collections.Get(selectedID); ok {
-			return selectedID
+	if exists(selectedID) {
+		return selectedID
+	}
+	if cached {
+		if len(a.collections.collectionIDs) > 0 {
+			return a.collections.collectionIDs[0]
 		}
+		return ""
 	}
 	var firstID, firstName string
 	for _, col := range a.Svc.Collections.List() {

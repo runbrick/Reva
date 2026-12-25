@@ -20,8 +20,9 @@ import (
 // collectionsState is the collections pane's and save dialog's UI state.
 // Owned by the collections PR.
 type collectionsState struct {
+	revision                        uint64
 	tree                            ui.TreeState
-	all, visible                    []collectionNode
+	all, visible, filtered          []collectionNode
 	expanded                        map[string]bool
 	expansionDir                    string
 	keys                            map[string]int
@@ -186,32 +187,35 @@ func (s *collectionsState) matches(cols []model.Collection) bool {
 	return at == len(s.all)
 }
 
-func (s *collectionsState) appendNode(n collectionNode) {
+// Build the tree in display order and accumulate counts on the way back
+// up. Each item is visited once, even in deeply nested folders.
+func (s *collectionsState) appendBranch(n collectionNode, items []model.Item, previous map[string]int) int {
 	k := s.nodeKey(n)
-	if _, ok := s.keys[k]; !ok {
+	n.key = previous[k]
+	if n.key == 0 {
 		s.nextKey++
-		s.keys[k] = s.nextKey
+		n.key = s.nextKey
 	}
-	n.key = s.keys[k]
-	if n.branch {
-		n.countLabel = fmt.Sprintf(s.countFormat, n.requests)
-	}
+	s.keys[k] = n.key
+	index := len(s.all)
 	s.all = append(s.all, n)
-}
-
-func (s *collectionsState) appendItems(colID, parentID string, items []model.Item, depth int) {
-	for _, item := range items {
-		n := collectionNode{collectionID: colID, id: item.ID, parentID: parentID, name: item.Name, depth: depth, module: item.ModuleID != "", branch: item.Type == model.ItemFolder}
-		if n.branch {
-			http, ws, grpc := collectionRequestCounts(item.Items)
-			n.requests = http + ws + grpc
-		}
+	total := 0
+	for i := range items {
+		item := &items[i]
+		child := collectionNode{collectionID: n.collectionID, id: item.ID, parentID: n.id, name: item.Name, depth: n.depth + 1, module: item.ModuleID != "", branch: item.Type == model.ItemFolder}
 		if item.Request != nil {
-			n.method = item.Request.Method
+			child.method = item.Request.Method
+			if item.Type == model.ItemRequest {
+				total++
+			}
 		}
-		s.appendNode(n)
-		s.appendItems(colID, item.ID, item.Items, depth+1)
+		total += s.appendBranch(child, item.Items, previous)
 	}
+	if n.branch {
+		s.all[index].requests = total
+		s.all[index].countLabel = fmt.Sprintf(s.countFormat, total)
+	}
+	return total
 }
 
 func (s *collectionsState) workspaceFolderState() (hasFolders, hasCollapsed, hasExpanded bool) {
@@ -257,9 +261,26 @@ func (a *App) setWorkspaceFoldersExpanded(expanded bool) {
 }
 
 func (s *collectionsState) flattenVisible() {
-	s.visible = s.visible[:0]
+	clear(s.filtered)
+	s.filtered = s.filtered[:0]
 	query := strings.ToLower(strings.TrimSpace(s.filter))
 	s.appliedFilter = s.filter
+	// Flat workspaces need no second copy. Keep the filtered buffer separate
+	// so clearing a search never overwrites the canonical nodes.
+	if query == "" {
+		start := slices.IndexFunc(s.all, func(n collectionNode) bool { return n.collectionID == s.workspaceID && n.id == "" })
+		if start >= 0 {
+			start++
+			end := start
+			for end < len(s.all) && s.all[end].depth == 1 && !s.all[end].branch && s.all[end].id != "" {
+				end++
+			}
+			if end == len(s.all) || s.all[end].depth == 0 {
+				s.visible = s.all[start:end:end]
+				return
+			}
+		}
+	}
 	hiddenBelow := -1
 	for i, n := range s.all {
 		if n.collectionID != s.workspaceID || n.id == "" {
@@ -271,7 +292,7 @@ func (s *collectionsState) flattenVisible() {
 				match = strings.Contains(strings.ToLower(s.all[j].name), query)
 			}
 			if match {
-				s.visible = append(s.visible, n)
+				s.filtered = append(s.filtered, n)
 			}
 			continue
 		}
@@ -279,18 +300,18 @@ func (s *collectionsState) flattenVisible() {
 			continue
 		}
 		hiddenBelow = -1
-		s.visible = append(s.visible, n)
+		s.filtered = append(s.filtered, n)
 		if n.branch && !s.expanded[s.nodeKey(n)] {
 			hiddenBelow = n.depth
 		}
 	}
+	s.visible = s.filtered
 }
 
 func (a *App) refreshCollections() {
 	s := &a.collections
 	expansionLoaded := a.loadCollectionExpansion()
 	if !s.ready {
-		s.keys = make(map[string]int)
 		s.tree.Node, s.tree.Key, s.label = s.node, s.rowKey, s.rowLabel
 		s.tree.RowHeight = collectionTreeRowHeight(&a.theme)
 		s.tree.CanDrop = s.canDrop
@@ -302,8 +323,17 @@ func (a *App) refreshCollections() {
 			return s.folderNames[id]
 		}
 	}
-	cols := a.Svc.Collections.List()
 	text := a.S.Collections
+	revision := snapshotRevision(a.Svc.Collections)
+	if revision != 0 && s.ready && revision == s.revision && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount {
+		if expansionLoaded {
+			s.flattenVisible()
+		}
+		return
+	}
+	// Sample before List so a concurrent write can only cause an extra refresh.
+	s.revision = revision
+	cols := a.Svc.Collections.List()
 	if s.ready && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount && s.matches(cols) {
 		if expansionLoaded {
 			s.flattenVisible()
@@ -312,14 +342,24 @@ func (a *App) refreshCollections() {
 	}
 	s.ready = true
 	s.settingsFormat, s.countFormat = text.SettingsFor, text.SidebarCount
+	// Reuse identities for surviving nodes without retaining deleted IDs.
+	previousKeys := s.keys
+	capacity := len(cols)
+	for i := range cols {
+		capacity += len(cols[i].Items)
+	}
+	s.keys = make(map[string]int, capacity)
+	clear(s.all)
+	clear(s.collectionIDs)
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
+	if cap(s.all) < capacity || cap(s.all) > 4*capacity && cap(s.all) > 1024 {
+		s.all = make([]collectionNode, 0, capacity)
+	}
 	s.collectionNames = make(map[string]string, len(cols))
 	for _, col := range cols {
 		s.collectionIDs = append(s.collectionIDs, col.ID)
 		s.collectionNames[col.ID] = col.Name
-		http, ws, grpc := collectionRequestCounts(col.Items)
-		s.appendNode(collectionNode{collectionID: col.ID, name: col.Name, branch: true, requests: http + ws + grpc})
-		s.appendItems(col.ID, "", col.Items, 1)
+		s.appendBranch(collectionNode{collectionID: col.ID, name: col.Name, branch: true}, col.Items, previousKeys)
 	}
 	// Distinguish header settings controls for collections with the same name.
 	rootNames := make(map[string]int)

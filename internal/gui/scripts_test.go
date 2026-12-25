@@ -134,8 +134,7 @@ func TestScriptEditorsAndSnippetsMarkDirty(t *testing.T) {
 	h := newHarness(t)
 	tab := h.App.Active()
 	h.click(h.App.S.Request.Scripts)
-	// The TextArea and Choice both use the localized section name; select the
-	// editable hit below the choice rather than depending on a numeric hit ID.
+	// The stage button and editor share a label. Select the taller editor.
 	for _, hit := range h.D.Snapshot().Hits {
 		if hit.Label == h.App.S.Scripts.PreRequest && hit.Bounds.Height > 80 {
 			if err := h.D.Click(hit.Bounds.X+16, hit.Bounds.Y+16); err != nil {
@@ -543,7 +542,7 @@ func TestScriptEditorDragResizesAndKeepsPerScriptHeight(t *testing.T) {
 		t.Fatalf("editor did not shrink: %v -> %v", grown, v.height)
 	}
 	h.click(h.App.S.Scripts.Tests)
-	if h.App.scriptTab(h.App.Active()).testEditor.height != Space6*6 {
+	if h.App.scriptTab(h.App.Active()).testEditor.height != before {
 		t.Fatal("test editor inherited pre-request editor height")
 	}
 	h.click(h.App.S.Scripts.PreRequest)
@@ -649,5 +648,42 @@ func TestScriptScopedCompletionAndVisualizer(t *testing.T) {
 	h.App.applyCollectionRunResult(tab, runner.RequestResult{Outcome: runner.Skipped})
 	if h.App.scriptTab(tab).visualization != "" {
 		t.Fatal("skipped request retained a previous visualization")
+	}
+}
+
+func TestScriptStageNavigationAndHints(t *testing.T) {
+	h := newHarness(t)
+	l := h.App.S.Scripts
+	tab := h.App.Active()
+	h.click(h.App.S.Request.Scripts)
+	var before, after, editor gfx.Rect
+	for _, hit := range h.D.Snapshot().Hits {
+		switch hit.Label {
+		case l.PreRequest:
+			if hit.Bounds.Height > 80 {
+				editor = hit.Bounds
+			} else {
+				before = hit.Bounds
+			}
+		case l.Tests:
+			after = hit.Bounds
+		}
+	}
+
+	if before.Width == 0 || after.X != before.X || after.Y < before.Y+before.Height || editor.X < before.X+before.Width || editor.Width < before.Width || !h.shows(l.BeforeHint) {
+		t.Fatal("missing stage navigation or editor hint")
+	}
+	h.click(l.Tests)
+	if !h.shows(l.AfterHint) || tab.Dirty {
+		t.Fatal("switching should show the response hint without editing")
+	}
+	h.click(l.Snippets)
+	h.click(l.StatusSnippetLabel)
+	saved := tab.Request.TestScript
+	tab.Dirty = false
+	h.click(l.Snippets)
+	h.click(l.TimestampSnippetLabel)
+	if !tab.Dirty || h.App.scriptTab(tab).testsEditor || !strings.Contains(tab.Request.PreScript, "Date.now()") || saved == "" || tab.Request.TestScript != saved || h.shows(l.BeforeHint) {
+		t.Fatal("timestamp should only change the before-request script")
 	}
 }

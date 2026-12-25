@@ -15,11 +15,11 @@ type scriptsState struct {
 }
 
 type scriptEditorsState struct {
-	preFind, testFind EditorEnhanceState
-	testsEditor       bool
-	menuOpen          bool
-	preEditor         scriptCodeEditor
-	testEditor        scriptCodeEditor
+	preFind, testFind  EditorEnhanceState
+	testsEditor        bool
+	menuOpen, helpOpen bool
+	preEditor          scriptCodeEditor
+	testEditor         scriptCodeEditor
 }
 
 type scriptTabState struct {
@@ -32,8 +32,6 @@ type scriptTabState struct {
 	passed, total int
 	selection     ui.TextSelectionState
 }
-
-var scriptEditorChoices = []bool{false, true}
 
 func (a *App) scriptTab(t *Tab) *scriptTabState {
 	if a.scripts.tabs == nil {
@@ -101,57 +99,83 @@ func (a *App) scriptFailurePane(t *Tab) {
 func (a *App) scriptsSection(t *Tab) {
 	s := a.scriptTab(t)
 	ui.Column().Fill().Children(func() {
-		a.scriptEditors(&s.scriptEditorsState, &t.Request.PreScript, &t.Request.TestScript, a.S.Scripts.Help, func() { t.Dirty = true })
+		a.scriptEditors(&s.scriptEditorsState, &t.Request.PreScript, &t.Request.TestScript, "", func() { t.Dirty = true })
 	})
 }
 
 // scriptEditors declares the shared pre-request/test editor pair for a request
 // or collection draft.
-func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, help string, markDirty func()) {
+func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectionHelp string, markDirty func()) {
 	panel := ui.Column().FillWidth().Gap(Space2).Children(func() {
+		l := &a.S.Scripts
+		if collectionHelp != "" {
+			ui.Wrap(collectionHelp).Muted()
+		}
+		source := pre
+		if st.testsEditor {
+			source = test
+		}
+		a.editorFindBar(st.findState(), source, markDirty)
 		ui.Row().FillWidth().Gap(Space2).Children(func() {
-			ui.Choice(&st.testsEditor, scriptEditorChoices, func(tests bool) string {
-				if tests {
-					return a.S.Scripts.Tests
+			ui.Column().Gap(Space1).Shrink(0).Children(func() {
+				if a.scriptStage(l.PreRequest, !st.testsEditor, *pre != "") {
+					st.testsEditor = false
 				}
-				return a.S.Scripts.PreRequest
+				if a.scriptStage(l.Tests, st.testsEditor, *test != "") {
+					st.testsEditor = true
+				}
 			})
+			ui.Divider().Vertical()
+			ui.Column().Grow(1).MinWidth(0).Children(func() {
+				text, label := pre, a.S.Scripts.PreRequest
+				editor := &st.preEditor
+				if st.testsEditor {
+					text, label = test, a.S.Scripts.Tests
+					editor = &st.testEditor
+				}
+				find := st.findState()
+				if editor.declare(a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
+					markDirty()
+				}
+				find.reveal(editor.editor, &editor.view)
+			})
+		})
+		ui.Row().FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
+			if ui.Button(l.HelpLabel).Icon(icons.Info).IconOnly().Small().Ghost().Tooltip(l.HelpLabel).Clicked() {
+				st.helpOpen = !st.helpOpen
+			}
 			ui.Spacer()
-			if ui.Button(a.S.P3.EditorFind).Icon(icons.Search).IconOnly().Ghost().Tooltip(a.S.P3.EditorFind).Clicked() {
+			if ui.Button(a.S.P3.EditorFind).Icon(icons.Search).IconOnly().Small().Ghost().Tooltip(a.S.P3.EditorFind).Clicked() {
 				st.findState().toggleFind()
 			}
-			button := ui.Button(a.S.Scripts.Snippets).Outline()
+			button := ui.Button(l.Snippets).Icon(icons.CodeXml).Small().Outline()
 			if button.Clicked() {
 				st.menuOpen = !st.menuOpen
 			}
 			ui.Menu(button, &st.menuOpen, func(menu *ui.MenuItems) {
-				if menu.Item(a.S.Scripts.StatusSnippetLabel).Clicked() {
-					insertScriptInto(st, test, a.S.Scripts.StatusSnippet)
-					markDirty()
+				insert := func(label, snippet string, after bool) {
+					if menu.Item(label).Clicked() {
+						st.testsEditor = after
+						if after {
+							appendScript(test, snippet)
+						} else {
+							appendScript(pre, snippet)
+						}
+						markDirty()
+					}
 				}
-				if menu.Item(a.S.Scripts.TimeSnippetLabel).Clicked() {
-					insertScriptInto(st, test, a.S.Scripts.TimeSnippet)
-					markDirty()
-				}
-				if menu.Item(a.S.Scripts.VariableSnippetLabel).Clicked() {
-					insertScriptInto(st, test, a.S.Scripts.VariableSnippet)
-					markDirty()
-				}
+				menu.Label(l.PreRequest)
+				insert(l.TimestampSnippetLabel, l.TimestampSnippet, false)
+				menu.Separator()
+				menu.Label(l.Tests)
+				insert(l.StatusSnippetLabel, l.StatusSnippet, true)
+				insert(l.TimeSnippetLabel, l.TimeSnippet, true)
+				insert(l.VariableSnippetLabel, l.VariableSnippet, true)
 			})
 		})
-		ui.Wrap(help).Muted()
-		text, label := pre, a.S.Scripts.PreRequest
-		editor := &st.preEditor
-		if st.testsEditor {
-			text, label = test, a.S.Scripts.Tests
-			editor = &st.testEditor
+		if st.helpOpen {
+			ui.Wrap(l.Help).Muted()
 		}
-		find := st.findState()
-		a.editorFindBar(find, text, markDirty)
-		if editor.declare(a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
-			markDirty()
-		}
-		find.reveal(editor.editor, &editor.view)
 	})
 	if panel.Shortcut(ui.Primary, "f") {
 		st.findState().openFind()
@@ -165,18 +189,35 @@ func (st *scriptEditorsState) findState() *EditorEnhanceState {
 	return &st.preFind
 }
 
-func insertScriptInto(st *scriptEditorsState, test *string, source string) {
-	st.testsEditor = true
-	if *test != "" && !strings.HasSuffix(*test, "\n") {
-		*test += "\n"
+func (a *App) scriptStage(label string, active, populated bool) bool {
+	theme := ui.PageTheme()
+	row := ui.ButtonBase(label).FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space2).
+		Radius(theme.Metrics.RadiusControl).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+	fg := theme.MutedForeground
+	if active {
+		row.Background(a.palette.RailActive)
+		fg = theme.Primary
 	}
-	*test += source + "\n"
+	row.Children(func() {
+		title := ui.Text(label).Color(fg).Shrink(0)
+		if active {
+			title.Bold()
+		}
+		ui.Spacer()
+		if populated {
+			statusDot(theme.Primary)
+		} else {
+			ui.Slot().Width(Space2)
+		}
+	})
+	return row.Clicked()
 }
 
-// All offered snippets use the response API, so insert them in the test editor.
-func (a *App) insertScript(t *Tab, s *scriptTabState, source string) {
-	insertScriptInto(&s.scriptEditorsState, &t.Request.TestScript, source)
-	t.Dirty = true
+func appendScript(dst *string, source string) {
+	if *dst != "" && !strings.HasSuffix(*dst, "\n") {
+		*dst += "\n"
+	}
+	*dst += source + "\n"
 }
 
 // testsSection declares t.Tests; the response viewer shows it as one of

@@ -46,7 +46,7 @@ type scriptCodeEditor struct {
 
 func (v *scriptCodeEditor) declare(a *App, source *string, label, resizeLabel string, palette Palette, tests bool) bool {
 	if v.editor == nil {
-		v.height = Space6 * 6
+		v.height = Space6 * 10
 		v.editor = text.NewEditor(*source)
 		v.editor.SetCode(scriptCodeOptions)
 		v.synced = *source
@@ -79,6 +79,10 @@ func (v *scriptCodeEditor) declare(a *App, source *string, label, resizeLabel st
 	}
 	v.palette = palette
 	v.snapshot.Label = label
+	v.snapshot.Placeholder = a.S.Scripts.BeforeHint
+	if tests {
+		v.snapshot.Placeholder = a.S.Scripts.AfterHint
+	}
 	v.resizeLabel = resizeLabel
 	v.updateCompletions(tests)
 	box := ui.Control(label, &v.input).FillWidth().Height(v.height)

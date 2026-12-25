@@ -1,5 +1,13 @@
 package gui
 
+// Zero means the service cannot signal changes and must be read directly.
+func snapshotRevision(v any) uint64 {
+	if source, ok := v.(interface{ Revision() uint64 }); ok {
+		return source.Revision()
+	}
+	return 0
+}
+
 type collectionWorkspaceState struct {
 	selectedID string
 }
@@ -21,6 +29,24 @@ func (a *App) InitializeCollectionWorkspace(defaultName string) error {
 }
 
 func (a *App) workspaceCollectionID() string {
+	if snapshotRevision(a.Svc.Collections) != 0 {
+		a.refreshCollections()
+		s := &a.collections
+		if a.active>=0 && a.active<len(a.tabs) && s.collectionNames[a.tabs[a.active].CollectionID]!="" {
+ return a.tabs[a.active].CollectionID
+		}
+		id := a.collectionWorkspace.selectedID
+		if id == "" {
+			id = a.Svc.Settings.Get().WorkspaceCollectionID
+		}
+		if s.collectionNames[id] != "" {
+			return id
+		}
+		if len(s.collectionIDs) > 0 {
+			return s.collectionIDs[0]
+		}
+		return ""
+	}
 	if a.active >= 0 && a.active < len(a.tabs) {
 		if id := a.Active().CollectionID; id != "" {
 			if _, ok := a.Svc.Collections.Get(id); ok {

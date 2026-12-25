@@ -23,6 +23,12 @@ type historyRecord struct {
 	model.HistoryEntry
 }
 
+func (v historyService) Revision() uint64 {
+	v.s.mu.RLock()
+	defer v.s.mu.RUnlock()
+	return v.s.historyRevision
+}
+
 func (h historyService) List() []model.HistoryEntry {
 	h.s.mu.RLock()
 	defer h.s.mu.RUnlock()
@@ -187,6 +193,7 @@ func (s *Store) saveHistory(entries []historyRecord) error {
 	}
 	previous := s.history
 	s.history = entries
+	s.historyRevision = nextRevision.Add(1)
 	retained := make(map[string]bool, len(entries))
 	for _, record := range entries {
 		retained[record.ResponseID] = true

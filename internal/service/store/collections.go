@@ -13,6 +13,12 @@ import (
 
 type collectionService struct{ s *Store }
 
+func (v collectionService) Revision() uint64 {
+	v.s.mu.RLock()
+	defer v.s.mu.RUnlock()
+	return v.s.collectionRevision
+}
+
 func (c collectionService) List() []model.Collection {
 	c.s.mu.RLock()
 	defer c.s.mu.RUnlock()
@@ -56,6 +62,7 @@ func (s *Store) saveCollection(col model.Collection) error {
 		return err
 	}
 	s.collections[col.ID] = col
+	s.collectionRevision = nextRevision.Add(1)
 	return nil
 }
 
@@ -105,6 +112,7 @@ func (c collectionService) Delete(id string) error {
 		return err
 	}
 	delete(c.s.collections, id)
+	c.s.collectionRevision = nextRevision.Add(1)
 	return nil
 }
 

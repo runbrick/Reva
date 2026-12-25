@@ -150,7 +150,11 @@ func (a *App) studioCollectionPicker(width float32) {
 	theme, labels := ui.PageTheme(), a.S.Collections
 	activeID := a.workspaceCollectionID()
 	name := labels.Title
-	if collection, found := a.Svc.Collections.Get(activeID); found {
+	if snapshotRevision(a.Svc.Collections) != 0 {
+		if label, ok := a.collections.collectionNames[activeID]; ok {
+			name = label
+		}
+	} else if collection, found := a.Svc.Collections.Get(activeID); found {
 		name = collection.Name
 	}
 	pickerWidth := Space6 * 7

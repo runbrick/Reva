@@ -2,15 +2,16 @@ package gui
 
 import (
 	"fmt"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/runbrick/reva/internal/service/store"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
-	"runtime"
-	"strings"
-	"testing"
-	"time"
 )
 
 func workspaceFixture(t testing.TB) string {
@@ -104,5 +105,49 @@ func BenchmarkWorkspaceHistoryFilter(b *testing.B) {
 			a.history.search = ""
 		}
 		a.history.rebuild(entries, a.S.History, now)
+	}
+}
+
+func BenchmarkWorkspaceRequestPaint(b *testing.B) {
+	s, err := store.Open(workspaceFixture(b))
+	if err != nil {
+		b.Fatal(err)
+	}
+	svc := fake.New()
+	svc.Collections, svc.Settings, svc.History, svc.Environments = s.Collections(), s.Settings(), s.History(), s.Environments()
+	a := NewDesktop(svc)
+	col := svc.Collections.List()[0]
+	a.OpenRequest(*col.Items[len(col.Items)-1].Request, col.ID)
+	d, err := app.NewDriver(a.Config(), nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer d.Close()
+	for b.Loop() {
+		if err := d.Resize(1440, 900); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestHistoryReplacementRefreshesSameID(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	svc := fake.New()
+	svc.History = workspaceStore(t).History()
+	entry := historyEntry("fixed", "https://example.test/old", model.MethodGet, time.Now())
+	authMust(t, svc.History.Add(entry))
+	h := newHarness(t, svc)
+	h.App.Main = PageHistory
+	authMust(t, h.D.Resize(1280, 800))
+	if !h.shows(entry.Request.URL) {
+		t.Fatal("original entry missing")
+	}
+	entry.Request.URL = "https://example.test/new"
+	authMust(t, svc.History.(interface {
+		ReplaceHistory([]model.HistoryEntry) error
+	}).ReplaceHistory([]model.HistoryEntry{entry}))
+	authMust(t, h.D.Resize(1280, 800))
+	if !h.shows(entry.Request.URL) {
+		t.Fatal("stale entry after same-ID replacement")
 	}
 }

@@ -433,7 +433,9 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	a.env.drafts = nil
 	a.env.selected = ""
 
-	a.history.ready = false
+	a.history.entries = nil
+ a.history.revision=0
+ a.history.ready = false
 	a.history.rows = nil
 
 	a.settings.sync = syncState{}

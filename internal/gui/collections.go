@@ -20,6 +20,7 @@ import (
 // collectionsState is the collections pane's and save dialog's UI state.
 // Owned by the collections PR.
 type collectionsState struct {
+	revision                        uint64
 	tree                            ui.TreeState
 	all, visible                    []collectionNode
 	expanded                        map[string]bool
@@ -257,6 +258,7 @@ func (a *App) setWorkspaceFoldersExpanded(expanded bool) {
 }
 
 func (s *collectionsState) flattenVisible() {
+	clear(s.visible)
 	s.visible = s.visible[:0]
 	query := strings.ToLower(strings.TrimSpace(s.filter))
 	s.appliedFilter = s.filter
@@ -302,8 +304,17 @@ func (a *App) refreshCollections() {
 			return s.folderNames[id]
 		}
 	}
-	cols := a.Svc.Collections.List()
 	text := a.S.Collections
+	revision := snapshotRevision(a.Svc.Collections)
+	if revision != 0 && s.ready && revision == s.revision && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount {
+		if expansionLoaded {
+			s.flattenVisible()
+		}
+		return
+	}
+	// Sample before List so a concurrent write can only cause an extra refresh.
+	s.revision = revision
+	cols := a.Svc.Collections.List()
 	if s.ready && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount && s.matches(cols) {
 		if expansionLoaded {
 			s.flattenVisible()
@@ -312,6 +323,8 @@ func (a *App) refreshCollections() {
 	}
 	s.ready = true
 	s.settingsFormat, s.countFormat = text.SettingsFor, text.SidebarCount
+	clear(s.all)
+	clear(s.collectionIDs)
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
 	s.collectionNames = make(map[string]string, len(cols))
 	for _, col := range cols {

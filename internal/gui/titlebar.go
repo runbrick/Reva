@@ -162,7 +162,7 @@ func (a *App) studioCollectionPicker(width float32) {
 		pickerWidth = Space6 * 6
 	}
 	trigger := ui.ButtonBase(labels.Collection).Width(pickerWidth).Height(30).Shrink(0).
-		Radius(theme.Metrics.RadiusControl).Border(1, theme.Border).Background(theme.Card).
+		Radius(theme.Metrics.RadiusSurface).Background(a.palette.Subtle).
 		PadX(Space2).Gap(Space2).Tooltip(name).Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 		Pressed(ui.Look{}.Background(theme.Muted)).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
 		ui.Text(name).FontSize(theme.Metrics.FontSizeS).Grow(1).Ellipsis()
@@ -201,9 +201,8 @@ func (a *App) titlebarBrand(width float32) {
 		})
 		ui.Text(a.S.Common.AppName).Bold().FontSize(theme.Metrics.FontSizeM)
 		if width >= 1200 {
-			ui.Text("v"+settingsVersion).Mono().FontSize(10).Muted().
-				Background(a.palette.Subtle).Border(1, theme.Border).
-				Radius(theme.Metrics.RadiusItem()).PadX(Space1).Shrink(0)
+			ui.Text("v" + settingsVersion).Mono().FontSize(10).Muted().
+				PadX(Space1).Shrink(0)
 		}
 		ui.Divider().Vertical().Height(18)
 	})

@@ -37,12 +37,16 @@ type breadcrumbSegment struct {
 }
 
 type breadcrumbState struct {
-	segments     []breadcrumbSegment
-	moreOpen     bool
-	ellipsisOpen bool
-	editingTabID int
-	editingName  string
-	renameKey    func(gfx.KeyEvent) gfx.EventResult
+	// Only cache the saved route, never the request or its parent subtrees.
+	revision                                uint64
+	collectionID, requestID, collectionName string
+	route                                   []model.Item
+	segments                                []breadcrumbSegment
+	moreOpen                                bool
+	ellipsisOpen                            bool
+	editingTabID                            int
+	editingName                             string
+	renameKey                               func(gfx.KeyEvent) gfx.EventResult
 }
 
 func (s *breadcrumbState) onRenameKey(event gfx.KeyEvent) gfx.EventResult {
@@ -51,6 +55,23 @@ func (s *breadcrumbState) onRenameKey(event gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	return gfx.EventResult{}
+}
+
+func (a *App) savedRoute(collectionID, requestID string) (string, []model.Item) {
+	s := &a.breadcrumb
+	revision := snapshotRevision(a.Svc.Collections)
+	if revision != 0 && s.revision == revision && s.collectionID == collectionID && s.requestID == requestID {
+		return s.collectionName, s.route
+	}
+	s.revision, s.collectionID, s.requestID = revision, collectionID, requestID
+	col, _ := a.Svc.Collections.Get(collectionID)
+	s.collectionName = col.Name
+	s.route = model.ItemPath(col.Items, requestID)
+	for i := range s.route {
+		node := &s.route[i]
+		*node = model.Item{ID: node.ID, Name: node.Name, ModuleID: node.ModuleID}
+	}
+	return s.collectionName, s.route
 }
 
 func (a *App) resolveBreadcrumb(t *Tab) ([]breadcrumbSegment, bool) {
@@ -97,44 +118,42 @@ func (a *App) resolveBreadcrumb(t *Tab) ([]breadcrumbSegment, bool) {
 	}
 
 	if t.CollectionID != "" {
-		if col, ok := a.Svc.Collections.Get(t.CollectionID); ok {
-			if path := model.ItemPath(col.Items, t.Request.ID); len(path) > 0 {
-				s.segments = append(s.segments, breadcrumbSegment{
-					kind:         breadcrumbCollection,
-					label:        col.Name,
-					tooltip:      labels.OpenCollection,
-					collectionID: col.ID,
-				})
-				modulesEnabled := !a.Svc.Settings.Get().DisableModuleURLs
-				for _, node := range path[:len(path)-1] {
-					tooltip := labels.OpenFolder
-					if modulesEnabled && node.ModuleID != "" {
-						tooltip = labels.OpenModule
-					}
-					s.segments = append(s.segments, breadcrumbSegment{
-						kind:         breadcrumbFolder,
-						label:        node.Name,
-						tooltip:      tooltip,
-						collectionID: col.ID,
-						itemID:       node.ID,
-					})
-				}
-				name := t.Request.Name
-				if name == "" {
-					name = path[len(path)-1].Name
-				}
-				if name == "" {
-					name = a.requestTabTitle(t)
+		if nameOfCollection, path := a.savedRoute(t.CollectionID, t.Request.ID); len(path) > 0 {
+			s.segments = append(s.segments, breadcrumbSegment{
+				kind:         breadcrumbCollection,
+				label:        nameOfCollection,
+				tooltip:      labels.OpenCollection,
+				collectionID: t.CollectionID,
+			})
+			modulesEnabled := !a.Svc.Settings.Get().DisableModuleURLs
+			for _, node := range path[:len(path)-1] {
+				tooltip := labels.OpenFolder
+				if modulesEnabled && node.ModuleID != "" {
+					tooltip = labels.OpenModule
 				}
 				s.segments = append(s.segments, breadcrumbSegment{
-					kind:         breadcrumbRequest,
-					label:        name,
-					tooltip:      labels.RenameTooltip,
-					collectionID: col.ID,
-					itemID:       t.Request.ID,
+					kind:         breadcrumbFolder,
+					label:        node.Name,
+					tooltip:      tooltip,
+					collectionID: t.CollectionID,
+					itemID:       node.ID,
 				})
-				return s.segments, true
 			}
+			name := t.Request.Name
+			if name == "" {
+				name = path[len(path)-1].Name
+			}
+			if name == "" {
+				name = a.requestTabTitle(t)
+			}
+			s.segments = append(s.segments, breadcrumbSegment{
+				kind:         breadcrumbRequest,
+				label:        name,
+				tooltip:      labels.RenameTooltip,
+				collectionID: t.CollectionID,
+				itemID:       t.Request.ID,
+			})
+			return s.segments, true
 		}
 	}
 

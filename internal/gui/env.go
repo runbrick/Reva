@@ -77,10 +77,27 @@ func (a *App) tabCollection(t *Tab) (model.Collection, bool) {
 	return model.Collection{}, false
 }
 
+// tabScope mirrors tabCollection for consumers that only need environment
+// settings and variables. The result may omit Items.
+func (a *App) tabScope(t *Tab) (model.Collection, bool) {
+	reader, ok := a.Svc.Collections.(interface {
+		Scope(string) (model.Collection, bool)
+	})
+	if !ok {
+		return a.tabCollection(t)
+	}
+	if t != nil && t.CollectionID != "" {
+		if col, found := reader.Scope(t.CollectionID); found {
+			return col, true
+		}
+	}
+	return reader.Scope(a.workspaceCollectionID())
+}
+
 // scopedVarsFor returns collection + active environment variables without globals,
 // so execution.Plan can layer globals underneath and honor pm.globals.set/unset.
 func (a *App) scopedVarsFor(t *Tab) []model.KV {
-	col, _ := a.tabCollection(t)
+	col, _ := a.tabScope(t)
 	out := append([]model.KV(nil), col.Variables...)
 	if env, ok := a.activeEnvironment(col); ok {
 		for _, kv := range env.Variables {
@@ -94,7 +111,7 @@ func (a *App) scopedVarsFor(t *Tab) []model.KV {
 
 func (a *App) environmentCollection() model.Collection {
 	if a.Main == PageWorkbench && a.Section != SectionEnvironments {
-		col, _ := a.tabCollection(a.Active())
+		col, _ := a.tabScope(a.Active())
 		return col
 	}
 	return model.Collection{}

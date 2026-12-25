@@ -309,7 +309,7 @@ func (a *App) responseTLSErrorHelp() {
 func (a *App) responsePlaceholder() {
 	theme := ui.PageTheme()
 	ui.Row().FillWidth().Height(TabBarHeight).Shrink(0).PadX(Space4).Gap(Space2).
-		Items(ui.Center).Background(a.palette.Subtle).Children(func() {
+		Items(ui.Center).Background(theme.Card).Children(func() {
 		ui.Icon(icons.Braces).Size(Space4, Space4).Color(theme.MutedForeground)
 		ui.Text(a.S.Response.Title).FontSize(theme.Metrics.FontSizeS).Bold()
 	})
@@ -319,14 +319,14 @@ func (a *App) responsePlaceholder() {
 		shortcut = a.S.Response.MacSendShortcut
 	}
 	ui.Column().FillWidth().Grow(1).MinHeight(0).Center().PadX(Space4).Children(func() {
-		ui.Column().FillWidth().MaxWidth(Space6*16).PadX(Space4).PadY(Space3).Gap(Space2).Items(ui.Center).
-			Radius(theme.Metrics.RadiusSurface).Border(1, theme.Border).Background(theme.Card).Children(func() {
-			ui.Row().Size(Space4*2, Space4*2).Radius(theme.Metrics.RadiusControl).Background(theme.Muted).
-				Center().Children(func() { ui.Icon(icons.Braces).Size(Space4, Space4).Color(theme.Foreground) })
-			ui.Wrap(a.S.Response.EmptyHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeS).Muted()
-			ui.Text(shortcut).Mono().FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(2).
-				Radius(theme.Metrics.RadiusControl).Background(a.palette.Subtle).Border(1, theme.Border)
-		})
+		ui.Column().FillWidth().MaxWidth(Space6 * 16).PadX(Space4).PadY(Space3).Gap(Space2).Items(ui.Center).
+			Children(func() {
+				ui.Row().Size(Space6*2, Space6*2).Radius(Space6).Background(a.palette.RailActive).
+					Center().Children(func() { ui.Icon(icons.Send).Size(Space6, Space6).Color(theme.Primary) })
+				ui.Wrap(a.S.Response.EmptyHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeM)
+				ui.Text(shortcut).Mono().FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(2).
+					Radius(theme.Metrics.RadiusControl).Background(a.palette.Subtle).Border(1, theme.Border)
+			})
 	})
 }
 
@@ -439,7 +439,7 @@ func (a *App) responseResult(t *Tab) {
 		ui.Row().Gap(Space1).Items(ui.Center).Children(renderActions)
 	}
 	if stacked {
-		ui.Column().FillWidth().Shrink(0).Background(a.palette.Subtle).Children(func() {
+		ui.Column().FillWidth().Shrink(0).Background(theme.Card).Children(func() {
 			a.responseTabs(v, sections, &captions, paneWidth-2*Space2, true)
 			ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
 			ui.Flow().FillWidth().MinHeight(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space1).
@@ -623,7 +623,7 @@ func (a *App) responseBodyContent(t *Tab, v *responseView) {
 	ui.Flow().FillWidth().Shrink(0).PadX(barPadX).PadY(Space1).Gap(barGap).LineGap(Space1).Items(ui.Center).Justify(ui.Between).
 		Background(theme.Card).Children(func() {
 		ui.Row().Gap(barGap).Items(ui.Center).Children(func() {
-			ui.Row().Pad(2).Gap(2).Shrink(0).Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+			ui.Row().Pad(2).Gap(2).Shrink(0).Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).
 				FocusGroup(ui.FocusHorizontal).Children(func() {
 				for _, mode := range responseModes {
 					label := a.responseModeLabel(mode)
@@ -631,17 +631,7 @@ func (a *App) responseBodyContent(t *Tab, v *responseView) {
 					pill := ui.RadioBase(&v.mode, mode, label).
 						PadX(pillPadX).Height(22).Radius(theme.Metrics.RadiusItem()).Shrink(0).
 						Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
-					fg := theme.MutedForeground
-					if v.mode == mode {
-						fg = theme.Foreground
-						pill.Background(theme.Card).Border(1, theme.Border)
-					}
-					pill.Children(func() {
-						lbl := ui.Text(label).FontSize(11).Color(fg)
-						if v.mode == mode {
-							lbl.Bold()
-						}
-					})
+					a.modeLabel(pill, label, 11, v.mode == mode)
 				}
 			})
 			if !ultraCompact {

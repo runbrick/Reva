@@ -421,6 +421,9 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	a.plugins.registry = nil
 	a.plugins.selectedID = ""
 
+	a.breadcrumb.route = nil
+	a.breadcrumb.revision = 0
+	a.collections.keys = nil
 	a.collections.all = nil
 	a.collections.visible = nil
 	a.collections.ready = false
@@ -434,8 +437,8 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	a.env.selected = ""
 
 	a.history.entries = nil
- a.history.revision=0
- a.history.ready = false
+	a.history.revision = 0
+	a.history.ready = false
 	a.history.rows = nil
 
 	a.settings.sync = syncState{}

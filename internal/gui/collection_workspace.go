@@ -32,8 +32,8 @@ func (a *App) workspaceCollectionID() string {
 	if snapshotRevision(a.Svc.Collections) != 0 {
 		a.refreshCollections()
 		s := &a.collections
-		if a.active>=0 && a.active<len(a.tabs) && s.collectionNames[a.tabs[a.active].CollectionID]!="" {
- return a.tabs[a.active].CollectionID
+		if a.active >= 0 && a.active < len(a.tabs) && s.collectionNames[a.tabs[a.active].CollectionID] != "" {
+			return a.tabs[a.active].CollectionID
 		}
 		id := a.collectionWorkspace.selectedID
 		if id == "" {

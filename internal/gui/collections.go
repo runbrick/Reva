@@ -120,7 +120,8 @@ func (a *App) collectionMethodBadge(method model.Method) ui.Box {
 	}
 	color := a.palette.MethodColor(method)
 	return ui.Row().MinWidth(minWidth).Shrink(0).Items(ui.Center).Children(func() {
-		ui.Text(string(method)).FontSize(fontSize).Mono().Bold().Color(color).Shrink(0)
+		ui.Text(string(method)).FontSize(fontSize).Mono().Bold().Color(color).PadX(Space1).PadY(1).
+			Background(color.WithAlpha(0.10)).Radius(ui.PageTheme().Metrics.RadiusControl).Shrink(0)
 	})
 }
 
@@ -187,20 +188,21 @@ func (s *collectionsState) matches(cols []model.Collection) bool {
 	return at == len(s.all)
 }
 
-func (s *collectionsState) appendNode(n collectionNode) {
+func (s *collectionsState) appendNode(n collectionNode, previous map[string]int) {
 	k := s.nodeKey(n)
-	if _, ok := s.keys[k]; !ok {
+	n.key = previous[k]
+	if n.key == 0 {
 		s.nextKey++
-		s.keys[k] = s.nextKey
+		n.key = s.nextKey
 	}
-	n.key = s.keys[k]
+	s.keys[k] = n.key
 	if n.branch {
 		n.countLabel = fmt.Sprintf(s.countFormat, n.requests)
 	}
 	s.all = append(s.all, n)
 }
 
-func (s *collectionsState) appendItems(colID, parentID string, items []model.Item, depth int) {
+func (s *collectionsState) appendItems(colID, parentID string, items []model.Item, depth int, previous map[string]int) {
 	for _, item := range items {
 		n := collectionNode{collectionID: colID, id: item.ID, parentID: parentID, name: item.Name, depth: depth, module: item.ModuleID != "", branch: item.Type == model.ItemFolder}
 		if n.branch {
@@ -210,8 +212,8 @@ func (s *collectionsState) appendItems(colID, parentID string, items []model.Ite
 		if item.Request != nil {
 			n.method = item.Request.Method
 		}
-		s.appendNode(n)
-		s.appendItems(colID, item.ID, item.Items, depth+1)
+		s.appendNode(n, previous)
+		s.appendItems(colID, item.ID, item.Items, depth+1, previous)
 	}
 }
 
@@ -292,7 +294,6 @@ func (a *App) refreshCollections() {
 	s := &a.collections
 	expansionLoaded := a.loadCollectionExpansion()
 	if !s.ready {
-		s.keys = make(map[string]int)
 		s.tree.Node, s.tree.Key, s.label = s.node, s.rowKey, s.rowLabel
 		s.tree.RowHeight = collectionTreeRowHeight(&a.theme)
 		s.tree.CanDrop = s.canDrop
@@ -323,6 +324,9 @@ func (a *App) refreshCollections() {
 	}
 	s.ready = true
 	s.settingsFormat, s.countFormat = text.SettingsFor, text.SidebarCount
+	// Reuse identities for surviving nodes without retaining deleted IDs.
+	previousKeys := s.keys
+	s.keys = make(map[string]int, len(s.all))
 	clear(s.all)
 	clear(s.collectionIDs)
 	s.all, s.collectionIDs = s.all[:0], s.collectionIDs[:0]
@@ -331,8 +335,8 @@ func (a *App) refreshCollections() {
 		s.collectionIDs = append(s.collectionIDs, col.ID)
 		s.collectionNames[col.ID] = col.Name
 		http, ws, grpc := collectionRequestCounts(col.Items)
-		s.appendNode(collectionNode{collectionID: col.ID, name: col.Name, branch: true, requests: http + ws + grpc})
-		s.appendItems(col.ID, "", col.Items, 1)
+		s.appendNode(collectionNode{collectionID: col.ID, name: col.Name, branch: true, requests: http + ws + grpc}, previousKeys)
+		s.appendItems(col.ID, "", col.Items, 1, previousKeys)
 	}
 	// Distinguish header settings controls for collections with the same name.
 	rootNames := make(map[string]int)

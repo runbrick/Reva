@@ -570,7 +570,7 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 			ui.Row().FillWidth().Height(height).Items(ui.Center).Children(methodAndModule)
 		}
 		urlRow := ui.Row().MinWidth(Space6*8).Height(height).Items(ui.Center).
-			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusControl).Clip()
+			Background(a.palette.InputBg).Border(1, theme.Input).Radius(theme.Metrics.RadiusSurface).Clip()
 		if stackSend {
 			urlRow.FillWidth()
 		} else {
@@ -670,7 +670,7 @@ func (a *App) requestSectionTabs(t *Tab, s *requestTabState) {
 		captions[section] = workbenchCaption{label: label, accessible: caption.accessible, badge: caption.countLabel,
 			dot: section == requestBody && requestHasBody(t.Request.Body)}
 	}
-	row := ui.Row().FillWidth().Shrink(0).PadX(Space2).Background(a.palette.Subtle).Items(ui.Center)
+	row := ui.Row().FillWidth().Shrink(0).PadX(Space2).Background(ui.PageTheme().Card).Items(ui.Center)
 	workbenchTabs(a, row, a.requestPaneWidth()-2*Space2, &s.sectionMenu, &s.section, requestSections, &captions,
 		a.S.Compact().RequestMore, "", requestParams, 0)
 	ui.Divider()

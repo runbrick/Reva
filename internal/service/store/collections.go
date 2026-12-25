@@ -42,6 +42,16 @@ func (c collectionService) Get(id string) (model.Collection, bool) {
 	return cloneCollection(col), ok
 }
 
+// Scope returns detached collection settings and variables without copying
+// the request tree. It is for readers, never for saving a collection.
+func (c collectionService) Scope(id string) (model.Collection, bool) {
+	c.s.mu.RLock()
+	defer c.s.mu.RUnlock()
+	col, ok := c.s.collections[id]
+	col.Items = nil
+	return cloneCollection(col), ok
+}
+
 func (c collectionService) Create(name string) (model.Collection, error) {
 	col := model.Collection{Version: model.SchemaVersion, ID: storage.NewID(), Name: name, Items: []model.Item{}, EnvironmentScope: &model.CollectionEnvironmentScope{}}
 	return col, c.Save(col)

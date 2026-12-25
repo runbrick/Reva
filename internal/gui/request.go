@@ -275,9 +275,10 @@ func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 			if s.jsonBody.declare(a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
 				t.Dirty = true
 			}
+			s.editorEnhance.reveal(s.jsonBody.native.Editor, &s.jsonBody.view)
 		})
 		if bodyBox.Shortcut(ui.Primary, "f") {
-			s.editorEnhance.FindOpen = true
+			s.editorEnhance.openFind()
 		}
 	case model.BodyRaw:
 		a.soapBodyControls(t)
@@ -312,12 +313,21 @@ func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 				if s.xmlBody.declareXML(a, t, &b.Text, a.S.Request.BodyText, a.palette, s.editorEnhance.Folded) {
 					t.Dirty = true
 				}
-			} else if variableArea(a, &b.Text, a.S.Request.BodyText, a.S.Request.BodyTextPlaceholder).Mono().FillWidth().Height(Space6 * 6).Changed() {
-				t.Dirty = true
+				s.editorEnhance.reveal(s.xmlBody.native.Editor, &s.xmlBody.view)
+			} else {
+				area := variableArea(a, &b.Text, a.S.Request.BodyText, a.S.Request.BodyTextPlaceholder).Mono().FillWidth().Height(Space6 * 6)
+				if area.Changed() {
+					t.Dirty = true
+				}
+				if s.editorEnhance.pending {
+					if input := ui.CurrentPage().TextInput(app.TextInputContext{ID: area.N().ID}); input != nil {
+						s.editorEnhance.reveal(input.Editor, nil)
+					}
+				}
 			}
 		})
 		if bodyBox.Shortcut(ui.Primary, "f") {
-			s.editorEnhance.FindOpen = true
+			s.editorEnhance.openFind()
 		}
 	case model.BodyURLEncoded:
 		if a.kvTable(&s.encoded, &b.URLEncoded) {

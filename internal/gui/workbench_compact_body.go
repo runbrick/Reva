@@ -175,41 +175,8 @@ func (a *App) requestJSONToolbar(t *Tab, s *requestTabState, width float32, comp
 		}
 		ui.Key("find")
 		if action(l.EditorFind, icons.Search, state.FindOpen) {
-			state.FindOpen = !state.FindOpen
+			state.toggleFind()
 		}
 	})
-	if !state.FindOpen {
-		return
-	}
-	matches := CountEditorMatches(*source, state.FindQuery, state.CaseSensitive)
-	ui.Column().FillWidth().Gap(Space1+2).Pad(Space2).
-		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
-			ui.TextField(&state.FindQuery, l.EditorFind, l.EditorFind).Height(28).Grow(1).MinWidth(0)
-			ui.TextField(&state.ReplaceText, l.EditorReplace, l.EditorReplace).Height(28).Grow(1).MinWidth(0)
-		})
-		actions := ui.Flow().FillWidth().Gap(Space2).Items(ui.Center)
-		actions.Children(func() {
-			ui.Checkbox(&state.CaseSensitive, l.EditorCase)
-			ui.Text(fmt.Sprintf("%s: %d", l.EditorMatches, matches)).FontSize(theme.Metrics.FontSizeS).Muted().Shrink(0)
-			if ui.Button(l.EditorReplaceOne).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
-				ui.After(func() {
-					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, false)
-					if n > 0 {
-						*source = next
-						onChange()
-					}
-				})
-			}
-			if ui.Button(l.EditorReplaceAll).Small().Outline().Shrink(0).Disabled(matches == 0).Clicked() {
-				ui.After(func() {
-					next, n := ReplaceEditorMatches(*source, state.FindQuery, state.ReplaceText, state.CaseSensitive, true)
-					if n > 0 {
-						*source = next
-						onChange()
-					}
-				})
-			}
-		})
-	})
+	a.editorFindBar(state, source, onChange)
 }

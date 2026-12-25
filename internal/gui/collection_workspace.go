@@ -6,6 +6,7 @@ type collectionWorkspaceState struct {
 
 // InitializeCollectionWorkspace seeds an empty store once at desktop startup.
 func (a *App) InitializeCollectionWorkspace(defaultName string) error {
+	a.restorePageSession()
 	settings := a.Svc.Settings.Get()
 	if settings.CollectionWorkspaceInitialized {
 		return nil

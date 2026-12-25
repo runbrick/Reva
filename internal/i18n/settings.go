@@ -29,6 +29,7 @@ type Settings struct {
 	LayoutHorizontal, LayoutVertical                                     string
 	Language, LanguageDescription, Chinese, English                      string
 	AllowMultipleInstances, AllowMultipleInstancesDescription            string
+	RestorePages, RestorePagesDescription                                string
 	SystemTray, CloseToTray, CloseToTrayDescription                      string
 	NavigationRail, NavigationRailDescription                            string
 	ShowRailItem, ResetRail, CustomizeRail, Experimental                 string
@@ -129,6 +130,7 @@ var settingsZh = Settings{
 	WorkbenchLayout: "工作台布局", WorkbenchLayoutDescription: "选择请求参数区与响应区的排列方式。", LayoutHorizontal: "左右排列", LayoutVertical: "上下排列",
 	Language: "语言", LanguageDescription: "选择界面显示语言。", Chinese: "中文", English: "English",
 	AllowMultipleInstances: "允许多开", AllowMultipleInstancesDescription: "允许同时运行多个 Reva 窗口实例；关闭时再次启动将唤起已打开的窗口。",
+	RestorePages: "恢复上次打开的页面", RestorePagesDescription: "启动时重新打开退出前的页面和已保存的标签页。未保存的更改不会恢复。",
 	SystemTray: "系统托盘", CloseToTray: "允许关闭到托盘", CloseToTrayDescription: "在关闭确认中提供「留在后台」，可将窗口隐藏到系统托盘。",
 	NavigationRail: "左侧导航栏", NavigationRailDescription: "自定义左侧导航栏显示的功能图标。接口与设置始终显示，也可在导航栏右键快捷配置。",
 	ShowRailItem: "显示%s", ResetRail: "恢复默认", CustomizeRail: "在设置中管理…", Experimental: "实验性",
@@ -254,6 +256,7 @@ var settingsEn = Settings{
 	WorkbenchLayout: "Workbench layout", WorkbenchLayoutDescription: "Choose how the request editor and response viewer are arranged.", LayoutHorizontal: "Side by side", LayoutVertical: "Stacked",
 	Language: "Language", LanguageDescription: "Choose the interface language.", Chinese: "中文", English: "English",
 	AllowMultipleInstances: "Allow multiple instances", AllowMultipleInstancesDescription: "Allow running multiple Reva windows at the same time; when off, launching again focuses the existing window.",
+	RestorePages: "Restore previous pages", RestorePagesDescription: "Reopen the last page and saved tabs on startup. Unsaved edits are discarded.",
 	SystemTray: "System tray", CloseToTray: "Allow closing to tray", CloseToTrayDescription: "Offer to keep Reva running in the system tray when closing the main window.",
 	NavigationRail: "Navigation rail", NavigationRailDescription: "Choose which feature icons appear in the left navigation rail. APIs and Settings are always shown; you can also right-click the rail.",
 	ShowRailItem: "Show %s", ResetRail: "Reset to defaults", CustomizeRail: "Customize in Settings…", Experimental: "Experimental",

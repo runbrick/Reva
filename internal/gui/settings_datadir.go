@@ -387,6 +387,7 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 		a.Svc.Settings = result.store.Settings()
 	}
 	a.settings.dir = result.dir
+	a.settings.restorePages = readPageSession(result.dir).Enabled
 	a.settings.dirError = nil
 	if defaultDir, err := storage.DefaultDir(); err == nil {
 		dd.defaultDir = defaultDir

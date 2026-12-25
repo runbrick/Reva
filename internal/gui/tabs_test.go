@@ -1097,27 +1097,22 @@ func TestTabsSelectedSurfaceFollowsSelection(t *testing.T) {
 		if selected.Bounds.Height != TabBarHeight {
 			t.Fatalf("selected tab height = %.1f, want %.1f", selected.Bounds.Height, TabBarHeight)
 		}
-		hasFill := func(bounds gfx.Rect, color gfx.Color, radius float32) bool {
+		hasFill := func(bounds gfx.Rect, color gfx.Color) bool {
 			for _, p := range h.D.Snapshot().Primitives {
-				if p.Color == color && p.Radius == radius && p.Bounds == bounds {
+				if p.Color == color && p.Radius == 0 && p.Bounds == bounds {
 					return true
 				}
 			}
 			return false
 		}
-		surface := selected.Bounds
-		surface.X += Space1
-		surface.Y += Space1
-		surface.Width -= 2 * Space1
-		surface.Height -= 2 * Space1
-		underline := func(r gfx.Rect) gfx.Rect {
-			return gfx.Rect{X: r.X + Space3, Y: r.Y + r.Height - Space1 - 2, Width: r.Width - 2*Space3, Height: 2}
+		accent := selected.Bounds
+		accent.Height = 2
+		if !hasFill(selected.Bounds, h.App.theme.Card) || !hasFill(accent, h.App.theme.Primary) {
+			t.Fatalf("missing square surface or top accent on %q", active)
 		}
-		if !hasFill(surface, h.App.theme.Card, h.App.theme.Metrics.RadiusSurface) || !hasFill(underline(selected.Bounds), h.App.theme.Primary, 0) {
-			t.Fatalf("missing rounded surface or underline on %q", active)
-		}
-		if hasFill(underline(other.Bounds), h.App.theme.Primary, 0) {
-			t.Fatalf("inactive tab %q still has an underline", inactive)
+		accent.X = other.Bounds.X
+		if hasFill(accent, h.App.theme.Primary) {
+			t.Fatalf("inactive tab %q still has a top accent", inactive)
 		}
 	}
 	check("TabOne", "TabTwo")

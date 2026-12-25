@@ -228,20 +228,18 @@ func (a *App) tabBar() {
 								if isDragTarget {
 									background = theme.Accent
 								}
-								plate := ui.Slot().Fill().Margin(Space1).Radius(theme.Metrics.RadiusSurface).Background(background)
+								plate := ui.Slot().Fill().Background(background)
 								if isDragSource {
 									plate.Opacity(0.45)
 								}
 							}
-							if !active {
-								ui.Slot().Absolute().Right(0).Top(Space2).Bottom(Space2).Width(1).Background(theme.Border)
-							}
+							ui.Slot().Absolute().Right(0).Top(0).Bottom(0).Width(1).Background(theme.Border)
 							if active {
 								accent := theme.Primary
 								if isDragSource {
 									accent = accent.WithAlpha(0.45)
 								}
-								ui.Slot().Absolute().Left(Space3).Right(Space3).Bottom(Space1).Height(2).Background(accent)
+								ui.Slot().Absolute().Left(0).Right(0).Top(0).Height(2).Background(accent)
 							}
 							row = ui.Row().Fill().PadX(Space3).Gap(Space2).Items(ui.Center).
 								Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()

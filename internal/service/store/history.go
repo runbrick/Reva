@@ -62,8 +62,10 @@ func (h historyService) AddResult(entry model.HistoryEntry, collectionID string,
 			return err
 		}
 	}
-	entries := append([]historyRecord{record}, h.s.history...)
-	if err := h.s.saveHistory(trim(entries, h.s.settings.HistoryLimit)); err != nil {
+	entries := make([]historyRecord, min(len(h.s.history)+1, h.s.settings.HistoryLimit))
+	entries[0] = record
+	copy(entries[1:], h.s.history)
+	if err := h.s.saveHistory(entries); err != nil {
 		if record.ResponseID != "" {
 			_ = os.Remove(h.s.historyResponsePath(record.ResponseID))
 		}
@@ -149,8 +151,9 @@ func (s *Store) historyResponsePath(id string) string {
 func (h historyService) ReplaceHistory(entries []model.HistoryEntry) error {
 	h.s.mu.Lock()
 	defer h.s.mu.Unlock()
-	previous := make(map[string]historyRecord, len(h.s.history))
-	for _, record := range h.s.history {
+	previous := make(map[string]*historyRecord, len(h.s.history))
+	for i := range h.s.history {
+		record := &h.s.history[i]
 		previous[record.ID] = record
 	}
 	entries = entries[:min(len(entries), h.s.settings.HistoryLimit)]

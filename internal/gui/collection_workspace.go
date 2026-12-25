@@ -19,7 +19,7 @@ func (a *App) InitializeCollectionWorkspace(defaultName string) error {
 	if settings.CollectionWorkspaceInitialized {
 		return nil
 	}
-	if len(a.Svc.Collections.List()) == 0 {
+	if len(a.collectionOutline()) == 0 {
 		if _, err := a.Svc.Collections.Create(defaultName); err != nil {
 			return err
 		}

@@ -22,10 +22,10 @@ type historyState struct {
 	method, cachedMethod int
 	status, cachedStatus int
 	list                 ui.ListState
-	rows                 []historyRow
+	index                []historyRow
+	rows                 []*historyRow
 	keys                 map[string]int
-	nextKey, count       int
-	newest               string
+	nextKey              int
 	day                  time.Time
 	strings              i18n.History
 	ready, confirmClear  bool
@@ -35,6 +35,8 @@ type historyRow struct {
 	key                                                 int
 	header                                              bool
 	entry                                               *model.HistoryEntry
+	dayRow                                              *historyRow
+	url, method                                         string
 	label, status, at, duration, headers, body, preview string
 }
 
@@ -44,8 +46,9 @@ func (s *historyState) rowHeader(i int) bool  { return s.rows[i].header }
 
 var historyMethods = [...]model.Method{"", model.MethodGet, model.MethodPost, model.MethodPut, model.MethodPatch, model.MethodDelete}
 
-func (s *historyState) matches(entry model.HistoryEntry, query string) bool {
-	if query != "" && !strings.Contains(strings.ToLower(entry.Request.URL), query) && !strings.Contains(strings.ToLower(string(entry.Request.Method)), query) {
+func (s *historyState) matches(row *historyRow, query string) bool {
+	entry := row.entry
+	if query != "" && !strings.Contains(row.url, query) && !strings.Contains(row.method, query) {
 		return false
 	}
 	if s.method > 0 && s.method < len(historyMethods) && entry.Request.Method != historyMethods[s.method] {
@@ -66,22 +69,69 @@ func (s *historyState) matches(entry model.HistoryEntry, query string) bool {
 }
 
 func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, now time.Time) {
-	newest := ""
-	if len(entries) > 0 {
-		newest = entries[0].ID
-	}
 	localDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	// Entries are immutable; Add changes the newest ID even at the history limit.
-	// Cache filtering, grouping and summaries by this signature, filters and locale.
-	if s.ready && s.count == len(entries) && s.newest == newest && s.cachedSearch == s.search && s.cachedMethod == s.method && s.cachedStatus == s.status && s.day.Equal(localDay) && s.strings == text {
+	changed := !s.ready || !s.day.Equal(localDay) || s.strings != text || len(s.index) != len(entries)
+	// Unversioned services may replace an entry without changing its ID.
+	// Rebind actions to the latest snapshot even when the summary is identical.
+	if !changed && len(entries) > 0 && s.index[0].entry != &entries[0] {
+		for i := range entries {
+			old, next := s.index[i].entry, &entries[i]
+			if old.ID != next.ID || old.At != next.At || old.Request.URL != next.Request.URL || old.Request.Method != next.Request.Method || old.StatusCode != next.StatusCode || old.Error != next.Error || old.Duration != next.Duration {
+				changed = true
+				break
+			}
+		}
+		if !changed {
+			for i := range entries {
+				row := &s.index[i]
+				row.entry = &entries[i]
+				row.headers, row.body, row.preview = "", "", ""
+			}
+		}
+	}
+	if !changed && s.cachedSearch == s.search && s.cachedMethod == s.method && s.cachedStatus == s.status {
 		return
 	}
 	selectedID := ""
 	if i := s.list.Selected(); i >= 0 && i < len(s.rows) && !s.rows[i].header {
 		selectedID = s.rows[i].entry.ID
 	}
-	s.ready, s.count, s.newest = true, len(entries), newest
-	s.cachedSearch, s.cachedMethod, s.cachedStatus, s.day, s.strings = s.search, s.method, s.status, localDay, text
+	if changed {
+		s.buildIndex(entries, text, now)
+		s.ready, s.day, s.strings = true, localDay, text
+		s.list.Key, s.list.Label, s.list.Header = s.rowKey, s.rowLabel, s.rowHeader
+	}
+	s.cachedSearch, s.cachedMethod, s.cachedStatus = s.search, s.method, s.status
+	clear(s.rows)
+	s.rows = s.rows[:0]
+	query := strings.ToLower(s.search)
+	selected := -1
+	var day *historyRow
+	for i := range s.index {
+		row := &s.index[i]
+		if !s.matches(row, query) {
+			continue
+		}
+		if day != row.dayRow {
+			day = row.dayRow
+			s.rows = append(s.rows, day)
+		}
+		if row.entry.ID == selectedID {
+			selected = len(s.rows)
+		}
+		s.rows = append(s.rows, row)
+	}
+	s.list.Select(selected)
+	if selected < 0 {
+		s.list.ScrollTo(0, ui.ListStart)
+	}
+}
+
+// Format and normalize each immutable snapshot once. Changing filters only
+// rebuilds the visible pointer list, preserving row identities and details.
+func (s *historyState) buildIndex(entries []model.HistoryEntry, text i18n.History, now time.Time) {
+	s.index = make([]historyRow, len(entries))
+	s.rows = make([]*historyRow, 0, len(entries)+1)
 	previousKeys := s.keys
 	s.keys = make(map[string]int, len(entries)*2)
 	key := func(id string) int {
@@ -93,16 +143,12 @@ func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, 
 		s.keys[id] = k
 		return k
 	}
-	clear(s.rows)
-	s.rows = s.rows[:0]
-	query := strings.ToLower(s.search)
+	var dayRow *historyRow
 	today, yesterday := now.Format(time.DateOnly), now.AddDate(0, 0, -1).Format(time.DateOnly)
-	lastDay, selected := "", -1
+	lastDay := ""
 	for i := range entries {
 		entry := &entries[i]
-		if !s.matches(*entry, query) {
-			continue
-		}
+
 		at := entry.At.In(now.Location())
 		day := at.Format(time.DateOnly)
 		if day != lastDay {
@@ -113,24 +159,17 @@ func (s *historyState) rebuild(entries []model.HistoryEntry, text i18n.History, 
 			case yesterday:
 				label = text.Yesterday
 			}
-			s.rows = append(s.rows, historyRow{key: key("day:" + day), header: true, label: label})
+			dayRow = &historyRow{key: key("day:" + day), header: true, label: label}
 			lastDay = day
 		}
 		status := strconv.Itoa(entry.StatusCode)
 		if entry.Error != "" || entry.StatusCode == 0 {
 			status = text.Error
 		}
-		if entry.ID == selectedID {
-			selected = len(s.rows)
-		}
-		s.rows = append(s.rows, historyRow{key: key("entry:" + entry.ID), entry: entry,
+		s.index[i] = historyRow{key: key("entry:" + entry.ID), entry: entry, dayRow: dayRow,
+			url: strings.ToLower(entry.Request.URL), method: strings.ToLower(string(entry.Request.Method)),
 			label: string(entry.Request.Method) + " " + entry.Request.URL, status: status,
-			at: at.Format(text.TimeFormat), duration: entry.Duration.String()})
-	}
-	s.list.Key, s.list.Label, s.list.Header = s.rowKey, s.rowLabel, s.rowHeader
-	s.list.Select(selected)
-	if selected < 0 {
-		s.list.ScrollTo(0, ui.ListStart)
+			at: at.Format(text.TimeFormat), duration: entry.Duration.String()}
 	}
 }
 
@@ -281,7 +320,7 @@ func (a *App) historyTable() {
 	s, text, theme := &a.history, a.S.History, ui.PageTheme()
 	if len(s.rows) == 0 {
 		empty := text.Empty
-		if s.count > 0 {
+		if len(s.index) > 0 {
 			empty = text.NoMatches
 		}
 		ui.Column().Fill().Center().Gap(Space3).Children(func() {

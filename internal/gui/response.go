@@ -321,9 +321,9 @@ func (a *App) responsePlaceholder() {
 	ui.Column().FillWidth().Grow(1).MinHeight(0).Center().PadX(Space4).Children(func() {
 		ui.Column().FillWidth().MaxWidth(Space6 * 16).PadX(Space4).PadY(Space3).Gap(Space2).Items(ui.Center).
 			Children(func() {
-				ui.Row().Size(Space6*2, Space6*2).Radius(Space6).Background(a.palette.RailActive).
+				ui.Row().Size(Space6*2, Space6*2).Radius(theme.Metrics.RadiusSurface).Background(a.palette.RailActive).
 					Center().Children(func() { ui.Icon(icons.Send).Size(Space6, Space6).Color(theme.Primary) })
-				ui.Wrap(a.S.Response.EmptyHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeM)
+				ui.Wrap(a.S.Response.EmptyHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeM).Bold()
 				ui.Text(shortcut).Mono().FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(2).
 					Radius(theme.Metrics.RadiusControl).Background(a.palette.Subtle).Border(1, theme.Border)
 			})
@@ -417,7 +417,7 @@ func (a *App) responseResult(t *Tab) {
 	renderFacts := func() {
 		ui.Row().MaxWidth(Space6*9).MinWidth(Space6*2).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
 			Hit(partID("response-status"), t.Response.Status).Tooltip(t.Response.Status).
-			Radius(theme.Metrics.RadiusItem()).Background(statusColor.WithAlpha(0.14)).Children(func() {
+			Radius(theme.Metrics.RadiusSurface).Background(statusColor.WithAlpha(0.12)).Children(func() {
 			statusDot(statusColor)
 			ui.Text(t.Response.Status).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Bold().Color(statusColor).Ellipsis()
 		})

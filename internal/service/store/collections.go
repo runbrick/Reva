@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/service/outline"
 	"github.com/runbrick/reva/internal/storage"
 )
 
@@ -27,12 +28,40 @@ func (c collectionService) List() []model.Collection {
 		cols = append(cols, cloneCollection(col))
 	}
 	slices.SortFunc(cols, func(a, b model.Collection) int {
-		if n := strings.Compare(a.Name, b.Name); n != 0 {
-			return n
-		}
-		return strings.Compare(a.ID, b.ID)
+		return compareCollection(a.Name, a.ID, b.Name, b.ID)
 	})
 	return cols
+}
+
+func compareCollection(name, id, otherName, otherID string) int {
+	if n := strings.Compare(name, otherName); n != 0 {
+		return n
+	}
+	return strings.Compare(id, otherID)
+}
+
+// Outline borrows immutable trees for the duration of a navigation refresh.
+// Every writer clones a collection before editing it.
+func (c collectionService) Outline() []outline.Collection {
+	c.s.mu.RLock()
+	cols := make([]outline.Collection, 0, len(c.s.collections))
+	for _, col := range c.s.collections {
+		cols = append(cols, outline.From(col))
+	}
+	c.s.mu.RUnlock()
+	slices.SortFunc(cols, func(a, b outline.Collection) int { return compareCollection(a.Name, a.ID, b.Name, b.ID) })
+	return cols
+}
+
+// Request copies only the selected request, even for a large collection.
+func (c collectionService) Request(collectionID, itemID string) (model.Request, bool) {
+	c.s.mu.RLock()
+	defer c.s.mu.RUnlock()
+	item := model.FindItem(c.s.collections[collectionID].Items, itemID)
+	if item == nil || item.Request == nil {
+		return model.Request{}, false
+	}
+	return item.Request.Clone(), true
 }
 
 func (c collectionService) Get(id string) (model.Collection, bool) {

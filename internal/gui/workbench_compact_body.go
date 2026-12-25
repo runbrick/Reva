@@ -142,7 +142,7 @@ func (a *App) requestJSONToolbar(t *Tab, s *requestTabState, width float32, comp
 		foldMenuLabel = ""
 	}
 	ui.Row().FillWidth().Height(theme.Metrics.ControlHeight).PadX(Space2).Gap(Space1).Items(ui.Center).
-		Background(a.palette.Subtle).Border(1, a.palette.BorderSubtle).Radius(theme.Metrics.RadiusControl).Children(func() {
+		Background(theme.Card).Children(func() {
 		if compact {
 			a.requestBodyPicker(t, s, pickerWidth, foldMenuLabel)
 		}

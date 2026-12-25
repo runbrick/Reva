@@ -111,35 +111,6 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectio
 		if collectionHelp != "" {
 			ui.Wrap(collectionHelp).Muted()
 		}
-		source := pre
-		if st.testsEditor {
-			source = test
-		}
-		a.editorFindBar(st.findState(), source, markDirty)
-		ui.Row().FillWidth().Gap(Space2).Children(func() {
-			ui.Column().Gap(Space1).Shrink(0).Children(func() {
-				if a.scriptStage(l.PreRequest, !st.testsEditor, *pre != "") {
-					st.testsEditor = false
-				}
-				if a.scriptStage(l.Tests, st.testsEditor, *test != "") {
-					st.testsEditor = true
-				}
-			})
-			ui.Divider().Vertical()
-			ui.Column().Grow(1).MinWidth(0).Children(func() {
-				text, label := pre, a.S.Scripts.PreRequest
-				editor := &st.preEditor
-				if st.testsEditor {
-					text, label = test, a.S.Scripts.Tests
-					editor = &st.testEditor
-				}
-				find := st.findState()
-				if editor.declare(a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
-					markDirty()
-				}
-				find.reveal(editor.editor, &editor.view)
-			})
-		})
 		ui.Row().FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
 			if ui.Button(l.HelpLabel).Icon(icons.Info).IconOnly().Small().Ghost().Tooltip(l.HelpLabel).Clicked() {
 				st.helpOpen = !st.helpOpen
@@ -176,6 +147,35 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectio
 		if st.helpOpen {
 			ui.Wrap(l.Help).Muted()
 		}
+		source := pre
+		if st.testsEditor {
+			source = test
+		}
+		a.editorFindBar(st.findState(), source, markDirty)
+		ui.Row().FillWidth().Gap(Space2).Children(func() {
+			ui.Column().Gap(Space1).Shrink(0).Children(func() {
+				if a.scriptStage(l.PreRequest, !st.testsEditor, *pre != "") {
+					st.testsEditor = false
+				}
+				if a.scriptStage(l.Tests, st.testsEditor, *test != "") {
+					st.testsEditor = true
+				}
+			})
+			ui.Divider().Vertical()
+			ui.Column().Grow(1).MinWidth(0).Children(func() {
+				text, label := pre, a.S.Scripts.PreRequest
+				editor := &st.preEditor
+				if st.testsEditor {
+					text, label = test, a.S.Scripts.Tests
+					editor = &st.testEditor
+				}
+				find := st.findState()
+				if editor.declare(a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
+					markDirty()
+				}
+				find.reveal(editor.editor, &editor.view)
+			})
+		})
 	})
 	if panel.Shortcut(ui.Primary, "f") {
 		st.findState().openFind()

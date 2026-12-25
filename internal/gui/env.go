@@ -229,6 +229,9 @@ func envEnabledCount(list []model.KV) int {
 
 // UnresolvedVars lists distinct missing names in URL then enabled-header order.
 func (a *App) UnresolvedVars() []string {
+	if a.Active() == nil {
+		return nil
+	}
 	req, vs := &a.Active().Request, a.Vars()
 	out := vars.Unresolved(req.URL, vs)
 	for _, h := range req.Headers {

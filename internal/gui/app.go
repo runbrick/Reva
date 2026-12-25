@@ -25,6 +25,7 @@ import (
 	"weak"
 
 	"github.com/runbrick/reva/internal/execution"
+	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
@@ -194,14 +195,21 @@ type App struct {
 	collectionManage    collectionManageState
 }
 
-// New builds the App around svc, applying the stored settings.
+// New builds a workbench with an editable request.
 func New(svc service.Services) *App {
+	a := NewDesktop(svc)
+	a.NewTab()
+	return a
+}
+
+// NewDesktop applies stored settings and leaves the workbench empty until
+// the user opens a request or collection settings.
+func NewDesktop(svc service.Services) *App {
 	a := &App{Svc: svc, Platform: runtime.GOOS}
 	a.sideSplit = ui.SplitterState{Pos: SidebarWidth}
 	a.mainSplit = ui.SplitterState{Ratio: 0.5}
 	a.mainSplitH = ui.SplitterState{Ratio: 0.5}
 	a.ApplySettings(svc.Settings.Get())
-	a.NewTab()
 	return a
 }
 
@@ -249,8 +257,13 @@ func (a *App) Config() app.Config {
 	}))))
 }
 
-// Active returns the tab being edited.
-func (a *App) Active() *Tab { return a.tabs[a.active] }
+// Active returns the tab being edited, or nil on the empty startup page.
+func (a *App) Active() *Tab {
+	if len(a.tabs) == 0 {
+		return nil
+	}
+	return a.tabs[a.active]
+}
 
 // Tabs returns the open tabs.
 func (a *App) Tabs() []*Tab { return a.tabs }
@@ -554,6 +567,19 @@ func (a *App) workbench() {
 		return
 	}
 	ui.Column().Grow(1).FillHeight().Background(a.palette.Surface).Children(func() {
+		if len(a.tabs) == 0 {
+			if ui.Shortcut(ui.Primary, "t") {
+				ui.After(a.newCollectionTab)
+			}
+			theme := ui.PageTheme()
+			ui.Column().Fill().Center().Children(func() {
+				ui.Row().Size(Space6*4, Space6*4).Radius(Space6).
+					Background(theme.Primary.WithAlpha(0.08)).Center().Children(func() {
+					ui.Icon(icons.Reva).Size(Space4*4, Space4*4).Color(theme.Primary)
+				})
+			})
+			return
+		}
 		a.tabBar()
 		t := a.Active()
 		saveBtn, saved := a.breadcrumbBar(t)

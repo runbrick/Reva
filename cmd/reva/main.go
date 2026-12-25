@@ -156,7 +156,7 @@ func main() {
 		log.Fatal(err)
 	}
 	newApp := func() *gui.App {
-		a := gui.New(svc)
+		a := gui.NewDesktop(svc)
 		a.EnableStartupUpdateCheck()
 		a.SeedClipboardWatcher()
 		if err := a.InitializeCollectionWorkspace(a.S.Collections.WorkspaceDefaultName); err != nil {

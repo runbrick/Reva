@@ -703,7 +703,7 @@ func (a *App) OpenRequest(req model.Request, collectionID string) {
 		}
 	}
 	t := a.Active()
-	if t.Kind != requestTabKind || t.Request.URL != "" || t.Dirty || t.Response != nil || t.Sending {
+	if t == nil || t.Kind != requestTabKind || t.Request.URL != "" || t.Dirty || t.Response != nil || t.Sending {
 		t = a.NewTab()
 	}
 	t.Request = req.Clone()
@@ -720,7 +720,7 @@ func (a *App) openRequestSnapshot(req model.Request) {
 		a.Section = SectionAPIs
 	}
 	t := a.Active()
-	if t.Kind != requestTabKind || t.Request.URL != "" || t.Dirty || t.Response != nil || t.Sending {
+	if t == nil || t.Kind != requestTabKind || t.Request.URL != "" || t.Dirty || t.Response != nil || t.Sending {
 		t = a.NewTab()
 	}
 	t.Request = req.Clone()

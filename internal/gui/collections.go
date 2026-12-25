@@ -362,10 +362,14 @@ func (a *App) collectionsPane() {
 		s.tree.ScrollTo(0, ui.ListStart)
 		s.flattenVisible()
 	}
-	s.activeCollection, s.activeRequest = a.Active().CollectionID, a.Active().Request.ID
-	s.activeSettings = a.Active().Kind == collectionSettingsTabKind
-	if s.activeSettings {
-		s.activeRequest = a.Active().TargetID
+	active := a.Active()
+	s.activeCollection, s.activeRequest, s.activeSettings = "", "", false
+	if active != nil {
+		s.activeCollection, s.activeRequest = active.CollectionID, active.Request.ID
+		s.activeSettings = active.Kind == collectionSettingsTabKind
+		if s.activeSettings {
+			s.activeRequest = active.TargetID
+		}
 	}
 	ui.Column().Fill().Children(func() {
 		ui.Column().FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Children(func() {
@@ -674,7 +678,7 @@ func (a *App) collectionsPane() {
 			s.dropOnGuide = false
 		})
 		ui.Divider()
-		folderOverview := a.Active().Kind == collectionSettingsTabKind && a.Active().TargetID != ""
+		folderOverview := s.activeSettings && active.TargetID != ""
 		ui.Key("sidebar-footer")
 		ui.Row().MarginBottom(theme.Metrics.ControlHeight + Space2).FillWidth().PadX(Space2).PadY(Space2).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
 			if !folderOverview {

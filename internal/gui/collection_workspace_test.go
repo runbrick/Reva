@@ -14,6 +14,7 @@ import (
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
 )
 
 func workspaceStore(t *testing.T) *store.Store {
@@ -38,7 +39,7 @@ func startCollectionWorkspace(t *testing.T) *harness {
 		t.Error("collection workspace sent a request")
 		return model.Response{}, nil
 	}
-	a := New(svc)
+	a := NewDesktop(svc)
 	authMust(t, a.InitializeCollectionWorkspace(a.S.Collections.WorkspaceDefaultName))
 	config := a.Config()
 	config.Width, config.Height = 960, 600
@@ -124,10 +125,7 @@ func TestCollectionWorkspaceFreshInstallAndRestart(t *testing.T) {
 					t.Fatal("first launch did not show the workbench in the chosen theme")
 				}
 				workspaceAssertFocus(h, locale.collection)
-				if tab := h.App.Active(); len(h.App.Tabs()) != 1 || tab.CollectionID != "" || tab.Dirty || tab.Request.Method != model.MethodGet {
-					t.Fatalf("seeding changed the blank startup tab: %+v", tab)
-				}
-				assertTabsEditorURL(t, h, "")
+				assertBlankStartup(t, h)
 				want.CollectionWorkspaceInitialized = true
 				if got := h.Svc.Settings.Get(); got != want || len(h.Svc.History.List()) != 0 {
 					t.Fatalf("seeding changed unrelated settings or history: %+v", got)
@@ -135,6 +133,7 @@ func TestCollectionWorkspaceFreshInstallAndRestart(t *testing.T) {
 				beforeRestart := researchDisk(t, dir)
 				h.D.Close()
 				h = startCollectionWorkspace(t)
+				assertBlankStartup(t, h)
 				if !reflect.DeepEqual(h.Svc.Collections.List(), cols) || !reflect.DeepEqual(researchDisk(t, dir), beforeRestart) {
 					t.Fatalf("restart changed the seeded store: %+v", h.Svc.Collections.List())
 				}
@@ -188,6 +187,8 @@ func TestCollectionWorkspacePickerReusesTabsAndPreservesDrafts(t *testing.T) {
 	second, secondRequest := workspaceFixtureRequest(t, disk, "Billing", "Invoice lookup")
 	h := startCollectionWorkspace(t)
 	text := h.App.S.Collections
+	_, err := h.D.ShortcutChord(ui.Primary, 't')
+	authMust(t, err)
 	standalone := h.App.Active()
 	const standaloneURL = "https://example.invalid/standalone-draft"
 	const invoiceURL = "https://example.invalid/invoice-draft"

@@ -118,6 +118,7 @@ func (a *App) configureTrayWindow(cfg app.Config) app.Config {
 
 	prevClosed := cfg.OnClosed
 	cfg.OnClosed = func() {
+		a.savePageSession()
 		a.removeTray()
 		if prevClosed != nil {
 			prevClosed()

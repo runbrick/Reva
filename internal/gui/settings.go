@@ -27,6 +27,7 @@ type settingsState struct {
 	current                    model.Settings
 	language                   i18n.Lang
 	allowMultipleInstances     bool
+	restorePages               bool
 	closeToTray                bool
 	followRedirects, verifyTLS bool
 	timeout                    int
@@ -395,6 +396,7 @@ func (a *App) ensureSettingsInitialized() {
 		return
 	}
 	state.dir, state.dirError = storage.Dir()
+	state.restorePages = readPageSession(state.dir).Enabled
 	state.dataDir.defaultDir, _ = storage.DefaultDir()
 	a.loadSyncSettings()
 	state.initialized = true
@@ -464,6 +466,12 @@ func (a *App) settingsPage() {
 				if ui.Switch(&state.allowMultipleInstances, "").Label(s.AllowMultipleInstances).Changed() {
 					state.current.AllowMultipleInstances = state.allowMultipleInstances
 					a.saveSettingsAfter(state.current)
+				}
+			})
+			ui.Divider()
+			settingsRow(s.RestorePages, s.RestorePagesDescription, func() {
+				if ui.Switch(&state.restorePages, "").Label(s.RestorePages).Changed() {
+					ui.After(a.saveRestorePreference)
 				}
 			})
 		})

@@ -284,7 +284,9 @@ func (s Snapshot) execute(ctx context.Context, sender service.RequestService, it
 		request.Outcome, request.Code, request.Stage, request.Err = Failed, CodeUnsupportedProtocol, execution.StageValidation, errUnsupportedProtocol
 		return request
 	}
+	baseSize := len(s.values)
 	plan, err := execution.New(execution.Input{
+		RunnerBaseSize: &baseSize,
 		EnvironmentID:  s.environmentID,
 		Request:        req,
 		Collection:     s.collection,

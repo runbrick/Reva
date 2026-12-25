@@ -198,10 +198,31 @@ URL 与值替换为输入变量、移除凭据和本地文件路径，并列出�
 请求头和请求体中的变量。子请求在脚本限时内串行执行。`pm.test()` 支持使用 `done`
 的回调或返回 Promise 的测试函数。
 
-日期计算可以用 `moment()` 或 `require("moment")`，例如
-`moment().subtract(1, "day").format("YYYY-MM-DD")`。Reva 基于 JavaScript 原生日期实现
-常用操作，支持 ISO 字符串、Date 对象和 Unix 毫秒时间戳。用 `moment.utc()` 按 UTC
-处理日期，用 `moment.unix()` 读取 Unix 秒时间戳。
+用 `pm.variables.replaceIn("{{host}}/users/{{$uuid}}")` 按优先级解析变量。
+`pm.environment`、`pm.globals`、`pm.collectionVariables`、`pm.iterationData`
+各自只读取本作用域和内置动态变量。五种作用域均提供 `get`、`set`、`has`、`unset`、
+`clear`、`toObject` 和 `replaceIn`。模板支持字符串、数组和对象，未知占位符原样保留。
+集合、数据行和局部变量的修改仅在本次发送内有效。数据驱动运行时，优先级从高到低为
+局部变量、当前数据行、环境变量、集合变量、全局变量。
+
+以下库随程序离线打包，可通过 `require()` 按需加载。
+
+- `lodash`（也可用 `_`）、`uuid`、`crypto-js`（`CryptoJS`）、`json5`（`JSON5`）、
+  `chai`、`moment`（英文）、`dayjs`、`jsencrypt`（`JSEncrypt`）和
+  `sm-crypto`（`sm.sm2`、`sm.sm3`、`sm.sm4`）。RSA 密钥生成支持 1024 至 4096 位，
+  公钥指数为 65537。AES 口令加密改用 CryptoJS 加盐格式，解密仍可读取旧版 Reva 的口令密文。
+- `jsonpath` 基于 JSONPath Plus 提供 `query`、`value`、`paths`、`nodes`、`parent`。
+  XML 转换可用 `x2js`、`xml2Json(xml)` 和 `json2Xml(obj)`。
+- `path`、`assert`、`buffer`、`util`、`url`、`punycode`、`querystring`、
+  `string_decoder`、`stream`、`timers`、`events` 提供浏览器兼容子集。
+  定时器共用脚本时限，脚本无法调用 Node 进程或文件系统接口。
+- 全局函数包括 `md5`、`base64`、`unbase64`、`encodeURIComponent`、
+  `decodeURIComponent`、`lower`、`length`、`substr`、`concat`。
+
+`pm.visualizer.set(template, data)` 用 Handlebars 渲染模板，在测试页以纯文本展示，
+不执行网页脚本或加载外部资源。`pm.vault.get`、`set`、`unset` 是异步方法，
+仅在本次发送的各脚本阶段共享内存中的值，不提供持久化密钥存储。请避免将密钥输出到
+日志或写入会保存的变量。
 
 成功步骤的捕获规则可将变量（如 `{{orderId}}`）传递给同一集合运行中的
 后续请求，优先级高于环境与集合变量。

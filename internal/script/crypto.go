@@ -1,77 +1,13 @@
 package script
 
 import (
-	"bytes"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/hmac"
-	"crypto/md5"
 	"crypto/rand"
-	"crypto/sha1"
-	"crypto/sha256"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
-	"errors"
+	"encoding/pem"
+	"time"
 )
-
-func cryptoHashHex(algo, input string) string {
-	switch algo {
-	case "md5":
-		sum := md5.Sum([]byte(input))
-		return hex.EncodeToString(sum[:])
-	case "sha1":
-		sum := sha1.Sum([]byte(input))
-		return hex.EncodeToString(sum[:])
-	case "sha256":
-		sum := sha256.Sum256([]byte(input))
-		return hex.EncodeToString(sum[:])
-	default:
-		return ""
-	}
-}
-
-func cryptoHmacHex(algo, input, key string) string {
-	switch algo {
-	case "sha1":
-		mac := hmac.New(sha1.New, []byte(key))
-		mac.Write([]byte(input))
-		return hex.EncodeToString(mac.Sum(nil))
-	case "sha256":
-		mac := hmac.New(sha256.New, []byte(key))
-		mac.Write([]byte(input))
-		return hex.EncodeToString(mac.Sum(nil))
-	default:
-		return ""
-	}
-}
-
-func hexToBase64(hexStr string) string {
-	raw, err := hex.DecodeString(hexStr)
-	if err != nil {
-		return ""
-	}
-	return base64.StdEncoding.EncodeToString(raw)
-}
-
-func base64ToHex(b64 string) string {
-	raw, err := base64.StdEncoding.DecodeString(b64)
-	if err != nil {
-		return ""
-	}
-	return hex.EncodeToString(raw)
-}
-
-func utf8ToHex(s string) string {
-	return hex.EncodeToString([]byte(s))
-}
-
-func hexToUtf8(hexStr string) string {
-	raw, err := hex.DecodeString(hexStr)
-	if err != nil {
-		return ""
-	}
-	return string(raw)
-}
 
 func base64Encode(s string) string {
 	return base64.StdEncoding.EncodeToString([]byte(s))
@@ -85,68 +21,87 @@ func base64Decode(b64 string) (string, error) {
 	return string(raw), nil
 }
 
-// aesEncrypt encrypts plaintext using AES-256-CBC with PKCS7 padding and a random
-// 16-byte IV, returning base64(IV || ciphertext). The key is derived via SHA-256
-// of passphrase so arbitrary string keys work cleanly like CryptoJS.AES.encrypt.
-func aesEncrypt(plaintext, passphrase string) (string, error) {
-	key := sha256.Sum256([]byte(passphrase))
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return "", err
-	}
-	padded := pkcs7Pad([]byte(plaintext), aes.BlockSize)
-	out := make([]byte, aes.BlockSize+len(padded))
-	iv := out[:aes.BlockSize]
-	if _, err := rand.Read(iv); err != nil {
-		return "", err
-	}
-	cipher.NewCBCEncrypter(block, iv).CryptBlocks(out[aes.BlockSize:], padded)
-	return base64.StdEncoding.EncodeToString(out), nil
-}
+// Key generation in interpreted JavaScript can consume the entire script
+// budget. Bound concurrent native work even when a script is interrupted.
+var keySlots = make(chan struct{}, 2)
 
-// aesDecrypt reverses aesEncrypt and returns the decrypted UTF-8 plaintext.
-func aesDecrypt(ciphertextB64, passphrase string) (string, error) {
-	raw, err := base64.StdEncoding.DecodeString(ciphertextB64)
-	if err != nil {
-		return "", err
+func (r *runner) rsaKey(bits int, exponent string) string {
+	if bits < 1024 || bits > 4096 || exponent != "010001" && exponent != "10001" {
+		panic(r.vm.NewTypeError("Expected 1024-4096 RSA bits and exponent 65537"))
 	}
-	if len(raw) < aes.BlockSize*2 || len(raw)%aes.BlockSize != 0 {
-		return "", errors.New("invalid AES ciphertext")
+	timer := time.NewTimer(time.Until(r.deadline))
+	defer timer.Stop()
+	select {
+	case keySlots <- struct{}{}:
+	case <-timer.C:
+		panic(r.vm.NewGoError(ErrTimeout))
+	case <-r.ctx.Done():
+		panic(r.vm.NewGoError(r.ctx.Err()))
 	}
-	key := sha256.Sum256([]byte(passphrase))
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return "", err
-	}
-	iv := raw[:aes.BlockSize]
-	ct := raw[aes.BlockSize:]
-	plain := make([]byte, len(ct))
-	cipher.NewCBCDecrypter(block, iv).CryptBlocks(plain, ct)
-	unpadded, err := pkcs7Unpad(plain, aes.BlockSize)
-	if err != nil {
-		return "", err
-	}
-	return string(unpadded), nil
-}
-
-func pkcs7Pad(data []byte, blockSize int) []byte {
-	padLen := blockSize - (len(data) % blockSize)
-	pad := bytes.Repeat([]byte{byte(padLen)}, padLen)
-	return append(append([]byte(nil), data...), pad...)
-}
-
-func pkcs7Unpad(data []byte, blockSize int) ([]byte, error) {
-	if len(data) == 0 || len(data)%blockSize != 0 {
-		return nil, errors.New("invalid padded length")
-	}
-	padLen := int(data[len(data)-1])
-	if padLen == 0 || padLen > blockSize || padLen > len(data) {
-		return nil, errors.New("invalid padding")
-	}
-	for _, b := range data[len(data)-padLen:] {
-		if int(b) != padLen {
-			return nil, errors.New("invalid padding bytes")
+	result := make(chan string, 1)
+	go func() {
+		defer func() { <-keySlots }()
+		key, err := rsa.GenerateKey(rand.Reader, bits)
+		if err != nil {
+			result <- ""
+			return
 		}
+		result <- string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	}()
+	select {
+	case key := <-result:
+		if key == "" {
+			panic(r.vm.NewTypeError("RSA key generation failed"))
+		}
+		return key
+	case <-timer.C:
+		panic(r.vm.NewGoError(ErrTimeout))
+	case <-r.ctx.Done():
+		panic(r.vm.NewGoError(r.ctx.Err()))
 	}
-	return data[:len(data)-padLen], nil
+}
+
+// JSEncrypt normalizes imported keys to PKIX public / PKCS#1 private PEM.
+// Keep the expensive modular operations out of the JS interpreter.
+func rsaEncrypt(publicPEM, message string) any {
+	if len(publicPEM) > 8192 || len(message) > 512 {
+		return false
+	}
+	block, _ := pem.Decode([]byte(publicPEM))
+	if block == nil {
+		return false
+	}
+	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	key, ok := parsed.(*rsa.PublicKey)
+	if err != nil || !ok || key.Size() > 512 {
+		return false
+	}
+	encrypted, err := rsa.EncryptPKCS1v15(rand.Reader, key, []byte(message))
+	if err != nil {
+		return false
+	}
+	return base64.StdEncoding.EncodeToString(encrypted)
+}
+
+func rsaDecrypt(privatePEM, ciphertext string) any {
+	if len(privatePEM) > 8192 || len(ciphertext) > 1024 {
+		return false
+	}
+	block, _ := pem.Decode([]byte(privatePEM))
+	if block == nil {
+		return false
+	}
+	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
+	if err != nil || key.Size() > 512 {
+		return false
+	}
+	data, err := base64.StdEncoding.DecodeString(ciphertext)
+	if err != nil {
+		return false
+	}
+	plain, err := rsa.DecryptPKCS1v15(nil, key, data)
+	if err != nil {
+		return false
+	}
+	return string(plain)
 }

@@ -4,35 +4,34 @@
 
     function toStr(v) { return v === undefined || v === null ? "" : String(v); }
 
-    var environmentAPI = {
-        get: function (key) { return host.getEnvVar(String(key)); },
-        set: function (key, value) { host.setEnvVar(String(key), String(value)); },
-        unset: function (key) { host.unsetEnvVar(String(key)); },
-        has: function (key) { return host.getEnvVar(String(key)) !== undefined; },
-        toObject: function () { return host.varsObject(); }
-    };
-
-    var globalsAPI = {
-        get: function (key) { return host.getGlobal(String(key)); },
-        set: function (key, value) { host.setGlobal(String(key), String(value)); },
-        unset: function (key) { host.unsetGlobal(String(key)); },
-        has: function (key) { return host.getGlobal(String(key)) !== undefined; },
-        toObject: function () { return host.globalsObject(); }
-    };
-
-    var variablesAPI = {
-        get: function (key) { return host.getVar(String(key)); },
-        set: function (key, value) { host.setVar(String(key), String(value)); },
-        unset: function (key) { host.unsetVar(String(key)); },
-        has: function (key) { return host.getVar(String(key)) !== undefined; },
-        replaceIn: function (template) { return host.replaceIn(String(template)); }
-    };
-
-    var iterationDataAPI = {
-        get: function (key) { return host.getIterationData(String(key)); },
-        has: function (key) { return host.getIterationData(String(key)) !== undefined; },
-        toObject: function () { return host.iterationDataObject(); }
-    };
+    function scope(name) {
+        function get(key) { return host.scopeGet(name, String(key)); }
+        function unset(key) { host.scopeSet(name, String(key), "", true); }
+        function toObject() { return Object.assign(Object.create(null), host.scopeObject(name)); }
+        function replaceIn(template) {
+            const seen = new WeakMap();
+            function expand(value) {
+                if (value === urlProxy) value = host.url();
+                if (typeof value === "string") return host.replaceIn(name, value);
+                if (!value || typeof value !== "object") return value;
+                if (!Array.isArray(value) && Object.prototype.toString.call(value) !== "[object Object]") return value;
+                if (seen.has(value)) return seen.get(value);
+                const copy = Array.isArray(value) ? new Array(value.length) : {};
+                seen.set(value, copy);
+                Object.keys(value).forEach(key => Object.defineProperty(copy, key, {
+                    value: expand(value[key]), enumerable: true, writable: true, configurable: true
+                }));
+                return copy;
+            }
+            return expand(template);
+        }
+        return {
+            get, unset, toObject, replaceIn,
+            set(key, value) { host.scopeSet(name, String(key), String(value), false); },
+            has(key) { return get(key) !== undefined; },
+            clear() { Object.keys(toObject()).forEach(unset); }
+        };
+    }
 
     var queryAPI = {
         add: function (q) {
@@ -47,7 +46,9 @@
         upsert: function (q) { host.upsertQuery(toStr(q && q.key), toStr(q && q.value)); },
         remove: function (key) { host.removeQuery(String(key)); },
         get: function (key) { return host.getQuery(String(key)); },
-        all: function () { return host.allQuery(); }
+        all: function () { return copyRows(host.allQuery()); },
+        has: function (key) { return this.get(key) !== undefined; },
+        toObject: function () { return rowsToObject(this.all()); }
     };
 
     var urlProxy = {
@@ -150,6 +151,23 @@
         }
     });
 
+    function collectionMethods(list) {
+        list.each = fn => list.all().forEach(fn);
+        list.count = () => list.all().length;
+        list.idx = index => list.all()[index];
+        list.find = fn => list.all().find(fn);
+        list.map = fn => list.all().map(fn);
+        list.filter = fn => list.all().filter(fn);
+        list.toJSON = list.all;
+    }
+    collectionMethods(queryAPI);
+    collectionMethods(request.headers);
+    urlProxy.getQueryString = () => host.url().split("#")[0].split("?").slice(1).join("?");
+    urlProxy.getPath = () => builtIn("url").parse(host.url()).pathname;
+    urlProxy.getHost = () => builtIn("url").parse(host.url()).hostname;
+    urlProxy.getPathWithQuery = () => builtIn("url").parse(host.url()).path;
+    urlProxy.toJSON = urlProxy.toString;
+    request.toJSON = () => ({url:host.url(), method:host.method(), header:request.headers.all(), body:bodyAPI});
     var legacyRequest = Object.freeze({
         get url() { return host.url(); },
         get method() { return host.method(); },
@@ -341,9 +359,11 @@
     }
 
     function responseAPI(meta, headers, readText) {
+        collectionMethods(headers);
         headers.has = function (name) { return headers.get(name) !== undefined; };
         var readHeaders = headers.all;
         headers.all = function () { return copyRows(readHeaders()); };
+        headers.toJSON = headers.all;
         headers.toObject = function () { return rowsToObject(readHeaders()); };
         return {
             code: meta.code,
@@ -352,6 +372,8 @@
             responseSize: meta.responseSize,
             headers: headers,
             text: readText,
+            size: () => ({body: meta.responseSize, total: meta.responseSize}),
+            toJSON: () => ({code:meta.code,status:meta.status,header:headers.all(),body:readText(),responseTime:meta.responseTime}),
             json: function () { return JSON.parse(readText()); },
             get to() { return expect(this, undefined, true); }
         };
@@ -384,9 +406,9 @@
     };
 
     var cookiesAPI = {
-        get: function (name) { return host.cookieGet(String(name)); },
-        has: function (name) { return host.cookieGet(String(name)) !== undefined; },
-        toObject: function () { return host.cookiesObject(); },
+        get: function (name) { return this.toObject()[String(name)]; },
+        has: function (name) { return this.toObject()[String(name)] !== undefined; },
+        toObject: function () { return Object.assign(Object.create(null), host.cookiesObject()); },
         jar: function () { return cookieJarAPI; }
     };
 
@@ -453,65 +475,125 @@
         callback(null, response);
     }
 
-    // Built-in CryptoJS subset backed by Go stdlib crypto
-    function WordArray(hexStr) {
-        this._hex = hexStr || "";
+    const timers = {};
+    function schedule(fn, delay, repeat, args) {
+        if (typeof fn !== "function") throw new TypeError("Expected a callback");
+        return host.schedule(() => fn(...args), Number(delay) || 0, repeat);
     }
-    WordArray.prototype.toString = function (encoder) {
-        if (encoder && typeof encoder.stringify === "function") {
-            return encoder.stringify(this);
+    timers.setTimeout = (fn, ms, ...args) => schedule(fn, ms, false, args);
+    timers.setInterval = (fn, ms, ...args) => schedule(fn, ms, true, args);
+    timers.setImmediate = (fn, ...args) => schedule(fn, 0, false, args);
+    timers.clearInterval = timers.clearTimeout = timers.clearImmediate = id => host.cancel(Number(id));
+    Object.assign(global, timers);
+    global.crypto = {
+        randomUUID: () => host.uuid(),
+        getRandomValues(view) {
+            if (!ArrayBuffer.isView(view) || view.byteLength > 65536) throw new TypeError("Invalid random buffer");
+            new Uint8Array(view.buffer, view.byteOffset, view.byteLength).set(host.randomBytes(view.byteLength));
+            return view;
         }
-        return this._hex;
     };
 
-    var encHex = {
-        stringify: function (wa) { return wa && wa._hex !== undefined ? wa._hex : String(wa); },
-        parse: function (str) { return new WordArray(String(str)); }
-    };
-    var encBase64 = {
-        stringify: function (wa) { return host.hexToBase64(wa && wa._hex !== undefined ? wa._hex : host.utf8ToHex(String(wa))); },
-        parse: function (str) { return new WordArray(host.base64ToHex(String(str))); }
-    };
-    var encUtf8 = {
-        stringify: function (wa) { return host.hexToUtf8(wa && wa._hex !== undefined ? wa._hex : ""); },
-        parse: function (str) { return new WordArray(host.utf8ToHex(String(str))); }
-    };
-
-    function asMessageString(v) {
-        if (v && v._hex !== undefined) return host.hexToUtf8(v._hex);
-        return String(v);
+    const libraries = Object.create(null);
+    const nodeModules = ["path","assert","buffer","util","url","punycode","querystring","string_decoder","stream","events"];
+    function library(name) {
+        if (name in libraries) return libraries[name];
+        const factory = host.builtin(name);
+        if (!factory) return undefined;
+        // Lodash reads the previous global _ during initialization.
+        libraries[name] = undefined;
+        try {
+            return libraries[name] = factory(global, global, {
+                env: {}, cwd: () => "/", nextTick: (fn,...args) => Promise.resolve().then(() => fn(...args))
+            });
+        } catch (err) {
+            delete libraries[name];
+            throw err;
+        }
     }
-
-    var CryptoJS = {
-        enc: { Hex: encHex, Base64: encBase64, Utf8: encUtf8 },
-        MD5: function (msg) { return new WordArray(host.cryptoHash("md5", asMessageString(msg))); },
-        SHA1: function (msg) { return new WordArray(host.cryptoHash("sha1", asMessageString(msg))); },
-        SHA256: function (msg) { return new WordArray(host.cryptoHash("sha256", asMessageString(msg))); },
-        HmacSHA1: function (msg, key) { return new WordArray(host.cryptoHmac("sha1", asMessageString(msg), asMessageString(key))); },
-        HmacSHA256: function (msg, key) { return new WordArray(host.cryptoHmac("sha256", asMessageString(msg), asMessageString(key))); },
-        AES: {
-            encrypt: function (plaintext, passphrase) {
-                var ct = host.aesEncrypt(asMessageString(plaintext), asMessageString(passphrase));
-                return { toString: function () { return ct; } };
-            },
-            decrypt: function (ciphertext, passphrase) {
-                var ctStr = ciphertext && typeof ciphertext.toString === "function" ? ciphertext.toString() : String(ciphertext);
-                var plain = host.aesDecrypt(ctStr, asMessageString(passphrase));
-                return new WordArray(host.utf8ToHex(plain));
+    const aliases = {CryptoJS:"crypto-js", JSON5:"json5", JSEncrypt:"jsencrypt", sm:"sm-crypto-v2",
+        "sm-crypto":"sm-crypto-v2", _:"lodash", X2JS:"x2js"};
+    function builtIn(name) {
+        if (name.startsWith("node:")) name = name.slice(5);
+        if (name === "timers") return timers;
+        if (nodeModules.includes(name)) return library("node")[name];
+        if (name === "uuid") {
+            // Support both the older callable UUID module and the modern named exports.
+            if (!libraries.uuidAPI) {
+                const uuid = library("uuid");
+                libraries.uuidAPI = Object.assign((...args) => uuid.v4(...args), uuid);
             }
+            return libraries.uuidAPI;
         }
-    };
+        if (name === "jsonpath") {
+            if (!libraries.jsonpath) {
+                const {JSONPath} = library("jsonpath-plus");
+                const query = (json,path,count) => JSONPath({json,path}).slice(0,count);
+                libraries.jsonpath = {JSONPath, query, value:(json,path)=>query(json,path,1)[0],
+                    paths:(json,path)=>JSONPath({json,path,resultType:"path"}).map(p=>JSONPath.toPathArray(p)),
+                    nodes:(json,path)=>JSONPath({json,path,resultType:"all"}).map(node=>({
+                        path:JSONPath.toPathArray(node.path), value:node.value
+                    })),
+                    parent:(json,path)=>JSONPath({json,path,resultType:"parent"})[0]};
+            }
+            return libraries.jsonpath;
+        }
+        if (Object.prototype.hasOwnProperty.call(aliases,name)) name = aliases[name];
+        if (name === "crypto-js" && !libraries[name]) {
+            const api = library(name);
+            const decrypt = api.AES.decrypt;
+            // Older Reva versions stored base64(IV || ciphertext) for string passphrases.
+            api.AES.decrypt = function(ciphertext, key, config) {
+                if (typeof ciphertext === "string" && typeof key === "string" &&
+                    !config && !ciphertext.startsWith("U2FsdGVkX1")) {
+                    const raw = api.enc.Base64.parse(ciphertext);
+                    if (raw.sigBytes >= 32 && raw.sigBytes % 16 === 0) {
+                        const iv = api.lib.WordArray.create(raw.words.slice(0,4));
+                        const data = api.lib.WordArray.create(raw.words.slice(4));
+                        return decrypt({ciphertext:data}, api.SHA256(key), {iv});
+                    }
+                }
+                return decrypt(ciphertext, key, config);
+            };
+            return api;
+        }
+        if (name === "jsencrypt") {
+            const mod = library(name);
+            const RSA = mod.JSEncrypt || mod.default || mod;
+            if (!libraries.RSA) {
+                libraries.RSA = class extends RSA {
+                    encrypt(message) {
+                        try { return host.rsaEncrypt(this.getPublicKey(), String(message)); }
+                        catch (_) { return false; }
+                    }
+                    decrypt(ciphertext) {
+                        try { return host.rsaDecrypt(this.getPrivateKey(), String(ciphertext)); }
+                        catch (_) { return false; }
+                    }
+                    getKey(callback) {
+                        if (this.key) return super.getKey(callback);
+                        const generate = () => {
+                            if (!this.key) this.setPrivateKey(host.rsaKey(this.default_key_size, this.default_public_exponent));
+                            return this.key;
+                        };
+                        if (typeof callback !== "function") return generate();
+                        timers.setImmediate(() => { generate(); callback(); });
+                    }
+                };
+            }
+            return libraries.RSA;
+        }
+        return library(name);
+    }
 
     // Sandboxed CommonJS require()
     var moduleCache = {};
     var loadingModules = {};
-    var moment = global.moment;
+
     function requireModule(name) {
         name = String(name);
-        if (name === "crypto-js" || name === "CryptoJS") {
-            return CryptoJS;
-        }
-        if (name === "moment") return moment;
+        const builtin = builtIn(name);
+        if (builtin !== undefined) return builtin;
         var loaded = host.loadModule(name);
         if (loaded.err) {
             throw new Error(loaded.err);
@@ -535,19 +617,54 @@
         }
     }
 
+    let chaiExpect;
+    function expectValue(value, message) {
+        if (!chaiExpect) {
+            const chai = library("chai");
+            // Reva historically compares nested properties in object inclusions.
+            for (const name of ["include","includes","contain","contains"]) {
+                chai.Assertion.overwriteChainableMethod(name, original => function(expected) {
+                    const actual = chai.util.flag(this, "object");
+                    if (actual && Object.prototype.toString.call(actual) === "[object Object]" &&
+                        expected && typeof expected === "object") chai.util.flag(this, "deep", true);
+                    return original.apply(this, arguments);
+                }, original => function() { return original.apply(this, arguments); });
+            }
+            chaiExpect = chai.expect;
+        }
+        return chaiExpect(unwrap(value), message);
+    }
+
     var testIndex = 0;
     var pm = {
         request: request,
-        environment: environmentAPI,
-        globals: globalsAPI,
-        variables: variablesAPI,
-        iterationData: iterationDataAPI,
+        environment: scope("environment"),
+        globals: scope("globals"),
+        variables: scope("variables"),
+        iterationData: scope("iterationData"),
+        collectionVariables: scope("collectionVariables"),
+        vault: {
+            async get(key) { return host.vaultGet(String(key)); },
+            async set(key, value) { host.vaultSet(String(key), String(value)); },
+            async unset(key) { host.vaultUnset(String(key)); }
+        },
+        visualizer: {
+            set(template, data, options) {
+                const render = library("handlebars").compile(String(template), options);
+                host.visualize(render(data || {}));
+            },
+            clear() { host.visualize(""); }
+        },
         info: host.info,
         cookies: cookiesAPI,
         sendRequest: sendRequest,
         uuid: function () { return host.uuid(); },
         getTimestamp: function () { return host.timestamp(); },
-        expect: function (value, message) { return expect(value, message); },
+        expect: function (value, message) {
+            if (value && typeof value.text === "function" && value.headers && value.code !== undefined)
+                return expect(value, message, true);
+            return expectValue(value, message);
+        },
         test: function (name, fn) {
             var index = host.startTest(String(name));
             var finished = false;
@@ -577,6 +694,7 @@
             return pm;
         }
     };
+    pm.test.skip = function () { testIndex++; return pm; };
     pm.test.index = function () { return testIndex; };
 
     if (host.response) {
@@ -591,8 +709,43 @@
 
     global.pm = pm;
     global.request = legacyRequest;
-    global.CryptoJS = CryptoJS;
+    function lazy(name, load) {
+        Object.defineProperty(global, name, { configurable:true, get:load,
+            set(value) { Object.defineProperty(global, name, {value, writable:true, configurable:true}); }
+        });
+    }
+    ["_", "uuid", "CryptoJS", "JSON5", "jsonpath", "X2JS", "chai", "moment", "dayjs", "JSEncrypt", "sm"].forEach(
+        name => lazy(name, () => builtIn(name)));
+    for (const name of ["sm2","sm3","sm4"]) lazy(name, () => builtIn("sm")[name]);
+    lazy("x2js", () => builtIn("x2js"));
+    lazy("JSONPath", () => builtIn("jsonpath").JSONPath);
+    lazy("Buffer", () => builtIn("buffer").Buffer);
+    global.xml2Json = xml => new (builtIn("x2js"))().xml2js(String(xml));
+    global.json2Xml = obj => new (builtIn("x2js"))().js2xml(obj);
+    global.md5 = value => builtIn("crypto-js").MD5(String(value)).toString();
+    global.uuidv4 = () => host.uuid();
+    global.base64 = value => host.base64Encode(String(value));
+    global.unbase64 = value => host.base64Decode(String(value));
+    global.lower = value => String(value).toLowerCase();
+    global.length = value => value.length;
+    global.substr = (value, start, count) => String(value).substr(start, count);
+    global.concat = (...values) => values.join("");
     global.require = requireModule;
+    global.postman = {
+        setEnvironmentVariable:pm.environment.set, clearEnvironmentVariable:pm.environment.unset,
+        getEnvironmentVariable:pm.environment.get, clearEnvironmentVariables:pm.environment.clear,
+        setGlobalVariable:pm.globals.set, clearGlobalVariable:pm.globals.unset,
+        getGlobalVariable:pm.globals.get, clearGlobalVariables:pm.globals.clear
+    };
+    lazy("environment", pm.environment.toObject);
+    lazy("globals", pm.globals.toObject);
+    lazy("data", pm.iterationData.toObject);
+    if (pm.response) {
+        lazy("responseBody", pm.response.text);
+        lazy("responseHeaders", pm.response.headers.toObject);
+        global.responseCode = {code:pm.response.code, name:pm.response.status};
+        global.responseTime = pm.response.responseTime;
+    }
     global.btoa = function (s) { return host.base64Encode(String(s)); };
     global.atob = function (s) { return host.base64Decode(String(s)); };
     function log() {

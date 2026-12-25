@@ -246,11 +246,34 @@ expands variables in the subrequest URL, headers and body. Subrequests run
 serially within the script budget. `pm.test()` accepts callbacks using `done`
 or functions that return a Promise.
 
-Use `moment()` or `require("moment")` for date arithmetic and formatting, for
-example `moment().subtract(1, "day").format("YYYY-MM-DD")`. Reva implements
-the common date operations with native JavaScript dates. Inputs include ISO
-strings, Date objects and Unix milliseconds. Use `moment.utc()` for UTC and
-`moment.unix()` for Unix seconds.
+Use `pm.variables.replaceIn("{{host}}/users/{{$uuid}}")` for the effective
+values. `pm.environment`, `pm.globals`, `pm.collectionVariables` and
+`pm.iterationData` each resolve only their own scope and dynamic variables.
+All five support `get`, `set`, `has`, `unset`, `clear`, `toObject` and `replaceIn`.
+Templates may be strings, arrays or objects. Unknown placeholders stay intact.
+Collection, iteration and local edits last for the current send. In data runs
+local values override row data, then environment, collection and globals.
+
+The following packages are bundled offline and loaded on demand with `require()`.
+
+- `lodash` (also `_`), `uuid`, `crypto-js` (`CryptoJS`), `json5` (`JSON5`),
+  `chai`, `moment` (English), `dayjs`, `jsencrypt` (`JSEncrypt`) and
+  `sm-crypto` (`sm.sm2`, `sm.sm3`, `sm.sm4`). RSA generation accepts
+  1024–4096 bits and exponent 65537. AES passphrase encryption now uses the
+  CryptoJS salted format. Decryption also reads older Reva passphrase output.
+- `jsonpath` provides `query`, `value`, `paths`, `nodes` and `parent` via
+  JSONPath Plus. Use `x2js`, `xml2Json(xml)` and `json2Xml(obj)` for XML.
+- Browser-compatible subsets of `path`, `assert`, `buffer`, `util`, `url`,
+  `punycode`, `querystring`, `string_decoder`, `stream`, `timers` and `events`.
+  Timers share the script deadline. Scripts have no Node process or filesystem API.
+- Global helpers include `md5`, `base64`, `unbase64`, `encodeURIComponent`,
+  `decodeURIComponent`, `lower`, `length`, `substr` and `concat`.
+
+`pm.visualizer.set(template, data)` renders Handlebars as plain text in Tests.
+The viewer runs no HTML scripts and loads no external content. `pm.vault.get`,
+`set` and `unset` are asynchronous. Values live only in memory for one send
+and are shared across its script stages. There is no persistent secret store.
+Avoid printing secrets or copying them into saved variables.
 
 Capture rules from successful steps pass variables (for example `{{orderId}}`) to later
 requests in the same collection run, overriding environment and collection

@@ -13,34 +13,68 @@ type scriptCompletion struct {
 	call bool
 }
 
-var scriptMemberCompletions = map[string][]scriptCompletion{
-	"pm":                  {{name: "request"}, {name: "response"}, {name: "variables"}, {name: "environment"}, {name: "sendRequest", call: true}, {name: "test", call: true}, {name: "expect", call: true}},
-	"request":             {{name: "url"}, {name: "method"}, {name: "headers"}, {name: "data"}},
-	"pm.request":          {{name: "url"}, {name: "method"}, {name: "headers"}, {name: "body"}},
-	"pm.request.headers":  {{name: "add", call: true}, {name: "upsert", call: true}, {name: "remove", call: true}, {name: "get", call: true}, {name: "has", call: true}, {name: "all", call: true}, {name: "toObject", call: true}},
-	"pm.variables":        {{name: "get", call: true}, {name: "set", call: true}},
-	"pm.environment":      {{name: "get", call: true}, {name: "set", call: true}},
-	"pm.response":         {{name: "code"}, {name: "status"}, {name: "responseTime"}, {name: "headers"}, {name: "text", call: true}, {name: "json", call: true}, {name: "to"}},
-	"pm.response.headers": {{name: "get", call: true}, {name: "has", call: true}, {name: "all", call: true}, {name: "toObject", call: true}},
-	"pm.response.to":      {{name: "have"}, {name: "be"}, {name: "equal", call: true}},
-	"pm.response.to.have": {{name: "status", call: true}},
-	"console":             {{name: "log", call: true}, {name: "debug", call: true}, {name: "info", call: true}, {name: "warn", call: true}, {name: "error", call: true}},
-	"moment":              {{name: "utc", call: true}, {name: "unix", call: true}, {name: "isMoment", call: true}},
-	"Math":                {{name: "floor", call: true}, {name: "ceil", call: true}, {name: "round", call: true}, {name: "abs", call: true}, {name: "max", call: true}, {name: "min", call: true}, {name: "random", call: true}},
-	"Date":                {{name: "now", call: true}, {name: "parse", call: true}},
-	"JSON":                {{name: "parse", call: true}, {name: "stringify", call: true}},
-	"Object":              {{name: "keys", call: true}, {name: "create", call: true}},
-	"Array":               {{name: "isArray", call: true}},
+func scriptCalls(names ...string) []scriptCompletion {
+	calls := make([]scriptCompletion, 0, len(names))
+	for _, name := range names {
+		calls = append(calls, scriptCompletion{name: name, call: true})
+	}
+	return calls
 }
 
-var scriptRootCompletions = []scriptCompletion{
+var scopeCalls = scriptCalls("get", "set", "has", "unset", "replaceIn", "toObject", "clear")
+
+var scriptMemberCompletions = map[string][]scriptCompletion{
+	"pm":                     {{name: "request"}, {name: "response"}, {name: "variables"}, {name: "environment"}, {name: "sendRequest", call: true}, {name: "test", call: true}, {name: "expect", call: true}, {name: "globals"}, {name: "collectionVariables"}, {name: "iterationData"}, {name: "info"}, {name: "cookies"}, {name: "visualizer"}, {name: "vault"}, {name: "uuid", call: true}, {name: "getTimestamp", call: true}},
+	"pm.info":                {{name: "eventName"}, {name: "requestName"}, {name: "requestId"}, {name: "iteration"}, {name: "iterationCount"}},
+	"pm.cookies":             scriptCalls("get", "has", "toObject", "jar"),
+	"pm.vault":               scriptCalls("get", "set", "unset"),
+	"pm.visualizer":          scriptCalls("set", "clear"),
+	"pm.test":                scriptCalls("index", "skip"),
+	"pm.globals":             scopeCalls,
+	"pm.collectionVariables": scopeCalls,
+	"pm.iterationData":       scopeCalls,
+	"pm.request.url":         {{name: "query"}, {name: "getPath", call: true}, {name: "getHost", call: true}, {name: "getQueryString", call: true}, {name: "getPathWithQuery", call: true}, {name: "toString", call: true}},
+	"pm.request.url.query":   scriptCalls("get", "has", "add", "upsert", "remove", "all", "toObject", "each", "count", "idx", "find", "map", "filter", "toJSON"),
+	"CryptoJS":               append(scriptCalls("MD5", "SHA1", "SHA256", "SHA512", "HmacSHA256", "HmacSHA512"), scriptCompletion{name: "AES"}, scriptCompletion{name: "enc"}),
+	"JSON5":                  scriptCalls("parse", "stringify"),
+	"jsonpath":               scriptCalls("query", "value", "paths", "nodes", "parent"),
+	"uuid":                   scriptCalls("v1", "v4", "v5", "validate", "parse", "stringify"),
+	"sm":                     {{name: "sm2"}, {name: "sm3", call: true}, {name: "sm4"}},
+	"request":                {{name: "url"}, {name: "method"}, {name: "headers"}, {name: "data"}},
+	"pm.request":             {{name: "url"}, {name: "method"}, {name: "headers"}, {name: "body"}, {name: "toJSON", call: true}},
+	"pm.request.body":        {{name: "mode"}, {name: "raw"}, {name: "urlencoded"}, {name: "formdata"}, {name: "update", call: true}},
+	"CryptoJS.enc":           {{name: "Utf8"}, {name: "Base64"}, {name: "Hex"}, {name: "Latin1"}},
+	"CryptoJS.AES":           scriptCalls("encrypt", "decrypt"),
+	"chai":                   scriptCalls("expect", "assert"),
+	"Buffer":                 scriptCalls("from", "alloc", "concat", "isBuffer", "byteLength"),
+	"sm.sm2":                 scriptCalls("generateKeyPairHex", "doEncrypt", "doDecrypt", "doSignature", "doVerifySignature"),
+	"sm.sm4":                 scriptCalls("encrypt", "decrypt"),
+	"postman":                scriptCalls("getEnvironmentVariable", "setEnvironmentVariable", "clearEnvironmentVariable", "getGlobalVariable", "setGlobalVariable", "clearGlobalVariable"),
+	"pm.request.headers":     scriptCalls("add", "upsert", "remove", "get", "has", "all", "toObject", "each", "count", "idx", "find", "map", "filter", "toJSON"),
+	"pm.variables":           scopeCalls,
+	"pm.environment":         scopeCalls,
+	"pm.response":            {{name: "code"}, {name: "status"}, {name: "responseTime"}, {name: "headers"}, {name: "text", call: true}, {name: "json", call: true}, {name: "to"}, {name: "responseSize"}, {name: "size", call: true}, {name: "toJSON", call: true}, {name: "captureJSON", call: true}, {name: "hasJSONField", call: true}, {name: "jsonFieldEquals", call: true}},
+	"pm.response.headers":    scriptCalls("get", "has", "all", "toObject", "each", "count", "idx", "find", "map", "filter", "toJSON"),
+	"pm.response.to":         {{name: "have"}, {name: "be"}, {name: "equal", call: true}},
+	"pm.response.to.have":    scriptCalls("status", "header", "body", "jsonBody"),
+	"console":                {{name: "log", call: true}, {name: "debug", call: true}, {name: "info", call: true}, {name: "warn", call: true}, {name: "error", call: true}},
+	"moment":                 {{name: "utc", call: true}, {name: "unix", call: true}, {name: "isMoment", call: true}},
+	"Math":                   {{name: "floor", call: true}, {name: "ceil", call: true}, {name: "round", call: true}, {name: "abs", call: true}, {name: "max", call: true}, {name: "min", call: true}, {name: "random", call: true}},
+	"Date":                   {{name: "now", call: true}, {name: "parse", call: true}},
+	"JSON":                   {{name: "parse", call: true}, {name: "stringify", call: true}},
+	"Object":                 {{name: "keys", call: true}, {name: "create", call: true}},
+	"Array":                  {{name: "isArray", call: true}},
+}
+
+var scriptRootCompletions = append([]scriptCompletion{
 	{name: "pm"}, {name: "console"}, {name: "Math"}, {name: "Date"},
 	{name: "JSON"}, {name: "Object"}, {name: "Array"}, {name: "parseInt", call: true},
 	{name: "parseFloat", call: true}, {name: "var"}, {name: "function"},
 	{name: "return"}, {name: "if"}, {name: "true"}, {name: "false"},
 	{name: "request"}, {name: "moment", call: true}, {name: "require", call: true},
 	{name: "async"}, {name: "await"},
-}
+	{name: "CryptoJS"}, {name: "JSON5"}, {name: "jsonpath"}, {name: "uuid"}, {name: "chai"}, {name: "sm"}, {name: "Buffer"}, {name: "JSEncrypt"}, {name: "X2JS"}, {name: "postman"}, {name: "x2js"}, {name: "JSONPath", call: true},
+}, scriptCalls("uuidv4", "dayjs", "xml2Json", "json2Xml", "md5", "base64", "unbase64", "lower", "length", "substr", "concat", "encodeURIComponent", "decodeURIComponent", "btoa", "atob", "setTimeout", "setInterval", "setImmediate", "clearTimeout", "clearInterval", "clearImmediate")...)
 
 func (v *scriptCodeEditor) updateCompletions(tests bool) {
 	value := v.editor.String()

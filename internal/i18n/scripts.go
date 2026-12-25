@@ -3,6 +3,7 @@ package i18n
 // Scripts holds the strings of the pre-request / test scripts feature.
 // Owned by that feature's PR.
 type Scripts struct {
+	Visualizer                                                     string
 	Title, PreRequest, Tests, Help, CollectionHelp, Snippets       string
 	StatusSnippetLabel, TimeSnippetLabel, VariableSnippetLabel     string
 	StatusSnippet, TimeSnippet, VariableSnippet                    string
@@ -12,7 +13,8 @@ type Scripts struct {
 }
 
 var scriptsZh = Scripts{
-	Title: "脚本", PreRequest: "预请求", Tests: "测试",
+	Visualizer: "可视化结果（纯文本）",
+	Title:      "脚本", PreRequest: "预请求", Tests: "测试",
 	Help:           "支持 const、let、箭头函数和模板字符串。用 pm.request 编辑请求，await pm.sendRequest() 发送子请求，moment() 处理日期，pm.test 和 pm.expect 检查响应。脚本限时 2 秒，pm.environment.set 默认写回当前环境。",
 	CollectionHelp: "集合脚本会在此集合的每个 HTTP 请求上运行：预请求脚本先于请求预请求脚本执行，集合测试在请求测试之后执行；保存后生效。",
 	Snippets:       "插入片段", StatusSnippetLabel: "状态码为 200", TimeSnippetLabel: "响应时间低于 500 毫秒", VariableSnippetLabel: "从 JSON 字段设置变量",
@@ -25,7 +27,8 @@ var scriptsZh = Scripts{
 }
 
 var scriptsEn = Scripts{
-	Title: "Scripts", PreRequest: "Pre-request", Tests: "Tests",
+	Visualizer: "Visualizer (plain text)",
+	Title:      "Scripts", PreRequest: "Pre-request", Tests: "Tests",
 	Help:           "Supports const, let, arrow functions, and template literals. Edit requests with pm.request, send subrequests with await pm.sendRequest(), work with dates using moment(), and check responses with pm.test and pm.expect. The script limit is 2 seconds. pm.environment.set writes back to the active environment by default.",
 	CollectionHelp: "Collection scripts run for every HTTP request sent in this collection: pre-request scripts run before the request pre-request script, and collection tests run after the request tests. Changes take effect after saving.",
 	Snippets:       "Insert snippet", StatusSnippetLabel: "Status is 200", TimeSnippetLabel: "Response time below 500 ms", VariableSnippetLabel: "Set a variable from a JSON field",

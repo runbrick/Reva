@@ -3,6 +3,7 @@ package execution
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/runbrick/reva/internal/auth"
@@ -19,7 +20,9 @@ import (
 type Input struct {
 	EnvironmentID string
 	// URLScope supplies workspace routing for unsaved requests without inheriting scripts or auth.
-	URLScope       *model.Collection
+	URLScope *model.Collection
+	// RunnerBaseSize marks the collection + environment prefix before row data and captures.
+	RunnerBaseSize *int
 	Request        model.Request
 	Collection     model.Collection
 	Variables      []model.KV
@@ -37,6 +40,8 @@ type Input struct {
 // A plan may be run more than once, including concurrently.
 type Plan struct {
 	prefix               string
+	collectionVars       []model.KV
+	runnerBase           int
 	request              model.Request
 	collectionPreScript  string
 	collectionTestScript string
@@ -68,7 +73,13 @@ func New(in Input) (*Plan, error) {
 	if in.URLScope != nil {
 		scope = *in.URLScope
 	}
+	base := -1
+	if in.RunnerBaseSize != nil {
+		base = *in.RunnerBaseSize
+	}
 	return &Plan{
+		collectionVars:       slices.Clone(scope.Variables),
+		runnerBase:           base,
 		prefix:               ModulePrefix(in.Settings, scope, req, in.EnvironmentID),
 		request:              req,
 		collectionPreScript:  in.Collection.PreScript,
@@ -85,13 +96,22 @@ func New(in Input) (*Plan, error) {
 	}, nil
 }
 
-// effectiveVars combines scopes in ascending precedence (globals < iterationData < values).
-func (p *Plan) effectiveVars(values, globals []model.KV) []model.KV {
-	combined := make([]model.KV, 0, len(globals)+len(p.iterationData)+len(values))
-	combined = append(combined, globals...)
-	combined = append(combined, p.iterationData...)
-	combined = append(combined, values...)
-	return combined
+// Each run owns fresh copies, including when a plan is reused concurrently.
+func (p *Plan) scriptScopes() *script.Scopes {
+	scopes := &script.Scopes{Collection: slices.Clone(p.collectionVars), Iteration: slices.Clone(p.iterationData)}
+	values := p.values
+	if n := p.runnerBase; n >= 0 && n <= len(values)-len(scopes.Iteration) {
+		scopes.IterationOverrides = true
+		scopes.Local = slices.Clone(values[n+len(scopes.Iteration):])
+		values = values[:n]
+	}
+	// GUI, MCP and runner include the collection prefix in Variables.
+	if n := len(scopes.Collection); n <= len(values) && slices.Equal(values[:n], scopes.Collection) {
+		values = values[n:]
+	}
+	scopes.Environment = slices.Clone(values)
+
+	return scopes
 }
 
 // Request returns a copy before scripting and expansion, with resolved options.
@@ -109,7 +129,7 @@ func (p *Plan) HasPreScript() bool {
 // ValidateAuth supports immediate GUI feedback for script-free sends. Run
 // always validates again after pre-script execution with its runtime variables.
 func (p *Plan) ValidateAuth() error {
-	return auth.Validate(vars.Apply(p.request, p.effectiveVars(p.values, p.globals)).Auth)
+	return auth.Validate(vars.Apply(p.request, slices.Concat(p.globals, p.scriptScopes().Values())).Auth)
 }
 
 type subRequestService interface {
@@ -130,9 +150,10 @@ const (
 // ScriptResult keeps script exceptions/timeouts separate from assertions and
 // operational errors. Logs and assertions before an exception are retained.
 type ScriptResult struct {
-	Logs       []string
-	Assertions []script.Result
-	Err        error
+	Visualization string `json:"-"`
+	Logs          []string
+	Assertions    []script.Result
+	Err           error
 }
 
 // Result contains runtime data, which can include secrets and must not be
@@ -190,7 +211,8 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		}
 		r.Prepared.URL = raw
 	}
-	globals := append([]model.KV(nil), p.globals...)
+	globals := slices.Clone(p.globals)
+	scopes := p.scriptScopes()
 	var subSender script.SubRequestSender
 	if svc != nil {
 		subSender = func(subCtx context.Context, subReq model.Request) (model.Response, error) {
@@ -212,7 +234,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			Context:        ctx,
 			EventName:      "prerequest",
 			Globals:        globals,
-			IterationData:  p.iterationData,
+			Scopes:         scopes,
 			Iteration:      p.iteration,
 			IterationCount: p.iterationCount,
 			CookieJar:      p.cookieJar,
@@ -220,6 +242,8 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			SendRequest:    subSender,
 		})
 		r.Variables, globals = preOut.Vars, preOut.Globals
+		r.Tests.Visualization = scopes.Visualization
+		r.Tests.Assertions = append(r.Tests.Assertions, preOut.Results...)
 		r.Pre.Logs = append(r.Pre.Logs, preOut.Logs...)
 		r.EnvMutations = append(r.EnvMutations, preOut.EnvMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, preOut.GlobalMutations...)
@@ -232,7 +256,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		return r
 	}
 	r.Stage = StageValidation
-	expanded := vars.Apply(r.Prepared, p.effectiveVars(r.Variables, globals))
+	expanded := vars.Apply(r.Prepared, slices.Concat(globals, scopes.Values()))
 	if IsModulePath(p.request.URL) && !ValidModuleURL(expanded.URL) {
 		r.Err = ErrModuleURL
 		return r
@@ -268,7 +292,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			Context:        ctx,
 			EventName:      "test",
 			Globals:        testGlobals,
-			IterationData:  p.iterationData,
+			Scopes:         scopes,
 			Iteration:      p.iteration,
 			IterationCount: p.iterationCount,
 			CookieJar:      p.cookieJar,
@@ -276,6 +300,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			SendRequest:    subSender,
 		})
 		testVars, testGlobals = testOut.Vars, testOut.Globals
+		r.Tests.Visualization = scopes.Visualization
 		r.Tests.Assertions = append(r.Tests.Assertions, testOut.Results...)
 		r.Tests.Logs = append(r.Tests.Logs, testOut.Logs...)
 		r.Captures = append(r.Captures, testOut.Captures...)

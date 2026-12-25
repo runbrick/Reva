@@ -8,6 +8,7 @@ import (
 
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/runner"
 	"github.com/runbrick/reva/internal/script"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/vivaui/viva/app"
@@ -618,5 +619,35 @@ func BenchmarkScriptSectionsPaint(b *testing.B) {
 		if err := d.Resize(1280, 800); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestScriptScopedCompletionAndVisualizer(t *testing.T) {
+	h := newHarness(t)
+	tab := h.App.Active()
+	h.click(h.App.S.Request.Scripts)
+	focusScriptEditor(t, h, h.App.S.Scripts.PreRequest)
+	if err := h.D.Type("pm.collectionVariables.rep"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Key(gfx.KeyTab, 0); err != nil {
+		t.Fatal(err)
+	}
+	if tab.Request.PreScript != "pm.collectionVariables.replaceIn()" {
+		t.Fatal(tab.Request.PreScript)
+	}
+	h.click(h.App.S.Request.Params)
+	tab.Request.URL = "https://example.test"
+	tab.Request.TestScript = `pm.visualizer.set("<h2>{{title}}</h2><script>blocked()</script>", {title:"Order #42"});`
+	h.pump()
+	h.click("Send")
+	h.waitFor("visualization", func() bool { return tab.Response != nil })
+	h.click(h.App.S.Response.Tests)
+	if !h.shows("Order #42") || h.shows("blocked()") || !h.shows(h.App.S.Scripts.Visualizer) {
+		t.Fatalf("visualization = %q, tests = %+v", h.App.scriptTab(tab).visualization, tab.Tests)
+	}
+	h.App.applyCollectionRunResult(tab, runner.RequestResult{Outcome: runner.Skipped})
+	if h.App.scriptTab(tab).visualization != "" {
+		t.Fatal("skipped request retained a previous visualization")
 	}
 }

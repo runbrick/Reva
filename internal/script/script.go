@@ -47,6 +47,7 @@ type VarMutation struct {
 
 // RunOptions supplies extended context for Postman-compatible script APIs.
 type RunOptions struct {
+	Scopes         *Scopes
 	Context        context.Context
 	EventName      string
 	Globals        []model.KV
@@ -73,16 +74,13 @@ type RunOutcome struct {
 //go:embed api.js
 var apiSource string
 
-//go:embed moment.js
-var momentSource string
-
 func init() {
 	// Goja's native regexp fallback cannot be interrupted by the VM.
 	regexp2.DefaultMatchTimeout = DefaultTimeout
 }
 
 var apiProgram = func() *goja.Program {
-	program, err := goja.Compile("reva-api.js", momentSource+"\n"+apiSource, false)
+	program, err := goja.Compile("reva-api.js", apiSource, false)
 	if err != nil {
 		panic(err)
 	}
@@ -91,9 +89,10 @@ var apiProgram = func() *goja.Program {
 
 type runner struct {
 	vm              *goja.Runtime
-	vars            []model.KV
+	scopes          *Scopes
 	globals         []model.KV
-	iterationData   []model.KV
+	timers          map[int64]scheduled
+	nextTimer       int64
 	logs            []string
 	results         []Result
 	captures        []model.KV
@@ -107,7 +106,7 @@ type runner struct {
 // RunPre executes src and writes request mutations back immediately. Variables
 // are copied; changes apply to this send without modifying the caller's scopes.
 func RunPre(src string, req *model.Request, values []model.KV, timeout time.Duration) (newVars []model.KV, logs []string, err error) {
-	out := RunPreWithOptions(src, req, values, timeout, RunOptions{EventName: "prerequest"})
+	out := RunPreWithOptions(src, req, values, timeout, RunOptions{EventName: "prerequest", Scopes: &Scopes{Environment: slices.Clone(values), shared: true}})
 	return out.Vars, out.Logs, out.Err
 }
 
@@ -122,7 +121,7 @@ func RunPreWithOptions(src string, req *model.Request, values []model.KV, timeou
 	r := newRunner(req, nil, values, opts)
 	err := r.run(src, timeout)
 	return RunOutcome{
-		Vars:            r.vars,
+		Vars:            r.scopes.Values(),
 		Globals:         r.globals,
 		Results:         r.results,
 		Logs:            r.logs,
@@ -141,7 +140,7 @@ func RunTests(src string, req model.Request, resp model.Response, values []model
 }
 
 func RunTestsWithCaptures(src string, req model.Request, resp model.Response, values []model.KV, timeout time.Duration) (results []Result, logs []string, captures []model.KV, err error) {
-	out := RunTestsWithOptions(src, req, resp, values, timeout, RunOptions{EventName: "test"})
+	out := RunTestsWithOptions(src, req, resp, values, timeout, RunOptions{EventName: "test", Scopes: &Scopes{Environment: slices.Clone(values), shared: true}})
 	return out.Results, out.Logs, out.Captures, out.Err
 }
 
@@ -154,7 +153,7 @@ func RunTestsWithOptions(src string, req model.Request, resp model.Response, val
 	r := newRunner(&req, &resp, values, opts)
 	err := r.run(src, timeout)
 	return RunOutcome{
-		Vars:            r.vars,
+		Vars:            r.scopes.Values(),
 		Globals:         r.globals,
 		Results:         r.results,
 		Logs:            r.logs,
@@ -171,11 +170,14 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		ctx = context.Background()
 	}
 	r := &runner{
-		vm:            goja.New(),
-		vars:          append([]model.KV(nil), values...),
-		globals:       append([]model.KV(nil), opts.Globals...),
-		iterationData: append([]model.KV(nil), opts.IterationData...),
-		ctx:           ctx,
+		vm:      goja.New(),
+		scopes:  opts.Scopes,
+		globals: append([]model.KV(nil), opts.Globals...),
+		timers:  make(map[int64]scheduled),
+		ctx:     ctx,
+	}
+	if r.scopes == nil {
+		r.scopes = &Scopes{Environment: slices.Clone(values), Iteration: slices.Clone(opts.IterationData), IterationOverrides: true}
 	}
 	// Source map references in pasted code must not read local files.
 	r.vm.SetParserOptions(parser.WithDisableSourceMaps)
@@ -419,71 +421,31 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 			req.Body.Form = form
 			return goja.Undefined()
 		},
-		// Variables, Environment, Globals, IterationData
-		"getEnvVar": func(key string) goja.Value {
-			if value, ok := vars.Lookup(r.vars, key); ok {
-				return r.vm.ToValue(value)
+		"builtin":     r.builtin,
+		"rsaEncrypt":  rsaEncrypt,
+		"rsaDecrypt":  rsaDecrypt,
+		"rsaKey":      r.rsaKey,
+		"randomBytes": randomBytes,
+		"schedule":    r.schedule,
+		"cancel":      func(id int64) { delete(r.timers, id) },
+		"vaultGet": func(key string) goja.Value {
+			if v, ok := r.scopes.vault[key]; ok {
+				return r.vm.ToValue(v)
 			}
 			return goja.Undefined()
 		},
-		"getVar": func(key string) goja.Value {
-			if value, ok := vars.Lookup(r.vars, key); ok {
-				return r.vm.ToValue(value)
+		"vaultSet": func(key, value string) {
+			if r.scopes.vault == nil {
+				r.scopes.vault = make(map[string]string)
 			}
-			if value, ok := vars.Lookup(r.iterationData, key); ok {
-				return r.vm.ToValue(value)
-			}
-			if value, ok := vars.Lookup(r.globals, key); ok {
-				return r.vm.ToValue(value)
-			}
-			return goja.Undefined()
+			r.scopes.vault[key] = value
 		},
-		"setVar": func(key, value string) {
-			r.setKV(&r.vars, key, value)
-		},
-		"unsetVar": func(key string) {
-			r.unsetKV(&r.vars, key)
-		},
-		"setEnvVar": func(key, value string) {
-			r.setKV(&r.vars, key, value)
-			r.recordMutation(&r.envMutations, VarMutation{Key: key, Value: value})
-		},
-		"unsetEnvVar": func(key string) {
-			r.unsetKV(&r.vars, key)
-			r.recordMutation(&r.envMutations, VarMutation{Key: key, Unset: true})
-		},
-		"varsObject": func() map[string]string {
-			return kvToMap(r.vars)
-		},
-		"getGlobal": func(key string) goja.Value {
-			if value, ok := vars.Lookup(r.globals, key); ok {
-				return r.vm.ToValue(value)
-			}
-			return goja.Undefined()
-		},
-		"setGlobal": func(key, value string) {
-			r.setKV(&r.globals, key, value)
-			r.recordMutation(&r.globalMutations, VarMutation{Key: key, Value: value})
-		},
-		"unsetGlobal": func(key string) {
-			r.unsetKV(&r.globals, key)
-			r.recordMutation(&r.globalMutations, VarMutation{Key: key, Unset: true})
-		},
-		"globalsObject": func() map[string]string {
-			return kvToMap(r.globals)
-		},
-		"getIterationData": func(key string) goja.Value {
-			if value, ok := vars.Lookup(r.iterationData, key); ok {
-				return r.vm.ToValue(value)
-			}
-			return goja.Undefined()
-		},
-		"iterationDataObject": func() map[string]string {
-			return kvToMap(r.iterationData)
-		},
-		"replaceIn": func(template string) string {
-			return vars.Expand(template, r.effectiveVars())
-		},
+		"vaultUnset":  func(key string) { delete(r.scopes.vault, key) },
+		"visualize":   r.scopes.visualize,
+		"scopeGet":    r.scopeGet,
+		"scopeSet":    r.scopeSet,
+		"scopeObject": func(scope string) map[string]string { return kvToMap(r.scopeValues(scope)) },
+		"replaceIn":   func(scope, template string) string { return vars.Expand(template, r.scopeValues(scope)) },
 		// Info & Utility helpers
 		"info": map[string]any{
 			"eventName":      opts.EventName,
@@ -495,18 +457,21 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		"uuid":      func() string { return vars.NewUUID() },
 		"timestamp": func() int64 { return time.Now().Unix() },
 		// Cookies & Jar
-		"cookieGet": func(name string) goja.Value {
-			if resp != nil {
-				for _, c := range resp.Cookies {
-					if c.Name == name {
-						return r.vm.ToValue(c.Value)
+		"cookiesObject": func() map[string]string {
+			out := map[string]string{}
+			if u, err := parseJarURL(vars.Expand(req.URL, r.effectiveVars())); err == nil {
+				for _, c := range jar.Cookies(u) {
+					out[c.Name] = c.Value
+				}
+			}
+			for _, h := range req.Headers {
+				if !h.Disabled && strings.EqualFold(h.Key, "Cookie") {
+					cookies, _ := http.ParseCookie(vars.Expand(h.Value, r.effectiveVars()))
+					for _, c := range cookies {
+						out[c.Name] = c.Value
 					}
 				}
 			}
-			return goja.Undefined()
-		},
-		"cookiesObject": func() map[string]string {
-			out := make(map[string]string)
 			if resp != nil {
 				for _, c := range resp.Cookies {
 					out[c.Name] = c.Value
@@ -570,13 +535,6 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		"sendRequest": func(call goja.FunctionCall) goja.Value {
 			return r.vm.ToValue(r.execSubRequest(call.Argument(0), sender))
 		},
-		// CryptoJS host primitives
-		"cryptoHash":   cryptoHashHex,
-		"cryptoHmac":   cryptoHmacHex,
-		"hexToBase64":  hexToBase64,
-		"base64ToHex":  base64ToHex,
-		"utf8ToHex":    utf8ToHex,
-		"hexToUtf8":    hexToUtf8,
 		"base64Encode": base64Encode,
 		"base64Decode": func(b64 string) string {
 			decoded, err := base64Decode(b64)
@@ -584,20 +542,6 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 				panic(scriptError("InvalidCharacterError", err))
 			}
 			return decoded
-		},
-		"aesEncrypt": func(plain, pass string) string {
-			ct, err := aesEncrypt(plain, pass)
-			if err != nil {
-				panic(scriptError("CryptoError", err))
-			}
-			return ct
-		},
-		"aesDecrypt": func(ct, pass string) string {
-			plain, err := aesDecrypt(ct, pass)
-			if err != nil {
-				panic(scriptError("CryptoError", err))
-			}
-			return plain
 		},
 		// Sandboxed require() loader
 		"loadModule": func(name string) map[string]any {
@@ -736,13 +680,6 @@ func responseMetadata(resp model.Response) map[string]any {
 		"responseTime": float64(resp.Duration) / float64(time.Millisecond),
 		"responseSize": max(resp.Size, int64(len(resp.Body))),
 	}
-}
-
-func (r *runner) effectiveVars() []model.KV {
-	combined := make([]model.KV, 0, len(r.globals)+len(r.iterationData)+len(r.vars))
-	combined = append(combined, r.globals...)
-	combined = append(combined, r.iterationData...)
-	return append(combined, r.vars...)
 }
 
 func (r *runner) setKV(list *[]model.KV, key, value string) {
@@ -900,6 +837,9 @@ func (r *runner) run(src string, timeout time.Duration) error {
 		}
 	})
 	value, err := r.vm.RunProgram(program)
+	if err == nil {
+		err = r.drainTimers()
+	}
 	if errors.Is(err, ErrTimeout) || !time.Now().Before(r.deadline) {
 		return ErrTimeout
 	}

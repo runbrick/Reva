@@ -26,6 +26,7 @@ type scriptTabState struct {
 	scriptEditorsState
 	preError      string
 	logs          []string
+	visualization string
 	summary       string
 	summaryFormat string
 	passed, total int
@@ -62,13 +63,14 @@ func (a *App) scriptTab(t *Tab) *scriptTabState {
 // resetScripts clears the previous run before starting the asynchronous effect.
 func (a *App) resetScripts(t *Tab) {
 	s := a.scriptTab(t)
-	s.preError, s.logs = "", nil
+	s.preError, s.logs, s.visualization = "", nil, ""
 }
 
 // applyScripts only presents results; all JavaScript runs inside the effect.
 func (a *App) applyScripts(t *Tab, result execution.Result) {
 	s := a.scriptTab(t)
 	t.Tests = nil
+	s.visualization = result.Tests.Visualization
 	s.logs = append(append([]string(nil), result.Pre.Logs...), result.Tests.Logs...)
 	if result.Pre.Err != nil {
 		s.preError = result.Pre.Err.Error()
@@ -205,7 +207,7 @@ func (a *App) testsSection(t *Tab) {
 	scroll.Children(func() {
 		ui.TextSelectionArea(&s.selection).FillWidth().Gap(Space2).Children(func() {
 			ui.Text(s.summary).Bold()
-			if len(t.Tests) == 0 {
+			if len(t.Tests) == 0 && s.visualization == "" {
 				ui.Wrap(a.S.Scripts.Empty).FillWidth().Muted()
 			}
 			render := func(i int) {
@@ -243,6 +245,14 @@ func (a *App) testsSection(t *Tab) {
 				if i != first {
 					render(i)
 				}
+			}
+			if s.visualization != "" {
+				ui.Key("script-visualizer")
+				ui.Column().FillWidth().Gap(Space2).Children(func() {
+					ui.Divider()
+					ui.Text(a.S.Scripts.Visualizer).Bold()
+					ui.Wrap(s.visualization).FillWidth()
+				})
 			}
 			a.scriptConsole(s.logs)
 		})

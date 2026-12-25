@@ -125,14 +125,14 @@ func (a *App) applyCollectionRunResult(tab *Tab, result runner.RequestResult) {
 			}
 			tab.failedTrace = detail.FailedTrace
 		}
-		if a.scripts.tabs[tab.ID] != nil || len(detail.Pre.Logs)+len(detail.Tests.Logs)+len(detail.Tests.Assertions) != 0 ||
+		if a.scripts.tabs[tab.ID] != nil || detail.Tests.Visualization != "" || len(detail.Pre.Logs)+len(detail.Tests.Logs)+len(detail.Tests.Assertions) != 0 ||
 			detail.Pre.Err != nil || detail.Tests.Err != nil {
 			display := *detail
 			display.EnvMutations, display.GlobalMutations = nil, nil
 			a.applyScripts(tab, display)
 		}
-	} else if scripts := a.scripts.tabs[tab.ID]; scripts != nil {
-		scripts.logs, scripts.preError = nil, ""
+	} else if a.scripts.tabs[tab.ID] != nil {
+		a.resetScripts(tab)
 	}
 	if tab.Response != nil {
 		return

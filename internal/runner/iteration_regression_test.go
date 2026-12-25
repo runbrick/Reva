@@ -55,3 +55,38 @@ func TestRunDataReportPassesIterationDataAndInfo(t *testing.T) {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
 }
+
+func TestScriptScopesFollowIterationThroughSend(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(r.URL.Path))
+	}))
+	defer srv.Close()
+	item := model.NewRequest("r")
+	item.URL = srv.URL + "/{{x}}/{{y}}"
+	item.PreScript = `
+   pm.test("independent scopes",()=>{
+     pm.expect(pm.iterationData.replaceIn("{{x}}")).to.equal("data");
+     pm.expect(pm.environment.replaceIn("{{x}}")).to.equal("environment");
+     pm.expect(pm.collectionVariables.replaceIn("{{x}}")).to.equal("collection");
+     pm.expect(pm.variables.get("x")).to.equal("data");
+   });
+   pm.iterationData.set("x","changed");
+   pm.collectionVariables.set("y","new");
+   await pm.vault.set("key","temporary");
+ `
+	item.TestScript = `
+   pm.expect(pm.response.text()).to.equal("/changed/new");
+   pm.expect(pm.iterationData.get("x")).to.equal("changed");
+   pm.expect(await pm.vault.get("key")).to.equal("temporary");
+ `
+	col := model.Collection{ID: "c", Variables: []model.KV{{Key: "x", Value: "collection"}}, Items: []model.Item{{ID: item.ID, Type: model.ItemRequest, Request: &item}}}
+	data, err := ReadDataFile(iterationFixture(t, "scopes.csv", "x\ndata\ndata\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := NewSnapshot(col, model.DefaultSettings(), []model.KV{{Key: "x", Value: "environment"}})
+	rep, err := snap.RunDataReport(context.Background(), request.New(), Options{}, data)
+	if err != nil || rep.Counts.Passed != 2 {
+		t.Fatalf("%v %+v", err, rep)
+	}
+}

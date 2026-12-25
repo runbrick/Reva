@@ -194,14 +194,21 @@ type App struct {
 	collectionManage    collectionManageState
 }
 
-// New builds the App around svc, applying the stored settings.
+// New builds a workbench with an editable request.
 func New(svc service.Services) *App {
+	a := NewDesktop(svc)
+	a.NewTab()
+	return a
+}
+
+// NewDesktop applies stored settings and leaves the workbench empty until
+// the user opens a request or collection settings.
+func NewDesktop(svc service.Services) *App {
 	a := &App{Svc: svc, Platform: runtime.GOOS}
 	a.sideSplit = ui.SplitterState{Pos: SidebarWidth}
 	a.mainSplit = ui.SplitterState{Ratio: 0.5}
 	a.mainSplitH = ui.SplitterState{Ratio: 0.5}
 	a.ApplySettings(svc.Settings.Get())
-	a.NewTab()
 	return a
 }
 
@@ -249,8 +256,13 @@ func (a *App) Config() app.Config {
 	}))))
 }
 
-// Active returns the tab being edited.
-func (a *App) Active() *Tab { return a.tabs[a.active] }
+// Active returns the tab being edited, or nil on the empty startup page.
+func (a *App) Active() *Tab {
+	if len(a.tabs) == 0 {
+		return nil
+	}
+	return a.tabs[a.active]
+}
 
 // Tabs returns the open tabs.
 func (a *App) Tabs() []*Tab { return a.tabs }
@@ -554,6 +566,12 @@ func (a *App) workbench() {
 		return
 	}
 	ui.Column().Grow(1).FillHeight().Background(a.palette.Surface).Children(func() {
+		if len(a.tabs) == 0 {
+			if ui.Shortcut(ui.Primary, "t") {
+				ui.After(a.newCollectionTab)
+			}
+			return
+		}
 		a.tabBar()
 		t := a.Active()
 		saveBtn, saved := a.breadcrumbBar(t)

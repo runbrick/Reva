@@ -41,11 +41,25 @@ func TokenizeJSONDraft(value string) [][]Token {
 func tokenizeJSON(value string, highlight bool) [][]Token {
 	lines := strings.Split(value, "\n")
 	out := make([][]Token, len(lines))
+	if !highlight {
+		plain := make([]Token, len(lines))
+		for i, line := range lines {
+			plain[i].End = len(line)
+			out[i] = plain[i : i+1 : i+1]
+		}
+		return out
+	}
+	// Share small blocks between adjacent lines. A full slice expression
+	// prevents a caller appending to one line from overwriting the next.
+	var block []Token
 	for n, line := range lines {
-		if !highlight {
-			out[n] = []Token{{End: len(line), Kind: Plain}}
+		if len(line) == 0 {
 			continue
 		}
+		if len(block) < 8 {
+			block = make([]Token, min(1024, 8*(len(lines)-n)))
+		}
+		out[n] = block[:0]
 		for i := 0; i < len(line); {
 			start, kind := i, Plain
 			switch line[i] {
@@ -114,6 +128,13 @@ func tokenizeJSON(value string, highlight bool) [][]Token {
 			}
 			out[n] = append(out[n], Token{Start: start, End: i, Kind: kind})
 		}
+		count := len(out[n])
+		if count <= len(block) {
+			block = block[count:]
+		} else {
+			block = nil
+		}
+		out[n] = out[n][:count:count]
 	}
 	return out
 }

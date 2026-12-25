@@ -59,7 +59,7 @@ func (a *App) modeLabel(pill ui.Box, label string, size float32, selected bool) 
 	fg := theme.MutedForeground
 	if selected {
 		fg = theme.Primary
-		pill.Background(theme.Card).Radius(theme.Metrics.RadiusControl)
+		pill.Background(theme.Card).Radius(theme.Metrics.RadiusControl).Border(1, theme.Border)
 	}
 	pill.Children(func() {
 		text := ui.Text(label).FontSize(size).Color(fg)
@@ -77,14 +77,14 @@ func (a *App) workbenchTab(tab ui.Box, caption workbenchCaption, selected bool) 
 		Focus(ui.Look{}.Ring(2, theme.Ring)).
 		Tooltip(caption.accessible)
 	if selected {
-		tab.Background(a.palette.RailActive)
+		tab.Background(theme.Primary.WithAlpha(0.08))
 	} else {
 		tab.Hover(ui.Look{}.Background(theme.Hover)).Transition()
 	}
 	tab.Children(func() {
 		title := ui.Text(caption.label).FontSize(theme.Metrics.FontSizeS).MinWidth(0).Ellipsis()
 		if selected {
-			title.Color(theme.Primary).Weight(gfx.WeightMedium)
+			title.Color(theme.Primary).Bold()
 		} else {
 			title.Muted()
 		}

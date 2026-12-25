@@ -14,10 +14,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/recent"
 	"github.com/runbrick/reva/internal/storage"
 )
 
@@ -85,10 +85,13 @@ func headerValue(kvs []model.KV, key string) string {
 
 // RingBuffer is a thread-safe bounded buffer of captured traffic entries.
 type RingBuffer struct {
-	mu      sync.RWMutex
-	cap     int
-	entries []Entry
-	version atomic.Uint64
+	buffer *recent.Buffer[Entry]
+}
+
+func cloneEntry(e Entry) Entry {
+	e.RequestHeaders = slices.Clone(e.RequestHeaders)
+	e.ResponseHeaders = slices.Clone(e.ResponseHeaders)
+	return e
 }
 
 // NewRingBuffer creates a bounded ring buffer with capacity cap (defaults to DefaultCapacity).
@@ -96,38 +99,22 @@ func NewRingBuffer(cap int) *RingBuffer {
 	if cap <= 0 {
 		cap = DefaultCapacity
 	}
-	return &RingBuffer{cap: cap}
+	return &RingBuffer{buffer: recent.New(cap, cloneEntry)}
 }
 
 // Add appends an entry, dropping the oldest when at capacity.
 func (b *RingBuffer) Add(e Entry) {
-	b.mu.Lock()
 	if e.ID == "" {
 		e.ID = storage.NewID()
 	}
 	if e.Timestamp.IsZero() {
 		e.Timestamp = time.Now().UTC()
 	}
-	if len(b.entries) >= b.cap {
-		copy(b.entries, b.entries[1:])
-		b.entries[len(b.entries)-1] = e
-	} else {
-		b.entries = append(b.entries, e)
-	}
-	b.mu.Unlock()
-	b.version.Add(1)
+	b.buffer.Add(e)
 }
 
 // Entries returns a copy of captured entries, newest first.
-func (b *RingBuffer) Entries() []Entry {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	out := make([]Entry, len(b.entries))
-	for i := range b.entries {
-		out[i] = b.entries[len(b.entries)-1-i]
-	}
-	return out
-}
+func (b *RingBuffer) Entries() []Entry { return b.buffer.Snapshot() }
 
 // Filter returns newest-first entries matching method (if non-empty) and substring query.
 func (b *RingBuffer) Filter(query, method string) []Entry {
@@ -137,7 +124,7 @@ func (b *RingBuffer) Filter(query, method string) []Entry {
 	if q == "" && m == "" {
 		return all
 	}
-	var out []Entry
+	out := all[:0]
 	for _, e := range all {
 		if m != "" && m != "ALL" && !strings.EqualFold(e.Method, m) {
 			continue
@@ -152,31 +139,26 @@ func (b *RingBuffer) Filter(query, method string) []Entry {
 		}
 		out = append(out, e)
 	}
+	clear(all[len(out):])
 	return out
 }
 
 // Clear empties the buffer.
 func (b *RingBuffer) Clear() {
-	b.mu.Lock()
-	b.entries = nil
-	b.mu.Unlock()
-	b.version.Add(1)
+	b.buffer.Clear()
 }
 
-// Version returns a monotonically increasing change counter.
-func (b *RingBuffer) Version() uint64 {
-	return b.version.Load()
-}
+func (b *RingBuffer) Version() uint64 { return b.buffer.Version() }
 
 // Proxy is a local explicit HTTP/HTTPS-CONNECT proxy server.
 type Proxy struct {
-	mu        sync.Mutex
-	addr      string
-	server    *http.Server
-	listener  net.Listener
-	buffer    *RingBuffer
-	transport http.RoundTripper
-	running   bool
+	mu          sync.Mutex
+	addr        string
+	server      *http.Server
+	stopTunnels context.CancelFunc
+	buffer      *RingBuffer
+	transport   http.RoundTripper
+	running     bool
 }
 
 // NewProxy constructs a Proxy backed by a bounded RingBuffer.
@@ -224,11 +206,20 @@ func (p *Proxy) Start(listenAddr string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Shutdown does not own hijacked sockets. Give each server generation
+	// its own lifetime so a restart cannot inherit old tunnels.
+	tunnels, cancel := context.WithCancel(context.Background())
 	srv := &http.Server{
-		Handler:           p,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodConnect {
+				p.handleConnect(tunnels, w, r)
+				return
+			}
+			p.handleHTTP(w, r)
+		}),
 		ReadHeaderTimeout: 15 * time.Second,
 	}
-	p.listener = ln
+	p.stopTunnels = cancel
 	p.server = srv
 	p.addr = ln.Addr().String()
 	p.running = true
@@ -250,15 +241,23 @@ func (p *Proxy) Stop(ctx context.Context) error {
 	p.running = false
 	p.addr = ""
 	p.server = nil
-	p.listener = nil
+	p.stopTunnels()
+	p.stopTunnels = nil
 	p.mu.Unlock()
-	return srv.Shutdown(ctx)
+	err := srv.Shutdown(ctx)
+	if err != nil {
+		_ = srv.Close()
+	}
+	if tr, ok := p.transport.(interface{ CloseIdleConnections() }); ok {
+		tr.CloseIdleConnections()
+	}
+	return err
 }
 
 // ServeHTTP handles explicit HTTP proxy requests and CONNECT tunnels.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodConnect {
-		p.handleConnect(w, r)
+		p.handleConnect(r.Context(), w, r)
 		return
 	}
 	p.handleHTTP(w, r)
@@ -344,9 +343,9 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	p.buffer.Add(entry)
 }
 
-func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request) {
+func (p *Proxy) handleConnect(ctx context.Context, w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	upstream, err := net.DialTimeout("tcp", r.Host, 10*time.Second)
+	upstream, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", r.Host)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		p.buffer.Add(Entry{
@@ -370,7 +369,13 @@ func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request) {
 		upstream.Close()
 		return
 	}
-	_, _ = clientConn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n"))
+	closeTunnel := func() { _ = upstream.Close(); _ = clientConn.Close() }
+	defer closeTunnel()
+	stop := context.AfterFunc(ctx, closeTunnel)
+	defer stop()
+	if _, err := clientConn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n")); err != nil {
+		return
+	}
 
 	p.buffer.Add(Entry{
 		Method:     http.MethodConnect,
@@ -387,27 +392,22 @@ func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request) {
 		clientReader = io.MultiReader(bufRW.Reader, clientConn)
 	}
 	type closeWriter interface{ CloseWrite() error }
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		_, _ = io.Copy(upstream, clientReader)
-		if cw, ok := upstream.(closeWriter); ok {
-			_ = cw.CloseWrite()
+	// Preserve TCP half-closes so an upstream can finish its response.
+	pipe := func(dst net.Conn, src io.Reader) {
+		if _, err := io.Copy(dst, src); err != nil {
+			closeTunnel()
+			return
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		_, _ = io.Copy(clientConn, upstream)
-		if cw, ok := clientConn.(closeWriter); ok {
+		if cw, ok := dst.(closeWriter); ok {
 			_ = cw.CloseWrite()
+		} else {
+			closeTunnel()
 		}
-	}()
-	go func() {
-		wg.Wait()
-		_ = upstream.Close()
-		_ = clientConn.Close()
-	}()
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); pipe(upstream, clientReader) }()
+	pipe(clientConn, upstream)
+	<-done
 }
 
 func stripHopByHopHeaders(h http.Header) {

@@ -11,7 +11,7 @@ type Search struct {
 }
 
 var searchZh = Search{
-	Title: "搜索", Placeholder: "搜索接口、集合或文档...", Field: "搜索接口与命令",
+	Title: "搜索", Placeholder: "搜索请求与命令", Field: "搜索接口与命令",
 	Empty: "没有匹配的结果", Results: "搜索结果", Navigation: "↑ ↓ 选择 · Enter 打开 · Esc 关闭",
 	Requests: "集合中的接口", Tabs: "已打开的标签页", History: "历史记录", Environments: "环境", Commands: "命令",
 	NewRequest: "新建请求", NewCollection: "新建集合", Import: "导入", Settings: "设置",
@@ -20,7 +20,7 @@ var searchZh = Search{
 }
 
 var searchEn = Search{
-	Title: "Search", Placeholder: "Search APIs, collections or docs...", Field: "Search requests and commands",
+	Title: "Search", Placeholder: "Search requests and commands", Field: "Search requests and commands",
 	Empty: "No matching results", Results: "Search results", Navigation: "↑ ↓ Select · Enter Open · Esc Close",
 	Requests: "Requests in collections", Tabs: "Open tabs", History: "History", Environments: "Environments", Commands: "Commands",
 	NewRequest: "New request", NewCollection: "New collection", Import: "Import", Settings: "Settings",

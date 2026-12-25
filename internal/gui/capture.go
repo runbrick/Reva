@@ -2,15 +2,12 @@ package gui
 
 import (
 	"context"
-	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/runbrick/reva/internal/capture"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -19,8 +16,9 @@ type captureState struct {
 	listenAddr  string
 	filterQuery string
 	filterMeth  string
-	selectedID  string
-	lastErr     string
+	trafficList
+	selected capture.Entry
+	lastErr  string
 }
 
 func (a *App) ensureCaptureProxy() *capture.Proxy {
@@ -104,59 +102,34 @@ func (a *App) capturePage() {
 			}
 		})
 
-		entries := proxy.Buffer().Filter(s.filterQuery, s.filterMeth)
-		if len(entries) == 0 {
+		buffer := proxy.Buffer()
+		if s.refresh(buffer.Version(), s.filterQuery, s.filterMeth, false) {
+			entries := buffer.Filter(s.filterQuery, s.filterMeth)
+			for _, e := range entries {
+				s.add(e.ID, model.Method(e.Method), e.URL, e.StatusCode, "", time.Time{}, e.Duration)
+			}
+			s.selected = capture.Entry{}
+			if i := s.finish(); i >= 0 {
+				s.selected = entries[i]
+			}
+		}
+		if len(s.rows) == 0 {
 			ui.Wrap(l.CaptureEmpty).Muted()
 			return
 		}
 
-		var selected *capture.Entry
-		for i := range entries {
-			if entries[i].ID == s.selectedID {
-				selected = &entries[i]
-				break
-			}
-		}
-		if selected == nil {
-			selected = &entries[0]
-			s.selectedID = selected.ID
-		}
-
-		// Split list + inspector
-		ui.Row().FillWidth().Grow(1).MinHeight(0).Gap(Space3).Children(func() {
-			// Captured traffic list
-			ui.Scroll().Width(Space6 * 18).Shrink(0).FillHeight().Scrollbars().Children(func() {
-				ui.Column().FillWidth().Gap(Space1).Children(func() {
-					limit := min(len(entries), 100)
-					for i := 0; i < limit; i++ {
-						e := entries[i]
-						ui.Key(e.ID)
-						isSel := e.ID == s.selectedID
-						bg := theme.Card
-						if isSel {
-							bg = a.palette.RailActive
-						}
-						statusCol := a.palette.StatusColor(theme, e.StatusCode)
-						row := ui.Row().FillWidth().Pad(Space2).Gap(Space2).Items(ui.Center).
-							Background(bg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
-							HitWith(ui.ID(), e.Method+" "+e.URL, gfx.HitOptions{Role: gfx.RoleButton, Selected: isSel}).
-							Hover(ui.Look{}.Background(theme.Hover)).Children(func() {
-							ui.Text(e.Method).Width(Space6 * 2).Bold().FontSize(theme.Metrics.FontSizeS)
-							ui.Text(strconv.Itoa(e.StatusCode)).Width(Space6 * 2).Bold().Color(statusCol).FontSize(theme.Metrics.FontSizeS)
-							ui.Text(e.URL).Grow(1).Ellipsis().FontSize(theme.Metrics.FontSizeS)
-							ui.Text(fmt.Sprintf("%dms", e.Duration.Milliseconds())).Muted().FontSize(theme.Metrics.FontSizeS)
-						})
-						if row.Clicked() {
-							id := e.ID
-							ui.After(func() { s.selectedID = id })
-						}
+		ui.Row().FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space3).Children(func() {
+			ui.Column().Width(Space6 * 18).Shrink(0).MinHeight(0).FillHeight().Children(func() { a.trafficRows(&s.trafficList, l.CaptureTitle) })
+			if s.selected.ID != s.selectedID {
+				for _, e := range buffer.Entries() {
+					if e.ID == s.selectedID {
+						s.selected = e
+						break
 					}
-				})
-			})
-
-			// Detail inspector
+				}
+			}
 			ui.Scroll().Grow(1).MinWidth(0).FillHeight().Scrollbars().Children(func() {
-				entry := *selected
+				entry := s.selected
 				ui.Column().FillWidth().Pad(Space3).Gap(Space3).Background(theme.Card).
 					Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
 					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
@@ -215,7 +188,7 @@ func (a *App) captureKVBlock(kvs []model.KV) {
 }
 
 func (a *App) saveCapturedToCollection(entry capture.Entry) {
-	cols := a.Svc.Collections.List()
+	cols := a.collectionOutline()
 	var colID string
 	if len(cols) > 0 {
 		colID = cols[0].ID

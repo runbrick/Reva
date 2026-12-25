@@ -81,7 +81,7 @@ type responseView struct {
 	filter                      responseFilterState
 	compare                     *responseCompareState
 	previewText                 string
-	previewHTML                 bool
+	previewHTML, previewReady   bool
 	previewImage                gfx.Bitmap
 	cookieExpires               []string
 	phaseTimes                  []string
@@ -123,37 +123,20 @@ func (v *responseView) prepare(r *model.Response) {
 	v.xml = !v.json && format.IsXML(r.Header("Content-Type"), r.Body)
 	v.duration, v.size = format.Duration(r.Duration), format.ByteSize(r.Size)
 	v.prettyFolds = nil
-	switch {
-	case v.json:
-		if pretty, err := jsonc.Indent(string(bytes.TrimSpace(r.Body))); err == nil {
+	v.rawTokens, v.prettyTokens = nil, nil
+	if v.json {
+		source := v.raw
+		if trimmed := bytes.TrimSpace(r.Body); v.rawLimited || len(trimmed) != len(body) {
+			source = string(trimmed)
+		}
+		if pretty, err := jsonc.Indent(source); err == nil {
 			v.pretty, v.prettyLimited = responseDisplayText(pretty)
 			v.prettyFolds = format.JSONFolds(v.pretty)
 		}
-		v.rawTokens = format.TokenizeJSON(v.raw)
-		v.prettyTokens = v.rawTokens
-		if v.pretty != v.raw {
-			v.prettyTokens = format.TokenizeJSON(v.pretty)
-		}
-	case v.xml:
+	} else if v.xml {
 		if pretty, err := format.PrettyXML(r.Body); err == nil {
 			v.pretty, v.prettyLimited = responseDisplayText(pretty)
 		}
-		if v.rawLimited && format.ValidXML(r.Body) {
-			v.rawTokens = format.TokenizeXMLDraft(v.raw)
-		} else {
-			v.rawTokens = format.TokenizeXML(v.raw)
-		}
-		v.prettyTokens = v.rawTokens
-		if v.pretty != v.raw {
-			if v.prettyLimited {
-				v.prettyTokens = format.TokenizeXMLDraft(v.pretty)
-			} else {
-				v.prettyTokens = format.TokenizeXML(v.pretty)
-			}
-		}
-	default:
-		v.rawTokens = nil
-		v.prettyTokens = nil
 	}
 	v.code = responseCodeView{onOpenLink: v.openLink}
 	v.searchBody = ""
@@ -161,13 +144,7 @@ func (v *responseView) prepare(r *model.Response) {
 	v.matches = nil
 	v.match = 0
 	v.previewText, v.previewImage = "", gfx.Bitmap{}
-	contentType := strings.ToLower(r.Header("Content-Type"))
-	v.previewHTML = strings.HasPrefix(contentType, "text/html")
-	if v.previewHTML {
-		v.previewText = format.HTMLText(v.raw)
-	} else if strings.HasPrefix(contentType, "image/") {
-		v.previewImage = responseImage(r.Body)
-	}
+	v.previewReady, v.previewHTML = false, false
 	v.cookieExpires = make([]string, len(r.Cookies))
 	for i, cookie := range r.Cookies {
 		if !cookie.Expires.IsZero() {
@@ -321,9 +298,9 @@ func (a *App) responsePlaceholder() {
 	ui.Column().FillWidth().Grow(1).MinHeight(0).Center().PadX(Space4).Children(func() {
 		ui.Column().FillWidth().MaxWidth(Space6 * 16).PadX(Space4).PadY(Space3).Gap(Space2).Items(ui.Center).
 			Children(func() {
-				ui.Row().Size(Space6*2, Space6*2).Radius(Space6).Background(a.palette.RailActive).
+				ui.Row().Size(Space6*2, Space6*2).Radius(theme.Metrics.RadiusSurface).Background(a.palette.RailActive).
 					Center().Children(func() { ui.Icon(icons.Send).Size(Space6, Space6).Color(theme.Primary) })
-				ui.Wrap(a.S.Response.EmptyHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeM)
+				ui.Wrap(a.S.Response.EmptyHint).FillWidth().TextCenter().FontSize(theme.Metrics.FontSizeM).Bold()
 				ui.Text(shortcut).Mono().FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(2).
 					Radius(theme.Metrics.RadiusControl).Background(a.palette.Subtle).Border(1, theme.Border)
 			})
@@ -417,7 +394,7 @@ func (a *App) responseResult(t *Tab) {
 	renderFacts := func() {
 		ui.Row().MaxWidth(Space6*9).MinWidth(Space6*2).PadX(Space2).PadY(Space1).Gap(Space1).Items(ui.Center).
 			Hit(partID("response-status"), t.Response.Status).Tooltip(t.Response.Status).
-			Radius(theme.Metrics.RadiusItem()).Background(statusColor.WithAlpha(0.14)).Children(func() {
+			Radius(theme.Metrics.RadiusSurface).Background(statusColor.WithAlpha(0.12)).Children(func() {
 			statusDot(statusColor)
 			ui.Text(t.Response.Status).MinWidth(0).FontSize(theme.Metrics.FontSizeS).Bold().Color(statusColor).Ellipsis()
 		})
@@ -575,15 +552,30 @@ func (a *App) responseModeLabel(mode responseMode) string {
 }
 
 func (v *responseView) syncCodeView() (body string, limited bool) {
-	tokens, folds := v.prettyTokens, v.prettyFolds
 	body, limited = v.pretty, v.prettyLimited
+	tokens, folds := &v.prettyTokens, v.prettyFolds
 	if v.mode == responseRaw {
-		body, tokens, limited, folds = v.raw, v.rawTokens, v.rawLimited, nil
+		body, limited, tokens, folds = v.raw, v.rawLimited, &v.rawTokens, nil
+	}
+	// The two renderings may each span millions of tokens. Materialize
+	// syntax only for a mode that the user has actually opened.
+	if *tokens == nil && (v.json || v.xml) {
+		switch {
+		case v.json:
+			*tokens = format.TokenizeJSON(body)
+		case limited && (v.pretty != v.raw && v.mode == responsePretty || format.ValidXML(v.source.Body)):
+			*tokens = format.TokenizeXMLDraft(body)
+		default:
+			*tokens = format.TokenizeXML(body)
+		}
+		if v.pretty == v.raw {
+			v.prettyTokens, v.rawTokens = *tokens, *tokens
+		}
 	}
 	if v.code.onOpenLink == nil {
 		v.code.onOpenLink = v.openLink
 	}
-	v.code.setWithOptions(body, tokens, folds, v.json, v.xml)
+	v.code.setWithOptions(body, *tokens, folds, v.json, v.xml)
 	return body, limited
 }
 
@@ -775,6 +767,17 @@ func (a *App) responseFindBar(v *responseView) {
 }
 
 func (a *App) responsePreviewView(v *responseView) {
+	if !v.previewReady {
+		v.previewReady = true
+		contentType := strings.ToLower(v.source.Header("Content-Type"))
+		v.previewHTML = strings.HasPrefix(contentType, "text/html")
+		if v.previewHTML {
+			v.previewText = format.HTMLText(v.raw)
+		} else if strings.HasPrefix(contentType, "image/") {
+			v.previewImage = responseImage(v.source.Body)
+		}
+	}
+
 	ui.Scroll().FillWidth().Grow(1).Scrollbars().Children(func() {
 		switch {
 		case v.previewHTML:

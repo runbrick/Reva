@@ -75,7 +75,7 @@ func (a *App) searchBox() {
 	}
 	box := ui.Row().Width(boxWidth).Height(30).Shrink(1).MinWidth(0).
 		PadX(Space2).Gap(Space2).Items(ui.Center).
-		Background(a.palette.InputBg).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
+		Background(a.palette.Subtle).Radius(theme.Metrics.RadiusSurface).
 		Hit(partID("global-search"), a.S.Search.Title).
 		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
 		ui.Icon(icons.Search).Size(14, 14).Color(theme.MutedForeground)

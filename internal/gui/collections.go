@@ -11,6 +11,7 @@ import (
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/service/outline"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -148,17 +149,14 @@ func (s *collectionsState) rowLabel(i int) string           { return s.treeRow(i
 
 // sameItems compares the service's hierarchy with the cached descriptions without
 // allocating another flattened tree. Request contents are read fresh on opening.
-func (s *collectionsState) sameItems(colID, parentID string, items []model.Item, at *int, depth int) bool {
-	for _, item := range items {
-		method := model.Method("")
-		if item.Request != nil {
-			method = item.Request.Method
-		}
+func (s *collectionsState) sameItems(colID, parentID string, items outline.Tree, at *int, depth int) bool {
+	for i := range items.Len() {
+		item := items.At(i)
 		if *at >= len(s.all) {
 			return false
 		}
 		n := s.all[*at]
-		if n.collectionID != colID || n.id != item.ID || n.parentID != parentID || n.name != item.Name || n.method != method || n.depth != depth || n.module != (item.ModuleID != "") || n.branch != (item.Type == model.ItemFolder) {
+		if n.collectionID != colID || n.id != item.ID || n.parentID != parentID || n.name != item.Name || n.method != item.Method || n.depth != depth || n.module != (item.ModuleID != "") || n.branch != (item.Type == model.ItemFolder) {
 			return false
 		}
 		*at++
@@ -169,7 +167,7 @@ func (s *collectionsState) sameItems(colID, parentID string, items []model.Item,
 	return true
 }
 
-func (s *collectionsState) matches(cols []model.Collection) bool {
+func (s *collectionsState) matches(cols []outline.Collection) bool {
 	at := 0
 	for _, col := range cols {
 		if at >= len(s.all) {
@@ -189,7 +187,7 @@ func (s *collectionsState) matches(cols []model.Collection) bool {
 
 // Build the tree in display order and accumulate counts on the way back
 // up. Each item is visited once, even in deeply nested folders.
-func (s *collectionsState) appendBranch(n collectionNode, items []model.Item, previous map[string]int) int {
+func (s *collectionsState) appendBranch(n collectionNode, items outline.Tree, previous map[string]int) int {
 	k := s.nodeKey(n)
 	n.key = previous[k]
 	if n.key == 0 {
@@ -200,11 +198,11 @@ func (s *collectionsState) appendBranch(n collectionNode, items []model.Item, pr
 	index := len(s.all)
 	s.all = append(s.all, n)
 	total := 0
-	for i := range items {
-		item := &items[i]
+	for i := range items.Len() {
+		item := items.At(i)
 		child := collectionNode{collectionID: n.collectionID, id: item.ID, parentID: n.id, name: item.Name, depth: n.depth + 1, module: item.ModuleID != "", branch: item.Type == model.ItemFolder}
-		if item.Request != nil {
-			child.method = item.Request.Method
+		if item.HasRequest {
+			child.method = item.Method
 			if item.Type == model.ItemRequest {
 				total++
 			}
@@ -308,6 +306,18 @@ func (s *collectionsState) flattenVisible() {
 	s.visible = s.filtered
 }
 
+func (a *App) collectionOutline() []outline.Collection {
+	if source, ok := a.Svc.Collections.(interface{ Outline() []outline.Collection }); ok {
+		return source.Outline()
+	}
+	cols := a.Svc.Collections.List()
+	out := make([]outline.Collection, len(cols))
+	for i, col := range cols {
+		out[i] = outline.From(col)
+	}
+	return out
+}
+
 func (a *App) refreshCollections() {
 	s := &a.collections
 	expansionLoaded := a.loadCollectionExpansion()
@@ -333,7 +343,7 @@ func (a *App) refreshCollections() {
 	}
 	// Sample before List so a concurrent write can only cause an extra refresh.
 	s.revision = revision
-	cols := a.Svc.Collections.List()
+	cols := a.collectionOutline()
 	if s.ready && s.settingsFormat == text.SettingsFor && s.countFormat == text.SidebarCount && s.matches(cols) {
 		if expansionLoaded {
 			s.flattenVisible()
@@ -346,7 +356,7 @@ func (a *App) refreshCollections() {
 	previousKeys := s.keys
 	capacity := len(cols)
 	for i := range cols {
-		capacity += len(cols[i].Items)
+		capacity += cols[i].Items.Len()
 	}
 	s.keys = make(map[string]int, capacity)
 	clear(s.all)
@@ -1165,11 +1175,20 @@ func (a *App) collectionError(err error) bool {
 }
 
 func (a *App) openCollectionRequest(n collectionNode) {
-	if col, ok := a.Svc.Collections.Get(n.collectionID); ok {
+	var req model.Request
+	var found bool
+	if reader, ok := a.Svc.Collections.(interface {
+		Request(string, string) (model.Request, bool)
+	}); ok {
+		req, found = reader.Request(n.collectionID, n.id)
+	} else if col, ok := a.Svc.Collections.Get(n.collectionID); ok {
 		if item := model.FindItem(col.Items, n.id); item != nil && item.Request != nil {
-			a.OpenRequest(*item.Request, n.collectionID)
-			a.Main, a.Section = PageWorkbench, SectionAPIs
+			req, found = *item.Request, true
 		}
+	}
+	if found {
+		a.OpenRequest(req, n.collectionID)
+		a.Main, a.Section = PageWorkbench, SectionAPIs
 	}
 }
 

@@ -66,32 +66,32 @@ func ResolvePreset(mode string, systemDark bool) (ui.Theme, Palette, bool) {
 
 // Obsidian Dark uses neutral surfaces with blue interactive accents.
 func applyObsidian(theme *ui.Theme, p *Palette) {
-	theme.Background = ui.RGB(16, 16, 18)
-	theme.Card = ui.RGB(24, 24, 27)
+	theme.Background = ui.RGB(13, 17, 24)
+	theme.Card = ui.RGB(23, 29, 39)
 	theme.Foreground = ui.RGB(250, 250, 250)
 	theme.Primary = ui.RGB(106, 166, 255)
-	theme.PrimaryForeground = ui.RGB(16, 16, 18)
-	theme.MutedForeground = ui.RGB(164, 164, 173)
-	theme.Accent = ui.RGB(31, 42, 63)
+	theme.PrimaryForeground = ui.RGB(13, 17, 24)
+	theme.MutedForeground = ui.RGB(165, 179, 199)
+	theme.Accent = ui.RGB(26, 42, 65)
 	theme.AccentForeground = theme.Foreground
-	theme.Border = ui.RGB(47, 47, 51)
-	theme.Input = ui.RGB(63, 63, 70)
-	theme.Muted = ui.RGB(39, 39, 42)
-	theme.Hover = ui.RGB(44, 44, 48)
+	theme.Border = ui.RGB(44, 54, 69)
+	theme.Input = ui.RGB(60, 74, 94)
+	theme.Muted = ui.RGB(32, 41, 55)
+	theme.Hover = ui.RGB(38, 49, 66)
 	theme.Secondary = theme.Muted
 	theme.Selection = theme.Primary.WithAlpha(0.28)
 	theme.Success = ui.RGB(61, 214, 140)
 	theme.Danger = ui.RGB(255, 120, 127)
 	theme.DangerForeground = ui.RGB(9, 11, 16)
 
-	p.Rail = ui.RGB(20, 20, 22)
-	p.Sidebar = ui.RGB(28, 28, 31)
+	p.Rail = ui.RGB(12, 19, 30)
+	p.Sidebar = ui.RGB(19, 25, 35)
 	p.RailActive = theme.Accent
-	p.TableHeader = ui.RGB(33, 33, 36)
-	p.Elevated = ui.RGB(30, 30, 33)
-	p.InputBg = ui.RGB(20, 20, 23)
-	p.Subtle = ui.RGB(29, 29, 32)
-	p.BorderSubtle = ui.RGB(37, 37, 40)
+	p.TableHeader = ui.RGB(29, 38, 52)
+	p.Elevated = ui.RGB(31, 39, 51)
+	p.InputBg = ui.RGB(16, 22, 31)
+	p.Subtle = ui.RGB(29, 38, 52)
+	p.BorderSubtle = ui.RGB(36, 46, 60)
 	p.BorderStrong = theme.Input
 
 	p.Post = ui.RGB(245, 185, 66)
@@ -113,36 +113,36 @@ func applyObsidian(theme *ui.Theme, p *Palette) {
 
 // Linear Light uses neutral surfaces with blue interactive accents.
 func applyPorcelain(theme *ui.Theme, p *Palette) {
-	theme.Background = ui.RGB(252, 252, 252)
+	theme.Background = ui.RGB(250, 251, 253)
 	theme.Card = ui.RGB(255, 255, 255)
-	theme.Foreground = ui.RGB(24, 24, 27)
-	theme.Primary = ui.RGB(29, 86, 216)
+	theme.Foreground = ui.RGB(23, 29, 39)
+	theme.Primary = ui.RGB(25, 85, 210)
 	theme.PrimaryForeground = theme.Card
-	theme.MutedForeground = ui.RGB(98, 98, 108)
-	theme.Accent = ui.RGB(231, 239, 255)
+	theme.MutedForeground = ui.RGB(83, 98, 120)
+	theme.Accent = ui.RGB(224, 236, 255)
 	theme.AccentForeground = ui.RGB(18, 50, 122)
-	theme.Border = ui.RGB(228, 228, 231)
-	theme.Input = ui.RGB(212, 212, 216)
-	theme.Muted = ui.RGB(244, 244, 245)
-	theme.Hover = ui.RGB(235, 235, 238)
+	theme.Border = ui.RGB(222, 229, 239)
+	theme.Input = ui.RGB(201, 212, 226)
+	theme.Muted = ui.RGB(241, 245, 250)
+	theme.Hover = ui.RGB(232, 239, 248)
 	theme.Secondary = theme.Muted
 	theme.Selection = theme.Primary.WithAlpha(0.18)
 	theme.Success = ui.RGB(10, 108, 60)
 	theme.Danger = ui.RGB(182, 24, 24)
 	theme.DangerForeground = ui.RGB(255, 255, 255)
 
-	p.Rail = ui.RGB(243, 243, 245)
-	p.Sidebar = ui.RGB(248, 248, 249)
+	p.Rail = ui.RGB(234, 240, 249)
+	p.Sidebar = ui.RGB(245, 248, 252)
 	p.RailActive = theme.Accent
-	p.TableHeader = ui.RGB(240, 240, 242)
+	p.TableHeader = ui.RGB(239, 243, 249)
 	p.Elevated = theme.Card
 	p.InputBg = theme.Card
 	p.Subtle = theme.Muted
-	p.BorderSubtle = ui.RGB(237, 237, 240)
+	p.BorderSubtle = ui.RGB(232, 238, 246)
 	p.BorderStrong = theme.Input
 
 	p.Post = ui.RGB(144, 72, 4)
-	p.Put = ui.RGB(29, 86, 216)
+	p.Put = ui.RGB(25, 85, 210)
 	p.Patch = ui.RGB(9, 104, 98)
 	p.Delete = ui.RGB(182, 24, 24)
 	p.Head = ui.RGB(102, 40, 206)

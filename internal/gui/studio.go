@@ -356,8 +356,8 @@ func (a *App) studioRailButton(item railButton, action func()) {
 	color := theme.MutedForeground
 	hover := ui.Look{}.Background(theme.Hover)
 	if item.selected {
-		color = theme.PrimaryForeground
-		hover = ui.Look{}.Background(theme.Primary)
+		color = theme.Primary
+		hover = ui.Look{}.Background(theme.Card)
 	}
 	width, height := Space6+Space4, Space6+Space3
 	ui.Row().FillWidth().Height(height).Center().Children(func() {
@@ -365,9 +365,12 @@ func (a *App) studioRailButton(item railButton, action func()) {
 			HitWith(ui.ID(), item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: item.selected}).Tooltip(tooltip).
 			Hover(hover).Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()
 		if item.selected {
-			button.Background(theme.Primary).Radius(theme.Metrics.RadiusSurface)
+			button.Background(theme.Card).Radius(theme.Metrics.RadiusSurface)
 		}
 		button.Children(func() {
+			if item.selected {
+				ui.Row().Absolute().Left(0).Width(Space1 / 2).Height(Space4).Top((height - Space4) / 2).Radius(Space1).Background(theme.Primary)
+			}
 			glyph := ui.Icon(item.icon).Size(20, 20).Color(color)
 			if !item.selected {
 				glyph.StateFrom(button).Hover(ui.Look{}.Color(theme.Foreground)).Focus(ui.Look{}.Color(theme.Foreground))

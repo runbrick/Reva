@@ -1,0 +1,85 @@
+﻿=== RUN   TestStudioHeadlessCapture
+    studio_test.go:394: D:\worktrees\Reva\t3-0cd972bc-f611d7827ee72a08\docs\perf\next\before\studio-workbench.png
+    studio_test.go:394: D:\worktrees\Reva\t3-0cd972bc-f611d7827ee72a08\docs\perf\next\before\studio-settings.png
+    studio_test.go:394: D:\worktrees\Reva\t3-0cd972bc-f611d7827ee72a08\docs\perf\next\before\studio-environments.png
+    studio_test.go:394: D:\worktrees\Reva\t3-0cd972bc-f611d7827ee72a08\docs\perf\next\before\studio-compact.png
+--- PASS: TestStudioHeadlessCapture (1.75s)
+=== RUN   TestWorkbenchOrderSample
+=== RUN   TestWorkbenchOrderSample/narrow
+    workbench_sample_test.go:131: idle: 960x600 en light large, editor font 16 px height 301 px, complete lines 1–11 (11), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:134: waiting: Cancel {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:138: canceled: 960x600 en light large, editor font 16 px height 301 px, complete lines 1–11 (11), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:176: created: 960x600 en light large, editor font 16 px height 301 px, complete lines 1–11 (11), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:207: assertion: 200 OK, 0/1 passed
+    workbench_sample_test.go:168: timeout: error pane visible, Send options keyboard focused
+    workbench_sample_test.go:211: calls: wait/cancel=1, created=2, assertion=3, timeout=4
+=== RUN   TestWorkbenchOrderSample/narrow-response
+    workbench_sample_test.go:131: idle: 960x600 en light large, editor font 16 px height 301 px, complete lines 1–11 (11), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:134: waiting: Cancel {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:138: canceled: 960x600 en light large, editor font 16 px height 301 px, complete lines 1–11 (11), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:176: created: 960x600 en light large, editor font 16 px height 301 px, complete lines 1–11 (11), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:207: assertion: 200 OK, 0/1 passed
+    workbench_sample_test.go:168: timeout: error pane visible, Send options keyboard focused
+    workbench_sample_test.go:211: calls: wait/cancel=1, created=2, assertion=3, timeout=4
+=== RUN   TestWorkbenchOrderSample/errors
+    workbench_sample_test.go:131: idle: 960x600 zh dark medium, editor font 14 px height 301 px, complete lines 1–13 (13), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:134: waiting: Cancel {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:138: canceled: 960x600 zh dark medium, editor font 14 px height 301 px, complete lines 1–13 (13), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:176: created: 960x600 zh dark medium, editor font 14 px height 301 px, complete lines 1–13 (13), URL field 320 px, Send {X:827 Y:126 Width:88 Height:38}, options {X:916 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:207: assertion: 200 OK, 0/1 通过
+    workbench_sample_test.go:168: timeout: error pane visible, Send options keyboard focused
+    workbench_sample_test.go:211: calls: wait/cancel=1, created=2, assertion=3, timeout=4
+=== RUN   TestWorkbenchOrderSample/regular
+    workbench_sample_test.go:131: idle: 1280x800 zh light medium, editor font 14 px height 455 px, complete lines 1–21 (21), URL field 611 px, Send {X:1147 Y:126 Width:88 Height:38}, options {X:1236 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:134: waiting: Cancel {X:1147 Y:126 Width:88 Height:38}, options {X:1236 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:138: canceled: 1280x800 zh light medium, editor font 14 px height 455 px, complete lines 1–21 (21), URL field 611 px, Send {X:1147 Y:126 Width:88 Height:38}, options {X:1236 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:176: created: 1280x800 zh light medium, editor font 14 px height 455 px, complete lines 1–21 (21), URL field 611 px, Send {X:1147 Y:126 Width:88 Height:38}, options {X:1236 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:207: assertion: 200 OK, 0/1 通过
+    workbench_sample_test.go:168: timeout: error pane visible, Send options keyboard focused
+    workbench_sample_test.go:211: calls: wait/cancel=1, created=2, assertion=3, timeout=4
+=== RUN   TestWorkbenchOrderSample/wide
+    workbench_sample_test.go:131: idle: 1440x900 en dark medium, editor font 14 px height 555 px, complete lines 1–25 (25), URL field 754 px, Send {X:1307 Y:126 Width:88 Height:38}, options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:134: waiting: Cancel {X:1307 Y:126 Width:88 Height:38}, options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:138: canceled: 1440x900 en dark medium, editor font 14 px height 555 px, complete lines 1–25 (25), URL field 754 px, Send {X:1307 Y:126 Width:88 Height:38}, options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:176: created: 1440x900 en dark medium, editor font 14 px height 555 px, complete lines 1–25 (25), URL field 754 px, Send {X:1307 Y:126 Width:88 Height:38}, options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:191: vertical: 1440x900 en dark medium, editor font 14 px height 198 px, complete lines 1–8 (8), URL field 754 px, Send {X:1307 Y:126 Width:88 Height:38}, options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:193: vertical: Format {X:1188.2402 Y:274 Width:70.57031 Height:24}
+    workbench_sample_test.go:193: vertical: Fold Blocks {X:1262.8105 Y:274 Width:92.56641 Height:24}
+    workbench_sample_test.go:193: vertical: Find {X:1359.377 Y:274 Width:55.623047 Height:24}
+    workbench_sample_test.go:193: vertical: Send options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:191: horizontal: 1440x900 en dark medium, editor font 14 px height 555 px, complete lines 1–25 (25), URL field 754 px, Send {X:1307 Y:126 Width:88 Height:38}, options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:193: horizontal: Format {X:625.24023 Y:274 Width:70.57031 Height:24}
+    workbench_sample_test.go:193: horizontal: Fold Blocks {X:699.81055 Y:274 Width:92.56641 Height:24}
+    workbench_sample_test.go:193: horizontal: Find {X:796.37695 Y:274 Width:55.623047 Height:24}
+    workbench_sample_test.go:193: horizontal: Send options {X:1396 Y:126 Width:28 Height:38}
+    workbench_sample_test.go:207: assertion: 200 OK, 0/1 passed
+    workbench_sample_test.go:168: timeout: error pane visible, Send options keyboard focused
+    workbench_sample_test.go:211: calls: wait/cancel=1, created=2, assertion=3, timeout=4
+--- PASS: TestWorkbenchOrderSample (2.37s)
+    --- PASS: TestWorkbenchOrderSample/narrow (0.57s)
+    --- PASS: TestWorkbenchOrderSample/narrow-response (0.08s)
+    --- PASS: TestWorkbenchOrderSample/errors (0.55s)
+    --- PASS: TestWorkbenchOrderSample/regular (0.60s)
+    --- PASS: TestWorkbenchOrderSample/wide (0.56s)
+=== RUN   TestWorkspaceHeap
+    workspace_perf_test.go:92: live heap delta 5513888 bytes
+--- PASS: TestWorkspaceHeap (0.06s)
+goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: Intel(R) Core(TM) i7-14700
+BenchmarkHistoryRepaint
+BenchmarkHistoryRepaint-4           	     924	    518953 ns/op	  107352 B/op	       9 allocs/op
+BenchmarkResponsePane5000Lines
+BenchmarkResponsePane5000Lines-4    	    2626	    181210 ns/op	       0 B/op	       0 allocs/op
+BenchmarkStartupPagePaint
+BenchmarkStartupPagePaint-4         	    2090	    234331 ns/op	     521 B/op	       9 allocs/op
+BenchmarkWorkspaceStart
+BenchmarkWorkspaceStart-4           	      43	  11948442 ns/op	15867341 B/op	    8271 allocs/op
+BenchmarkWorkspacePaint
+BenchmarkWorkspacePaint-4           	    1304	    384433 ns/op	    4473 B/op	      39 allocs/op
+BenchmarkWorkspaceHistoryFilter
+BenchmarkWorkspaceHistoryFilter-4   	    7094	    108833 ns/op	   26579 B/op	    1211 allocs/op
+BenchmarkWorkspaceRequestPaint
+BenchmarkWorkspaceRequestPaint-4    	     370	   1308372 ns/op	    4784 B/op	      42 allocs/op
+PASS

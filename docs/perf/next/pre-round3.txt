@@ -1,0 +1,9 @@
+﻿goos: windows
+goarch: amd64
+pkg: github.com/runbrick/reva/internal/gui
+cpu: Intel(R) Core(TM) i7-14700
+BenchmarkNetworkPaint/Capture-4  	     774	    656117 ns/op	  120560 B/op	     310 allocs/op
+BenchmarkNetworkPaint/Log-4      	     214	   2283259 ns/op	  429598 B/op	    3019 allocs/op
+BenchmarkResponseFirstPretty-4   	      55	   7617289 ns/op	16582187 B/op	   65206 allocs/op
+PASS
+ok  	github.com/runbrick/reva/internal/gui	7.136s

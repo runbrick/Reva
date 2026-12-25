@@ -437,6 +437,8 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	a.env.drafts = nil
 	a.env.selected = ""
 
+	a.history.index = nil
+	a.history.keys = nil
 	a.history.entries = nil
 	a.history.revision = 0
 	a.history.ready = false

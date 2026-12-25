@@ -129,13 +129,13 @@ var pm = {
 };
 `
 
-var mockAPIProgram = func() *otto.Script {
+var mockAPIProgram = sync.OnceValue(func() *otto.Script {
 	prog, err := otto.New().Compile("reva-mock-api.js", mockAPISource)
 	if err != nil {
 		panic(err)
 	}
 	return prog
-}()
+})
 
 func runCodeMock(src string, in mockScriptInput, resp *mockScriptResponse, state *sessionStore, timeout time.Duration) (err error) {
 	if strings.TrimSpace(src) == "" {
@@ -149,6 +149,7 @@ func runCodeMock(src string, in mockScriptInput, resp *mockScriptResponse, state
 		sessionID = "default"
 	}
 
+	bootstrap := mockAPIProgram()
 	vm := otto.New()
 	host := map[string]any{
 		"method": in.Method,
@@ -260,7 +261,7 @@ func runCodeMock(src string, in mockScriptInput, resp *mockScriptResponse, state
 	})
 	defer timer.Stop()
 
-	if _, err := vm.Run(mockAPIProgram); err != nil {
+	if _, err := vm.Run(bootstrap); err != nil {
 		return err
 	}
 	_, err = vm.Run(src)

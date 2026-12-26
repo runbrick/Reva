@@ -1380,6 +1380,10 @@ func (a *App) RequestSave(t *Tab) {
 	if a.collections.saveOpen {
 		return
 	}
+	if t.scenario.active {
+		a.saveScenario(t)
+		return
+	}
 	if col, ok := a.Svc.Collections.Get(t.CollectionID); t.CollectionID != "" && ok {
 		found := false
 		model.WalkRequests(col.Items, func(r *model.Request) {

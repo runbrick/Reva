@@ -47,6 +47,7 @@ const (
 
 // Tab is a request with its latest result, or a collection/folder configuration.
 type Tab struct {
+	scenario scenarioState
 	ID       int
 	Kind     tabKind
 	TargetID string // folder ID for configuration; empty means collection root

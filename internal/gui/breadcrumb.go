@@ -373,6 +373,9 @@ func (a *App) breadcrumbActions(t *Tab, segments []breadcrumbSegment, saved bool
 	var saveBtn ui.Box
 	ui.Key("breadcrumb-actions")
 	ui.Row().Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
+		if saved && t.Kind == requestTabKind && !isWebSocket(t.Request) && t.Request.Method != model.MethodGRPC {
+			a.scenarioButton(t)
+		}
 		ui.Key("breadcrumb-save")
 		saveBtn = ui.Button(saveLabel).
 			Icon(icons.Save).IconOnly().Ghost().

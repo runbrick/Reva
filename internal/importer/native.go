@@ -136,7 +136,7 @@ func (c *conversion) nativeCollection(m object) *model.Collection {
 			}
 			switch item.Type {
 			case model.ItemFolder:
-				if item.Request != nil {
+				if item.Request != nil || len(item.Scenarios)+len(item.Examples) > 0 {
 					fail("invalid_structure", p)
 				}
 				validateNativeAuth(item.Auth, p+".auth")
@@ -162,6 +162,31 @@ func (c *conversion) nativeCollection(m object) *model.Collection {
 				}
 				c.checkRequest(r, p+".request")
 				c.nativeDynamics(r, p+".request")
+				c.row(len(item.Scenarios)+len(item.Examples), p)
+				names := map[string]bool{}
+				for j, s := range item.Scenarios {
+					path := index(p+".scenarios", j)
+					if strings.TrimSpace(s.Name) == "" || names[s.Name] || s.Expected != 0 && (s.Expected < 100 || s.Expected > 599) {
+						fail("invalid_structure", path)
+					}
+					names[s.Name] = true
+					override := s.Apply(model.Request{})
+					if s.Auth != nil {
+						validateNativeAuth(*s.Auth, path+".auth")
+					}
+					if s.Body != nil {
+						validateNativeBody(*s.Body, path+".body")
+					}
+					c.checkRequest(&override, path)
+					c.nativeDynamics(&override, path)
+				}
+				clear(names)
+				for j, e := range item.Examples {
+					if strings.TrimSpace(e.Name) == "" || names[e.Name] || e.Status < 100 || e.Status > 599 {
+						fail("invalid_structure", index(p+".examples", j))
+					}
+					names[e.Name] = true
+				}
 			default:
 				fail("invalid_structure", p+".type")
 			}

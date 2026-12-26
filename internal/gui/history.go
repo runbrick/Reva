@@ -535,6 +535,11 @@ func (a *App) saveHistoryResult(tab *Tab, entry model.HistoryEntry) error {
 	if tab.job.cookieSession != nil || tab.sse != nil {
 		response = nil
 	}
+	if tab.scenario.active {
+		// Keep the base request's restored result independent of case executions.
+		entry.Request.ID = ""
+		return a.Svc.History.Add(entry)
+	}
 	return history.AddResult(entry, tab.CollectionID, response)
 }
 

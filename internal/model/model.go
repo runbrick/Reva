@@ -367,10 +367,12 @@ const (
 
 // Item is a node in a collection: a folder holding more items, or a request.
 type Item struct {
-	ModuleID string   `json:"moduleId,omitempty"` // stable across collection import, root folders only
-	Type     ItemType `json:"type"`
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
+	Scenarios []Scenario        `json:"scenarios,omitempty"`
+	Examples  []ResponseExample `json:"examples,omitempty"`
+	ModuleID  string            `json:"moduleId,omitempty"` // stable across collection import, root folders only
+	Type      ItemType          `json:"type"`
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
 	// Auth is used only by folders. Request items use Request.Auth.
 	Auth    Auth     `json:"auth,omitzero"`
 	Request *Request `json:"request,omitempty"`

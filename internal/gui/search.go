@@ -65,10 +65,7 @@ func (s *searchState) rowHeader(i int) bool  { return s.rows[i].header }
 // Owned by the search PR.
 func (a *App) searchBox() {
 	theme := ui.PageTheme()
-	hint := a.S.Search.OtherHint
-	if a.Platform == "darwin" {
-		hint = a.S.Search.MacHint
-	}
+	hint := a.shortcutFor(shortcutSearch).label
 	boxWidth := Space6 * 14
 	if ui.PageBounds().Width < 1100 {
 		boxWidth = Space6 * 9
@@ -81,7 +78,7 @@ func (a *App) searchBox() {
 		ui.Icon(icons.Search).Size(14, 14).Color(theme.MutedForeground)
 		ui.Text(a.S.Search.Placeholder).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
 		ui.Text(hint).FontSize(10).Mono().Muted().Background(theme.Card).Border(1, theme.Border).
-			PadX(Space1).Radius(theme.Metrics.RadiusItem()).Shrink(0)
+			PadX(Space1).Radius(theme.Metrics.RadiusItem()).MinWidth(0).Ellipsis()
 	})
 	if box.Clicked() {
 		a.openSearch()
@@ -132,10 +129,10 @@ func (s *searchState) onKey(event gfx.KeyEvent) gfx.EventResult {
 	return gfx.EventResult{Handled: true, Repaint: true}
 }
 
-// searchPalette declares the search/command palette overlay (Primary+K).
+// searchPalette declares the search/command palette overlay and its shortcut.
 // Owned by the search PR.
 func (a *App) searchPalette() {
-	if ui.Shortcut(ui.Primary, "k") {
+	if a.shortcut(shortcutSearch) {
 		a.openSearch()
 	}
 	s := &a.search

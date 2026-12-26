@@ -329,7 +329,7 @@ func (a *App) websocketPane(t *Tab) {
 				a.websocketSend(s)
 			}
 		})
-		if ui.Shortcut(ui.Primary, "s") {
+		if a.shortcut(shortcutSave) {
 			ui.After(func() { a.RequestSave(t) })
 		}
 	})

@@ -47,6 +47,7 @@ const (
 
 // Tab is a request with its latest result, or a collection/folder configuration.
 type Tab struct {
+	scenario scenarioState
 	ID       int
 	Kind     tabKind
 	TargetID string // folder ID for configuration; empty means collection root
@@ -172,6 +173,7 @@ type App struct {
 	env         envState
 	importer    importerState
 	settings    settingsState
+	shortcuts   appShortcuts
 	tabBarState tabsState
 	breadcrumb  breadcrumbState
 	scripts     scriptsState
@@ -212,6 +214,7 @@ func NewDesktop(svc service.Services) *App {
 // ApplySettings switches language, theme, and font size to those in s.
 // Theme "system" follows the OS appearance (re-read every paint by syncTheme).
 func (a *App) ApplySettings(s model.Settings) {
+	a.applyShortcuts(s.Shortcuts)
 	a.S = i18n.For(i18n.Lang(s.Language))
 	a.themeMode = themes.Appearance(s.Theme)
 	a.lightTheme = themes.LightPreset(s.LightTheme, s.Theme)
@@ -250,6 +253,7 @@ func (a *App) Config() app.Config {
 	page := ui.NewPage(ui.PageConfig{View: a.Page, Theme: &a.theme})
 	return desktop.Configure(page, a.configureTrayWindow(a.configureClipboardWatch(a.windowConfig(app.Config{
 		Title: a.S.Common.AppName, Width: 1440, Height: 900, MinWidth: 960, MinHeight: 600,
+		OnShortcut: a.recordPrintableShortcut,
 	}))))
 }
 
@@ -467,6 +471,9 @@ func (a *App) declareSends() {
 //	|      |                 |   or the History / Settings page      |
 //	+------+-----------------+---------------------------------------+
 func (a *App) Page() {
+	if a.settings.shortcuts.initialized && (a.Main != PageSettings || a.settings.section != studioShortcuts) {
+		a.settings.shortcuts = shortcutEditor{}
+	}
 	if a.themeMode == "system" && (!a.themeSynced || a.Dark() != a.syncedDark) {
 		a.syncTheme()
 	}
@@ -559,7 +566,7 @@ func (a *App) workbench() {
 	}
 	ui.Column().Grow(1).FillHeight().Background(a.palette.Surface).Children(func() {
 		if len(a.tabs) == 0 {
-			if ui.Shortcut(ui.Primary, "t") {
+			if a.shortcut(shortcutNewTab) {
 				ui.After(a.newCollectionTab)
 			}
 			theme := ui.PageTheme()
@@ -616,10 +623,10 @@ func (a *App) httpWorkbench(t *Tab) {
 			a.responseContentPane(t)
 		})
 	})
-	if ui.Shortcut(ui.Primary, "enter") && !t.Sending && !s.graphQLError {
+	if a.shortcut(shortcutSend) && !t.Sending && !s.graphQLError {
 		a.Send(t)
 	}
-	if ui.Shortcut(ui.Primary, "s") {
+	if a.shortcut(shortcutSave) {
 		ui.After(func() { a.RequestSave(t) })
 	}
 }

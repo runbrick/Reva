@@ -178,28 +178,30 @@ func varStatusColors(theme *ui.Theme, status varStatus) (fg, bg, border ui.Color
 }
 
 type varFieldStyle struct {
-	height      float32
-	padX        float32
-	radius      float32
-	borderWidth float32
-	borderColor ui.Color
-	bgColor     ui.Color
-	minWidth    float32
-	grow        float32
-	basis       float32
-	hasBasis    bool
-	fillWidth   bool
+	height         float32
+	padX           float32
+	radius         float32
+	borderWidth    float32
+	borderColor    ui.Color
+	bgColor        ui.Color
+	minWidth       float32
+	grow           float32
+	basis          float32
+	hasBasis       bool
+	fillWidth      bool
+	shortcutSubmit bool
 }
 
 type varFieldState struct {
-	native    app.TextInput
-	input     ui.Handlers
-	blink     base.CaretBlink
-	id        gfx.ID
-	synced    string
-	committed string
-	changed   bool
-	submitted bool
+	native     app.TextInput
+	input      ui.Handlers
+	blink      base.CaretBlink
+	id         gfx.ID
+	synced     string
+	committed  string
+	changed    bool
+	submitted  bool
+	completion *variableCompletion
 
 	// Paint configuration updated each frame before Draw runs.
 	label       string
@@ -237,6 +239,7 @@ func (s *varFieldState) ensureEditor(initial string) *text.Editor {
 		s.hoveredIndex = -1
 		s.input = ui.Handlers{
 			Role:    gfx.RoleTextField,
+			Key:     s.key,
 			Text:    s.textInput,
 			Pointer: s.pointer,
 		}
@@ -271,6 +274,19 @@ func (s *varFieldState) SetText(value string) {
 
 func (s *varFieldState) Changed() bool   { return s.changed }
 func (s *varFieldState) Submitted() bool { return s.submitted }
+
+func (s *varFieldState) key(event gfx.KeyEvent) gfx.EventResult {
+	if s.style.shortcutSubmit && event.Key == gfx.KeyEnter &&
+		event.Modifiers&(gfx.ModifierControl|gfx.ModifierMeta) != 0 {
+		// Viva offers the chord to the shortcut registry before this handler.
+		// Keep an unbound chord from falling through to the field's plain submit.
+		return gfx.EventResult{Handled: true}
+	}
+	if s.completion != nil {
+		return s.completion.key(event)
+	}
+	return gfx.EventResult{}
+}
 
 func (s *varFieldState) textInput(ctx app.TextInputContext) *app.TextInput {
 	s.native.Alignment = ctx.Alignment
@@ -381,12 +397,12 @@ func (a *App) varTextField(t *Tab, s *varFieldState, source *string, label, plac
 
 	// Settle hover card timing and declare popup if open.
 	if a.suggestVariables(box, ed) {
-		s.input.Key = a.request.completion.key
+		s.completion = &a.request.completion
 		s.native.NavigationKeys = true
 		s.cardOpen = false
 		s.definition = varDefinitionState{}
 	} else {
-		s.input.Key = nil
+		s.completion = nil
 		s.native.NavigationKeys = false
 		a.settleVarHover(t, s)
 	}

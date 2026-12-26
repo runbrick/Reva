@@ -109,7 +109,7 @@ func (a *App) envGlobalsMain() {
 				if g.err != "" {
 					ui.Wrap(g.err).Color(theme.Danger)
 				}
-				if ui.Shortcut(ui.Primary, "s") {
+				if a.shortcut(shortcutSave) {
 					ui.After(a.saveGlobals)
 				}
 			})

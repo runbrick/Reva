@@ -29,6 +29,7 @@ type tabsState struct {
 }
 
 type closedRequestTab struct {
+	scenario     scenarioState
 	kind         tabKind
 	targetID     string
 	section      collectionSettingsSection
@@ -158,20 +159,20 @@ func (a *App) tabBar() {
 		}
 	}
 	s.bindings = s.bindings[:0]
-	if ui.Shortcut(ui.Primary, "t") {
+	if a.shortcut(shortcutNewTab) {
 		ui.After(func() { a.NewTab() })
 	}
-	if ui.Shortcut(ui.Primary|ui.Shift, "t") {
+	if a.shortcut(shortcutReopenTab) {
 		ui.After(a.reopenRequestTab)
 	}
-	if ui.Shortcut(ui.Primary, "w") {
+	if a.shortcut(shortcutCloseTab) {
 		id := a.Active().ID
 		ui.After(func() { a.closeRequestTabs(id, false) })
 	}
-	if ui.Shortcut(ui.Ctrl, "tab") {
+	if a.shortcut(shortcutNextTab) {
 		a.active = (a.active + 1) % len(a.Tabs())
 	}
-	if ui.Shortcut(ui.Ctrl|ui.Shift, "tab") {
+	if a.shortcut(shortcutPreviousTab) {
 		a.active = (a.active + len(a.Tabs()) - 1) % len(a.Tabs())
 	}
 
@@ -635,6 +636,10 @@ func (a *App) discardRequestTab(id int) {
 			s.closed = append(s.closed[:0], s.closed[1:]...)
 		}
 		closed := closedRequestTab{kind: tab.Kind, targetID: tab.TargetID, request: tab.Request.Clone(), collectionID: tab.CollectionID, dirty: tab.Dirty}
+		if tab.scenario.active {
+			closed.scenario = tab.scenario
+			closed.scenario.item, closed.scenario.preview, closed.scenario.open = nil, nil, false
+		}
 		if tab.Kind == collectionSettingsTabKind {
 			if st := a.collections.settings[tab.ID]; st != nil {
 				closed.section = st.section
@@ -661,7 +666,12 @@ func (a *App) reopenRequestTab() {
 	}
 	tab := a.NewTab()
 	tab.Request, tab.CollectionID, tab.Dirty = last.request, last.collectionID, last.dirty
-	a.restoreLatestResult(tab)
+	tab.scenario = last.scenario
+	if !tab.scenario.active {
+		a.restoreLatestResult(tab)
+	} else if !last.dirty {
+		a.switchScenario(tab, last.scenario.original, false, false)
+	}
 	a.Main = PageWorkbench
 	if a.Section == SectionEnvironments {
 		a.Section = SectionAPIs
@@ -703,7 +713,7 @@ func (a *App) OpenRequest(req model.Request, collectionID string) {
 		}
 	}
 	t := a.Active()
-	if t == nil || t.Kind != requestTabKind || t.Request.URL != "" || t.Dirty || t.Response != nil || t.Sending {
+	if t == nil || t.Kind != requestTabKind || t.Request.URL != "" || t.scenario.active || t.Dirty || t.Response != nil || t.Sending {
 		t = a.NewTab()
 	}
 	t.Request = req.Clone()
@@ -720,7 +730,7 @@ func (a *App) openRequestSnapshot(req model.Request) {
 		a.Section = SectionAPIs
 	}
 	t := a.Active()
-	if t == nil || t.Kind != requestTabKind || t.Request.URL != "" || t.Dirty || t.Response != nil || t.Sending {
+	if t == nil || t.Kind != requestTabKind || t.Request.URL != "" || t.scenario.active || t.Dirty || t.Response != nil || t.Sending {
 		t = a.NewTab()
 	}
 	t.Request = req.Clone()

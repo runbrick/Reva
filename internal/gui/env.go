@@ -742,7 +742,7 @@ func (a *App) envMain() {
 				if s.err != "" {
 					ui.Wrap(s.err).Color(theme.Danger)
 				}
-				if ui.Shortcut(ui.Primary, "s") {
+				if a.shortcut(shortcutSave) {
 					ui.After(a.saveEnvironments)
 				}
 			})

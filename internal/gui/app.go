@@ -25,7 +25,6 @@ import (
 	"weak"
 
 	"github.com/runbrick/reva/internal/execution"
-	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
 	"github.com/runbrick/reva/internal/model"
@@ -257,7 +256,7 @@ func (a *App) Config() app.Config {
 	}))))
 }
 
-// Active returns the tab being edited, or nil on the empty startup page.
+// Active returns the tab being edited, or nil when the workbench is empty.
 func (a *App) Active() *Tab {
 	if len(a.tabs) == 0 {
 		return nil
@@ -278,16 +277,13 @@ func (a *App) NewTab() *Tab {
 	return t
 }
 
-// CloseTab closes tab i, keeping at least one tab open.
+// CloseTab closes tab i, returning to the empty workbench after the last tab.
 func (a *App) CloseTab(i int) {
 	if i < 0 || i >= len(a.tabs) {
 		return
 	}
 	delete(a.collections.settings, a.tabs[i].ID)
 	a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
-	if len(a.tabs) == 0 {
-		a.NewTab()
-	}
 	if a.active >= len(a.tabs) || a.active > i {
 		a.active = max(0, a.active-1)
 	}
@@ -520,6 +516,7 @@ func (a *App) Page() {
 		a.statusBarStrip()
 	})
 	a.dialogs()
+	a.generatedCodeDialog()
 	a.searchPalette()
 	ui.Toasts(&a.toaster)
 }
@@ -566,16 +563,7 @@ func (a *App) workbench() {
 	}
 	ui.Column().Grow(1).FillHeight().Background(a.palette.Surface).Children(func() {
 		if len(a.tabs) == 0 {
-			if a.shortcut(shortcutNewTab) {
-				ui.After(a.newCollectionTab)
-			}
-			theme := ui.PageTheme()
-			ui.Column().Fill().Center().Children(func() {
-				ui.Row().Size(Space6*4, Space6*4).Radius(Space6).
-					Background(theme.Primary.WithAlpha(0.08)).Center().Children(func() {
-					ui.Icon(icons.Reva).Size(Space4*4, Space4*4).Color(theme.Primary)
-				})
-			})
+			a.emptyWorkbench()
 			return
 		}
 		a.tabBar()

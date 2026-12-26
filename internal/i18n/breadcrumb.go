@@ -2,32 +2,38 @@ package i18n
 
 // Breadcrumb holds the strings for the workbench breadcrumb bar.
 type Breadcrumb struct {
-	Region         string
-	Unsaved        string
-	UnsavedTooltip string
-	SaveTo         string
-	SaveToNew      string
-	DraftImport    string
-	MissingTarget  string
-	DuplicateName  string
-	SaveFailed     string
-	MoreSegments   string
-	Save           string
-	SaveSettings   string
-	More           string
-	Rename         string
-	RenameTooltip  string
-	ConfirmRename  string
-	CancelRename   string
-	Locate         string
-	CopyPath       string
-	PathCopied     string
-	OpenCollection string
-	OpenFolder     string
-	OpenModule     string
+	CopyRequestURL string
+
+	GenerateCode, CopyCode, CodeCopied, CodeSensitive, CurlOnly string
+	Region                                                      string
+	Unsaved                                                     string
+	UnsavedTooltip                                              string
+	SaveTo                                                      string
+	SaveToNew                                                   string
+	DraftImport                                                 string
+	MissingTarget                                               string
+	DuplicateName                                               string
+	SaveFailed                                                  string
+	MoreSegments                                                string
+	Save                                                        string
+	SaveSettings                                                string
+	More                                                        string
+	Rename                                                      string
+	RenameTooltip                                               string
+	ConfirmRename                                               string
+	CancelRename                                                string
+	Locate                                                      string
+	CopyPath                                                    string
+	PathCopied                                                  string
+	OpenCollection                                              string
+	OpenFolder                                                  string
+	OpenModule                                                  string
 }
 
 var breadcrumbZh = Breadcrumb{
+	CopyRequestURL: "复制请求 URL",
+	GenerateCode:   "生成代码", CopyCode: "复制代码", CodeCopied: "代码已复制",
+	CodeSensitive: "代码可能包含密钥，分享前请检查。", CurlOnly: "此请求仅支持生成 cURL。",
 	Region:         "面包屑导航",
 	Unsaved:        "未保存",
 	UnsavedTooltip: "点击保存到集合",
@@ -54,6 +60,9 @@ var breadcrumbZh = Breadcrumb{
 }
 
 var breadcrumbEn = Breadcrumb{
+	CopyRequestURL: "Copy request URL",
+	GenerateCode:   "Generate code", CopyCode: "Copy code", CodeCopied: "Code copied",
+	CodeSensitive: "Check for secrets before sharing.", CurlOnly: "Only cURL is available for this request.",
 	Region:         "Breadcrumb navigation",
 	Unsaved:        "Unsaved",
 	UnsavedTooltip: "Click to save to a collection",

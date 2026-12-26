@@ -37,6 +37,7 @@ type breadcrumbSegment struct {
 }
 
 type breadcrumbState struct {
+	code *generatedCodePage
 	// Only cache the saved route, never the request or its parent subtrees.
 	revision                                uint64
 	collectionID, requestID, collectionName string
@@ -384,6 +385,14 @@ func (a *App) breadcrumbActions(t *Tab, segments []breadcrumbSegment, saved bool
 		if saveBtn.Clicked() {
 			ui.After(func() { a.RequestSave(t) })
 		}
+		if t.Kind == requestTabKind {
+			ui.Key("breadcrumb-copy-url")
+			if ui.Button(labels.CopyRequestURL).Icon(icons.Link).IconOnly().Ghost().
+				Size(breadcrumbActionSize, breadcrumbActionSize).Tooltip(a.S.Tabs.CopyURL).
+				Disabled(t.Request.URL == "").Clicked() {
+				ui.After(func() { a.copyRequestURL(t) })
+			}
+		}
 		ui.Key("breadcrumb-more")
 		more := ui.Button(labels.More).
 			Icon(icons.Ellipsis).IconOnly().Ghost().
@@ -407,12 +416,9 @@ func (a *App) breadcrumbActions(t *Tab, segments []breadcrumbSegment, saved bool
 				}
 				menu.Separator()
 				if !isWebSocket(t.Request) && t.Request.Method != model.MethodGRPC {
-					if menu.Item(a.S.Request.CopyCURL).Icon(icons.SquareTerminal).Clicked() {
-						ui.After(func() { a.copyRequestCURL(t) })
+					if menu.Item(labels.GenerateCode).Icon(icons.SquareTerminal).Clicked() {
+						ui.After(func() { a.openGeneratedCode(t) })
 					}
-				}
-				if menu.Item(a.S.Tabs.CopyURL).Icon(icons.Link).Disabled(t.Request.URL == "").Clicked() {
-					ui.After(func() { a.copyRequestURL(t) })
 				}
 				if menu.Item(a.S.Tabs.Duplicate).Icon(icons.FilePlus).Clicked() {
 					ui.After(func() {

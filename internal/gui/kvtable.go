@@ -239,9 +239,11 @@ func (a *App) kvTableWithHooks(s *kvTableState, rows *[]model.KV, title, key, va
 				r, state := &(*rows)[i], s.rows[i]
 				state.enabled = !r.Disabled
 				ui.KeyInt(state.id)
-				row := ui.Row().FillWidth().Height(rowH).Items(ui.Center).
-					Hit(partID("row"), key).Hover(ui.Look{}.Background(theme.Hover))
+				row := ui.Row().FillWidth().Height(rowH).Items(ui.Center)
 				row.Children(func() {
+					// Declare the hit inside the keyed row's scope, so each
+					// row and its controls share only their own hover state.
+					row.Hit(partID("row"), key).StateFrom(row).Hover(ui.Look{}.Background(theme.Hover))
 					ui.Row().Width(checkColW).Shrink(0).Center().Children(func() {
 						if ui.Checkbox(&state.enabled, "").Label(a.S.Common.Key).Changed() {
 							r.Disabled = !state.enabled

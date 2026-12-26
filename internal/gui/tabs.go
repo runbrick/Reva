@@ -19,7 +19,7 @@ func (a *App) emptyWorkbench() {
 	}
 	theme := ui.PageTheme()
 	ui.Column().Fill().Center().Gap(Space4).Children(func() {
-		ui.Row().Size(Space6*4, Space6*4).Radius(Space6 * 2).Background(theme.Primary.WithAlpha(0.08)).Center().Children(func() {
+		ui.Row().Size(Space6*4, Space6*4).Center().Children(func() {
 			ui.Icon(icons.Reva).Size(Space4*4, Space4*4).Color(theme.Primary)
 		})
 		ui.Column().Width(Space6 * 12).Children(func() {

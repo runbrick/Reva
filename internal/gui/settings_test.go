@@ -291,29 +291,6 @@ func settingsAssertMinimizedUpdateProgress(t *testing.T, h *harness) {
 	}
 }
 
-func TestSettingsAutoUpdatePreferenceDefaultAndSaves(t *testing.T) {
-	t.Setenv(storage.EnvHome, t.TempDir())
-	h := newHarness(t)
-	if h.Svc.Settings.Get().DisableAutoUpdate {
-		t.Fatal("default settings disabled auto update")
-	}
-	h.click(h.App.S.Settings.Title)
-	h.click(h.App.S.Settings.About)
-	settingsAssertChecked(t, h, h.App.S.Settings.AutoUpdate, true)
-
-	h.click(h.App.S.Settings.AutoUpdate)
-	if !h.Svc.Settings.Get().DisableAutoUpdate {
-		t.Fatal("turning off auto update did not save DisableAutoUpdate")
-	}
-	settingsAssertChecked(t, h, h.App.S.Settings.AutoUpdate, false)
-
-	h.click(h.App.S.Settings.AutoUpdate)
-	if h.Svc.Settings.Get().DisableAutoUpdate {
-		t.Fatal("turning on auto update did not re-enable auto update")
-	}
-	settingsAssertChecked(t, h, h.App.S.Settings.AutoUpdate, true)
-}
-
 func TestSettingsAllowMultipleInstancesDefaultAndSaves(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	h := newHarness(t)
@@ -336,7 +313,7 @@ func TestSettingsAllowMultipleInstancesDefaultAndSaves(t *testing.T) {
 	settingsAssertChecked(t, h, h.App.S.Settings.AllowMultipleInstances, false)
 }
 
-func TestSettingsStartupUpdateAutoPromptsWhenEnabled(t *testing.T) {
+func TestSettingsStartupUpdateWaitsForRailClick(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	svc := fake.New()
 	settings := svc.Settings.Get()
@@ -360,17 +337,30 @@ func TestSettingsStartupUpdateAutoPromptsWhenEnabled(t *testing.T) {
 	h.App.EnableStartupUpdateCheck()
 	settingsRepaint(t, h)
 
-	h.waitFor("auto update modal", func() bool {
-		return h.App.settings.updateConfirm && settingsShowsWrapped(h, h.App.S.Settings.RestartWarning)
-	})
-	for _, hit := range h.D.Snapshot().Hits {
-		if hit.Label == h.App.S.Settings.DownloadUpdate && hit.Bounds.X < RailWidth {
-			t.Fatal("rail download button should not appear when auto update is enabled")
+	label := h.App.S.Settings.UpdateAvailable + " v" + nextVersion
+	h.waitFor("rail update", func() bool {
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Label == label && hit.Bounds.X < RailWidth {
+				return true
+			}
 		}
+		return false
+	})
+	if h.App.settings.updateConfirm {
+		t.Fatal("startup check opened the update dialog")
+	}
+	h.click(label)
+	if !settingsShowsWrapped(h, h.App.S.Settings.RestartWarning) {
+		t.Fatal("missing install confirmation")
+	}
+	h.click(h.App.S.Common.Cancel)
+	h.click(label)
+	if !h.App.settings.updateConfirm {
+		t.Fatal("could not reopen the update dialog")
 	}
 }
 
-func TestSettingsStartupUpdateShowsRailDownloadButtonWhenDisabled(t *testing.T) {
+func TestSettingsStartupUpdateManualDownloadWithLegacyPreference(t *testing.T) {
 	t.Setenv(storage.EnvHome, t.TempDir())
 	svc := fake.New()
 	settings := svc.Settings.Get()
@@ -395,26 +385,26 @@ func TestSettingsStartupUpdateShowsRailDownloadButtonWhenDisabled(t *testing.T) 
 	h.App.EnableStartupUpdateCheck()
 	settingsRepaint(t, h)
 
-	var railDownload, railTheme gfx.Rect
+	var railDownload, railSync gfx.Rect
 	h.waitFor("rail download button", func() bool {
-		railDownload, railTheme = gfx.Rect{}, gfx.Rect{}
+		railDownload, railSync = gfx.Rect{}, gfx.Rect{}
 		for _, hit := range h.D.Snapshot().Hits {
 			if hit.Bounds.X < RailWidth && hit.Bounds.Y >= TitlebarHeight {
 				switch hit.Label {
-				case h.App.S.Settings.DownloadUpdate:
+				case h.App.S.Settings.UpdateAvailable + " v" + nextVersion:
 					railDownload = hit.Bounds
-				case h.App.S.Titlebar.DarkTheme, h.App.S.Titlebar.LightTheme:
-					railTheme = hit.Bounds
+				case h.App.S.Settings.SyncNow:
+					railSync = hit.Bounds
 				}
 			}
 		}
-		return railDownload.Width > 0 && railTheme.Width > 0
+		return railDownload.Width > 0 && railSync.Width > 0
 	})
 	if h.App.settings.updateConfirm {
 		t.Fatal("update modal opened automatically when auto update is disabled")
 	}
-	if railDownload.Y+railDownload.Height > railTheme.Y {
-		t.Fatalf("rail download button %+v is not positioned above theme button %+v", railDownload, railTheme)
+	if railDownload.Y+railDownload.Height > railSync.Y {
+		t.Fatalf("rail download button %+v is not positioned above sync button %+v", railDownload, railSync)
 	}
 	if err := h.D.Click(railDownload.X+railDownload.Width/2, railDownload.Y+railDownload.Height/2); err != nil {
 		t.Fatal(err)

@@ -36,7 +36,6 @@ type settingsState struct {
 	reveal                     *ui.EffectState[struct{}, string]
 	check                      func(context.Context) (update.Release, error)
 	checking                   *ui.EffectState[settingsUpdate, string]
-	checkingAuto               bool
 	startupCheckEnabled        bool
 	startupCheckStarted        bool
 	latest                     settingsUpdate
@@ -126,7 +125,7 @@ func (a *App) EnableStartupUpdateCheck() {
 	a.settings.startupCheckEnabled = true
 }
 
-func (a *App) startUpdateCheck(auto bool) {
+func (a *App) startUpdateCheck() {
 	state := &a.settings
 	if state.checking != nil {
 		return
@@ -136,7 +135,6 @@ func (a *App) startUpdateCheck(auto bool) {
 		check = update.Check
 	}
 	state.checked, state.checkError, state.latest = false, nil, settingsUpdate{}
-	state.checkingAuto = auto
 	state.checking = ui.NewEffect[settingsUpdate, string](func(ctx context.Context) (settingsUpdate, error) {
 		release, err := check(ctx)
 		return settingsUpdate{release: release, offer: release.Offer()}, err
@@ -151,10 +149,6 @@ func (a *App) hasAvailableUpdate() bool {
 func (a *App) canInstallUpdate() bool {
 	state := &a.settings
 	return state.quit != nil && (state.latest.offer.Available() || state.install != nil)
-}
-
-func (a *App) showRailUpdateButton() bool {
-	return a.Svc.Settings.Get().DisableAutoUpdate && a.hasAvailableUpdate()
 }
 
 func (a *App) openUpdateDialog() {
@@ -172,7 +166,7 @@ func (a *App) declareSettingsEffects() {
 	state := &a.settings
 	if state.startupCheckEnabled && !state.startupCheckStarted {
 		state.startupCheckStarted = true
-		a.startUpdateCheck(true)
+		a.startUpdateCheck()
 	}
 	if state.reveal != nil {
 		ui.Effect(state.reveal, state.dir)
@@ -186,13 +180,8 @@ func (a *App) declareSettingsEffects() {
 	if state.checking != nil {
 		ui.Effect(state.checking, update.Feed)
 		if release, err, ok := state.checking.Take(); ok {
-			auto := state.checkingAuto
 			state.checking = nil
-			state.checkingAuto = false
 			state.latest, state.checkError, state.checked = release, err, true
-			if auto && a.hasAvailableUpdate() && !a.Svc.Settings.Get().DisableAutoUpdate {
-				a.openUpdateDialog()
-			}
 		}
 	}
 	if state.installing != nil {

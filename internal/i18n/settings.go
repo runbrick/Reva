@@ -61,7 +61,6 @@ type Settings struct {
 	AboutReleases, AboutReleasesDescription                              string
 	AboutViva, AboutVivaDescription                                      string
 	CheckUpdates, CheckingUpdates, UpdateAvailable, OpenRelease          string
-	AutoUpdate, AutoUpdateDescription, AutoUpdateYes, AutoUpdateNo       string
 	UpToDate, NoRelease, UpdateFailed                                    string
 	UpdateRateLimited, UpdateRateLimitedAt                               string
 	DownloadUpdate, InstallUpdate, UpdateConfirm, RestartWarning         string
@@ -182,7 +181,6 @@ var settingsZh = Settings{
 	AboutReleases: "版本发布", AboutReleasesDescription: "查看历史版本与安装包下载。",
 	AboutViva: "Viva", AboutVivaDescription: "驱动 Reva 原生窗口界面的纯 Go 框架。",
 	CheckUpdates: "立即检查", CheckingUpdates: "正在检查更新…", UpdateAvailable: "发现新版本", OpenRelease: "打开下载页",
-	AutoUpdate: "自动更新", AutoUpdateDescription: "启动时发现新版本自动弹出更新提示；关闭时在左侧栏底部显示下载按钮。", AutoUpdateYes: "是", AutoUpdateNo: "否",
 	UpToDate: "已是最新版本", NoRelease: "尚无已发布版本", UpdateFailed: "检查更新失败",
 	UpdateRateLimited:   "GitHub API 请求频率受限，请稍后再试",
 	UpdateRateLimitedAt: "GitHub API 请求频率受限，预计 %s 后恢复",
@@ -308,7 +306,6 @@ var settingsEn = Settings{
 	AboutReleases: "Releases", AboutReleasesDescription: "Browse release notes and downloads.",
 	AboutViva: "Viva", AboutVivaDescription: "The pure Go desktop GUI framework powering Reva.",
 	CheckUpdates: "Check now", CheckingUpdates: "Checking for updates…", UpdateAvailable: "New version available", OpenRelease: "Open download page",
-	AutoUpdate: "Auto update", AutoUpdateDescription: "Automatically prompt when a new version is found on startup; when off, show a download button in the rail instead.", AutoUpdateYes: "Yes", AutoUpdateNo: "No",
 	UpToDate: "You're up to date", NoRelease: "No published release yet", UpdateFailed: "Update check failed",
 	UpdateRateLimited:   "GitHub API rate limit exceeded. Please try again later.",
 	UpdateRateLimitedAt: "GitHub API rate limit exceeded. Try again after %s.",

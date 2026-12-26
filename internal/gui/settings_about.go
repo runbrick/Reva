@@ -214,16 +214,8 @@ func (a *App) aboutFactTile(icon gfx.Icon, label, value string) {
 
 func (a *App) aboutUpdatesCard() {
 	state, s, theme := &a.settings, &a.S.Settings, ui.PageTheme()
-	autoUpdate := !state.current.DisableAutoUpdate
 	aboutGroup(s.AboutUpdateTitle, func() {
 		ui.Column().FillWidth().PadX(Space4).PadY(Space2).Children(func() {
-			settingsRow(s.AutoUpdate, s.AutoUpdateDescription, func() {
-				if ui.Switch(&autoUpdate, "").Label(s.AutoUpdate).Changed() {
-					state.current.DisableAutoUpdate = !autoUpdate
-					a.saveSettingsAfter(state.current)
-				}
-			})
-			ui.Divider()
 			statusText := s.AboutCheckUpdatesDescription
 			statusColor := theme.MutedForeground
 			hasUpdate := false
@@ -262,7 +254,7 @@ func (a *App) aboutUpdatesCard() {
 				})
 				ui.Row().Shrink(0).Items(ui.Center).Children(func() {
 					if ui.Button(s.CheckUpdates).Outline().Disabled(state.checking != nil).Clicked() {
-						ui.After(func() { a.startUpdateCheck(false) })
+						ui.After(a.startUpdateCheck)
 					}
 				})
 			})

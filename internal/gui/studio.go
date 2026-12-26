@@ -260,6 +260,10 @@ func (a *App) studioRail() {
 			ui.After(a.openSettings)
 		}
 		ui.Spacer()
+		if a.hasAvailableUpdate() {
+			ui.Key("update")
+			a.studioRailUpdateButton()
+		}
 		ui.Row().Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
 		ui.Key("sync")
 		a.studioRailSyncButton()
@@ -267,10 +271,6 @@ func (a *App) studioRail() {
 		a.studioRailButton(railButton{
 			label: a.S.Settings.Title, icon: icons.Settings, selected: a.Main == PageSettings,
 		}, a.openSettings)
-		if a.showRailUpdateButton() {
-			ui.Key("update")
-			a.studioRailUpdateButton()
-		}
 		ui.Row().Size(40, 38).Center().Children(func() { a.titlebarThemeButton() })
 	})
 	ui.ContextMenu(rail, func(menu *ui.MenuItems) { a.studioRailContextMenu(menu) })
@@ -308,14 +308,10 @@ func (a *App) studioRailSyncButton() {
 
 func (a *App) studioRailUpdateButton() {
 	theme := ui.PageTheme()
-	label := a.S.Settings.DownloadUpdate
-	tooltip := label
-	if version := a.settings.latest.release.Version; version != "" {
-		tooltip = a.S.Settings.UpdateAvailable + " v" + version
-	}
+	label := a.S.Settings.UpdateAvailable + " v" + a.settings.latest.release.Version
 	button := ui.Row().Size(40, 38).Center().Radius(theme.Metrics.RadiusControl).
 		Background(a.palette.RailActive).
-		HitWith(ui.ID(), label, gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(tooltip).
+		HitWith(ui.ID(), label, gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(label).
 		Hover(ui.Look{}.Background(theme.Accent)).
 		Pressed(ui.Look{}.Background(theme.Muted)).
 		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition()

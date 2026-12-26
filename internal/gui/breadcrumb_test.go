@@ -326,8 +326,13 @@ func TestBreadcrumbCopiesExpandedURL(t *testing.T) {
 	const rawURL = "{{baseUrl}}/auth/login?source={{source}}"
 	tab.Request.URL = rawURL
 	collectionsPaint(h)
-	clickHit(t, h, breadcrumbHitInBar(t, h, h.App.S.Breadcrumb.More))
-	collectionsOption(h, h.App.S.Tabs.CopyURL)
+	save := breadcrumbHitInBar(t, h, h.App.S.Breadcrumb.Save)
+	copyURL := breadcrumbHitInBar(t, h, h.App.S.Breadcrumb.CopyRequestURL)
+	more := breadcrumbHitInBar(t, h, h.App.S.Breadcrumb.More)
+	if copyURL.Bounds.X <= save.Bounds.X || copyURL.Bounds.X >= more.Bounds.X {
+		t.Fatal("copy URL should be between save and more")
+	}
+	clickHit(t, h, copyURL)
 	if got, want := h.D.Clipboard(), "http://127.0.0.1:8787/auth/login?source={{source}}"; got != want {
 		t.Fatalf("clipboard URL = %q, want %q", got, want)
 	}

@@ -817,10 +817,18 @@ func (a *App) copyRequestCURL(t *Tab) {
 }
 
 func (a *App) requestCURLFor(t *Tab) (string, error) {
+	r, err := a.exportRequest(t)
+	if err != nil {
+		return "", err
+	}
+	return r.curl(" "), nil
+}
+
+func (a *App) exportRequest(t *Tab) (*codeRequest, error) {
 	req := t.Request.Clone()
 	cfg, _, err := a.effectiveAuth(t)
 	if err != nil {
-		return "", a.authFailure(t, true)
+		return nil, a.authFailure(t, true)
 	}
 	req.Auth = cfg
 	scope, _ := a.tabCollection(t)
@@ -830,25 +838,39 @@ func (a *App) requestCURLFor(t *Tab) (string, error) {
 	if err != nil || execution.IsModulePath(t.Request.URL) && !execution.ValidModuleURL(req.URL) {
 		t.Err = a.moduleErrorMessage()
 		a.Toast(a.S.Common.Error, t.Err, ui.ToastError)
-		return "", execution.ErrModuleURL
+		return nil, execution.ErrModuleURL
 	}
 	if err := auth.Validate(req.Auth); err != nil {
-		return "", a.authFailure(t, false)
+		return nil, a.authFailure(t, false)
 	}
-	command, err := requestCURLChecked(req)
+	command, err := prepareCodeRequest(req)
 	if err != nil {
 		t.Err = a.S.Request.CURLFailed
 		a.Toast(a.S.Common.Error, t.Err, ui.ToastError)
-		return "", errors.New(t.Err)
+		return nil, errors.New(t.Err)
 	}
 	return command, nil
 }
 
 func requestCURLChecked(req model.Request) (string, error) {
+	r, err := prepareCodeRequest(req)
+	if err != nil {
+		return "", err
+	}
+	return r.curl(" "), nil
+}
+
+type codeRequest struct {
+	method, address string
+	headers         []model.KV
+	data            []model.KV
+}
+
+func prepareCodeRequest(req model.Request) (*codeRequest, error) {
 	base, rawQuery, fragment := requestURLParts(req.URL)
 	encoded, err := urlquery.Build(rawQuery, req.Params, req.Auth)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req.URL = base
 	if encoded != "" {
@@ -862,13 +884,10 @@ func requestCURLChecked(req model.Request) (string, error) {
 		}
 	}
 	if err := auth.ApplyHeaders(headers, req.Auth); err != nil {
-		return "", err
+		return nil, err
 	}
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
-	var out strings.Builder
-	out.WriteString("curl -X ")
-	out.WriteString(quote(string(req.Method)))
-	header := func(key, value string) { out.WriteString(" -H "); out.WriteString(quote(key + ": " + value)) }
+	r := &codeRequest{method: string(req.Method), address: req.URL}
+	header := func(key, value string) { r.headers = append(r.headers, model.KV{Key: key, Value: value}) }
 	hasContentType := false
 	keys := make([]string, 0, len(headers))
 	for key := range headers {
@@ -877,25 +896,12 @@ func requestCURLChecked(req model.Request) (string, error) {
 	sort.Strings(keys)
 	for _, key := range keys {
 		for _, value := range headers[key] {
-			if value == "" {
-				// curl's semicolon form sends an explicitly empty header.
-				out.WriteString(" -H ")
-				out.WriteString(quote(key + ";"))
-			} else {
-				header(key, value)
-			}
+			header(key, value)
 		}
 		hasContentType = hasContentType || strings.EqualFold(key, "Content-Type")
 	}
-	out.WriteByte(' ')
-	out.WriteString(quote(req.URL))
 	body := req.Body
-	data := func(flag, value string) {
-		out.WriteByte(' ')
-		out.WriteString(flag)
-		out.WriteByte(' ')
-		out.WriteString(quote(value))
-	}
+	data := func(flag, value string) { r.data = append(r.data, model.KV{Key: flag, Value: value}) }
 	switch body.Mode {
 	case model.BodyJSON, model.BodyRaw:
 		if body.Mode == model.BodyJSON {
@@ -939,5 +945,5 @@ func requestCURLChecked(req model.Request) (string, error) {
 			}
 		}
 	}
-	return out.String(), nil
+	return r, nil
 }

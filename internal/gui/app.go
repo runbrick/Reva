@@ -516,6 +516,7 @@ func (a *App) Page() {
 		a.statusBarStrip()
 	})
 	a.dialogs()
+	a.generatedCodeDialog()
 	a.searchPalette()
 	ui.Toasts(&a.toaster)
 }

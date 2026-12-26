@@ -82,7 +82,7 @@ func (a *App) netlogView() {
 		}
 	})
 
-	if st.refresh(revision, st.filter, "", st.errorsOnly) {
+	if st.refresh(revision, st.filter, st.errorsOnly) {
 		st.events = p.netlog.List()
 
 		query := strings.ToLower(strings.TrimSpace(st.filter))

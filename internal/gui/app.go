@@ -121,13 +121,11 @@ const (
 	PageToolbox                     // local developer tools
 	PageMockServer                  // built-in self-hosted mock server
 	PageLoadTest                    // JMeter-style load test workbench
-	PageCapture                     // local HTTP proxy capture
-	PagePlugins                     // plugin extension manager
 	PageCollections                 // batch collection management
 )
 
 // Pages lists the titlebar navigation items in display order.
-var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageLoadTest, PageCapture, PagePlugins, PageCollections}
+var Pages = []MainPage{PageWorkbench, PageHistory, PageSettings, PageToolbox, PageMockServer, PageLoadTest, PageCollections}
 
 // App is the whole application's UI state.
 type App struct {
@@ -187,8 +185,6 @@ type App struct {
 	p1          p1State
 	mockserver  mockserverState
 	loadtest    loadtestState
-	capture     captureState
-	plugins     pluginsState
 	statusBar   statusBarState
 
 	collectionWorkspace collectionWorkspaceState
@@ -484,7 +480,6 @@ func (a *App) Page() {
 	a.declareToolbox()
 	a.declareMockServer()
 	a.declareLoadTest()
-	a.declarePlugins()
 	height := ui.PageBounds().Height - TitlebarHeight - StatusBarHeight
 	ui.Column().Fill().Background(a.palette.Surface).Children(func() {
 		a.titlebarStrip()
@@ -501,10 +496,6 @@ func (a *App) Page() {
 				a.mockServerPage()
 			case PageLoadTest:
 				a.loadtestPage()
-			case PageCapture:
-				a.capturePage()
-			case PagePlugins:
-				a.pluginsPage()
 			case PageCollections:
 				a.collectionsManagePage()
 			default:

@@ -8,17 +8,16 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
-// trafficList holds presentation data only. Captured bodies stay in the ring
-// except for the entry shown in the inspector.
+// trafficList holds presentation data for the network log.
 type trafficList struct {
-	list          ui.ListState
-	rows          []trafficRow
-	revision      uint64
-	query, method string
-	errorsOnly    bool
-	selectedID    string
-	keys          map[string]int
-	nextKey       int
+	list       ui.ListState
+	rows       []trafficRow
+	revision   uint64
+	query      string
+	errorsOnly bool
+	selectedID string
+	keys       map[string]int
+	nextKey    int
 }
 
 type trafficRow struct {
@@ -31,17 +30,17 @@ type trafficRow struct {
 func (s *trafficList) label(i int) string { return s.rows[i].label }
 func (s *trafficList) key(i int) int      { return s.rows[i].key }
 
-func (s *trafficList) refresh(rev uint64, query, method string, errorsOnly bool) bool {
-	if s.keys != nil && rev == s.revision && query == s.query && method == s.method && errorsOnly == s.errorsOnly {
+func (s *trafficList) refresh(rev uint64, query string, errorsOnly bool) bool {
+	if s.keys != nil && rev == s.revision && query == s.query && errorsOnly == s.errorsOnly {
 		return false
 	}
 	if s.keys == nil {
 		s.list.Key, s.list.Label = s.key, s.label
 	}
-	if query != s.query || method != s.method || errorsOnly != s.errorsOnly {
+	if query != s.query || errorsOnly != s.errorsOnly {
 		s.list.ScrollTo(0, ui.ListStart)
 	}
-	s.revision, s.query, s.method, s.errorsOnly = rev, query, method, errorsOnly
+	s.revision, s.query, s.errorsOnly = rev, query, errorsOnly
 	clear(s.rows)
 	s.rows = s.rows[:0]
 	return true

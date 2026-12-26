@@ -446,6 +446,9 @@ type Settings struct {
 	Language        string `json:"language"`                  // "zh" or "en"
 	ActiveEnvID     string `json:"activeEnvId,omitempty"`
 	HistoryLimit    int    `json:"historyLimit"`
+
+	Shortcuts ShortcutSettings `json:"shortcuts,omitzero"`
+
 	// RequestTimeoutSec is the default send timeout; 0 means 60, NoTimeout disables it.
 	RequestTimeoutSec int `json:"requestTimeoutSec,omitempty"`
 	// The zero value keeps module routing enabled for existing settings files.

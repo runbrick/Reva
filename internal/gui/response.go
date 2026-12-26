@@ -291,10 +291,7 @@ func (a *App) responsePlaceholder() {
 		ui.Text(a.S.Response.Title).FontSize(theme.Metrics.FontSizeS).Bold()
 	})
 	ui.Divider()
-	shortcut := a.S.Response.SendShortcut
-	if a.Platform == "darwin" {
-		shortcut = a.S.Response.MacSendShortcut
-	}
+	shortcut := a.shortcutFor(shortcutSend).label
 	ui.Column().FillWidth().Grow(1).MinHeight(0).Center().PadX(Space4).Children(func() {
 		ui.Column().FillWidth().MaxWidth(Space6 * 16).PadX(Space4).PadY(Space3).Gap(Space2).Items(ui.Center).
 			Children(func() {
@@ -526,7 +523,7 @@ func (a *App) responseWorkbench(t *Tab, v *responseView) {
 
 func (a *App) responseBodyView(t *Tab, v *responseView) {
 	pane := ui.Column().FillWidth().Grow(1)
-	if pane.Shortcut(ui.Primary, "f") && v.mode != responsePreview {
+	if a.shortcutIn(pane, shortcutFind) && v.mode != responsePreview {
 		v.find = true
 	}
 	if pane.Shortcut(ui.Primary, "a") && v.mode != responsePreview && v.code.editor != nil {

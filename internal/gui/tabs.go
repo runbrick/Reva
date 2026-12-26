@@ -159,20 +159,20 @@ func (a *App) tabBar() {
 		}
 	}
 	s.bindings = s.bindings[:0]
-	if ui.Shortcut(ui.Primary, "t") {
+	if a.shortcut(shortcutNewTab) {
 		ui.After(func() { a.NewTab() })
 	}
-	if ui.Shortcut(ui.Primary|ui.Shift, "t") {
+	if a.shortcut(shortcutReopenTab) {
 		ui.After(a.reopenRequestTab)
 	}
-	if ui.Shortcut(ui.Primary, "w") {
+	if a.shortcut(shortcutCloseTab) {
 		id := a.Active().ID
 		ui.After(func() { a.closeRequestTabs(id, false) })
 	}
-	if ui.Shortcut(ui.Ctrl, "tab") {
+	if a.shortcut(shortcutNextTab) {
 		a.active = (a.active + 1) % len(a.Tabs())
 	}
-	if ui.Shortcut(ui.Ctrl|ui.Shift, "tab") {
+	if a.shortcut(shortcutPreviousTab) {
 		a.active = (a.active + len(a.Tabs()) - 1) % len(a.Tabs())
 	}
 

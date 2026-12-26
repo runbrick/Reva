@@ -151,7 +151,7 @@ func (a *App) grpcPane(tab *Tab) {
 		ui.Divider()
 		a.grpcResponse(state)
 	})
-	if ui.Shortcut(ui.Primary, "s") {
+	if a.shortcut(shortcutSave) {
 		ui.After(func() { a.RequestSave(tab) })
 	}
 }

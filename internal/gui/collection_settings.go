@@ -314,7 +314,7 @@ func (a *App) collectionSettingsPane(t *Tab) {
 		saveBtn.Disabled(d.missing || !t.Dirty || !d.valid(t.TargetID == ""))
 	}
 	a.collectionShareExportDialog(t, d)
-	if ui.Shortcut(ui.Primary, "s") {
+	if a.shortcut(shortcutSave) {
 		ui.After(func() { a.saveCollectionSettings(t) })
 	}
 }

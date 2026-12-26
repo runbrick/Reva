@@ -207,10 +207,10 @@ func (a *App) requestPane(t *Tab) {
 		ui.Divider()
 		a.requestBodyPane(t, s)
 	})
-	if ui.Shortcut(ui.Primary, "enter") && !t.Sending && !s.graphQLError {
+	if a.shortcut(shortcutSend) && !t.Sending && !s.graphQLError {
 		a.Send(t)
 	}
-	if ui.Shortcut(ui.Primary, "s") {
+	if a.shortcut(shortcutSave) {
 		ui.After(func() { a.RequestSave(t) })
 	}
 }
@@ -277,7 +277,7 @@ func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 			}
 			s.editorEnhance.reveal(s.jsonBody.native.Editor, &s.jsonBody.view)
 		})
-		if bodyBox.Shortcut(ui.Primary, "f") {
+		if a.shortcutIn(bodyBox, shortcutFind) {
 			s.editorEnhance.openFind()
 		}
 	case model.BodyRaw:
@@ -326,7 +326,7 @@ func (a *App) requestBodySection(t *Tab, s *requestTabState) {
 				}
 			}
 		})
-		if bodyBox.Shortcut(ui.Primary, "f") {
+		if a.shortcutIn(bodyBox, shortcutFind) {
 			s.editorEnhance.openFind()
 		}
 	case model.BodyURLEncoded:
@@ -588,12 +588,13 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 			}
 			ui.Part("url")
 			field := a.varTextField(t, &s.urlField, &t.Request.URL, labels.URL, hint, varFieldStyle{
-				height:   innerHeight,
-				padX:     Space3,
-				radius:   0,
-				bgColor:  a.palette.InputBg,
-				minWidth: Space6 * 4,
-				grow:     1,
+				height:         innerHeight,
+				padX:           Space3,
+				radius:         0,
+				bgColor:        a.palette.InputBg,
+				minWidth:       Space6 * 4,
+				grow:           1,
+				shortcutSubmit: true,
 			})
 			proxy := a.S.P1.ProxySection
 			ui.Key("url-proxy")

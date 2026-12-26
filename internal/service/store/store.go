@@ -166,6 +166,11 @@ func cloneItems(items []model.Item) []model.Item {
 	items = slices.Clone(items)
 	for i := range items {
 		items[i].Items = cloneItems(items[i].Items)
+		items[i].Examples = slices.Clone(items[i].Examples)
+		items[i].Scenarios = slices.Clone(items[i].Scenarios)
+		for j, s := range items[i].Scenarios {
+			items[i].Scenarios[j] = s.Clone()
+		}
 		if items[i].Request != nil {
 			req := items[i].Request.Clone()
 			items[i].Request = &req

@@ -546,6 +546,12 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 		bar = ui.Row().FillWidth().Gap(Space2).Items(ui.Center)
 	}
 	bar.Children(func() {
+		if t.scenario.active {
+			a.MethodBadge(t.Request.Method)
+			ui.Text(t.Request.URL).Grow(1).Ellipsis().EllipsisTooltip(true)
+			a.requestSendControls(t, s, height)
+			return
+		}
 		hint := "https://"
 		methodWidth := Space6 * 4
 		if stackMethod {
@@ -644,7 +650,11 @@ func requestHasBody(b model.Body) bool {
 
 func (a *App) requestSectionTabs(t *Tab, s *requestTabState) {
 	var captions [8]workbenchCaption
-	for _, section := range requestSections {
+	sections := requestSections
+	if t.scenario.active {
+		sections = sections[:4]
+	}
+	for _, section := range sections {
 		count := 0
 		var rows []model.KV
 		switch section {
@@ -671,7 +681,7 @@ func (a *App) requestSectionTabs(t *Tab, s *requestTabState) {
 			dot: section == requestBody && requestHasBody(t.Request.Body)}
 	}
 	row := ui.Row().FillWidth().Shrink(0).PadX(Space2).Background(ui.PageTheme().Card).Items(ui.Center)
-	workbenchTabs(a, row, a.requestPaneWidth()-2*Space2, &s.sectionMenu, &s.section, requestSections, &captions,
+	workbenchTabs(a, row, a.requestPaneWidth()-2*Space2, &s.sectionMenu, &s.section, sections, &captions,
 		a.S.Compact().RequestMore, "", requestParams, 0)
 	ui.Divider()
 }

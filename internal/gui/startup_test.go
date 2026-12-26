@@ -16,26 +16,14 @@ func assertBlankStartup(t *testing.T, h *harness) {
 		t.Fatal("startup opened a tab")
 	}
 	snapshot := h.D.Snapshot()
-	left := RailWidth + h.App.sideSplit.Pos
-	bottom := float32(snapshot.Height) - StatusBarHeight
-	for _, label := range snapshot.Labels {
-		if label.Bounds.X >= left && label.Bounds.Y >= TitlebarHeight && label.Bounds.Y < bottom {
-			t.Fatalf("unexpected startup workbench label %q", label.Value)
+	for _, label := range []string{h.App.S.Search.NewRequest, h.App.S.Search.Import, h.App.S.Shortcuts.Search} {
+		if !h.shows(label) {
+			t.Fatalf("missing workbench action %q", label)
 		}
 	}
 	if problems := headless.CheckLayout(snapshot); len(problems) > 0 {
 		t.Fatalf("startup layout: %v", problems)
 	}
-	for _, p := range snapshot.Primitives {
-		r := p.Bounds
-		if p.Color == h.App.theme.Primary.WithAlpha(0.08) && r.Width == Space6*4 && r.Height == r.Width {
-			x, y := r.X+r.Width/2, r.Y+r.Height/2
-			if x >= (left+float32(snapshot.Width))/2-1 && x <= (left+splitDividerThickness+float32(snapshot.Width))/2+1 && y == (TitlebarHeight+bottom)/2 {
-				return
-			}
-		}
-	}
-	t.Fatal("missing centered Reva logo background")
 }
 
 func TestStartupOpensOnlySelectedRequest(t *testing.T) {
@@ -76,5 +64,30 @@ func BenchmarkStartupPagePaint(b *testing.B) {
 		if err := d.Resize(960, 600); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestEmptyWorkbenchActions(t *testing.T) {
+	t.Setenv(storage.EnvHome, t.TempDir())
+	h := startCollectionWorkspace(t)
+	a := h.App
+	h.click(a.S.Search.NewRequest)
+	if len(a.Tabs()) != 1 || a.Active().Dirty {
+		t.Fatal("new request should open one clean tab")
+	}
+	clickTabsClose(t, h, 0)
+	h.click(a.S.Collections.NewWebSocket)
+	if len(a.Tabs()) != 1 || a.Active().Request.Method != webSocketMethod {
+		t.Fatal("expected a WebSocket tab")
+	}
+	h = startCollectionWorkspace(t)
+	clickTabsContextItem(t, h, h.App.S.Search.Import)
+	if !h.App.importer.open {
+		t.Fatal("import did not open")
+	}
+	h = startCollectionWorkspace(t)
+	clickTabsContextItem(t, h, h.App.S.Shortcuts.Search)
+	if !h.App.search.open {
+		t.Fatal("search did not open")
 	}
 }

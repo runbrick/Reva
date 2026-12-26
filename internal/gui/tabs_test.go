@@ -181,7 +181,7 @@ func clickTabsClose(t *testing.T, h *harness, index int) {
 func TestTabsCloseActiveActivatesNeighbour(t *testing.T) {
 	h := newHarness(t)
 	first := h.App.Active()
-	middle := h.App.NewTab()
+	h.App.NewTab()
 	last := h.App.NewTab()
 	h.App.active = 1
 	repaintTabs(t, h)
@@ -194,9 +194,7 @@ func TestTabsCloseActiveActivatesNeighbour(t *testing.T) {
 		t.Fatal("closing last tab did not select its left neighbour")
 	}
 	clickTabsClose(t, h, 0)
-	if len(h.App.Tabs()) != 1 || h.App.Active() == first || h.App.Active() == middle {
-		t.Fatal("closing final tab should leave a fresh tab")
-	}
+	assertBlankStartup(t, h)
 }
 
 func TestTabsOpenRequestReactivatesExistingID(t *testing.T) {
@@ -284,9 +282,7 @@ func TestTabsDirtyCloseAsksBeforeDiscard(t *testing.T) {
 	}
 	clickTabsClose(t, h, 0)
 	h.click(h.App.S.Tabs.Discard)
-	if h.App.Active() == first || len(h.App.Tabs()) != 1 || h.shows(h.App.S.Tabs.ConfirmTitle) {
-		t.Fatal("discard did not replace the final dirty tab with a fresh tab")
-	}
+	assertBlankStartup(t, h)
 }
 
 func TestTabsConcurrentSendsKeepOwnResponses(t *testing.T) {
@@ -856,7 +852,7 @@ func TestTabsReopenClosedRestoresIndependentRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := h.App.Active()
-	if len(h.App.Tabs()) != 2 || got == closed || got.Request.ID != closed.Request.ID || got.Request.URL != closed.Request.URL ||
+	if len(h.App.Tabs()) != 1 || got == closed || got.Request.ID != closed.Request.ID || got.Request.URL != closed.Request.URL ||
 		got.CollectionID != "saved-collection" || !got.Dirty || got.Request.Headers[0].Value != "original" || got.Response != nil || got.Sending {
 		t.Fatalf("reopened request lost data or reused execution state: %+v", got)
 	}
@@ -866,7 +862,7 @@ func TestTabsReopenClosedRestoresIndependentRequest(t *testing.T) {
 func TestTabsReopenKeepsLastTenInReverseOrder(t *testing.T) {
 	h := newHarness(t)
 	for i := range 12 {
-		tab := h.App.Active()
+		tab := h.App.NewTab()
 		tab.Request.Name = fmt.Sprintf("Closed %d", i)
 		h.App.closeRequestTabs(tab.ID, false)
 	}
@@ -1320,5 +1316,24 @@ func BenchmarkTabBarPaint(b *testing.B) {
 		if err := d.Resize(1280+i%2, 800); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestTabsCloseAllAndReopenFromWorkbench(t *testing.T) {
+	h := newHarness(t)
+	h.App.Active().Request.Name = "Clean"
+	draft := h.App.NewTab()
+	draft.Request.Name, draft.Dirty = "Draft", true
+	repaintTabs(t, h)
+	openTabsContext(t, h, draft.Request.Name)
+	clickTabsContextItem(t, h, h.App.S.Tabs.CloseAll)
+	if len(h.App.Tabs()) != 1 || h.App.Active() != draft || !h.shows(h.App.S.Tabs.ConfirmTitle) {
+		t.Fatal("close all must confirm the remaining draft")
+	}
+	h.click(h.App.S.Tabs.Discard)
+	assertBlankStartup(t, h)
+	h.click(h.App.S.Shortcuts.ReopenTab)
+	if len(h.App.Tabs()) != 1 || h.App.Active().Request.Name != "Draft" || !h.App.Active().Dirty {
+		t.Fatal("expected the last draft to reopen alone")
 	}
 }

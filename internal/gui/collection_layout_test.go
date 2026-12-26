@@ -381,7 +381,7 @@ func TestDeleteCollectionClosesAllOpenTabsForCollection(t *testing.T) {
 		}
 	}
 
-	// Deleting the last collection when only its tabs are open leaves one fresh empty tab.
+	// Closing the last collection's tabs returns to the empty workbench.
 	for i := len(h.App.Tabs()) - 1; i >= 0; i-- {
 		if h.App.Tabs()[i].CollectionID != kept.ID {
 			h.App.CloseTab(i)
@@ -393,13 +393,7 @@ func TestDeleteCollectionClosesAllOpenTabsForCollection(t *testing.T) {
 	collectionsOption(h, s.Delete)
 	h.pump()
 
-	if len(h.App.Tabs()) != 1 {
-		t.Fatalf("tabs after deleting all collections = %d, want 1 fresh tab", len(h.App.Tabs()))
-	}
-	fresh := h.App.Active()
-	if fresh.Kind != requestTabKind || fresh.CollectionID != "" || fresh.Dirty {
-		t.Fatalf("expected clean empty request tab, got %+v", fresh)
-	}
+	assertBlankStartup(t, h)
 }
 
 func TestCollectionDuplicateFoldersHaveDistinctContextTargets(t *testing.T) {

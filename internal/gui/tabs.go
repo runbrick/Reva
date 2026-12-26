@@ -10,6 +10,61 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
+func (a *App) emptyWorkbench() {
+	if a.shortcut(shortcutNewTab) {
+		ui.After(a.newCollectionTab)
+	}
+	if a.shortcut(shortcutReopenTab) {
+		ui.After(a.reopenRequestTab)
+	}
+	theme := ui.PageTheme()
+	ui.Column().Fill().Center().Gap(Space4).Children(func() {
+		ui.Row().Size(Space6*4, Space6*4).Radius(Space6 * 2).Background(theme.Primary.WithAlpha(0.08)).Center().Children(func() {
+			ui.Icon(icons.Reva).Size(Space4*4, Space4*4).Color(theme.Primary)
+		})
+		ui.Column().Width(Space6 * 12).Children(func() {
+			a.workbenchAction(a.S.Search.NewRequest, shortcutNewTab, a.newCollectionTab)
+			a.workbenchAction(a.S.Search.Import, noShortcut, a.openImportDialog)
+			a.workbenchAction(a.S.Shortcuts.Search, shortcutSearch, a.openSearch)
+			if len(a.tabBarState.closed) > 0 {
+				a.workbenchAction(a.S.Shortcuts.ReopenTab, shortcutReopenTab, a.reopenRequestTab)
+			}
+		})
+		ui.Row().Gap(Space2).Children(func() {
+			protocolAction(a.S.Collections.NewRequest, icons.Send, a.newCollectionTab)
+			protocolAction(a.S.Collections.NewWebSocket, icons.Activity, func() { a.newWebSocket(collectionNode{}) })
+			protocolAction(a.S.Collections.NewGraphQL, icons.Braces, a.newGraphQLTab)
+			protocolAction(a.S.Collections.NewSSE, icons.Radio, func() { a.newSSERequest(collectionNode{}) })
+			protocolAction(a.S.GRPC.NewRequest, icons.Binary, func() { a.newGRPCRequest(collectionNode{}) })
+			protocolAction(a.S.SOAP.NewRequest, icons.Package, func() { a.newSOAPRequest(collectionNode{}, soap11) })
+		})
+	})
+}
+
+func (a *App) workbenchAction(label string, action shortcutAction, run func()) {
+	theme := ui.PageTheme()
+	ui.Key(label)
+	button := ui.ButtonBase(label).FillWidth().Height(theme.Metrics.ControlHeight).Radius(theme.Metrics.RadiusItem()).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
+	button.Children(func() {
+		ui.Row().Fill().Items(ui.Center).PadX(Space3).Gap(Space2).Children(func() {
+			ui.Text(label).Grow(1).Ellipsis().Color(theme.Foreground).StateFrom(button).Hover(ui.Look{}.Color(theme.Primary))
+			if action != noShortcut {
+				ui.Text(a.shortcutFor(action).label).FontSize(theme.Metrics.FontSizeS).Muted().Background(a.palette.Subtle).PadX(Space2).Radius(theme.Metrics.RadiusItem())
+			}
+		})
+	})
+	if button.Clicked() {
+		ui.After(run)
+	}
+}
+
+func protocolAction(label string, icon gfx.Icon, run func()) {
+	ui.Key(label)
+	if ui.Button("").Icon(icon).Label(label).Tooltip(label).Ghost().IconOnly().Size(Space4*2, Space4*2).Color(ui.PageTheme().MutedForeground).Clicked() {
+		ui.After(run)
+	}
+}
+
 // tabsState is the tab bar's UI state. Owned by the tabs PR.
 type tabsState struct {
 	confirm    bool
@@ -357,6 +412,9 @@ func (a *App) tabBar() {
 							}
 							if menu.Item(a.S.Tabs.CloseOthers).Clicked() {
 								ui.After(func() { a.closeRequestTabs(t.ID, true) })
+							}
+							if menu.Item(a.S.Tabs.CloseAll).Clicked() {
+								ui.After(func() { a.closeRequestTabsMatching(func(int, *Tab) bool { return true }) })
 							}
 							if menu.Item(a.S.Tabs.CloseRight).Clicked() {
 								ui.After(func() {

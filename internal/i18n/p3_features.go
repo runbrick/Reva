@@ -1,7 +1,6 @@
 package i18n
 
-// P3Features holds all user-visible strings for P3 features: Load Testing,
-// Local Capture Proxy, Editor Enhancements, and Plugin Manager.
+// P3Features holds all user-visible strings for load testing and editor enhancements.
 type P3Features struct {
 	// Load Test
 	LoadTestTitle       string
@@ -134,29 +133,6 @@ type P3Features struct {
 	LoadTestSaved       string
 	LoadTestExported    string
 
-	// Capture Proxy
-	CaptureTitle           string
-	CaptureListenAddr      string
-	CaptureStart           string
-	CaptureStop            string
-	CaptureRunning         string
-	CaptureStopped         string
-	CaptureFilter          string
-	CaptureMethod          string
-	CaptureClear           string
-	CaptureRefresh         string
-	CaptureOpenTab         string
-	CaptureSaveCol         string
-	CaptureSendLoadTest    string
-	CaptureSendAllLoadTest string
-	CaptureSentLoadTest    string
-	CaptureEmpty           string
-	CaptureReqHeaders      string
-	CaptureReqBody         string
-	CaptureResHeaders      string
-	CaptureResBody         string
-	CaptureSavedCol        string
-
 	// Editor Enhancements
 	EditorFind         string
 	EditorReplace      string
@@ -175,25 +151,6 @@ type P3Features struct {
 	EditorDropFiles    string
 	EditorDropHint     string
 	EditorFileAttached string
-
-	// Plugins
-	PluginsTitle        string
-	PluginsAdd          string
-	PluginsEnabled      string
-	PluginsDisabled     string
-	PluginsID           string
-	PluginsName         string
-	PluginsVersion      string
-	PluginsCommand      string
-	PluginsArgs         string
-	PluginsAction       string
-	PluginsInput        string
-	PluginsRun          string
-	PluginsRemove       string
-	PluginsResult       string
-	PluginsCapabilities string
-	PluginsEmpty        string
-	PluginsRegistered   string
 }
 
 var p3Zh = P3Features{
@@ -327,28 +284,6 @@ var p3Zh = P3Features{
 	LoadTestSaved:       "已保存压测配置",
 	LoadTestExported:    "已导出压测报告",
 
-	CaptureTitle:           "代理抓包",
-	CaptureListenAddr:      "监听地址",
-	CaptureStart:           "启动代理",
-	CaptureStop:            "停止代理",
-	CaptureRunning:         "运行中",
-	CaptureStopped:         "已停止",
-	CaptureFilter:          "过滤 URL / 主机",
-	CaptureMethod:          "请求方法",
-	CaptureClear:           "清空",
-	CaptureRefresh:         "刷新",
-	CaptureOpenTab:         "在标签页打开",
-	CaptureSaveCol:         "保存到集合",
-	CaptureSendLoadTest:    "发送到压测计划",
-	CaptureSendAllLoadTest: "录制全部到压测",
-	CaptureSentLoadTest:    "已添加到压测计划",
-	CaptureEmpty:           "暂无抓包记录。启动代理后将客户端 HTTP 代理指向监听地址即可捕获流量。",
-	CaptureReqHeaders:      "请求头",
-	CaptureReqBody:         "请求体",
-	CaptureResHeaders:      "响应头",
-	CaptureResBody:         "响应体",
-	CaptureSavedCol:        "已保存到集合",
-
 	EditorFind:         "查找",
 	EditorReplace:      "替换",
 	EditorReplaceOne:   "替换当前",
@@ -366,24 +301,6 @@ var p3Zh = P3Features{
 	EditorDropFiles:    "拖拽或选择文件上传",
 	EditorDropHint:     "支持将本地文件附加到当前请求体",
 	EditorFileAttached: "已附加文件",
-
-	PluginsTitle:        "插件管理",
-	PluginsAdd:          "注册外部插件",
-	PluginsEnabled:      "已启用",
-	PluginsDisabled:     "已禁用",
-	PluginsID:           "插件 ID",
-	PluginsName:         "名称",
-	PluginsVersion:      "版本",
-	PluginsCommand:      "可执行命令",
-	PluginsArgs:         "命令参数（空格分隔）",
-	PluginsAction:       "调用动作",
-	PluginsInput:        "测试输入",
-	PluginsRun:          "运行插件",
-	PluginsRemove:       "移除",
-	PluginsResult:       "插件输出",
-	PluginsCapabilities: "扩展能力",
-	PluginsEmpty:        "暂无已注册插件。",
-	PluginsRegistered:   "已注册插件",
 }
 
 var p3En = P3Features{
@@ -517,28 +434,6 @@ var p3En = P3Features{
 	LoadTestSaved:       "Load test plan saved",
 	LoadTestExported:    "Load test report exported",
 
-	CaptureTitle:           "Proxy Capture",
-	CaptureListenAddr:      "Listen Address",
-	CaptureStart:           "Start Proxy",
-	CaptureStop:            "Stop Proxy",
-	CaptureRunning:         "Running",
-	CaptureStopped:         "Stopped",
-	CaptureFilter:          "Filter URL / Host",
-	CaptureMethod:          "Method",
-	CaptureClear:           "Clear",
-	CaptureRefresh:         "Refresh",
-	CaptureOpenTab:         "Open in Tab",
-	CaptureSaveCol:         "Save to Collection",
-	CaptureSendLoadTest:    "Send to Load Test",
-	CaptureSendAllLoadTest: "Record All to Load Test",
-	CaptureSentLoadTest:    "Added to load test plan",
-	CaptureEmpty:           "No captured traffic yet. Start the proxy and point an HTTP client to the listen address.",
-	CaptureReqHeaders:      "Request Headers",
-	CaptureReqBody:         "Request Body",
-	CaptureResHeaders:      "Response Headers",
-	CaptureResBody:         "Response Body",
-	CaptureSavedCol:        "Saved to collection",
-
 	EditorFind:         "Find",
 	EditorReplace:      "Replace",
 	EditorReplaceOne:   "Replace",
@@ -556,22 +451,4 @@ var p3En = P3Features{
 	EditorDropFiles:    "Drop or Choose File to Upload",
 	EditorDropHint:     "Attach local files directly to the request body",
 	EditorFileAttached: "File attached",
-
-	PluginsTitle:        "Plugins",
-	PluginsAdd:          "Register External Plugin",
-	PluginsEnabled:      "Enabled",
-	PluginsDisabled:     "Disabled",
-	PluginsID:           "Plugin ID",
-	PluginsName:         "Name",
-	PluginsVersion:      "Version",
-	PluginsCommand:      "Executable Command",
-	PluginsArgs:         "Args (space-separated)",
-	PluginsAction:       "Action",
-	PluginsInput:        "Test Input",
-	PluginsRun:          "Run Plugin",
-	PluginsRemove:       "Remove",
-	PluginsResult:       "Plugin Output",
-	PluginsCapabilities: "Capabilities",
-	PluginsEmpty:        "No plugins registered.",
-	PluginsRegistered:   "Plugin registered",
 }

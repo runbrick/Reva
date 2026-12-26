@@ -17,8 +17,6 @@ const (
 	railItemToolbox
 	railItemCollections
 	railItemLoadTest
-	railItemCapture
-	railItemPlugins
 	railItemCount
 )
 
@@ -36,10 +34,6 @@ func (id railItemID) key() string {
 		return "collections"
 	case railItemLoadTest:
 		return "loadtest"
-	case railItemCapture:
-		return "capture"
-	case railItemPlugins:
-		return "plugins"
 	default:
 		return ""
 	}
@@ -59,10 +53,6 @@ func (id railItemID) label(s *i18n.Strings) string {
 		return s.Collections.ManageEntry
 	case railItemLoadTest:
 		return s.P3.LoadTestTitle
-	case railItemCapture:
-		return s.P3.CaptureTitle
-	case railItemPlugins:
-		return s.P3.PluginsTitle
 	default:
 		return ""
 	}
@@ -82,22 +72,13 @@ func (id railItemID) icon() gfx.Icon {
 		return icons.FolderOpen
 	case railItemLoadTest:
 		return icons.Activity
-	case railItemCapture:
-		return icons.Radio
-	case railItemPlugins:
-		return icons.Rocket
 	default:
 		return icons.Settings
 	}
 }
 
 func (id railItemID) experimental() bool {
-	switch id {
-	case railItemLoadTest, railItemCapture, railItemPlugins:
-		return true
-	default:
-		return false
-	}
+	return id == railItemLoadTest
 }
 
 func (id railItemID) hidden(h model.RailHidden) bool {
@@ -114,10 +95,6 @@ func (id railItemID) hidden(h model.RailHidden) bool {
 		return h.Collections
 	case railItemLoadTest:
 		return !h.ShowLoadTest
-	case railItemCapture:
-		return !h.ShowCapture
-	case railItemPlugins:
-		return !h.ShowPlugins
 	default:
 		return false
 	}
@@ -137,10 +114,6 @@ func (id railItemID) setHidden(h *model.RailHidden, hidden bool) {
 		h.Collections = hidden
 	case railItemLoadTest:
 		h.ShowLoadTest = !hidden
-	case railItemCapture:
-		h.ShowCapture = !hidden
-	case railItemPlugins:
-		h.ShowPlugins = !hidden
 	}
 }
 
@@ -158,10 +131,6 @@ func (id railItemID) selected(a *App) bool {
 		return a.Main == PageCollections
 	case railItemLoadTest:
 		return a.Main == PageLoadTest
-	case railItemCapture:
-		return a.Main == PageCapture
-	case railItemPlugins:
-		return a.Main == PagePlugins
 	default:
 		return false
 	}
@@ -181,10 +150,6 @@ func (id railItemID) open(a *App) {
 		a.openCollectionsManager()
 	case railItemLoadTest:
 		a.Main = PageLoadTest
-	case railItemCapture:
-		a.Main = PageCapture
-	case railItemPlugins:
-		a.Main = PagePlugins
 	}
 }
 
@@ -233,7 +198,7 @@ func (a *App) studioRailContextMenu(menu *ui.MenuItems) {
 }
 
 var railCoreItems = [...]railItemID{railItemEnvironments, railItemHistory, railItemMockServer, railItemToolbox, railItemCollections}
-var railLabItems = [...]railItemID{railItemLoadTest, railItemCapture, railItemPlugins}
+var railLabItems = [...]railItemID{railItemLoadTest}
 
 func (a *App) studioRail() {
 	theme := ui.PageTheme()

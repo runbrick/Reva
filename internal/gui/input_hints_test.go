@@ -241,19 +241,4 @@ func TestStudioPagesInputLabelsAndLayout(t *testing.T) {
 		ml.ServerName, ml.Host, ml.Port, ml.DefaultDelayMs, ml.APIKey, ml.GlobalScript,
 	)
 	assertLayoutClean(t, h, "mockserver")
-
-	// Plugins page
-	h.App.Main = PagePlugins
-	requestRepaint(h)
-	pl := &h.App.S.P3
-	assertShowsAll(t, h, "plugins",
-		pl.PluginsID, pl.PluginsName, pl.PluginsVersion, pl.PluginsCommand, pl.PluginsArgs,
-	)
-	assertLayoutClean(t, h, "plugins")
-
-	// Capture page
-	h.App.Main = PageCapture
-	requestRepaint(h)
-	assertShowsAll(t, h, "capture", pl.CaptureListenAddr, pl.CaptureFilter)
-	assertLayoutClean(t, h, "capture")
 }

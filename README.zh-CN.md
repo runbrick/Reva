@@ -9,7 +9,7 @@
 </div>
 
 Reva 是一个桌面 API 客户端。HTTP、GraphQL、WebSocket、Server-Sent Events、
-一元 gRPC、SOAP、脚本、集合运行器、Mock 服务、压测、代理抓包以及本地开发者工具箱
+一元 gRPC、SOAP、脚本、集合运行器、Mock 服务、压测以及本地开发者工具箱
 全部放在同一个原生窗口里——没有 Electron、没有内嵌 WebView，也不需要注册账号。
 
 所有数据都以带缩进的 JSON 保存在 `<用户配置目录>/Reva`（或 `REVA_HOME`），
@@ -190,7 +190,7 @@ Query 形式的 API Key 仅作用于初始 URL。Postman v2 导入会保留集�
 **Postman Collection v2.1**、**Hurl HTTP 模板** 或 **k6 单流程脚本**。导出会自动将
 URL 与值替换为输入变量、移除凭据和本地文件路径，并列出被跳过的项。
 
-### 测试、Mock、压测与代理抓包
+### 测试、Mock与压测
 
 请求支持前置脚本和响应测试脚本，运行在受限的 Goja JavaScript 沙箱（支持 `const`、`let`、箭头函数和模板字符串，单次
 限时 2 秒）。通过 `pm.request` 读取或编辑请求，也可以通过旧版 `request` 对象读取 URL、
@@ -254,8 +254,6 @@ Reva 提供多个用于自动化与 CI 的无头命令行工具：
 - **压力测试（`cmd/reva-load`）：** 类 JMeter 的压测工作台与 CLI，支持 `fixed`、
   `ramp-up`、`stairs`、`spike` 模式、分布式 Worker（`--worker-listen` /
   `--workers`）以及 JSON / CSV 报告。
-- **代理抓包与插件：** 内置显式本地 HTTP 代理，将抓到的流量记录到有界环形缓冲区并一
-  键转为 Reva 请求；插件管理器支持加载本地扩展。
 
 ### 面向 AI 客户端的 MCP 服务器
 
@@ -390,9 +388,9 @@ Direct3D 和 Vulkan 绘制界面，没有 Electron 或内嵌浏览器。UI 仅�
 | `internal/auth`、`internal/cookies`、`internal/mtls` | 认证继承、Cookie 会话/持久化与 mTLS 客户端证书 |
 | `internal/websocket`、`internal/grpcclient` | WebSocket 与一元 HTTP/2 gRPC 客户端 |
 | `internal/importer`、`internal/shareexport`、`internal/responsejson` | 有界导入器、脱敏分享模板与 JSON 路径筛选 |
-| `internal/mockserver`、`internal/loadtest`、`internal/capture`、`internal/mcp` | Mock 服务、压测引擎、HTTP 代理抓包与 MCP 服务器 |
+| `internal/mockserver`、`internal/loadtest`、`internal/mcp` | Mock 服务、压测引擎与 MCP 服务器 |
 | `internal/syncing`、`internal/cloudsync`、`internal/s3`、`internal/gist` | 加密 `.revabak` 快照与 WebDAV / S3 / Gist / Gitee 同步 |
-| `internal/plugin`、`internal/toolbox`、`internal/update` | 插件加载、离线工具箱与自更新 |
+| `internal/toolbox`、`internal/update` | 离线工具箱与自更新 |
 | `internal/i18n`、`internal/gui` | 类型化中英双语字符串表、Viva UI 外壳、主题与图标 |
 | `tools/issuecommands`、`scripts`、`assets`、`docs` | GitHub Issue 命令机器人、打包脚本、品牌图标与文档 |
 

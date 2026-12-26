@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/runbrick/reva/internal/capture"
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/loadtest"
 	"github.com/runbrick/reva/internal/model"
@@ -281,42 +280,6 @@ func (s *loadtestState) applyFieldsToSelected() {
 	p.Thresholds.MinApdex = parseOptFloat(s.minApdex)
 	p.Thresholds.ApdexSatisfiedMs = parseOptFloat(s.apdexSatMs)
 	p.Thresholds.ApdexToleratedMs = parseOptFloat(s.apdexTolMs)
-}
-
-// sendCapturedToLoadTest converts proxy-captured HTTP entries into load test
-// steps (JMeter HTTP(S) Test Script Recorder workflow).
-func (a *App) sendCapturedToLoadTest(entries []capture.Entry, asNewPlan bool) {
-	a.ensureLoadTestPlans()
-	s := &a.loadtest
-	s.applyFieldsToSelected()
-	var steps []loadtest.Step
-	for i, e := range entries {
-		req := e.ToRequest()
-		name := req.Name
-		if name == "" {
-			name = fmt.Sprintf("Recorded %d", i+1)
-		}
-		steps = append(steps, loadtest.Step{
-			ID:      storage.NewID(),
-			Name:    name,
-			Request: req,
-		})
-	}
-	if len(steps) == 0 {
-		return
-	}
-	if asNewPlan {
-		p := loadtest.DefaultPlan(fmt.Sprintf("%s (%d)", a.S.P3.CaptureTitle, len(steps)))
-		p.Steps = steps
-		s.plans = append(s.plans, p)
-		s.selected = len(s.plans) - 1
-		s.syncedPlanID = ""
-		s.syncFieldsFromSelected()
-	} else if p := s.currentPlan(); p != nil {
-		p.Steps = append(p.Steps, steps...)
-		s.selectedStep = len(p.Steps) - 1
-	}
-	a.Toast(a.S.P3.CaptureSentLoadTest, "", ui.ToastSuccess)
 }
 
 func (a *App) declareLoadTest() {

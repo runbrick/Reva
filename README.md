@@ -10,7 +10,7 @@
 
 Reva is a desktop API client. HTTP, GraphQL, WebSocket, Server-Sent Events,
 unary gRPC, SOAP, scripts, collection runners, mock servers, load testing,
-proxy capture, and local developer tools share one native window — no Electron,
+and local developer tools share one native window — no Electron,
 no embedded WebView, and no account required.
 
 Everything is stored locally as indented JSON in `<user config dir>/Reva` (or
@@ -235,7 +235,7 @@ template**, or **k6 single-flow script**. Templates replace stored URLs and
 values with input variables, omit credentials and local file paths, and list
 skipped items.
 
-### Testing, mocking, load testing, and proxy capture
+### Testing, mocking, and load testing
 
 Requests support pre-request and response test scripts in a bounded Goja
 JavaScript sandbox with a 2-second execution budget. Scripts can use `const`,
@@ -309,9 +309,6 @@ Reva ships companion headless CLIs for automation and CI:
 - **Load testing (`cmd/reva-load`):** JMeter-style load test workbench and CLI
   supporting `fixed`, `ramp-up`, `stairs`, and `spike` profiles, distributed
   worker nodes (`--worker-listen` / `--workers`), and JSON or CSV reports.
-- **Proxy capture & plugins:** Built-in explicit local HTTP proxy records
-  exchanges into a bounded ring buffer and converts captured requests directly
-  into Reva requests; a plugin manager supports local extensions.
 
 ### MCP server for AI clients
 
@@ -458,9 +455,9 @@ cancellation.
 | `internal/auth`, `internal/cookies`, `internal/mtls` | Auth inheritance, cookie sessions/jar, and mTLS client certificates |
 | `internal/websocket`, `internal/grpcclient` | WebSocket and unary HTTP/2 gRPC clients |
 | `internal/importer`, `internal/shareexport`, `internal/responsejson` | Bounded importers, sanitized share templates, JSON path filtering |
-| `internal/mockserver`, `internal/loadtest`, `internal/capture`, `internal/mcp` | Mock server, load test engine, HTTP proxy capture, and MCP server |
+| `internal/mockserver`, `internal/loadtest`, `internal/mcp` | Mock server, load test engine, and MCP server |
 | `internal/syncing`, `internal/cloudsync`, `internal/s3`, `internal/gist` | Encrypted `.revabak` snapshots and WebDAV / S3 / Gist / Gitee sync |
-| `internal/plugin`, `internal/toolbox`, `internal/update` | Plugin loader, offline developer tools, and self-updater |
+| `internal/toolbox`, `internal/update` | Offline developer tools and self-updater |
 | `internal/i18n`, `internal/gui` | Typed `zh` + `en` string tables, Viva UI shell, themes, and icons |
 | `tools/issuecommands`, `scripts`, `assets`, `docs` | GitHub issue-command bot, packaging scripts, branding, and documentation |
 

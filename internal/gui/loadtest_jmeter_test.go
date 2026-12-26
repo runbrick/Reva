@@ -1,18 +1,10 @@
 package gui
 
 import (
-	"context"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/runbrick/reva/internal/loadtest"
-	"github.com/runbrick/reva/internal/model"
 )
 
 func TestLoadTestJMeterGUIWorkflows(t *testing.T) {
@@ -122,65 +114,4 @@ func TestLoadTestJMeterGUIWorkflows(t *testing.T) {
 	h.waitFor("jmx import", func() bool {
 		return h.App.loadtest.importJMXJob == nil && len(h.App.loadtest.plans) == planCountBefore+1
 	})
-}
-
-func TestCaptureSendToLoadTestGUI(t *testing.T) {
-	t.Setenv("REVA_HOME", t.TempDir())
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"ok":true}`))
-	}))
-	defer upstream.Close()
-
-	h := newHarness(t)
-	enableAllExperimentalRail(t, h)
-	h.click(h.App.S.P3.CaptureTitle)
-	h.pump()
-
-	h.App.capture.listenAddr = "127.0.0.1:0"
-	h.pump()
-	h.click(h.App.S.P3.CaptureStart)
-	h.pump()
-	proxy := h.App.ensureCaptureProxy()
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = proxy.Stop(ctx)
-	})
-
-	proxyURL, _ := url.Parse("http://" + proxy.Addr())
-	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}, Timeout: 3 * time.Second}
-	resp, err := client.Get(upstream.URL + "/recorded-for-load")
-	if err != nil {
-		t.Fatalf("proxied GET failed: %v", err)
-	}
-	resp.Body.Close()
-
-	h.click(h.App.S.P3.CaptureRefresh)
-	h.pump()
-
-	h.click(h.App.S.P3.CaptureSendLoadTest)
-	h.pump()
-
-	p := h.App.loadtest.currentPlan()
-	found := false
-	for _, st := range p.Steps {
-		if strings.Contains(st.Request.URL, "recorded-for-load") {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("expected captured request appended to load test plan, got steps=%+v", p.Steps)
-	}
-
-	// Verify recording all filtered entries creates a new load plan
-	plansBefore := len(h.App.loadtest.plans)
-	h.click(h.App.S.P3.CaptureSendAllLoadTest)
-	h.pump()
-	if len(h.App.loadtest.plans) != plansBefore+1 {
-		t.Fatalf("plans=%d, want %d", len(h.App.loadtest.plans), plansBefore+1)
-	}
-	_ = loadtest.ModeFixed
-	_ = model.MethodGet
 }

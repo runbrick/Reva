@@ -24,6 +24,7 @@ const settingsVersion = update.Current
 type settingsState struct {
 	initialized                bool
 	section                    studioSettingsSection
+	shortcuts                  shortcutEditor
 	current                    model.Settings
 	language                   i18n.Lang
 	allowMultipleInstances     bool
@@ -222,6 +223,7 @@ func (a *App) openSettings() { a.Main = PageSettings }
 
 // settingsDialog declares the settings page's optional dialogs.
 func (a *App) settingsDialog() {
+	a.shortcutRecordingDialog()
 	a.syncDialog()
 	a.updateDialog()
 	a.dataDirDialog()
@@ -625,12 +627,17 @@ func settingsRow(title, description string, control func()) {
 // Save outside declaration so the following paint uses the new strings and theme.
 func (a *App) saveSettingsAfter(s model.Settings) {
 	ui.After(func() {
-		if err := a.Svc.Settings.Save(s); err != nil {
-			a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
-			return
-		}
-		a.ApplySettings(s)
+		a.saveSettings(s)
 	})
+}
+
+func (a *App) saveSettings(s model.Settings) bool {
+	if err := a.Svc.Settings.Save(s); err != nil {
+		a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+		return false
+	}
+	a.ApplySettings(s)
+	return true
 }
 
 func (a *App) settingsFontSizeLabel(size string) string {

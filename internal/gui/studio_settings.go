@@ -14,6 +14,7 @@ type studioSettingsSection int
 const (
 	studioAppearance studioSettingsSection = iota
 	studioRequests
+	studioShortcuts
 	studioData
 	studioAbout
 )
@@ -27,6 +28,7 @@ func (a *App) studioSettingsPage(mode string, appearance, requests, data, about 
 	}{
 		{labels.Appearance, icons.Palette, appearance},
 		{labels.Requests, icons.Send, requests},
+		{a.S.Shortcuts.Title, icons.Settings, a.shortcutsPage},
 		{labels.Data, icons.HardDrive, data},
 		{labels.About, icons.Info, about},
 	}

@@ -177,7 +177,7 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectio
 			})
 		})
 	})
-	if panel.Shortcut(ui.Primary, "f") {
+	if a.shortcutIn(panel, shortcutFind) {
 		st.findState().openFind()
 	}
 }

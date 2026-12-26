@@ -30,6 +30,7 @@ type Strings struct {
 	Env         Env
 	Import      Import
 	Settings    Settings
+	Shortcuts   Shortcuts
 	Tabs        Tabs
 	Breadcrumb  Breadcrumb
 	Scripts     Scripts
@@ -65,6 +66,7 @@ var zh = Strings{
 	Env:         envZh,
 	Import:      importZh,
 	Settings:    settingsZh,
+	Shortcuts:   shortcutsZh,
 	Tabs:        tabsZh,
 	Breadcrumb:  breadcrumbZh,
 	Scripts:     scriptsZh,
@@ -92,6 +94,7 @@ var en = Strings{
 	Env:         envEn,
 	Import:      importEn,
 	Settings:    settingsEn,
+	Shortcuts:   shortcutsEn,
 	Tabs:        tabsEn,
 	Breadcrumb:  breadcrumbEn,
 	Scripts:     scriptsEn,

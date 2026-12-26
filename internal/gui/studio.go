@@ -221,7 +221,7 @@ func (a *App) studioRail() {
 			ui.Row().Width(Space6).Height(1).Background(theme.Border).MarginY(Space1)
 			a.studioRailItems(railLabItems[:], mockRunning)
 		}
-		if ui.Shortcut(ui.Primary, ",") {
+		if a.shortcut(shortcutSettings) {
 			ui.After(a.openSettings)
 		}
 		ui.Spacer()

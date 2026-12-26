@@ -103,6 +103,7 @@ func TestPrepareBumpsBothVersionFiles(t *testing.T) {
 		"v0.22.0 exists neither locally nor on origin",
 		"CI for 0123456 passed",
 		"git tag -a --cleanup=verbatim v0.22.0 -F docs/releases/0.22.0.md",
+		"git push --atomic origin HEAD:refs/heads/main refs/tags/v0.22.0",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("output misses %q:\n%s", want, out.String())

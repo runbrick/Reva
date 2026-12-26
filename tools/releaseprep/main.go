@@ -221,9 +221,8 @@ func prepare(d deps, o options, out io.Writer) error {
 	fmt.Fprintf(out, "\nnext:\n")
 	fmt.Fprintf(out, "  git add %s %s %s\n", manifestFile, updateFile, notes)
 	fmt.Fprintf(out, "  git commit -m %q\n", "chore(release): "+o.version)
-	fmt.Fprintf(out, "  git push origin main\n")
 	fmt.Fprintf(out, "  git tag -a --cleanup=verbatim %s -F %s\n", tag, notes)
-	fmt.Fprintf(out, "  git push origin refs/tags/%s\n", tag)
+	fmt.Fprintf(out, "  git push --atomic origin HEAD:refs/heads/main refs/tags/%s\n", tag)
 	return nil
 }
 

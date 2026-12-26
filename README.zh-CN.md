@@ -349,8 +349,10 @@ go tool viva package --target darwin --arch arm64 --format app,dmg,zip --no-sign
 每次推送和 Pull Request 都会触发 [CI](.github/workflows/ci.yml)，在 Windows、macOS
 和 Linux 上执行格式化检查、`go vet`、`go tool viva vet`、全量测试与原生打包。发布
 新版本时，更新 [`viva.toml`](viva.toml) 中的 `[app] version` 和
-`internal/update/update.go` 中的 `Current`，然后推送对应的 `vX.Y.Z` 标签。
-[Release 工作流](.github/workflows/release.yml) 会校验标签、测试并打包全平台产物、
+`internal/update/update.go` 中的 `Current`，与 `docs/releases/X.Y.Z.md` 一起提交。
+为该提交打上 `vX.Y.Z` 标签，使用 `git push --atomic origin HEAD:refs/heads/main refs/tags/vX.Y.Z`
+同时推送到主分支和标签。[Release 工作流](.github/workflows/release.yml) 会确认
+版本提交已进入 `main`，校验标签、测试并打包全平台产物、
 生成 `SHA256SUMS` 并发布到 GitHub Releases（不会覆盖已发布的同名版本）。
 
 ## 安全

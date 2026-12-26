@@ -409,7 +409,9 @@ go tool viva package --target darwin --arch arm64 --format app,dmg,zip --no-sign
 full tests, and native packaging on Windows, macOS and Linux for every push and
 pull request. To publish a release, update `[app] version` in
 [`viva.toml`](viva.toml) and `Current` in `internal/update/update.go`, then
-push a matching `vX.Y.Z` tag. The [Release workflow](.github/workflows/release.yml)
+commit both files with `docs/releases/X.Y.Z.md`. Tag that commit as `vX.Y.Z`
+and push both together with `git push --atomic origin HEAD:refs/heads/main refs/tags/vX.Y.Z`.
+The [Release workflow](.github/workflows/release.yml) requires the tagged commit on `main`,
 verifies the tag, tests and packages all platforms, generates `SHA256SUMS`, and
 publishes to GitHub Releases without overwriting an existing release.
 

@@ -493,7 +493,10 @@ func (a *App) tabBar() {
 						ui.Menu(more, &s.menu, func(menu *ui.MenuItems) {
 							for i, tab := range a.Tabs() {
 								if menu.Item(a.requestTabTitle(tab)).Description(string(tab.Request.Method)).Chosen(i == a.active).Clicked() {
-									ui.After(func() { a.active = a.requestTabIndex(tab.ID) })
+									ui.After(func() {
+										a.active = a.requestTabIndex(tab.ID)
+										a.restoreTabCursor()
+									})
 								}
 							}
 						})

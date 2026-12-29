@@ -334,7 +334,7 @@ func TestWindowCloseRequestSkipsDialogWhenRequestsAreClean(t *testing.T) {
 	}
 }
 
-func TestWindowCloseRequestKeepsTrayActionWhenRequestsAreClean(t *testing.T) {
+func TestWindowCloseRequestHidesCleanWindowToTrayWithoutDialog(t *testing.T) {
 	host := &fakeTrayHost{}
 	useFakeTrayHost(t, host)
 	h := newHarness(t)
@@ -350,15 +350,13 @@ func TestWindowCloseRequestKeepsTrayActionWhenRequestsAreClean(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	a.handleWindowCloseRequest(func() { t.Fatal("clean close with tray should show actions") })
-	repaintTabs(t, h)
-	if !a.windowClose.open || !h.shows(a.S.Titlebar.CloseKeepRunning) {
-		t.Fatal("clean close with tray skipped the keep-running action")
-	}
-	collectionsOption(h, a.S.Titlebar.CloseKeepRunning)
-	h.pump()
+	called := false
+	a.handleWindowCloseRequest(func() { called = true })
 	if !win.Hidden() || a.windowClose.open {
-		t.Fatal("keep-running action did not hide the clean window")
+		t.Fatal("clean close with tray did not hide the window without a dialog")
+	}
+	if called {
+		t.Fatal("clean close with tray should hide instead of closing the process")
 	}
 }
 

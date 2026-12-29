@@ -99,6 +99,12 @@ type requestTabBinding struct {
 	rect gfx.Rect
 }
 
+func (a *App) restoreTabCursor() {
+	if a.Platform == "windows" {
+		_ = app.SetCursor(app.CursorArrow)
+	}
+}
+
 const (
 	requestTabWidth float32 = 172
 	tabActionSize   float32 = 28
@@ -226,9 +232,11 @@ func (a *App) tabBar() {
 	}
 	if a.shortcut(shortcutNextTab) {
 		a.active = (a.active + 1) % len(a.Tabs())
+		a.restoreTabCursor()
 	}
 	if a.shortcut(shortcutPreviousTab) {
 		a.active = (a.active + len(a.Tabs()) - 1) % len(a.Tabs())
+		a.restoreTabCursor()
 	}
 
 	theme := ui.PageTheme()
@@ -404,7 +412,12 @@ func (a *App) tabBar() {
 							}
 						}
 						if row.Clicked() {
-							ui.After(func() { a.active = i })
+							ui.After(func() {
+								a.active = i
+								// Windows can briefly retain the light text/drag cursor while a
+								// tab rebuilds its editor. Restore the platform arrow immediately.
+								a.restoreTabCursor()
+							})
 						}
 						ui.ContextMenu(row, func(menu *ui.MenuItems) {
 							if menu.Item(a.S.Tabs.Close).Clicked() {
@@ -480,7 +493,10 @@ func (a *App) tabBar() {
 						ui.Menu(more, &s.menu, func(menu *ui.MenuItems) {
 							for i, tab := range a.Tabs() {
 								if menu.Item(a.requestTabTitle(tab)).Description(string(tab.Request.Method)).Chosen(i == a.active).Clicked() {
-									ui.After(func() { a.active = a.requestTabIndex(tab.ID) })
+									ui.After(func() {
+										a.active = a.requestTabIndex(tab.ID)
+										a.restoreTabCursor()
+									})
 								}
 							}
 						})

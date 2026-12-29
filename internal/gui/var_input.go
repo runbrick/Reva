@@ -713,8 +713,11 @@ func (a *App) declareVarHoverCard(t *Tab, s *varFieldState) {
 		if s.definition.list && len(s.parsed) > 1 {
 			a.varFieldList(t, s)
 		}
-		if info.RawValue != info.Value {
-			label := labels.VarExpandedValue
+		if info.Status != varStatusUnresolved && info.Value != "" {
+			label := labels.VarValue
+			if info.RawValue != info.Value {
+				label = labels.VarExpandedValue
+			}
 			if info.Status == varStatusDynamic {
 				label = labels.VarDynamicPreview
 			}

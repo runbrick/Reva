@@ -8,6 +8,7 @@ import (
 
 	"github.com/runbrick/reva/internal/auth"
 	"github.com/runbrick/reva/internal/cookies"
+	"github.com/runbrick/reva/internal/jsonc"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/script"
 	"github.com/runbrick/reva/internal/service"
@@ -210,6 +211,9 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			return r
 		}
 		r.Prepared.URL = raw
+	}
+	if p.settings.StripJSONComments && r.Prepared.Body.Mode == model.BodyJSON {
+		r.Prepared.Body.Text = jsonc.StripLineComments(r.Prepared.Body.Text)
 	}
 	globals := slices.Clone(p.globals)
 	scopes := p.scriptScopes()

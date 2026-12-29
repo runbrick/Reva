@@ -549,6 +549,24 @@ func TestRequestSectionsPerTabAndLanguages(t *testing.T) {
 	}
 }
 
+func TestRequestSectionSurvivesReplacingAnEmptyTab(t *testing.T) {
+	h := newHarness(t)
+	requestEnglish(h)
+	first := h.App.Active()
+	h.App.requestTab(first).section = requestHeaders
+	first.Request.URL = ""
+	replacement := model.NewRequest("replacement")
+	replacement.URL = "https://example.test/replacement"
+	h.App.OpenRequest(replacement, "")
+	requestRepaint(h)
+	if got := h.App.requestTab(h.App.Active()).section; got != requestHeaders {
+		t.Fatalf("replacing an empty tab reset request section to %d, want %d", got, requestHeaders)
+	}
+	if !h.shows("Header") {
+		t.Fatal("request header editor was not retained after replacing the tab request")
+	}
+}
+
 func TestRequestEnterAndPrimaryEnterSend(t *testing.T) {
 	for _, modifiers := range []gfx.Modifiers{0, ui.Primary} {
 		t.Run(string(rune('0'+modifiers)), func(t *testing.T) {

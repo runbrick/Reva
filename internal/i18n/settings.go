@@ -37,6 +37,7 @@ type Settings struct {
 	ModuleURLs, ModuleURLsDescription, ModuleURLsDisabled                string
 	FollowRedirects, FollowRedirectsDescription                          string
 	VerifyTLS, VerifyTLSDescription, TLSWarning                          string
+	StripJSONComments, StripJSONCommentsDescription                      string
 	HistoryLimit, HistoryDescription                                     string
 	DataDirectory, OpenFolder, ChangeFolder, About, Close                string
 	DataDirCustomBadge, DataDirEnvOverride                               string
@@ -137,6 +138,7 @@ var settingsZh = Settings{
 	ModuleURLs: "模块前置 URL", ModuleURLsDescription: "按模块和环境为相对路径添加地址前缀。关闭后保留配置，发送时需填写完整 URL。", ModuleURLsDisabled: "模块前置 URL 已关闭。请填写完整 URL，或在「设置 → 请求」中开启。",
 	FollowRedirects: "跟随重定向", FollowRedirectsDescription: "自动跟随服务器返回的重定向。",
 	VerifyTLS: "验证 TLS 证书", VerifyTLSDescription: "验证 HTTPS 服务器的证书。", TLSWarning: "证书验证已关闭，HTTPS 连接可能不安全。",
+	StripJSONComments: "脚本前移除 JSON 注释", StripJSONCommentsDescription: "运行预请求脚本前，从 JSON 请求正文中移除 // 注释。",
 	HistoryLimit: "历史记录上限", HistoryDescription: "保留的最近请求数量。",
 	DataDirectory: "数据目录", OpenFolder: "打开文件夹", ChangeFolder: "更改目录", About: "关于", Close: "关闭",
 	DataDirCustomBadge:       "自定义",
@@ -262,6 +264,7 @@ var settingsEn = Settings{
 	ModuleURLs: "Module base URLs", ModuleURLsDescription: "Prefix relative paths by module and environment. Turning this off keeps your settings and requires full URLs.", ModuleURLsDisabled: "Module base URLs are off. Enter a full URL or enable them in Settings → Requests.",
 	FollowRedirects: "Follow redirects", FollowRedirectsDescription: "Automatically follow server redirects.",
 	VerifyTLS: "Verify TLS certificates", VerifyTLSDescription: "Validate the HTTPS server certificate.", TLSWarning: "Certificate verification is off. HTTPS connections may be unsafe.",
+	StripJSONComments: "Strip JSON comments before scripts", StripJSONCommentsDescription: "Remove // comments from JSON request bodies before pre-request scripts run.",
 	HistoryLimit: "History limit", HistoryDescription: "Number of recent requests to keep.",
 	DataDirectory: "Data directory", OpenFolder: "Open folder", ChangeFolder: "Change folder", About: "About", Close: "Close",
 	DataDirCustomBadge:       "Custom",

@@ -31,7 +31,7 @@ type Request struct {
 	VarEditValue, VarValuePlaceholder, VarSaveTo, VarSave                                string
 	VarChooseEnv, VarCreateEnv, VarFieldVariables                                        string
 	VarSaveConflict, VarValueChanged, VarSaveFailed, VarSaved                            string
-	VarExpandedValue, VarDynamicPreview                                                  string
+	VarValue, VarExpandedValue, VarDynamicPreview                                        string
 	DefaultHeadersHidden, DefaultHeadersShow, DefaultHeadersHide                         string
 	DefaultHeaderBadge, DefaultHeaderEditedBadge, DefaultHeaderReset, DefaultHeaderAuto  string
 	DefaultHeaderDescUA, DefaultHeaderDescHost, DefaultHeaderDescEncoding                string
@@ -71,7 +71,7 @@ var requestZh = Request{
 	VarSaveConflict: "请先保存或放弃此作用域中的未保存更改。",
 	VarValueChanged: "变量已在其他位置更改，请重新打开浮卡。",
 	VarSaveFailed:   "无法保存变量，请重试。", VarSaved: "变量已保存",
-	VarExpandedValue: "展开后", VarDynamicPreview: "动态值示例",
+	VarValue: "变量值", VarExpandedValue: "展开后", VarDynamicPreview: "动态值示例",
 	DefaultHeadersHidden:         "%d 个隐藏的默认请求头",
 	DefaultHeadersShow:           "显示默认请求头",
 	DefaultHeadersHide:           "隐藏默认请求头",
@@ -119,7 +119,7 @@ var requestEn = Request{
 	VarSaveConflict: "Save or discard the pending edits in this scope first.",
 	VarValueChanged: "This variable changed elsewhere. Reopen the card to refresh it.",
 	VarSaveFailed:   "Could not save the variable. Try again.", VarSaved: "Variable saved",
-	VarExpandedValue: "Expanded value", VarDynamicPreview: "Sample generated value",
+	VarValue: "Variable value", VarExpandedValue: "Expanded value", VarDynamicPreview: "Sample generated value",
 	DefaultHeadersHidden:         "%d hidden default headers",
 	DefaultHeadersShow:           "Show default headers",
 	DefaultHeadersHide:           "Hide default headers",

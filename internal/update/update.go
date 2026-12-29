@@ -18,7 +18,7 @@ import (
 	"unicode/utf8"
 )
 
-const Current = "0.32.1"
+const Current = "0.32.2"
 const Feed = "https://api.github.com/repos/runbrick/Reva/releases/latest"
 const releaseRoot = "https://github.com/runbrick/Reva/releases/"
 const latestPage = releaseRoot + "latest"

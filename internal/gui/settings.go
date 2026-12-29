@@ -490,6 +490,12 @@ func (a *App) settingsPage() {
 					a.saveSettingsAfter(state.current)
 				}
 			})
+			ui.Divider()
+			settingsRow(s.StripJSONComments, s.StripJSONCommentsDescription, func() {
+				if ui.Switch(&state.current.StripJSONComments, "").Label(s.StripJSONComments).Changed() {
+					a.saveSettingsAfter(state.current)
+				}
+			})
 			if state.current.InsecureTLS {
 				ui.Wrap(s.TLSWarning).FillWidth().FontSize(theme.Metrics.FontSizeS).Color(a.palette.Warning)
 			}

@@ -458,6 +458,9 @@ type Settings struct {
 	// their zero values are the safe ones (follow redirects, verify TLS).
 	NoFollowRedirects bool `json:"noFollowRedirects,omitempty"`
 	InsecureTLS       bool `json:"insecureTls,omitempty"`
+	// StripJSONComments removes // comments from JSON request bodies before
+	// pre-request scripts run. The transport still strips comments before send.
+	StripJSONComments bool `json:"stripJsonComments,omitempty"`
 	// ProxyURL is the global HTTP/HTTPS/SOCKS5 proxy URL; NoProxy is a comma-separated bypass list.
 	ProxyURL string `json:"proxyUrl,omitempty"`
 	NoProxy  string `json:"noProxy,omitempty"`

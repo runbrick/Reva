@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, platform: windows-amd64 }
-          - { os: macos-15, platform: darwin-amd64 }
+          - { os: macos-15-intel, platform: darwin-amd64 }
           - { os: ubuntu-latest, platform: linux-amd64 }
     steps:
       - name: Preserve LF line endings

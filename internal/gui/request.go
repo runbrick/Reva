@@ -102,6 +102,11 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 		a.request.tabs = make(map[int]*requestTabState)
 	}
 	s := a.request.tabs[t.ID]
+	previousSection := requestParams
+	hadPreviousSection := false
+	if s != nil {
+		previousSection, hadPreviousSection = s.section, true
+	}
 	// OpenRequest can replace the request in an existing empty tab. Preserve
 	// its authored URL and Params: sending merges them after expansion, where
 	// raw placeholders may become equal or introduce URL delimiters. Parsing
@@ -109,6 +114,9 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 	// Only explicit URL/table edits synchronize the two representations.
 	if s == nil || s.requestID != t.Request.ID {
 		s = &requestTabState{url: t.Request.URL, requestID: t.Request.ID, timeoutValue: t.Request.Options.TimeoutMs}
+		if hadPreviousSection {
+			s.section = previousSection
+		}
 		if version, _ := soapBodyInfo(&t.Request); version != soapNone {
 			s.section = requestBody
 		}

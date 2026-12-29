@@ -108,8 +108,8 @@ func TestStartDesktopAppAttachesTrayAndHandlesFallback(t *testing.T) {
 		}
 		allowed := false
 		host.windows[0].config.OnCloseRequest(func() { allowed = true })
-		if allowed || host.windows[0].hides != 0 {
-			t.Fatalf("close request: allowed=%t hides=%d, want false / 0 while confirming", allowed, host.windows[0].hides)
+		if !allowed || host.windows[0].hides != 0 {
+			t.Fatalf("close request: allowed=%t hides=%d, want true / 0 for a clean app", allowed, host.windows[0].hides)
 		}
 	})
 
@@ -134,8 +134,8 @@ func TestStartDesktopAppAttachesTrayAndHandlesFallback(t *testing.T) {
 		}
 		allowed := false
 		host.windows[0].config.OnCloseRequest(func() { allowed = true })
-		if allowed || host.windows[0].hides != 0 {
-			t.Fatal("window should wait for exit confirmation when the status area is unavailable")
+		if !allowed || host.windows[0].hides != 0 {
+			t.Fatal("clean window should close directly when the status area is unavailable")
 		}
 	})
 }

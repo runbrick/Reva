@@ -10,8 +10,9 @@ import (
 	"github.com/vivaui/viva/headless"
 )
 
-func TestWindowCloseConfirmsCleanExitWithoutTray(t *testing.T) {
+func TestWindowCloseConfirmsDirtyExitWithoutTray(t *testing.T) {
 	h := newHarness(t)
+	h.App.Active().Dirty = true
 	config := h.App.Config()
 	allowed := 0
 	requestClose := func() {
@@ -20,8 +21,8 @@ func TestWindowCloseConfirmsCleanExitWithoutTray(t *testing.T) {
 	}
 	labels := h.App.S.Titlebar
 	requestClose()
-	if allowed != 0 || !h.shows(labels.CloseWindowTitle) || !h.shows(labels.CloseNothingToSave) {
-		t.Fatalf("clean close should prompt before exiting: allowed=%d", allowed)
+	if allowed != 0 || !h.shows(labels.CloseWindowTitle) || !h.shows(labels.CloseUnsavedChanges) {
+		t.Fatalf("dirty close should prompt before exiting: allowed=%d", allowed)
 	}
 	if h.shows(labels.CloseKeepRunning) {
 		t.Fatal("background action appeared without a tray")
@@ -40,6 +41,7 @@ func TestWindowCloseConfirmsCleanExitWithoutTray(t *testing.T) {
 	}
 	requestClose()
 	collectionsOption(h, labels.CloseExit)
+	collectionsOption(h, labels.CloseDiscardExit)
 	h.pump()
 	if allowed != 1 || h.App.windowClose.open {
 		t.Fatalf("Quit Reva: allowed=%d open=%t, want 1 / false", allowed, h.App.windowClose.open)
@@ -68,6 +70,7 @@ func TestWindowCloseDialogLayoutAcrossThemesAndLanguages(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
+				h.App.Active().Dirty = true
 				host.windows[0].config.OnCloseRequest(func() { t.Error("close was not confirmed") })
 				if err := h.D.Resize(960, 600); err != nil {
 					t.Fatal(err)
@@ -316,5 +319,30 @@ func TestTrayQuitPromptsWhenUnsavedChangesExist(t *testing.T) {
 	a.discardAndExit()
 	if host.quits != 1 {
 		t.Fatalf("discardAndExit did not invoke application.Quit: quits=%d", host.quits)
+	}
+}
+
+func TestWindowCloseRequestSkipsDialogWhenRequestsAreClean(t *testing.T) {
+	h := newHarness(t)
+	called := false
+	h.App.handleWindowCloseRequest(func() { called = true })
+	if !called {
+		t.Fatal("clean close request did not call the window close callback")
+	}
+	if h.App.windowClose.open {
+		t.Fatal("clean close request opened a confirmation dialog")
+	}
+}
+
+func TestWindowCloseRequestOpensDialogForDirtyRequest(t *testing.T) {
+	h := newHarness(t)
+	h.App.Active().Dirty = true
+	called := false
+	h.App.handleWindowCloseRequest(func() { called = true })
+	if called {
+		t.Fatal("dirty close request called the window close callback before confirmation")
+	}
+	if !h.App.windowClose.open || !h.App.windowClose.chooseAction {
+		t.Fatal("dirty close request did not open the confirmation dialog")
 	}
 }

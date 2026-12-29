@@ -357,13 +357,8 @@ func TestTrayUnavailableKeepsWindowClosable(t *testing.T) {
 	allowed := false
 	host.windows[0].config.OnCloseRequest(func() { allowed = true })
 	repaintTabs(t, h)
-	if allowed || !h.shows(a.S.Titlebar.CloseWindowTitle) || h.shows(a.S.Titlebar.CloseKeepRunning) {
-		t.Fatal("without a tray, closing should prompt with only cancel and exit actions")
-	}
-	collectionsOption(h, a.S.Titlebar.CloseExit)
-	h.pump()
-	if !allowed {
-		t.Fatal("window must stay closable when the desktop has no status area")
+	if !allowed || h.shows(a.S.Titlebar.CloseWindowTitle) {
+		t.Fatal("without unsaved request edits, closing should proceed without a prompt")
 	}
 }
 

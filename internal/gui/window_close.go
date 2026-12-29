@@ -84,6 +84,10 @@ func (a *App) handleWindowCloseRequest(allow func()) {
 	if allow == nil || a.windowClose.allow != nil {
 		return
 	}
+	if !a.hasUnsavedChanges() {
+		allow()
+		return
+	}
 	a.openWindowCloseDialog(allow, true)
 }
 

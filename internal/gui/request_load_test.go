@@ -151,3 +151,23 @@ func TestRequestLoadKeepsLaterTableEditsAndDeletionsAuthoritative(t *testing.T) 
 		t.Fatalf("explicit deletion lost surviving row metadata: %+v", rows)
 	}
 }
+
+func TestRequestLoadDisplaysImportedParamsBeforeURLEdit(t *testing.T) {
+	h := newHarness(t)
+	requestEnglish(h)
+	r := model.NewRequest("imported-params")
+	r.URL = "https://example.test/search"
+	r.Params = []model.KV{{Key: "q", Value: "coffee"}, {Key: "page", Value: "2"}}
+	h.App.OpenRequest(r, "")
+	requestRepaint(h)
+	if !h.shows("https://example.test/search?q=coffee&page=2") {
+		t.Fatalf("imported params were not shown in the URL bar: %q", h.App.Active().Request.URL)
+	}
+	requestType(h, h.App.S.Request.URL, "https://example.test/search?sort=recent", true)
+	if got := h.App.Active().Request.URL; got != "https://example.test/search?sort=recent" {
+		t.Fatalf("edited URL = %q, want query from the edited address", got)
+	}
+	if rows := h.App.Active().Request.Params; len(rows) != 1 || rows[0].Key != "sort" || rows[0].Value != "recent" {
+		t.Fatalf("edited URL replaced params incorrectly: %#v", rows)
+	}
+}

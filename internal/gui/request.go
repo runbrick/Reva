@@ -61,6 +61,7 @@ type requestTabState struct {
 	rawXMLContentType, rawXMLText  string
 	rawXMLChecked, rawIsXML        bool
 	url                            string
+	urlText                        string
 	urlField                       varFieldState
 	requestID                      string
 	menu                           bool
@@ -113,7 +114,7 @@ func (a *App) requestTab(t *Tab) *requestTabState {
 	// or materializing query rows here could silently change that behavior.
 	// Only explicit URL/table edits synchronize the two representations.
 	if s == nil || s.requestID != t.Request.ID {
-		s = &requestTabState{url: t.Request.URL, requestID: t.Request.ID, timeoutValue: t.Request.Options.TimeoutMs}
+		s = &requestTabState{url: t.Request.URL, urlText: requestURLDisplay(&t.Request), requestID: t.Request.ID, timeoutValue: t.Request.Options.TimeoutMs}
 		if hadPreviousSection {
 			s.section = previousSection
 		}
@@ -153,6 +154,7 @@ func (a *App) prepareRequestTab(t *Tab) (*requestTabState, bool) {
 		} else {
 			requestParamsFromURL(&t.Request)
 			s.url = t.Request.URL
+			s.urlText = t.Request.URL
 		}
 	}
 	bulkChanged := s.params.syncBulk(&t.Request.Params)
@@ -160,6 +162,7 @@ func (a *App) prepareRequestTab(t *Tab) (*requestTabState, bool) {
 		t.Dirty = true
 		requestURLFromParams(&t.Request)
 		s.url = t.Request.URL
+		s.urlText = t.Request.URL
 	}
 	return s, pastedCurl
 }
@@ -182,6 +185,7 @@ func (a *App) requestBodyPane(t *Tab, s *requestTabState) {
 						t.Dirty = true
 						requestURLFromParams(&t.Request)
 						s.url = t.Request.URL
+						s.urlText = t.Request.URL
 						ui.After(func() {
 							t.Dirty = true
 							requestURLFromParams(&t.Request)
@@ -530,6 +534,20 @@ func requestURLFromParams(req *model.Request) {
 	req.URL = base + fragment
 }
 
+// requestURLDisplay includes imported Params in the address bar without
+// changing the authored URL. Imported formats commonly keep query rows in
+// Params while leaving URL query-free. The authored representation remains
+// important for variable expansion and is synchronized only after an edit.
+func requestURLDisplay(req *model.Request) string {
+	_, query, _ := requestURLParts(req.URL)
+	if query != "" {
+		return req.URL
+	}
+	copy := *req
+	requestURLFromParams(&copy)
+	return copy.URL
+}
+
 func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 	pasted := t.Request.URL
 	if importer.Detect(pasted) != importer.KindCurl {
@@ -537,6 +555,7 @@ func (a *App) tryImportPastedCurl(t *Tab, s *requestTabState) bool {
 	}
 	t.Request.URL = s.url
 	a.openImportCurl(pasted)
+	s.urlText = s.url
 	return true
 }
 
@@ -595,7 +614,7 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 				methodAndModule()
 			}
 			ui.Part("url")
-			field := a.varTextField(t, &s.urlField, &t.Request.URL, labels.URL, hint, varFieldStyle{
+			field := a.varTextField(t, &s.urlField, &s.urlText, labels.URL, hint, varFieldStyle{
 				height:         innerHeight,
 				padX:           Space3,
 				radius:         0,
@@ -618,6 +637,7 @@ func (a *App) requestURLBar(t *Tab, s *requestTabState, pastedCurl bool) {
 			}
 			a.requestPreviewButton(t, compact, innerHeight)
 			if field.Changed() && !pastedCurl {
+				t.Request.URL = s.urlText
 				if !a.tryImportPastedCurl(t, s) {
 					t.Dirty = true
 					requestParamsFromURL(&t.Request)

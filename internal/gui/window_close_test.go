@@ -334,6 +334,34 @@ func TestWindowCloseRequestSkipsDialogWhenRequestsAreClean(t *testing.T) {
 	}
 }
 
+func TestWindowCloseRequestKeepsTrayActionWhenRequestsAreClean(t *testing.T) {
+	host := &fakeTrayHost{}
+	useFakeTrayHost(t, host)
+	h := newHarness(t)
+	a := h.App
+	var win *app.Window
+	if err := app.RunApplication(func(application *app.Application) error {
+		var err error
+		win, err = application.OpenWindow(a.Config(), nil)
+		if err != nil {
+			return err
+		}
+		return a.AttachTray(application, win)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.handleWindowCloseRequest(func() { t.Fatal("clean close with tray should show actions") })
+	repaintTabs(t, h)
+	if !a.windowClose.open || !h.shows(a.S.Titlebar.CloseKeepRunning) {
+		t.Fatal("clean close with tray skipped the keep-running action")
+	}
+	collectionsOption(h, a.S.Titlebar.CloseKeepRunning)
+	h.pump()
+	if !win.Hidden() || a.windowClose.open {
+		t.Fatal("keep-running action did not hide the clean window")
+	}
+}
+
 func TestWindowCloseRequestOpensDialogForDirtyRequest(t *testing.T) {
 	h := newHarness(t)
 	h.App.Active().Dirty = true

@@ -163,19 +163,20 @@ type ScriptResult struct {
 // Err is validation, cancellation, or transport failure; script errors live in
 // Pre/Tests. HTTP error statuses remain responses with Err == nil.
 type Result struct {
-	Stage            Stage
-	Response         *model.Response
-	Err              error
-	Pre, Tests       ScriptResult
-	TransportStarted bool
-	Prepared         model.Request
-	Variables        []model.KV
-	Captures         []model.KV           `json:"-"`
-	EnvMutations     []script.VarMutation `json:"-"`
-	GlobalMutations  []script.VarMutation `json:"-"`
-	FailedRedirects  []model.RedirectHop  `json:"-"`
-	FailedTrace      *model.RequestTrace  `json:"-"`
-	HistoryRequest   model.Request
+	Stage               Stage
+	Response            *model.Response
+	Err                 error
+	Pre, Tests          ScriptResult
+	TransportStarted    bool
+	Prepared            model.Request
+	Variables           []model.KV
+	Captures            []model.KV           `json:"-"`
+	EnvMutations        []script.VarMutation `json:"-"`
+	GlobalMutations     []script.VarMutation `json:"-"`
+	CollectionMutations []script.VarMutation `json:"-"`
+	FailedRedirects     []model.RedirectHop  `json:"-"`
+	FailedTrace         *model.RequestTrace  `json:"-"`
+	HistoryRequest      model.Request
 }
 
 // Failed reports operational/script failures and failed assertions. HTTP status
@@ -251,6 +252,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		r.Pre.Logs = append(r.Pre.Logs, preOut.Logs...)
 		r.EnvMutations = append(r.EnvMutations, preOut.EnvMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, preOut.GlobalMutations...)
+		r.CollectionMutations = append(r.CollectionMutations, preOut.CollectionMutations...)
 		r.Pre.Err = preOut.Err
 		if preOut.Err != nil {
 			break
@@ -310,6 +312,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		r.Captures = append(r.Captures, testOut.Captures...)
 		r.EnvMutations = append(r.EnvMutations, testOut.EnvMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, testOut.GlobalMutations...)
+		r.CollectionMutations = append(r.CollectionMutations, testOut.CollectionMutations...)
 		r.Tests.Err = testOut.Err
 		if testOut.Err != nil {
 			break

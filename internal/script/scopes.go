@@ -81,6 +81,10 @@ func (r *runner) scopeSet(name, key, value string, unset bool) {
 		r.recordMutation(&r.envMutations, m)
 	case "globals":
 		r.recordMutation(&r.globalMutations, m)
+	case "collectionVariables":
+		if !r.scopes.shared {
+			r.recordMutation(&r.collectionMutations, m)
+		}
 	}
 }
 

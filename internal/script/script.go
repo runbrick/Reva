@@ -68,7 +68,9 @@ type RunOutcome struct {
 	Captures        []model.KV
 	EnvMutations    []VarMutation
 	GlobalMutations []VarMutation
-	Err             error
+	// CollectionMutations records pm.collectionVariables.set/unset calls.
+	CollectionMutations []VarMutation
+	Err                 error
 }
 
 //go:embed api.js
@@ -88,19 +90,20 @@ var apiProgram = sync.OnceValue(func() *goja.Program {
 })
 
 type runner struct {
-	vm              *goja.Runtime
-	scopes          *Scopes
-	globals         []model.KV
-	timers          map[int64]scheduled
-	nextTimer       int64
-	logs            []string
-	results         []Result
-	captures        []model.KV
-	envMutations    []VarMutation
-	globalMutations []VarMutation
-	subReqCount     int
-	ctx             context.Context
-	deadline        time.Time
+	vm                  *goja.Runtime
+	scopes              *Scopes
+	globals             []model.KV
+	timers              map[int64]scheduled
+	nextTimer           int64
+	logs                []string
+	results             []Result
+	captures            []model.KV
+	envMutations        []VarMutation
+	globalMutations     []VarMutation
+	collectionMutations []VarMutation
+	subReqCount         int
+	ctx                 context.Context
+	deadline            time.Time
 }
 
 // RunPre executes src and writes request mutations back immediately. Variables
@@ -121,14 +124,15 @@ func RunPreWithOptions(src string, req *model.Request, values []model.KV, timeou
 	r := newRunner(req, nil, values, opts)
 	err := r.run(src, timeout)
 	return RunOutcome{
-		Vars:            r.scopes.Values(),
-		Globals:         r.globals,
-		Results:         r.results,
-		Logs:            r.logs,
-		Captures:        r.captures,
-		EnvMutations:    r.envMutations,
-		GlobalMutations: r.globalMutations,
-		Err:             err,
+		Vars:                r.scopes.Values(),
+		Globals:             r.globals,
+		Results:             r.results,
+		Logs:                r.logs,
+		Captures:            r.captures,
+		EnvMutations:        r.envMutations,
+		GlobalMutations:     r.globalMutations,
+		CollectionMutations: r.collectionMutations,
+		Err:                 err,
 	}
 }
 
@@ -153,14 +157,15 @@ func RunTestsWithOptions(src string, req model.Request, resp model.Response, val
 	r := newRunner(&req, &resp, values, opts)
 	err := r.run(src, timeout)
 	return RunOutcome{
-		Vars:            r.scopes.Values(),
-		Globals:         r.globals,
-		Results:         r.results,
-		Logs:            r.logs,
-		Captures:        r.captures,
-		EnvMutations:    r.envMutations,
-		GlobalMutations: r.globalMutations,
-		Err:             err,
+		Vars:                r.scopes.Values(),
+		Globals:             r.globals,
+		Results:             r.results,
+		Logs:                r.logs,
+		Captures:            r.captures,
+		EnvMutations:        r.envMutations,
+		GlobalMutations:     r.globalMutations,
+		CollectionMutations: r.collectionMutations,
+		Err:                 err,
 	}
 }
 

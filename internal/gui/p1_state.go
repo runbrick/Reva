@@ -97,7 +97,7 @@ func (a *App) p1ModuleDir() string {
 	return filepath.Join(dir, "scripts")
 }
 
-// applyScriptVarWriteBack persists pm.environment.set/unset and pm.globals.set/unset
+// applyScriptVarWriteBack persists pm.environment.set/unset, pm.globals.set/unset and pm.collectionVariables.set/unset
 // unless Settings.DisablePersistScriptVars is set.
 func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 	if !a.Svc.Settings.Get().ScriptVarPersistenceEnabled() {
@@ -113,6 +113,31 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 			}
 		}
 		p.globalsUI.loaded = false
+	}
+	if len(r.CollectionMutations) > 0 && t != nil && t.CollectionID != "" {
+		if col, ok := a.Svc.Collections.Get(t.CollectionID); ok {
+			varsList := slices.Clone(col.Variables)
+			for _, m := range r.CollectionMutations {
+				if m.Unset {
+					varsList = slices.DeleteFunc(varsList, func(kv model.KV) bool { return kv.Key == m.Key })
+					continue
+				}
+				updated := false
+				for i := len(varsList) - 1; i >= 0; i-- {
+					if varsList[i].Key == m.Key {
+						varsList[i].Value = m.Value
+						varsList[i].Disabled = false
+						updated = true
+						break
+					}
+				}
+				if !updated {
+					varsList = append(varsList, model.KV{Key: m.Key, Value: m.Value})
+				}
+			}
+			col.Variables = varsList
+			_ = a.Svc.Collections.Save(col)
+		}
 	}
 	if len(r.EnvMutations) > 0 {
 		col, _ := a.tabCollection(t)

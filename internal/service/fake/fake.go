@@ -19,11 +19,10 @@ import (
 // New returns a full set of in-memory services.
 func New() service.Services {
 	return service.Services{
-		Requests:     &Requests{},
-		History:      &History{Limit: 200},
-		Collections:  &Collections{},
-		Environments: &Environments{},
-		Settings:     &Settings{S: model.DefaultSettings()},
+		Requests:    &Requests{},
+		History:     &History{Limit: 200},
+		Collections: &Collections{},
+		Settings:    &Settings{S: model.DefaultSettings()},
 	}
 }
 
@@ -202,48 +201,6 @@ func (s *Collections) Import(col model.Collection) (model.Collection, error) {
 	}
 	s.Cols = append(s.Cols, col)
 	return col, nil
-}
-
-// Environments keeps environments in memory.
-type Environments struct {
-	Envs []model.Environment
-}
-
-func (s *Environments) List() []model.Environment {
-	out := slices.Clone(s.Envs)
-	slices.SortFunc(out, func(a, b model.Environment) int { return strings.Compare(a.Name, b.Name) })
-	return out
-}
-
-func (s *Environments) Get(id string) (model.Environment, bool) {
-	for _, e := range s.Envs {
-		if e.ID == id {
-			return e, true
-		}
-	}
-	return model.Environment{}, false
-}
-
-func (s *Environments) Create(name string) (model.Environment, error) {
-	env := model.Environment{Version: model.SchemaVersion, ID: storage.NewID(), Name: name}
-	s.Envs = append(s.Envs, env)
-	return env, nil
-}
-
-func (s *Environments) Save(env model.Environment) error {
-	for i := range s.Envs {
-		if s.Envs[i].ID == env.ID {
-			s.Envs[i] = env
-			return nil
-		}
-	}
-	s.Envs = append(s.Envs, env)
-	return nil
-}
-
-func (s *Environments) Delete(id string) error {
-	s.Envs = slices.DeleteFunc(s.Envs, func(e model.Environment) bool { return e.ID == id })
-	return nil
 }
 
 // Settings keeps settings in memory.

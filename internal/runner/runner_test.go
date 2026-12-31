@@ -400,17 +400,16 @@ func TestRealStoreBytesUnchangedAcrossRun(t *testing.T) {
 	col.Variables = []model.KV{{Key: "host", Value: srv.URL}, {Key: "path", Value: "original"}}
 	col.Items[0].Request.PreScript = `pm.environment.set("path", "runtime");`
 	col.Items[0].Request.TestScript = `pm.environment.set("token", pm.response.json().token);`
-	env := model.Environment{ID: "environment", Name: "environment", Variables: []model.KV{{Key: "path", Value: "env"}}}
-	settings := model.DefaultSettings()
-	settings.ActiveEnvID = env.ID
-	for _, err := range []error{st.Collections().Save(col), st.Environments().Save(env), st.Settings().Save(settings), st.History().Add(model.HistoryEntry{Request: *col.Items[0].Request, StatusCode: 201})} {
+	env := model.Environment{Version: model.SchemaVersion, ID: "environment", Name: "environment", Variables: []model.KV{{Key: "path", Value: "env"}}}
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
+	for _, err := range []error{st.Collections().Save(col), st.History().Add(model.HistoryEntry{Request: *col.Items[0].Request, StatusCode: 201})} {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	before := directoryBytes(t, dir)
 	savedCol, okCol := st.Collections().Get(col.ID)
-	savedEnv, okEnv := st.Environments().Get(env.ID)
+	savedEnv, okEnv := savedCol.EnvironmentScope.FindLocal(env.ID)
 	if !okCol || !okEnv {
 		t.Fatal("failed loading actual stored inputs")
 	}

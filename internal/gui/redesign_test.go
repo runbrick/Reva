@@ -3,6 +3,7 @@ package gui
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/runbrick/reva/internal/gui/themes"
 	"github.com/runbrick/reva/internal/i18n"
@@ -158,8 +159,11 @@ func TestRedesignEnvPrecedenceBar(t *testing.T) {
 
 	// Open Environments page and verify precedence bar renders cleanly.
 	h.click(h.App.S.Shell.Environments)
-	if !h.shows(h.App.S.Env.PrecedenceTitle) || !h.shows(h.App.S.Env.PrecedenceGlobal) {
-		t.Fatal("environments page missing variable precedence bar")
+	info := tabsHit(t, h, h.App.S.Env.Precedence).Bounds
+	authMust(t, h.D.Move(info.X+info.Width/2, info.Y+info.Height/2))
+	authMust(t, h.D.Advance(time.Second))
+	if !showsWrapped(h, h.App.S.Env.PrecedenceTip) {
+		t.Fatal("environments page does not explain variable precedence")
 	}
 	if problems := headless.CheckLayout(h.D.Snapshot()); len(problems) > 0 {
 		t.Fatalf("layout problems on environments page: %+v", problems)

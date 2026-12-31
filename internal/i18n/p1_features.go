@@ -1,15 +1,9 @@
 package i18n
 
 // P1Features holds all user-visible strings for P1 capabilities:
-// global variables, script variable persistence, proxy, mTLS client certs,
+// script variable persistence, proxy, mTLS client certs,
 // persistent cookie manager, network event log, and response statistics summary.
 type P1Features struct {
-	// Global Variables
-	GlobalsTitle       string
-	GlobalsDescription string
-	GlobalsPrecedence  string
-	GlobalsSaved       string
-
 	// Script Variable Write-back
 	PersistScriptVars     string
 	PersistScriptVarsDesc string
@@ -122,13 +116,8 @@ type P1Features struct {
 }
 
 var p1Zh = P1Features{
-	GlobalsTitle:       "全局变量",
-	GlobalsDescription: "跨集合与环境共享的变量，优先级：全局 < 集合 < 环境 < 脚本/捕获。",
-	GlobalsPrecedence:  "优先级：全局 < 集合 < 环境 < 脚本",
-	GlobalsSaved:       "全局变量已保存",
-
 	PersistScriptVars:     "持久化脚本变量写回",
-	PersistScriptVarsDesc: "允许 pm.environment.set、pm.collectionVariables.set 和 pm.globals.set 将变更写回活动环境、集合或全局变量存储。",
+	PersistScriptVarsDesc: "允许 pm.environment.set、pm.collectionVariables.set 和 pm.globals.set（等同于集合变量）将变更写回活动环境或集合。",
 
 	ProxySection:       "代理配置",
 	ProxyURL:           "代理地址",
@@ -232,13 +221,8 @@ var p1Zh = P1Features{
 }
 
 var p1En = P1Features{
-	GlobalsTitle:       "Globals",
-	GlobalsDescription: "Shared variables across all collections and environments. Precedence: Global < Collection < Environment < Script/Capture.",
-	GlobalsPrecedence:  "Precedence: Global < Collection < Environment < Script",
-	GlobalsSaved:       "Global variables saved",
-
 	PersistScriptVars:     "Persist script variable updates",
-	PersistScriptVarsDesc: "Allow pm.environment.set, pm.collectionVariables.set and pm.globals.set to write back to the active environment, collection or global store.",
+	PersistScriptVarsDesc: "Allow pm.environment.set, pm.collectionVariables.set and pm.globals.set (an alias of collection variables) to write back to the active environment or collection.",
 
 	ProxySection:       "Proxy",
 	ProxyURL:           "Proxy URL",

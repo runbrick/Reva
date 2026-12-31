@@ -33,7 +33,6 @@ type Store struct {
 	settings                            model.Settings
 	history                             []historyRecord
 	collections                         map[string]model.Collection
-	environments                        map[string]model.Environment
 	loadErrors                          []error
 }
 
@@ -43,10 +42,9 @@ func Open(dir string) (*Store, error) {
 	s := &Store{
 		collectionRevision: nextRevision.Add(1), historyRevision: nextRevision.Add(1),
 		dir: dir, settings: model.DefaultSettings(),
-		collections:  make(map[string]model.Collection),
-		environments: make(map[string]model.Environment),
+		collections: make(map[string]model.Collection),
 	}
-	for _, sub := range []string{"", "collections", "environments"} {
+	for _, sub := range []string{"", "collections"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			return nil, err
 		}
@@ -78,25 +76,10 @@ func Open(dir string) (*Store, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.loadObjects("environments", func(path string) error {
-		var env model.Environment
-		if err := storage.ReadJSON(path, &env); err != nil {
-			return err
-		}
-		if err := validateID(env.ID); err != nil {
-			return err
-		}
-		if err := validateName(env.Name); err != nil {
-			return err
-		}
-		if filepath.Base(path) != env.ID+".json" {
-			return errors.New("environment ID does not match filename")
-		}
-		s.environments[env.ID] = env
-		return nil
-	}); err != nil {
+	if err := s.migrateEnvironments(); err != nil {
 		return nil, err
 	}
+	s.migrateGlobalVariables()
 	return s, nil
 }
 
@@ -134,10 +117,9 @@ func (s *Store) LoadErrors() []error {
 	return slices.Clone(s.loadErrors)
 }
 
-func (s *Store) History() service.HistoryService          { return historyService{s} }
-func (s *Store) Collections() service.CollectionService   { return collectionService{s} }
-func (s *Store) Environments() service.EnvironmentService { return environmentService{s} }
-func (s *Store) Settings() service.SettingsService        { return settingsService{s} }
+func (s *Store) History() service.HistoryService        { return historyService{s} }
+func (s *Store) Collections() service.CollectionService { return collectionService{s} }
+func (s *Store) Settings() service.SettingsService      { return settingsService{s} }
 
 func validateName(name string) error {
 	if strings.TrimSpace(name) == "" {
@@ -177,9 +159,4 @@ func cloneItems(items []model.Item) []model.Item {
 		}
 	}
 	return items
-}
-
-func cloneEnvironment(env model.Environment) model.Environment {
-	env.Variables = slices.Clone(env.Variables)
-	return env
 }

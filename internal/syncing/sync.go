@@ -31,9 +31,11 @@ var ErrConflict = errors.New("remote data changed; retry synchronization")
 // Snapshot contains data that is portable across computers. The local baseline
 // and connection credentials are deliberately excluded.
 type Snapshot struct {
-	Version      int                  `json:"version"`
-	Collections  []model.Collection   `json:"collections"`
-	Environments []model.Environment  `json:"environments"`
+	Version     int                `json:"version"`
+	Collections []model.Collection `json:"collections"`
+	// Environments holds the global environments of backups written by older
+	// versions; upgrade moves them into Collections.
+	Environments []model.Environment  `json:"environments,omitempty"`
 	Settings     model.Settings       `json:"settings"`
 	History      []model.HistoryEntry `json:"history"`
 	Deleted      map[string]int64     `json:"deleted,omitempty"`
@@ -108,11 +110,21 @@ func Open(data []byte, password string) (Snapshot, error) {
 	if err := json.Unmarshal(plain, &snapshot); err != nil || snapshot.Version != 1 {
 		return Snapshot{}, errors.New("invalid or unsupported Reva backup")
 	}
+	snapshot.upgrade()
 	return snapshot, nil
 }
 
+func (s *Snapshot) upgrade() {
+	if len(s.Environments) == 0 {
+		return
+	}
+	s.Collections = model.MoveGlobalEnvironments(s.Collections, s.Environments, s.Settings.ActiveEnvID, "Migrated environments")
+	s.Environments = nil
+	order(s)
+}
+
 func Capture(svc service.Services) Snapshot {
-	s := Snapshot{Version: 1, Collections: svc.Collections.List(), Environments: svc.Environments.List(),
+	s := Snapshot{Version: 1, Collections: svc.Collections.List(),
 		Settings: svc.Settings.Get(), History: svc.History.List()}
 	order(&s)
 	return s
@@ -133,13 +145,9 @@ func Apply(svc service.Services, next Snapshot) error {
 	if next.Version != 1 {
 		return errors.New("unsupported backup version")
 	}
+	next.upgrade()
 	for _, col := range next.Collections {
 		if err := svc.Collections.Save(col); err != nil {
-			return err
-		}
-	}
-	for _, env := range next.Environments {
-		if err := svc.Environments.Save(env); err != nil {
 			return err
 		}
 	}
@@ -150,17 +158,6 @@ func Apply(svc service.Services, next Snapshot) error {
 	for _, col := range svc.Collections.List() {
 		if !cols[col.ID] {
 			if err := svc.Collections.Delete(col.ID); err != nil {
-				return err
-			}
-		}
-	}
-	envs := map[string]bool{}
-	for _, env := range next.Environments {
-		envs[env.ID] = true
-	}
-	for _, env := range svc.Environments.List() {
-		if !envs[env.ID] {
-			if err := svc.Environments.Delete(env.ID); err != nil {
 				return err
 			}
 		}
@@ -186,9 +183,6 @@ func entries(s Snapshot) map[string]json.RawMessage {
 	out := map[string]json.RawMessage{}
 	for _, col := range s.Collections {
 		out["c:"+col.ID], _ = json.Marshal(col)
-	}
-	for _, env := range s.Environments {
-		out["e:"+env.ID], _ = json.Marshal(env)
 	}
 	for _, history := range s.History {
 		out["h:"+history.ID], _ = json.Marshal(history)
@@ -281,11 +275,6 @@ func Merge(base, local, remote Snapshot, now time.Time) Snapshot {
 				}
 				col.Items = mergeItems("i:"+col.ID+":", old.Items, here.Items, there.Items, result.Deleted, now)
 				result.Collections = append(result.Collections, col)
-			}
-		case "e:":
-			var env model.Environment
-			if json.Unmarshal(selected, &env) == nil {
-				result.Environments = append(result.Environments, env)
 			}
 		case "h:":
 			var history model.HistoryEntry

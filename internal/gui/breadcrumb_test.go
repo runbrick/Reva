@@ -313,14 +313,8 @@ func TestBreadcrumbCopiesExpandedURL(t *testing.T) {
 		Name:      "Development",
 		Variables: []model.KV{{Key: "baseUrl", Value: "http://127.0.0.1:8787"}},
 	}
-	if err := svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	settings := svc.Settings.Get()
-	settings.ActiveEnvID = env.ID
-	if err := svc.Settings.Save(settings); err != nil {
-		t.Fatal(err)
-	}
+	addEnv(t, svc, "", env)
+	useEnv(t, svc, "", env.ID)
 	h := newHarness(t, svc)
 	tab := h.App.Active()
 	const rawURL = "{{baseUrl}}/auth/login?source={{source}}"
@@ -364,10 +358,7 @@ func TestBreadcrumbLayoutCleanThemesLanguagesAndLongNames(t *testing.T) {
 						}},
 					}
 					env := model.Environment{ID: "dev", Name: strings.Repeat("Development", 8)}
-					if err := svc.Environments.Save(env); err != nil {
-						t.Fatal(err)
-					}
-					col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID}
+					col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
 					if err := svc.Collections.Save(col); err != nil {
 						t.Fatal(err)
 					}

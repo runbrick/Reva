@@ -95,8 +95,7 @@ func TestExtendedPMAPIsAndMutations(t *testing.T) {
 			pm.expect(val).to.equal("cookie-123");
 		});
 	`, &req, nil, 0, RunOptions{
-		Globals:        []model.KV{{Key: "g1", Value: "global-val"}},
-		IterationData:  []model.KV{{Key: "rowKey", Value: "rowVal"}},
+		Scopes:         &Scopes{Collection: []model.KV{{Key: "g1", Value: "global-val"}}, Iteration: []model.KV{{Key: "rowKey", Value: "rowVal"}}, IterationOverrides: true},
 		Iteration:      2,
 		IterationCount: 5,
 		CookieJar:      jar,
@@ -110,8 +109,8 @@ func TestExtendedPMAPIsAndMutations(t *testing.T) {
 	if !strings.Contains(req.URL, "page=2") || !strings.Contains(req.URL, "sort=asc") {
 		t.Fatalf("url = %q", req.URL)
 	}
-	if len(out.GlobalMutations) != 2 {
-		t.Fatalf("global mutations = %+v", out.GlobalMutations)
+	if len(out.CollectionMutations) != 2 {
+		t.Fatalf("collection mutations = %+v", out.CollectionMutations)
 	}
 	if len(jar.List()) != 1 || jar.List()[0].Value != "cookie-123" {
 		t.Fatalf("jar = %+v", jar.List())

@@ -50,7 +50,7 @@ var runnerZh = Runner{
 	CommandInvalidID:  "当前选择包含 reva-run 无法使用的 ID。",
 	CommandDataDir:    "将 <DATA_DIR> 替换为本次运行使用的 Reva 数据目录。",
 	CommandDataFile:   "将 <DATA_FILE> 替换为本次运行使用的 CSV 或 JSON 数据文件。",
-	CommandSavedData:  "reva-run 会读取执行时的已保存数据。桌面端的全局变量、持久 Cookie、客户端证书和本地脚本模块可能影响复现。",
+	CommandSavedData:  "reva-run 会读取执行时的已保存数据。桌面端的持久 Cookie、客户端证书和本地脚本模块可能影响复现。",
 	CommandCopied:     "已复制命令",
 	CommandCopyFailed: "无法写入剪贴板",
 	Help: `用法：reva-run --collection ID [--folder ID] [--environment ID] [--data-dir DIR]
@@ -120,7 +120,7 @@ var runnerEn = Runner{
 	CommandInvalidID:  "The selection contains an ID that reva-run cannot use.",
 	CommandDataDir:    "Replace <DATA_DIR> with the Reva data directory used for this run.",
 	CommandDataFile:   "Replace <DATA_FILE> with the CSV or JSON file used for this run.",
-	CommandSavedData:  "reva-run reads saved data at execution time. Desktop globals, persistent cookies, client certificates, and local script modules can affect reproduction.",
+	CommandSavedData:  "reva-run reads saved data at execution time. Persistent cookies, client certificates, and local script modules can affect reproduction.",
 	CommandCopied:     "Command copied",
 	CommandCopyFailed: "Could not write to the clipboard",
 	Help: `Usage: reva-run --collection ID [--folder ID] [--environment ID] [--data-dir DIR]

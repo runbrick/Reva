@@ -59,7 +59,7 @@ func (a *App) checkCollectionRunCommandTargets() {
 	}
 	if options.EnvironmentID != "" {
 		preview.missingEnvironment = true
-		for _, environment := range a.visibleEnvironments(collection) {
+		for _, environment := range a.collectionEnvironmentList(collection) {
 			if environment.ID == options.EnvironmentID {
 				preview.missingEnvironment = false
 				break

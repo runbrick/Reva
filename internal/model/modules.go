@@ -10,36 +10,26 @@ type ModuleURL struct {
 	URL           string `json:"url"`
 }
 
+// RequestModule is the module whose folder holds the request, or DefaultModule.
 func (c Collection) RequestModule(req Request) string {
-	if req.ModuleID != "" {
-		return req.ModuleID
-	}
 	for _, item := range c.Items {
-		if item.ModuleID != "" && FindItem(item.Items, req.ID) != nil {
+		if item.ModuleID != "" && item.Type == ItemFolder && FindItem(item.Items, req.ID) != nil {
 			return item.ModuleID
 		}
 	}
 	return DefaultModule
 }
 
+// ModulePrefix is the base URL of the request's module in env. A module without
+// its own URL uses the default module's.
 func (c Collection) ModulePrefix(req Request, env string) string {
 	if c.EnvironmentScope == nil || env == "" {
 		return ""
 	}
-	id := c.RequestModule(req)
-	if id != DefaultModule {
-		found := false
-		for _, item := range c.Items {
-			if item.ModuleID == id && item.Type == ItemFolder {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return ""
-		}
+	if prefix := strings.TrimSpace(c.EnvironmentScope.Prefix(env, c.RequestModule(req))); prefix != "" {
+		return prefix
 	}
-	return strings.TrimSpace(c.EnvironmentScope.Prefix(env, id))
+	return strings.TrimSpace(c.EnvironmentScope.Prefix(env, DefaultModule))
 }
 
 // Prefix returns the stored text, including whitespace while editing.

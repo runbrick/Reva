@@ -165,7 +165,7 @@ func (a *App) collectionRunnerChoices() (model.Collection, model.Environment, bo
 	state.collectionName = collection.Name
 	state.collectionHeading = fmt.Sprintf(text.CollectionTarget, collection.Name)
 	var selected model.Environment
-	for _, environment := range a.visibleEnvironments(collection) {
+	for _, environment := range a.collectionEnvironmentList(collection) {
 		if environment.ID != "" {
 			state.environmentIDs = append(state.environmentIDs, environment.ID)
 			state.environmentNames[environment.ID] = environment.Name
@@ -225,7 +225,6 @@ func (a *App) startCollectionRun(wake func()) {
 	}
 	p1 := a.ensureP1()
 	input := runner.NewSnapshot(collection, a.Svc.Settings.Get(), environment.Variables).WithEnvironmentID(environment.ID).
-		WithGlobals(p1.globals.Enabled()).
 		WithCookieJar(p1.cookies).
 		WithModuleDir(a.p1ModuleDir())
 	if state.folderID != "" {

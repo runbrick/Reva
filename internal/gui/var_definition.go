@@ -22,7 +22,6 @@ type varDestination uint8
 const (
 	varDestinationEnvironment varDestination = iota + 1
 	varDestinationCollection
-	varDestinationGlobal
 )
 
 type varTarget struct {
@@ -30,19 +29,15 @@ type varTarget struct {
 	id    string
 }
 
-func (a *App) varEnvironmentLabel(env scopedEnvironment) string {
-	format := a.S.Request.VarScopeGlobalEnv
-	if env.scope == envScopeCollection {
-		format = a.S.Request.VarScopeCollectionEnv
-	}
-	return fmt.Sprintf(format, env.env.Name)
+func (a *App) varEnvironmentLabel(env model.Environment) string {
+	return fmt.Sprintf(a.S.Request.VarScopeCollectionEnv, env.Name)
 }
 
 func (a *App) varDefinitionForm(t *Tab, s *varFieldState, info varInfo) {
 	a.varDefinitionFields(t, &s.definition, info)
 	theme, labels := ui.PageTheme(), a.S.Request
 	col, _ := a.tabCollection(t)
-	_, hasEnv := a.activeScopedEnvironment(col)
+	_, hasEnv := a.activeEnvironment(col)
 	if !hasEnv {
 		ui.Divider()
 		ui.Row().FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
@@ -65,26 +60,27 @@ func (a *App) varDefinitionForm(t *Tab, s *varFieldState, info varInfo) {
 func (a *App) varDefinitionFields(t *Tab, d *varDefinitionState, info varInfo) {
 	theme, labels := ui.PageTheme(), a.S.Request
 	col, _ := a.tabCollection(t)
-	env, hasEnv := a.activeScopedEnvironment(col)
-	var available [3]varTarget
+	env, hasEnv := a.activeEnvironment(col)
+	var available [2]varTarget
 	choices := available[:0]
 	if hasEnv {
-		choices = append(choices, varTarget{scope: varDestinationEnvironment, id: env.env.ID})
+		choices = append(choices, varTarget{scope: varDestinationEnvironment, id: env.ID})
 	}
 	if col.ID != "" {
 		choices = append(choices, varTarget{scope: varDestinationCollection, id: col.ID})
 	}
-	choices = append(choices, varTarget{scope: varDestinationGlobal})
+	if len(choices) == 0 {
+		ui.Wrap(a.S.Env.NoCollections).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
+		return
+	}
 
 	load := func(target varTarget) {
 		var rows []model.KV
 		switch target.scope {
 		case varDestinationEnvironment:
-			rows = env.env.Variables
+			rows = env.Variables
 		case varDestinationCollection:
 			rows = col.Variables
-		case varDestinationGlobal:
-			rows = a.ensureP1().globals.List()
 		}
 		d.initial = model.KV{}
 		if i := editableVariableIndex(rows, info.Name); i >= 0 {
@@ -110,14 +106,10 @@ func (a *App) varDefinitionFields(t *Tab, d *varDefinitionState, info varInfo) {
 	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		target := d.target
 		scope := ui.Select(&d.target, choices, func(target varTarget) string {
-			switch target.scope {
-			case varDestinationEnvironment:
+			if target.scope == varDestinationEnvironment {
 				return a.varEnvironmentLabel(env)
-			case varDestinationCollection:
-				return fmt.Sprintf(labels.VarScopeCollection, col.Name)
-			default:
-				return labels.VarScopeGlobal
 			}
+			return fmt.Sprintf(labels.VarScopeCollection, col.Name)
 		}).Label(labels.VarSaveTo).Grow(1).MinWidth(0).ListMaxWidth(Space6 * 14)
 		_, d.selectOpen = scope.Popup()
 		if d.target != target {
@@ -190,22 +182,6 @@ func (a *App) saveRequestVariable(t *Tab, target varTarget, edit varValueEdit) s
 		}
 	}
 	switch target.scope {
-	case varDestinationGlobal:
-		p := a.ensureP1()
-		draft := &p.globalsUI
-		draft.table.syncBulk(&draft.variables)
-		draft.table.sync(draft.variables)
-		if draft.dirty() {
-			return labels.VarSaveConflict
-		}
-		rows, ok := edit.apply(p.globals.List())
-		if !ok {
-			return labels.VarValueChanged
-		}
-		if err := p.globals.Save(rows); err != nil {
-			return labels.VarSaveFailed
-		}
-		*draft = globalsUIState{}
 	case varDestinationCollection:
 		if col.ID == "" || target.id != col.ID {
 			return labels.VarSaveFailed
@@ -226,36 +202,20 @@ func (a *App) saveRequestVariable(t *Tab, target varTarget, edit varValueEdit) s
 			settings.table = kvTableState{}
 		}
 	case varDestinationEnvironment:
-		scoped, ok := a.activeScopedEnvironment(col)
-		if !ok || target.id != scoped.env.ID {
+		env, ok := a.activeEnvironment(col)
+		if !ok || target.id != env.ID {
 			return labels.VarSaveFailed
 		}
-		env := scoped.env
 		rows, ok := edit.apply(env.Variables)
 		if !ok {
 			return labels.VarValueChanged
 		}
 		env.Variables = rows
-		if scoped.scope == envScopeGlobal {
-			draft := a.env.draft(env.ID)
-			if draft != nil {
-				draft.name = draft.nameField.Text()
-				draft.table.syncBulk(&draft.variables)
-				draft.table.sync(draft.variables)
-				if draft.dirty() {
-					return labels.VarSaveConflict
-				}
+		if draft := a.env.draft(col.ID, env.ID); draft != nil {
+			draft.refresh()
+			if draft.dirty() {
+				return labels.VarSaveConflict
 			}
-			if err := a.Svc.Environments.Save(env); err != nil {
-				return labels.VarSaveFailed
-			}
-			if draft != nil {
-				*draft = *newEnvDraft(env)
-			}
-			break
-		}
-		if settings != nil && settings.environments.dirty() {
-			return labels.VarSaveConflict
 		}
 		col.EnvironmentScope = col.EnvironmentScope.Clone()
 		for i := range col.EnvironmentScope.Local {
@@ -266,9 +226,6 @@ func (a *App) saveRequestVariable(t *Tab, target varTarget, edit varValueEdit) s
 		}
 		if err := a.Svc.Collections.Save(col); err != nil {
 			return labels.VarSaveFailed
-		}
-		if settings != nil {
-			settings.environments = newCollectionEnvironmentDraft(col.EnvironmentScope)
 		}
 	default:
 		return labels.VarSaveFailed

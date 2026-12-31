@@ -10,41 +10,32 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/vars"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
-type envScope uint8
-
-const (
-	envScopeGlobal envScope = iota
-	envScopeCollection
-)
-
-type scopedEnvironment struct {
-	env   model.Environment
-	scope envScope
-}
-
-// envState owns the environment picker, sidebar menus and independent editor drafts.
+// envState owns the environment picker, the environment page and its drafts.
+// Environments belong to one collection; IDs are only unique within it.
 type envState struct {
-	moduleCollection string
-	picker           bool
-	filter           string
-	activeID         string
-	drafts           []*envDraft
-	selected         string
-	rename           bool
-	deleteOpen       bool
-	deleteID         string
-	err              string
+	picker       bool
+	filter       string
+	activeID     string
+	collectionID string // collection shown on the environment page
+	drafts       []*envDraft
+	selected     string
+	rename       bool
+	deleteOpen   bool
+	deleteID     string
+	err          string
 }
 
 type envDraft struct {
-	id, name  string
-	nameField ui.Field
-	variables []model.KV
-	saved     model.Environment
+	collectionID, id, name string
+	nameField              ui.Field
+	variables              []model.KV
+	saved                  model.Environment
+	// urls holds only this environment's module URLs.
+	urls      model.CollectionEnvironmentScope
+	savedURLs []model.ModuleURL
 	table     kvTableState
 	menu      bool
 }
@@ -58,8 +49,7 @@ func (a *App) Vars() []model.KV {
 // VarsFor uses the passed tab's collection, including when another tab is active.
 // Pre-request script variables are appended by prepareSend at send start.
 func (a *App) VarsFor(t *Tab) []model.KV {
-	out := a.globalVariables()
-	return append(out, a.scopedVarsFor(t)...)
+	return a.scopedVarsFor(t)
 }
 
 // tabCollection returns t's collection, falling back to the active workspace
@@ -77,25 +67,32 @@ func (a *App) tabCollection(t *Tab) (model.Collection, bool) {
 	return model.Collection{}, false
 }
 
+// collectionScope reads a collection's variables and environments. The result
+// may omit Items.
+func (a *App) collectionScope(id string) (model.Collection, bool) {
+	if reader, ok := a.Svc.Collections.(interface {
+		Scope(string) (model.Collection, bool)
+	}); ok {
+		return reader.Scope(id)
+	}
+	return a.Svc.Collections.Get(id)
+}
+
 // tabScope mirrors tabCollection for consumers that only need environment
 // settings and variables. The result may omit Items.
 func (a *App) tabScope(t *Tab) (model.Collection, bool) {
-	reader, ok := a.Svc.Collections.(interface {
-		Scope(string) (model.Collection, bool)
-	})
-	if !ok {
-		return a.tabCollection(t)
-	}
 	if t != nil && t.CollectionID != "" {
-		if col, found := reader.Scope(t.CollectionID); found {
+		if col, ok := a.collectionScope(t.CollectionID); ok {
 			return col, true
 		}
 	}
-	return reader.Scope(a.workspaceCollectionID())
+	if id := a.workspaceCollectionID(); id != "" {
+		return a.collectionScope(id)
+	}
+	return model.Collection{}, false
 }
 
-// scopedVarsFor returns collection + active environment variables without globals,
-// so execution.Plan can layer globals underneath and honor pm.globals.set/unset.
+// scopedVarsFor returns collection + active environment variables.
 func (a *App) scopedVarsFor(t *Tab) []model.KV {
 	col, _ := a.tabScope(t)
 	out := append([]model.KV(nil), col.Variables...)
@@ -110,138 +107,26 @@ func (a *App) scopedVarsFor(t *Tab) []model.KV {
 }
 
 func (a *App) environmentCollection() model.Collection {
-	if a.Main == PageWorkbench && a.Section != SectionEnvironments {
-		col, _ := a.tabScope(a.Active())
-		return col
-	}
-	return model.Collection{}
-}
-
-func (a *App) resolveEnvironment(col model.Collection, id string) (scopedEnvironment, bool) {
-	if id == "" || !col.EnvironmentScope.Shows(id) {
-		return scopedEnvironment{}, false
-	}
-	if env, ok := col.EnvironmentScope.FindLocal(id); ok {
-		return scopedEnvironment{env: env, scope: envScopeCollection}, true
-	}
-	if env, ok := a.Svc.Environments.Get(id); ok {
-		return scopedEnvironment{env: env, scope: envScopeGlobal}, true
-	}
-	return scopedEnvironment{}, false
+	col, _ := a.tabScope(a.Active())
+	return col
 }
 
 func (a *App) environmentFor(col model.Collection, id string) (model.Environment, bool) {
-	scoped, ok := a.resolveEnvironment(col, id)
-	return scoped.env, ok
-}
-
-func (a *App) activeScopedEnvironment(col model.Collection) (scopedEnvironment, bool) {
-	if col.EnvironmentScope != nil {
-		return a.resolveEnvironment(col, col.EnvironmentScope.ActiveID)
-	}
-	return a.resolveEnvironment(col, a.Svc.Settings.Get().ActiveEnvID)
+	return col.EnvironmentScope.FindLocal(id)
 }
 
 func (a *App) activeEnvironment(col model.Collection) (model.Environment, bool) {
-	scoped, ok := a.activeScopedEnvironment(col)
-	return scoped.env, ok
+	if col.EnvironmentScope == nil {
+		return model.Environment{}, false
+	}
+	return a.environmentFor(col, col.EnvironmentScope.ActiveID)
 }
 
-func (a *App) availableEnvironments(col model.Collection) []model.Environment {
-	envs := a.Svc.Environments.List()
-	if scope := col.EnvironmentScope; scope != nil {
-		envs = slices.DeleteFunc(slices.Clone(envs), func(env model.Environment) bool {
-			_, local := scope.FindLocal(env.ID)
-			return local
-		})
-		envs = append(envs, scope.Local...)
+func (a *App) collectionEnvironmentList(col model.Collection) []model.Environment {
+	if col.EnvironmentScope == nil {
+		return nil
 	}
-	return envs
-}
-
-func (a *App) visibleEnvironments(col model.Collection) []model.Environment {
-	local, global := a.partitionVisibleEnvironments(col)
-	out := make([]model.Environment, 0, len(local)+len(global))
-	out = append(out, local...)
-	out = append(out, global...)
-	return out
-}
-
-// partitionVisibleEnvironments splits environments visible in col into
-// collection-only environments and shared global environments.
-func (a *App) partitionVisibleEnvironments(col model.Collection) (local, global []model.Environment) {
-	scope := col.EnvironmentScope
-	if scope != nil {
-		for _, env := range scope.Local {
-			if scope.Shows(env.ID) {
-				local = append(local, env)
-			}
-		}
-	}
-	for _, env := range a.Svc.Environments.List() {
-		if scope != nil {
-			if _, isLocal := scope.FindLocal(env.ID); isLocal {
-				continue
-			}
-		}
-		if scope.Shows(env.ID) {
-			global = append(global, env)
-		}
-	}
-	return local, global
-}
-
-func (a *App) envScopeLabel(scope envScope) string {
-	if scope == envScopeCollection {
-		return a.S.Env.ScopeCollection
-	}
-	return a.S.Env.ScopeGlobal
-}
-
-func (a *App) envScopeShortLabel(scope envScope) string {
-	if scope == envScopeCollection {
-		return a.S.Env.ScopeCollectionShort
-	}
-	return a.S.Env.ScopeGlobalShort
-}
-
-func envScopeIcon(scope envScope) gfx.Icon {
-	if scope == envScopeCollection {
-		return icons.Layers
-	}
-	return icons.Globe
-}
-
-func (a *App) envScopeColors(theme *ui.Theme, scope envScope) (fg, bg, border ui.Color) {
-	if scope == envScopeCollection {
-		return theme.Primary, a.palette.RailActive, theme.Primary.WithAlpha(0.28)
-	}
-	return theme.Success, theme.Success.WithAlpha(0.12), theme.Success.WithAlpha(0.28)
-}
-
-func (a *App) envScopeBadge(scope envScope, compact bool) {
-	theme := ui.PageTheme()
-	fg, bg, border := a.envScopeColors(theme, scope)
-	text := a.envScopeLabel(scope)
-	fontSize := min(theme.Metrics.FontSizeS, 11)
-	padX := Space2
-	if compact {
-		text = a.envScopeShortLabel(scope)
-		fontSize = 10
-		padX = Space1 + 1
-	}
-	ui.Text(text).FontSize(fontSize).Bold().Color(fg).Background(bg).
-		Border(1, border).Radius(theme.Metrics.RadiusItem()).PadX(padX).Shrink(0)
-}
-
-func envEnabledCount(list []model.KV) int {
-	n := 0
-	for _, kv := range list {
-		if !kv.Disabled && strings.TrimSpace(kv.Key) != "" {
-			n++
-		}
-	}
-	return n
+	return col.EnvironmentScope.Local
 }
 
 // UnresolvedVars lists distinct missing names in URL then enabled-header order.
@@ -284,26 +169,23 @@ func (a *App) UnresolvedVars() []string {
 
 const environmentPickerMaxWidth = Space6 * 8
 
-// envSelector separates collection and global environments in the tab bar menu.
+// envSelector switches the active environment of the current collection.
 func (a *App) envSelector() {
 	s, theme := &a.env, ui.PageTheme()
 	col := a.environmentCollection()
-	active, hasActive := a.activeScopedEnvironment(col)
-	s.activeID = active.env.ID
-	name, tooltip := a.S.Env.NoEnvironment, a.S.Env.NoEnvironment
+	active, hasActive := a.activeEnvironment(col)
+	s.activeID = active.ID
+	name := a.S.Env.NoEnvironment
 	if hasActive {
-		name = active.env.Name
-		tooltip = a.envScopeLabel(active.scope) + " · " + name
+		name = active.Name
 	}
 	trigger := ui.ButtonBase(a.S.Env.SelectEnvironment).Height(tabActionSize).MaxWidth(environmentPickerMaxWidth).
 		PadX(Space2).Gap(Space1+2).Radius(theme.Metrics.RadiusControl).
-		Border(1, theme.Border).Background(theme.Card).Tooltip(tooltip).
+		Border(1, theme.Border).Background(theme.Card).Tooltip(name).
 		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).
 		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
 		if hasActive {
-			fg, _, _ := a.envScopeColors(theme, active.scope)
-			ui.Icon(envScopeIcon(active.scope)).Size(13, 13).Color(fg).Shrink(0)
-			a.envScopeBadge(active.scope, true)
+			ui.Icon(icons.Layers).Size(13, 13).Color(theme.Primary).Shrink(0)
 		} else {
 			statusDot(theme.MutedForeground)
 		}
@@ -318,30 +200,19 @@ func (a *App) envSelector() {
 		if menu.Item(a.S.Env.NoEnvironment).Chosen(s.activeID == "").Clicked() {
 			ui.After(func() { a.selectEnvironment(col.ID, "") })
 		}
-		localEnvs, globalEnvs := a.partitionVisibleEnvironments(col)
-		if len(localEnvs) > 0 {
+		if envs := a.collectionEnvironmentList(col); len(envs) > 0 {
 			menu.Separator()
-			menu.Label(a.S.Env.ScopeCollection)
-			for _, env := range localEnvs {
-				if menu.Item(env.Name).Icon(envScopeIcon(envScopeCollection)).Chosen(env.ID == s.activeID).Clicked() {
-					ui.After(func() { a.selectEnvironment(col.ID, env.ID) })
-				}
-			}
-		}
-		if len(globalEnvs) > 0 {
-			menu.Separator()
-			menu.Label(a.S.Env.ScopeGlobal)
-			for _, env := range globalEnvs {
-				if menu.Item(env.Name).Icon(envScopeIcon(envScopeGlobal)).Chosen(env.ID == s.activeID).Clicked() {
+			for _, env := range envs {
+				if menu.Item(env.Name).Icon(icons.Layers).Chosen(env.ID == s.activeID).Clicked() {
 					ui.After(func() { a.selectEnvironment(col.ID, env.ID) })
 				}
 			}
 		}
 		menu.Separator()
-		if col.ID != "" && menu.Item(a.S.Collections.Environments).Icon(envScopeIcon(envScopeCollection)).Clicked() {
-			ui.After(func() { a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments) })
+		if hasActive && menu.Item(a.S.Env.EditCurrent).Icon(icons.Pencil).Clicked() {
+			ui.After(func() { a.openEnvironment(col.ID, active.ID) })
 		}
-		if menu.Item(a.S.Env.Manage).Icon(envScopeIcon(envScopeGlobal)).Clicked() {
+		if menu.Item(a.S.Env.Manage).Icon(icons.Settings).Clicked() {
 			ui.After(a.openEnvironments)
 		}
 	})
@@ -358,42 +229,55 @@ func (a *App) setActiveEnvironment(id string) {
 }
 
 func (a *App) selectEnvironment(collectionID, id string) {
-	if collectionID != "" {
-		col, ok := a.Svc.Collections.Get(collectionID)
-		if !ok {
-			return
-		}
-		if id != "" {
-			if _, ok := a.environmentFor(col, id); !ok {
-				return
-			}
-		}
-		col.EnvironmentScope = col.EnvironmentScope.Clone()
-		if col.EnvironmentScope == nil {
-			col.EnvironmentScope = &model.CollectionEnvironmentScope{}
-		}
-		col.EnvironmentScope.ActiveID = id
-		if err := a.Svc.Collections.Save(col); err != nil {
-			a.Toast(a.S.Env.Error, "", ui.ToastError)
-		}
+	col, ok := a.Svc.Collections.Get(collectionID)
+	if !ok {
 		return
 	}
-	settings := a.Svc.Settings.Get()
-	settings.ActiveEnvID = id
-	if err := a.Svc.Settings.Save(settings); err != nil {
-		a.Toast(a.S.Env.Error, err.Error(), ui.ToastError)
+	if id != "" {
+		if _, ok := a.environmentFor(col, id); !ok {
+			return
+		}
+	}
+	col.EnvironmentScope = col.EnvironmentScope.Clone()
+	if col.EnvironmentScope == nil {
+		col.EnvironmentScope = &model.CollectionEnvironmentScope{}
+	}
+	col.EnvironmentScope.ActiveID = id
+	if err := a.Svc.Collections.Save(col); err != nil {
+		a.Toast(a.S.Env.Error, "", ui.ToastError)
 	}
 }
 
-func newEnvDraft(env model.Environment) *envDraft {
+func environmentURLs(scope *model.CollectionEnvironmentScope, id string) []model.ModuleURL {
+	var out []model.ModuleURL
+	if scope != nil {
+		for _, row := range scope.ModuleURLs {
+			if row.EnvironmentID == id {
+				out = append(out, row)
+			}
+		}
+	}
+	return out
+}
+
+func newEnvDraft(col model.Collection, env model.Environment) *envDraft {
 	env.Variables = slices.Clone(env.Variables)
-	d := &envDraft{id: env.ID, name: env.Name, variables: slices.Clone(env.Variables), saved: env}
+	d := &envDraft{collectionID: col.ID, id: env.ID, name: env.Name, variables: slices.Clone(env.Variables), saved: env}
+	d.savedURLs = environmentURLs(col.EnvironmentScope, env.ID)
+	d.urls.ModuleURLs = slices.Clone(d.savedURLs)
 	d.nameField.SetText(env.Name)
 	return d
 }
 
 func (d *envDraft) dirty() bool {
-	return d.name != d.saved.Name || !slices.Equal(d.variables, d.saved.Variables)
+	return d.name != d.saved.Name || !slices.Equal(d.variables, d.saved.Variables) || !slices.Equal(d.urls.ModuleURLs, d.savedURLs)
+}
+
+// refresh brings visible edits into the draft before it is read.
+func (d *envDraft) refresh() {
+	d.name = d.nameField.Text()
+	d.table.syncBulk(&d.variables)
+	d.table.sync(d.variables)
 }
 
 func (d *envDraft) environment() model.Environment {
@@ -403,9 +287,9 @@ func (d *envDraft) environment() model.Environment {
 	return env
 }
 
-func (s *envState) draft(id string) *envDraft {
+func (s *envState) draft(collectionID, id string) *envDraft {
 	for _, d := range s.drafts {
-		if d.id == id {
+		if d.collectionID == collectionID && d.id == id {
 			return d
 		}
 	}
@@ -413,42 +297,103 @@ func (s *envState) draft(id string) *envDraft {
 }
 
 func (s *envState) current() *envDraft {
-	return s.draft(s.selected)
+	return s.draft(s.collectionID, s.selected)
 }
 
-// syncEnvironments keeps unsaved drafts when the user changes section or row.
+// syncEnvironments keeps unsaved drafts when the user changes section, row or
+// collection, and follows outside changes to drafts that have no edits. The page
+// always shows the collection picked in the titlebar.
 func (a *App) syncEnvironments() {
 	s := &a.env
-	envs := a.Svc.Environments.List()
+	if id := a.workspaceCollectionID(); id != s.collectionID {
+		s.collectionID, s.selected, s.rename, s.err, s.filter = id, "", false, "", ""
+	}
 	s.drafts = slices.DeleteFunc(s.drafts, func(d *envDraft) bool {
-		return !slices.ContainsFunc(envs, func(e model.Environment) bool { return e.ID == d.id })
+		col, ok := a.collectionScope(d.collectionID)
+		if !ok {
+			return true
+		}
+		env, ok := a.environmentFor(col, d.id)
+		if !ok {
+			return true
+		}
+		d.name = d.nameField.Text()
+		if !d.dirty() && (env.Name != d.saved.Name || !slices.Equal(env.Variables, d.saved.Variables) ||
+			!slices.Equal(environmentURLs(col.EnvironmentScope, d.id), d.savedURLs)) {
+			menu := d.menu
+			*d = *newEnvDraft(col, env)
+			d.menu = menu
+		}
+		return false
 	})
+	col, _ := a.collectionScope(s.collectionID)
+	envs := a.collectionEnvironmentList(col)
 	for _, env := range envs {
-		if s.draft(env.ID) == nil {
-			s.drafts = append(s.drafts, newEnvDraft(env))
+		if s.draft(col.ID, env.ID) == nil {
+			s.drafts = append(s.drafts, newEnvDraft(col, env))
 		}
 	}
-	if s.selected != globalsSidebarID && s.current() == nil {
-		s.selected = a.Svc.Settings.Get().ActiveEnvID
-		if s.current() == nil && len(envs) > 0 {
+	if s.current() == nil {
+		s.selected = ""
+		if env, ok := a.activeEnvironment(col); ok {
+			s.selected = env.ID
+		} else if len(envs) > 0 {
 			s.selected = envs[0].ID
 		}
 	}
 }
 
+// openEnvironments shows the environments of the collection being worked on.
 func (a *App) openEnvironments() {
+	col := a.environmentCollection()
+	active, _ := a.activeEnvironment(col)
+	a.openEnvironment(col.ID, active.ID)
+}
+
+// openEnvironment shows one collection's environments, selecting id if given.
+// Another collection becomes the current one first.
+func (a *App) openEnvironment(collectionID, id string) {
+	if collectionID != "" && collectionID != a.workspaceCollectionID() {
+		a.focusWorkspaceCollection(collectionID)
+	}
 	a.SelectSection(SectionEnvironments)
+	a.syncEnvironments()
+	s := &a.env
+	s.selected, s.rename, s.err, s.filter = id, false, "", ""
 	a.syncEnvironments()
 }
 
-func (a *App) createEnvironment() {
-	env, err := a.Svc.Environments.Create(a.S.Env.NewEnvironment)
-	if err != nil {
+// addEnvironment stores env in the page's collection. The first environment of
+// a collection becomes its active one.
+func (a *App) addEnvironment(env model.Environment, urls []model.ModuleURL) {
+	s := &a.env
+	col, ok := a.Svc.Collections.Get(s.collectionID)
+	if !ok {
+		return
+	}
+	col.EnvironmentScope = col.EnvironmentScope.Clone()
+	if col.EnvironmentScope == nil {
+		col.EnvironmentScope = &model.CollectionEnvironmentScope{}
+	}
+	if len(col.EnvironmentScope.Local) == 0 {
+		col.EnvironmentScope.ActiveID = env.ID
+	}
+	col.EnvironmentScope.Local = append(col.EnvironmentScope.Local, env)
+	for _, row := range urls {
+		row.EnvironmentID = env.ID
+		col.EnvironmentScope.ModuleURLs = append(col.EnvironmentScope.ModuleURLs, row)
+	}
+	if err := a.Svc.Collections.Save(col); err != nil {
 		a.envError(err)
 		return
 	}
-	a.env.drafts = append(a.env.drafts, newEnvDraft(env))
-	a.env.selected, a.env.rename, a.env.err = env.ID, true, ""
+	s.drafts = append(s.drafts, newEnvDraft(col, env))
+	s.selected, s.rename, s.err, s.filter = env.ID, true, "", ""
+}
+
+func (a *App) createEnvironment() {
+	a.syncEnvironments()
+	a.addEnvironment(model.Environment{Version: model.SchemaVersion, ID: storage.NewID(), Name: a.S.Env.NewEnvironment}, nil)
 }
 
 func (a *App) envError(err error) {
@@ -459,12 +404,13 @@ func (a *App) envError(err error) {
 func (a *App) envSidebar() {
 	a.syncEnvironments()
 	s, theme := &a.env, ui.PageTheme()
-	envs := a.Svc.Environments.List()
+	col, _ := a.collectionScope(s.collectionID)
+	envs := a.collectionEnvironmentList(col)
 	ui.Column().Fill().Children(func() {
 		ui.Column().FillWidth().PadX(Space3).PadTop(Space2 + 2).PadBottom(Space2).Gap(Space2).Children(func() {
 			ui.Row().FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
 				ui.Text(a.S.Env.Title).Bold().Grow(1).FontSize(theme.Metrics.FontSizeS)
-				add := ui.Button(a.S.Env.New).Icon(icons.Plus).IconOnly().Ghost().Size(28, 28).Tooltip(a.S.Env.New)
+				add := ui.Button(a.S.Env.New).Icon(icons.Plus).IconOnly().Ghost().Size(28, 28).Tooltip(a.S.Env.New).Disabled(col.ID == "")
 				if add.Clicked() {
 					ui.After(a.createEnvironment)
 				}
@@ -473,14 +419,7 @@ func (a *App) envSidebar() {
 		})
 		ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
 		ui.Column().FillWidth().Grow(1).MinHeight(0).PadX(Space2).PadY(Space2).Gap(Space1).Children(func() {
-			a.envGlobalsSidebarRow()
-			ui.Row().FillWidth().PadX(Space2).PadTop(Space1).Items(ui.Center).Gap(Space1).Children(func() {
-				ui.Icon(icons.Globe).Size(12, 12).Color(theme.MutedForeground).Shrink(0)
-				ui.Text(a.S.Env.ScopeGlobal).FontSize(11).Bold().Muted().Grow(1).Ellipsis()
-				ui.Text(strconv.Itoa(len(envs))).FontSize(10).Mono().Muted().
-					Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
-			})
-			activeID := a.Svc.Settings.Get().ActiveEnvID
+			active, _ := a.activeEnvironment(col)
 			query := strings.ToLower(strings.TrimSpace(s.filter))
 			ui.Scroll().FillWidth().Grow(1).Gap(Space1).Children(func() {
 				found := false
@@ -488,15 +427,15 @@ func (a *App) envSidebar() {
 					if query != "" && !strings.Contains(strings.ToLower(env.Name), query) {
 						continue
 					}
-					draft := s.draft(env.ID)
+					draft := s.draft(col.ID, env.ID)
 					if draft == nil {
 						continue
 					}
 					found = true
-					a.envSidebarRow(env, draft, activeID == env.ID)
+					a.envSidebarRow(env, draft, active.ID == env.ID)
 				}
 				if len(envs) == 0 {
-					ui.Text(a.S.Env.NoGlobalEnvironments).FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(Space2)
+					ui.Wrap(a.S.Env.NoEnvironments).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth().PadX(Space2).PadY(Space2)
 				} else if query != "" && !found {
 					ui.Text(a.S.Env.NoMatches).FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(Space2)
 				}
@@ -551,23 +490,15 @@ func (a *App) envSidebarRow(env model.Environment, draft *envDraft, active bool)
 
 func (a *App) envActions(menu *ui.MenuItems, d *envDraft) {
 	s := &a.env
-	if menu.Item(a.S.Env.SetActive).Icon(icons.Check).Disabled(a.Svc.Settings.Get().ActiveEnvID == d.id).Clicked() {
-		ui.After(func() { a.selectEnvironment("", d.id) })
-	}
-	menu.Separator()
 	if menu.Item(a.S.Env.Rename).Clicked() {
 		s.selected, s.rename, s.err = d.id, true, ""
 	}
 	if menu.Item(a.S.Env.Duplicate).Clicked() {
 		ui.After(func() {
+			d.refresh()
 			env := d.environment()
 			env.ID, env.Name = storage.NewID(), fmt.Sprintf(a.S.Env.CopyName, env.Name)
-			if err := a.Svc.Environments.Save(env); err != nil {
-				a.envError(err)
-				return
-			}
-			s.drafts = append(s.drafts, newEnvDraft(env))
-			s.selected, s.rename, s.err = env.ID, true, ""
+			a.addEnvironment(env, d.urls.ModuleURLs)
 		})
 	}
 	menu.Separator()
@@ -576,13 +507,14 @@ func (a *App) envActions(menu *ui.MenuItems, d *envDraft) {
 	}
 }
 
-// envDialog now contains only the destructive-action confirmation; editing is a page.
+// envDialog contains only the destructive-action confirmation; editing is a page.
 func (a *App) envDialog() {
 	s := &a.env
 	if !s.deleteOpen {
 		return
 	}
-	env, ok := a.Svc.Environments.Get(s.deleteID)
+	col, _ := a.collectionScope(s.collectionID)
+	env, ok := a.environmentFor(col, s.deleteID)
 	if !ok {
 		s.deleteOpen = false
 		return
@@ -597,61 +529,48 @@ func (a *App) envDialog() {
 			s.deleteOpen = false
 		}
 		if ui.Button(a.S.Env.Delete).Danger().Clicked() {
-			ui.After(func() {
-				settings := a.Svc.Settings.Get()
-				if settings.ActiveEnvID == env.ID {
-					next := settings
-					next.ActiveEnvID = ""
-					if err := a.Svc.Settings.Save(next); err != nil {
-						a.envError(err)
-						return
-					}
-				}
-				if err := a.Svc.Environments.Delete(env.ID); err != nil {
-					if a.Svc.Settings.Get() != settings {
-						if restoreErr := a.Svc.Settings.Save(settings); restoreErr != nil {
-							a.envError(restoreErr)
-						}
-					}
-					a.envError(err)
-					return
-				}
-				s.deleteOpen, s.err = false, ""
-				a.syncEnvironments()
-			})
+			ui.After(func() { a.deleteEnvironment(col.ID, env.ID) })
 		}
 	})
+}
+
+func (a *App) deleteEnvironment(collectionID, id string) {
+	col, ok := a.Svc.Collections.Get(collectionID)
+	if !ok || col.EnvironmentScope == nil {
+		return
+	}
+	scope := col.EnvironmentScope.Clone()
+	scope.Local = slices.DeleteFunc(scope.Local, func(env model.Environment) bool { return env.ID == id })
+	scope.ModuleURLs = slices.DeleteFunc(scope.ModuleURLs, func(row model.ModuleURL) bool { return row.EnvironmentID == id })
+	if scope.ActiveID == id {
+		scope.ActiveID = ""
+	}
+	col.EnvironmentScope = scope
+	if err := a.Svc.Collections.Save(col); err != nil {
+		a.envError(err)
+		return
+	}
+	a.env.deleteOpen, a.env.err = false, ""
+	a.syncEnvironments()
 }
 
 func (a *App) envReady() bool { return true }
 
 type envHeaderSpec struct {
-	icon      gfx.Icon
-	title     string
-	isGlobals bool
-	active    bool
-	dirty     bool
-	onDiscard func()
-	onSave    func()
+	title, tip string
+	active     bool
+	dirty      bool
+	onDiscard  func()
+	onSave     func()
 }
 
 func (a *App) envEditorHeader(spec envHeaderSpec) {
 	theme := ui.PageTheme()
-	ui.Row().FillWidth().PadX(Space4 + Space1).PadY(Space3).Items(ui.Center).Gap(Space3).
+	ui.Row().FillWidth().PadX(Space4).PadY(Space3).Items(ui.Center).Gap(Space2).
 		Background(a.palette.Sidebar).Children(func() {
 		ui.Row().Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(theme.Border)
-		ui.Row().Size(34, 34).Shrink(0).Center().Radius(theme.Metrics.RadiusControl).
-			Background(theme.Primary.WithAlpha(0.14)).Border(1, theme.Primary.WithAlpha(0.32)).Children(func() {
-			ui.Icon(spec.icon).Size(17, 17).Color(theme.Primary)
-		})
 		ui.Text(spec.title).FontSize(theme.Metrics.FontSizeL - 2).Bold().MinWidth(0).Ellipsis()
-		if spec.isGlobals {
-			ui.Text(a.S.Env.ScopeGlobalsTag).FontSize(11).Bold().Color(theme.Primary).
-				Background(a.palette.RailActive).Border(1, theme.Primary.WithAlpha(0.28)).
-				Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
-		} else {
-			a.envScopeBadge(envScopeGlobal, false)
-		}
+		ui.Button(a.S.Env.Precedence).Icon(icons.Info).IconOnly().Ghost().Size(28, 28).Tooltip(spec.tip).Shrink(0)
 		if spec.active {
 			ui.Text(a.S.Env.Active).FontSize(11).Bold().Color(theme.Success).
 				PadX(Space2).Radius(theme.Metrics.RadiusItem()).Background(theme.Success.WithAlpha(0.12)).
@@ -672,19 +591,21 @@ func (a *App) envEditorHeader(spec envHeaderSpec) {
 
 func (a *App) envMain() {
 	a.syncEnvironments()
-	if a.env.selected == globalsSidebarID {
-		a.envGlobalsMain()
-		return
-	}
 	s, theme := &a.env, ui.PageTheme()
 	d := s.current()
 	if d == nil {
-		ui.Column().Fill().Center().Gap(Space4).Children(func() {
-			ui.Icon(icons.Globe).Size(Space6*2, Space6*2).Color(theme.MutedForeground)
-			ui.Text(a.S.Env.ScopeGlobal).Bold().FontSize(theme.Metrics.FontSizeL)
-			ui.Wrap(a.S.Env.Empty).Muted()
-			if ui.Button(a.S.Env.New).Icon(icons.Plus).Clicked() {
-				ui.After(a.createEnvironment)
+		ui.Column().Fill().Center().Gap(Space4).Pad(Space4).Children(func() {
+			ui.Icon(icons.Layers).Size(Space6*2, Space6*2).Color(theme.MutedForeground)
+			if s.collectionID == "" {
+				ui.Wrap(a.S.Env.NoCollections).Muted()
+				if ui.Button(a.S.Env.GoToCollections).Clicked() {
+					ui.After(func() { a.SelectSection(SectionAPIs) })
+				}
+			} else {
+				ui.Wrap(a.S.Env.Empty).Muted()
+				if ui.Button(a.S.Env.New).Icon(icons.Plus).Clicked() {
+					ui.After(a.createEnvironment)
+				}
 			}
 			if s.err != "" {
 				ui.Wrap(s.err).Color(theme.Danger)
@@ -693,132 +614,88 @@ func (a *App) envMain() {
 		return
 	}
 	// Synchronize fields before dirty indicators and shortcut save see the draft.
-	d.name = d.nameField.Text()
-	d.table.syncBulk(&d.variables)
-	d.table.sync(d.variables)
-	active := a.Svc.Settings.Get().ActiveEnvID == d.id
+	d.refresh()
+	col, _ := a.collectionScope(d.collectionID)
+	active, _ := a.activeEnvironment(col)
 	title := strings.TrimSpace(d.name)
 	if title == "" {
 		title = a.S.Env.NewEnvironment
 	}
-	ui.Key(d.id)
+	ui.Key(d.collectionID + "/" + d.id)
 	ui.Column().Fill().Children(func() {
 		a.envEditorHeader(envHeaderSpec{
-			icon:   icons.Globe,
 			title:  title,
-			active: active,
+			tip:    a.S.Env.PrecedenceTip,
+			active: active.ID == d.id,
 			dirty:  d.dirty(),
 			onDiscard: func() {
-				if env, ok := a.Svc.Environments.Get(d.id); ok {
-					*d = *newEnvDraft(env)
+				if col, ok := a.collectionScope(d.collectionID); ok {
+					if env, ok := a.environmentFor(col, d.id); ok {
+						*d = *newEnvDraft(col, env)
+					}
 				}
 				s.err, s.rename = "", false
 			},
 			onSave: a.saveEnvironments,
 		})
-		ui.Row().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space4).Children(func() {
-			ui.Column().Grow(1).MinWidth(0).FillHeight().Gap(Space3).Children(func() {
-				a.envPrecedenceBar(false)
-				ui.Column().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).
-					Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-						ui.Text(a.S.Env.Variables).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
-						ui.Text(strconv.Itoa(len(d.variables))).FontSize(11).Mono().Muted().
-							Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
-					})
-					labeledField(a.S.Env.Name, func() {
-						name := ui.TextField(&d.nameField, a.S.Env.Name, a.S.Env.NewEnvironment).FillWidth().Background(a.palette.InputBg)
-						if s.rename {
-							name.AutoFocus()
-						}
-					})
-					ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space3).Children(func() {
-						if !a.Svc.Settings.Get().DisableModuleURLs {
-							a.sharedModuleLink(d.id)
-						}
-						a.kvTableWithLabels(&d.table, &d.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
-					})
-				})
-				if s.err != "" {
-					ui.Wrap(s.err).Color(theme.Danger)
-				}
-				if a.shortcut(shortcutSave) {
-					ui.After(a.saveEnvironments)
+		ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).Children(func() {
+			labeledField(a.S.Env.Name, func() {
+				name := ui.TextField(&d.nameField, a.S.Env.Name, a.S.Env.NewEnvironment).FillWidth().Background(a.palette.InputBg)
+				if s.rename {
+					name.AutoFocus()
 				}
 			})
-			if a.studioInspectorFits() {
-				a.studioEnvironmentInspector(d, active)
+			if !a.Svc.Settings.Get().DisableModuleURLs {
+				a.moduleTable(&d.urls, d.collectionID, d.environment())
 			}
+			ui.Text(a.S.Env.Variables).Bold()
+			a.kvTableWithLabels(&d.table, &d.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
 		})
-	})
-}
-
-func (a *App) envPrecedenceBar(highlightGlobals bool) {
-	theme, labels := ui.PageTheme(), &a.S.Env
-	tag := func(text string, fg, bg, border ui.Color) {
-		ui.Text(text).FontSize(11).Color(fg).Background(bg).
-			Border(1, border).Radius(theme.Metrics.RadiusItem()).PadX(Space2).Shrink(0)
-	}
-	globalFg, globalBg, globalBorder := theme.MutedForeground, a.palette.Subtle, theme.Border
-	envFg, envBg, envBorder := theme.Primary, a.palette.RailActive, theme.Primary.WithAlpha(0.28)
-	if highlightGlobals {
-		globalFg, globalBg, globalBorder = theme.Primary, a.palette.RailActive, theme.Primary.WithAlpha(0.28)
-		envFg, envBg, envBorder = theme.MutedForeground, a.palette.Subtle, theme.Border
-	}
-	ui.Row().FillWidth().PadX(Space3).PadY(Space2).Gap(Space2).Items(ui.Center).
-		Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
-		ui.Text(labels.PrecedenceTitle).FontSize(theme.Metrics.FontSizeS).Bold().Muted().Shrink(0)
-		tag(labels.PrecedenceGlobal, globalFg, globalBg, globalBorder)
-		ui.Text("→").FontSize(11).Muted().Shrink(0)
-		tag(labels.PrecedenceCollection, theme.MutedForeground, a.palette.Subtle, theme.Border)
-		ui.Text("→").FontSize(11).Muted().Shrink(0)
-		tag(labels.PrecedenceEnv, envFg, envBg, envBorder)
-		if ui.PageBounds().Width >= 1120 {
-			ui.Text("→").FontSize(11).Muted().Shrink(0)
-			tag(labels.PrecedenceScript, theme.Success, theme.Success.WithAlpha(0.14), theme.Success.WithAlpha(0.28))
+		if s.err != "" {
+			ui.Wrap(s.err).Color(theme.Danger).PadX(Space4)
+		}
+		if a.shortcut(shortcutSave) {
+			ui.After(a.saveEnvironments)
 		}
 	})
 }
 
-func (a *App) studioEnvironmentInspector(draft *envDraft, active bool) {
-	theme, labels := ui.PageTheme(), a.S.Env
-	enabled := envEnabledCount(draft.variables)
-	ui.Column().Width(studioInspectorWidth).Shrink(0).Children(func() {
-		studioCard(labels.Details, icons.Info, func() {
-			ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-				ui.Text(draft.name).Grow(1).Bold().MinWidth(0).Ellipsis()
-				if active {
-					ui.Text(labels.Active).FontSize(theme.Metrics.FontSizeS).Color(theme.Success).
-						PadX(Space2).Radius(theme.Metrics.RadiusControl).Background(theme.Success.WithAlpha(0.12)).Shrink(0)
-				}
-			})
-			studioDetail(labels.Scope, labels.ScopeGlobal)
-			studioDetail(labels.Variables, strconv.Itoa(len(draft.variables)))
-			studioDetail(labels.EnabledVariables, fmt.Sprintf("%d / %d", enabled, len(draft.variables)))
-			if !active && ui.Button(labels.SetActive).Outline().Icon(icons.Check).FillWidth().Clicked() {
-				ui.After(func() { a.selectEnvironment("", draft.id) })
-			}
-		})
-	})
+func (a *App) saveEnvironments() {
+	if d := a.env.current(); d != nil {
+		a.saveEnvironment(d)
+	}
 }
 
-func (a *App) saveEnvironments() {
+// saveEnvironment writes one draft into its collection as it is stored now.
+func (a *App) saveEnvironment(d *envDraft) bool {
 	s := &a.env
-	d := s.current()
-	if d == nil {
-		return
-	}
-	d.name = d.nameField.Text()
-	d.table.sync(d.variables)
+	d.refresh()
 	if strings.TrimSpace(d.name) == "" {
-		s.err, s.rename = a.S.Env.NameRequired, true
-		return
+		s.selected, s.rename, s.err = d.id, true, a.S.Env.NameRequired
+		return false
+	}
+	col, ok := a.Svc.Collections.Get(d.collectionID)
+	if !ok || col.EnvironmentScope == nil {
+		return false
+	}
+	scope := col.EnvironmentScope.Clone()
+	i := slices.IndexFunc(scope.Local, func(env model.Environment) bool { return env.ID == d.id })
+	if i < 0 {
+		return false
 	}
 	env := d.environment()
-	if err := a.Svc.Environments.Save(env); err != nil {
+	scope.Local[i] = env
+	if !slices.Equal(d.urls.ModuleURLs, d.savedURLs) {
+		scope.ModuleURLs = slices.DeleteFunc(scope.ModuleURLs, func(row model.ModuleURL) bool { return row.EnvironmentID == d.id })
+		scope.ModuleURLs = append(scope.ModuleURLs, d.urls.ModuleURLs...)
+	}
+	col.EnvironmentScope = scope
+	if err := a.Svc.Collections.Save(col); err != nil {
 		a.envError(err)
-		return
+		return false
 	}
 	d.name, d.saved, s.err, s.rename = env.Name, env, "", false
+	d.savedURLs = slices.Clone(d.urls.ModuleURLs)
 	d.nameField.SetText(env.Name)
+	return true
 }

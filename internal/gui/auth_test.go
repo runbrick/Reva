@@ -278,14 +278,8 @@ func TestAuthCreationScopes(t *testing.T) {
 
 func TestAuthPassedTabVariablesScriptPrecedenceAndCopyNoMutation(t *testing.T) {
 	h, col, _, tab := authFixture(t)
-	env, err := h.Svc.Environments.Create("Active")
-	authMust(t, err)
-	env.Variables = []model.KV{{Key: "shared", Value: "environment-token"}, {Key: "disabled", Value: "ignored", Disabled: true}}
-	authMust(t, h.Svc.Environments.Save(env))
-	settings := h.Svc.Settings.Get()
-	settings.ActiveEnvID = env.ID
-	authMust(t, h.Svc.Settings.Save(settings))
-	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID}
+	env := model.Environment{Version: model.SchemaVersion, ID: "active", Name: "Active", Variables: []model.KV{{Key: "shared", Value: "environment-token"}, {Key: "disabled", Value: "ignored", Disabled: true}}}
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
 	tab.Request.PreScript = `pm.variables.set("shared", "script-token"); pm.request.headers.upsert({key:"X-Script",value:"yes"});`
 	other, err := h.Svc.Collections.Create("Other active collection")
 	authMust(t, err)

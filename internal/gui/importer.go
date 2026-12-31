@@ -938,8 +938,16 @@ func (a *App) importReview() {
 	ui.Text(fmt.Sprintf(text.Format, format)).Bold()
 	ui.Wrap(fmt.Sprintf(text.Destination, name)).FillWidth().MaxLines(2)
 	ui.Text(fmt.Sprintf(text.Counts, requests, folders, variables))
+	if r.Environment != nil {
+		if col, ok := a.Svc.Collections.Get(a.importEnvironmentTarget()); ok {
+			ui.Wrap(fmt.Sprintf(text.EnvironmentTarget, col.Name)).FillWidth()
+		} else {
+			ui.Wrap(text.EnvironmentDestination).FillWidth().Color(a.palette.Warning)
+		}
+	}
 	if s.environmentHandoff != nil {
 		a.importEnvironmentReadiness(true)
+	} else if r.Environment != nil {
 	} else if r.Request != nil {
 		ui.Wrap(a.S.Breadcrumb.DraftImport).FillWidth().Muted()
 	} else if s.appendToCollection {
@@ -1041,7 +1049,16 @@ func (a *App) performImport() {
 	case r.Environment != nil:
 		env := *r.Environment
 		env.ID, env.Version = storage.NewID(), model.SchemaVersion
-		if err := a.Svc.Environments.Save(env); err != nil {
+		col, _ := a.Svc.Collections.Get(a.importEnvironmentTarget())
+		col.EnvironmentScope = col.EnvironmentScope.Clone()
+		if col.EnvironmentScope == nil {
+			col.EnvironmentScope = &model.CollectionEnvironmentScope{}
+		}
+		if len(col.EnvironmentScope.Local) == 0 {
+			col.EnvironmentScope.ActiveID = env.ID
+		}
+		col.EnvironmentScope.Local = append(col.EnvironmentScope.Local, env)
+		if err := a.Svc.Collections.Save(col); err != nil {
 			s.err = a.S.Import.SaveError
 			return
 		}
@@ -1058,18 +1075,30 @@ func (a *App) performImport() {
 	a.Toast(title, name, ui.ToastSuccess)
 }
 
+// importEnvironmentTarget is the collection an environment file is added to:
+// the one just imported, or the one chosen (by default the current one).
+func (a *App) importEnvironmentTarget() string {
+	if handoff := a.importer.environmentHandoff; handoff != nil {
+		return handoff.collection.ID
+	}
+	return a.importer.collectionID
+}
+
 // Recheck immediately before saving, so a deleted destination or a variable
 // edited since review cannot silently change the meaning of imported requests.
 func (a *App) importDestinationError(result importer.Result) string {
+	if result.Environment != nil {
+		if _, ok := a.Svc.Collections.Get(a.importEnvironmentTarget()); !ok {
+			return a.S.Import.EnvironmentDestination
+		}
+		return ""
+	}
 	if result.Request != nil || a.importer.environmentHandoff != nil || !a.importer.appendToCollection {
 		return ""
 	}
 	col, ok := a.Svc.Collections.Get(a.importer.collectionID)
 	if !ok {
 		return a.S.Import.MissingDestination
-	}
-	if result.Environment != nil {
-		return a.S.Import.EnvironmentDestination
 	}
 	if result.Collection != nil {
 		if scope := result.Collection.EnvironmentScope; scope != nil && len(scope.Local) > 0 {

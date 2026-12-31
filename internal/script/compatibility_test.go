@@ -106,8 +106,7 @@ func TestScriptAwaitsSubRequestWithVariables(t *testing.T) {
 		});
 		pm.environment.set("token", res.json().token);
 	`, &req, nil, 0, RunOptions{
-		Globals:       []model.KV{{Key: "server", Value: server.URL}},
-		IterationData: []model.KV{{Key: "path", Value: "token"}},
+		IterationData: []model.KV{{Key: "server", Value: server.URL}, {Key: "path", Value: "token"}},
 	})
 	if token, _ := vars.Lookup(out.Vars, "token"); out.Err != nil || token != "fresh" {
 		t.Fatalf("token = %q, error = %v", token, out.Err)

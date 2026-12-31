@@ -1324,9 +1324,6 @@ func duplicateFolderModule(col *model.Collection, folder *model.Item) {
 	sourceID := folder.ModuleID
 	folder.ModuleID = storage.NewID()
 	model.WalkRequests(folder.Items, func(req *model.Request) {
-		if req.ModuleID == sourceID {
-			req.ModuleID = folder.ModuleID
-		}
 	})
 	if col.EnvironmentScope == nil {
 		return

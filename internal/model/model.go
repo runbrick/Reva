@@ -114,6 +114,8 @@ type Auth struct {
 // Request is everything needed to send one HTTP request. Any string field
 // may still contain {{variables}}; they are resolved before sending.
 type Request struct {
+	// ModuleID is ignored: a request belongs to the module whose folder holds it.
+	// It is kept so data written by earlier versions still loads.
 	ModuleID string `json:"moduleId,omitempty"` // empty inherits, "default" selects the root
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -492,7 +494,7 @@ type Settings struct {
 }
 
 // ScriptVarPersistenceEnabled reports whether pm.environment.set and
-// pm.globals.set should write back to the active environment / global store.
+// pm.globals.set should write back to the active environment / collection.
 func (s Settings) ScriptVarPersistenceEnabled() bool {
 	return !s.DisablePersistScriptVars
 }

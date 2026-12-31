@@ -383,7 +383,6 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	if result.store != nil {
 		a.Svc.History = result.store.History()
 		a.Svc.Collections = result.store.Collections()
-		a.Svc.Environments = result.store.Environments()
 		a.Svc.Settings = result.store.Settings()
 	}
 	a.settings.dir = result.dir
@@ -395,10 +394,8 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 
 	// Reload auxiliary disk-backed feature stores lazily on next access.
 	a.p1.initialized = false
-	a.p1.globals = nil
 	a.p1.certs = nil
 	a.p1.cookies = nil
-	a.p1.globalsUI = globalsUIState{}
 	a.p1.mtlsUI = mtlsUIState{}
 	a.p1.cookiesUI = cookieManagerState{}
 

@@ -142,7 +142,7 @@ func TestHistoryReopensEachResponseAndRestoresLatestAfterRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return service.Services{Requests: request.New(), Collections: disk.Collections(), Environments: disk.Environments(), Settings: disk.Settings(), History: disk.History()}
+		return service.Services{Requests: request.New(), Collections: disk.Collections(), Settings: disk.Settings(), History: disk.History()}
 	}
 	h := newHarness(t, services())
 	col, err := h.Svc.Collections.Create("History results")

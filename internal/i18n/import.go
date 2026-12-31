@@ -2,23 +2,23 @@ package i18n
 
 // Import holds all copy and diagnostic mappings for the import dialog.
 type Import struct {
-	ManualTitle, Sources, AutoSource, NativeSource, PostmanSource, ApifoxSource, ApiPostSource, ReqableSource  string
-	SwaggerSource, SwaggerURLSource, YAPISource, CurlSource, MarkdownSource, HARSource                         string
-	InsomniaSource, APIDocSource, ApizzaSource, EolinkSource, UnsupportedSource, MoreSources                   string
-	Location, CurrentCollection, NewCollection, SelectCollection, NoCollection, CurrentHelp                    string
-	PathHandling, AddBasePath, AddHost, KeepPaths, SelectFile, PasteContent, Details, UploadHint               string
-	ClipboardCurl, ReadClipboard, ClipboardEmpty, ClipboardNotCurl, ClipboardError                             string
-	ClipboardDetectedTitle, ClipboardDetectedDescription, ClipboardDetectedImport, ClipboardDetectedIgnore     string
-	AutoHelp, NativeHelp, PostmanHelp, ApifoxHelp, ApiPostHelp, ReqableHelp, CurlHelp, HARHelp, FileLoaded     string
-	SourceMismatch, EnvironmentDestination, MissingDestination, VariableConflict, AppendDestination            string
-	AppendRequestDestination                                                                                   string
-	CollectionEnvironmentDestination                                                                           string
-	SwaggerHelp, SwaggerURLHelp, SchemaURL, SchemaURLPlaceholder, SwaggerCollection, OpenAPICollection         string
-	InvalidSourceURL, FetchFailed, UnsupportedReference, UnsupportedParameter, OpenAPIReview, OpenAPISelection string
-	OpenAPIEmptyServer, OpenAPISchemaChoice, OpenAPISchemaIncomplete, OpenAPINonstandardPath                   string
-	HandoffOptIn, HandoffTitle, HandoffDescription, HandoffPlaceholder, HandoffEnvironmentOnly                 string
-	HandoffSelectionHelp, HandoffAdvisory, HandoffActiveScope, HandoffCandidateScope                           string
-	HandoffNoMissing, HandoffOmitted                                                                           string
+	ManualTitle, Sources, AutoSource, NativeSource, PostmanSource, ApifoxSource, ApiPostSource, ReqableSource          string
+	SwaggerSource, SwaggerURLSource, YAPISource, CurlSource, MarkdownSource, HARSource                                 string
+	InsomniaSource, APIDocSource, ApizzaSource, EolinkSource, UnsupportedSource, MoreSources                           string
+	Location, CurrentCollection, NewCollection, SelectCollection, NoCollection, CurrentHelp                            string
+	PathHandling, AddBasePath, AddHost, KeepPaths, SelectFile, PasteContent, Details, UploadHint                       string
+	ClipboardCurl, ReadClipboard, ClipboardEmpty, ClipboardNotCurl, ClipboardError                                     string
+	ClipboardDetectedTitle, ClipboardDetectedDescription, ClipboardDetectedImport, ClipboardDetectedIgnore             string
+	AutoHelp, NativeHelp, PostmanHelp, ApifoxHelp, ApiPostHelp, ReqableHelp, CurlHelp, HARHelp, FileLoaded             string
+	SourceMismatch, EnvironmentDestination, EnvironmentTarget, MissingDestination, VariableConflict, AppendDestination string
+	AppendRequestDestination                                                                                           string
+	CollectionEnvironmentDestination                                                                                   string
+	SwaggerHelp, SwaggerURLHelp, SchemaURL, SchemaURLPlaceholder, SwaggerCollection, OpenAPICollection                 string
+	InvalidSourceURL, FetchFailed, UnsupportedReference, UnsupportedParameter, OpenAPIReview, OpenAPISelection         string
+	OpenAPIEmptyServer, OpenAPISchemaChoice, OpenAPISchemaIncomplete, OpenAPINonstandardPath                           string
+	HandoffOptIn, HandoffTitle, HandoffDescription, HandoffPlaceholder, HandoffEnvironmentOnly                         string
+	HandoffSelectionHelp, HandoffAdvisory, HandoffActiveScope, HandoffCandidateScope                                   string
+	HandoffNoMissing, HandoffOmitted                                                                                   string
 
 	Title, Description, Input, Placeholder                                                                                                     string
 	LoadFile, JSONFiles, HARFiles, AllFiles, Submit, Cancel                                                                                    string
@@ -38,7 +38,7 @@ var importZh = Import{
 	HandoffOptIn: "保存集合后继续导入环境", HandoffTitle: "导入独立环境",
 	HandoffDescription: "集合已保存。请打开或粘贴单个 Postman 或 Reva 环境文件的 JSON，再单独检查并确认。",
 	HandoffPlaceholder: "粘贴 Postman 或 Reva 环境 JSON…", HandoffEnvironmentOnly: "此步骤仅接受单个 Postman 或 Reva 环境 JSON。",
-	HandoffSelectionHelp: "当前环境保持不变。保存后可在顶部手动选择新环境，再打开集合中的请求并查看发送前预览。",
+	HandoffSelectionHelp: "环境会添加到刚导入的集合；集合的第一个环境会自动启用。之后可打开请求查看发送前预览。",
 	HandoffAdvisory:      "有限提示，仅检查请求 URL 中的占位符名称。不运行脚本；禁用的环境变量会回退到启用的集合变量。",
 	HandoffActiveScope:   "使用当前环境时缺少", HandoffCandidateScope: "手动选择此环境后缺少",
 	HandoffNoMissing: "未发现缺少的名称", HandoffOmitted: "部分名称未显示",
@@ -71,7 +71,7 @@ var importZh = Import{
 	ReqableHelp: "支持 Reqable 集合 JSON（.reqable_collection.json）与 Reqable 导出的 Postman 2.1 JSON；<<变量>> 会自动转换为 {{变量}}。",
 	CurlHelp:    "粘贴单条 cURL 命令；仅解析请求，不会执行命令或读取引用的文件。", HARHelp: "支持 HAR 1.2 文件；仅提取请求，响应和耗时不会导入历史记录。",
 	FileLoaded: "已选择：%s · %.1f KiB", SourceMismatch: "内容与所选数据来源不符，请选择对应来源或「自动识别」。",
-	EnvironmentDestination: "环境文件请「作为新项目」导入，导入后可手动启用。", MissingDestination: "目标集合已不存在，请重新选择导入位置。",
+	EnvironmentDestination: "环境需要归属于一个集合，请先创建或导入集合。", EnvironmentTarget: "将添加到集合「%s」。", MissingDestination: "目标集合已不存在，请重新选择导入位置。",
 	VariableConflict: "目标集合存在值或启用状态不同的同名变量，请「作为新项目」导入。", AppendDestination: "追加到集合：%s（独立文件夹）",
 	AppendRequestDestination:         "保存到集合：%s",
 	CollectionEnvironmentDestination: "此集合含有专用环境，请「作为新项目」导入以保留环境。",
@@ -104,7 +104,7 @@ var importEn = Import{
 	HandoffOptIn: "Import an environment after saving this collection", HandoffTitle: "Import a standalone environment",
 	HandoffDescription: "Collection saved. Open or paste one Postman or Reva environment JSON export, then review and confirm it separately.",
 	HandoffPlaceholder: "Paste Postman or Reva environment JSON…", HandoffEnvironmentOnly: "This step accepts a single Postman or Reva environment JSON export.",
-	HandoffSelectionHelp: "The active environment won’t change. After saving, select the new one in the top bar, then open a collection request and check its pre-send preview.",
+	HandoffSelectionHelp: "The environment is added to the collection you just imported, and its first one becomes active. Then open a request and check its pre-send preview.",
 	HandoffAdvisory:      "Limited check of placeholder names in request URLs. No scripts run. Disabled environment variables fall back to enabled collection variables.",
 	HandoffActiveScope:   "Missing with current environment", HandoffCandidateScope: "Missing if you select this environment",
 	HandoffNoMissing: "No missing names found", HandoffOmitted: "Some names omitted",
@@ -137,7 +137,7 @@ var importEn = Import{
 	ReqableHelp: "Supports Reqable collection JSON (.reqable_collection.json) and Reqable Postman 2.1 JSON exports. <<var>> placeholders are converted to {{var}}.",
 	CurlHelp:    "Paste one cURL command. Import only parses the request; it never executes commands or reads referenced files.", HARHelp: "Supports HAR 1.2 files. Only requests are extracted; responses and timings are not restored as history.",
 	FileLoaded: "Selected: %s · %.1f KiB", SourceMismatch: "Content does not match the selected source. Choose the matching source or Auto detect.",
-	EnvironmentDestination: "Import environment files as a new project, then activate them manually.", MissingDestination: "The destination collection no longer exists. Choose an import location again.",
+	EnvironmentDestination: "Environments belong to a collection. Create or import a collection first.", EnvironmentTarget: "Adds to collection “%s”.", MissingDestination: "The destination collection no longer exists. Choose an import location again.",
 	VariableConflict: "The destination has a variable with a different value or enabled state. Import as a new project.", AppendDestination: "Append to collection: %s (separate folder)",
 	AppendRequestDestination:         "Save to collection: %s",
 	CollectionEnvironmentDestination: "This collection has collection-only environments. Import as a new project to keep them.",

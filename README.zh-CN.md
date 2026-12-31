@@ -84,7 +84,6 @@ AI 客户端：**`reva-mcp` 零第三方依赖提供 STDIO JSON-RPC 2.0 MCP 服�
 settings.json
 history.json
 collections/<id>.json
-environments/<id>.json
 ```
 
 如果是更名之前创建的旧数据，请手动复制数据目录到新路径或将 `REVA_HOME` 指向原目录。
@@ -101,8 +100,7 @@ environments/<id>.json
    查看响应体、响应头、Cookie、重定向记录与耗时。
 4. 按 **Command+S** / **Control+S** 将请求保存到当前集合，或通过 **添加集合项 (+) >
    导入** 导入已有的 Swagger/OpenAPI、Postman、HAR 或 curl。
-5. 在 **环境** 页面创建共享环境（或在 **集合设置** 中创建集合专属环境），并在顶栏切
-   换当前环境。
+5. 在 **环境** 页面为集合创建环境，并在请求标签栏右侧的选择器切换当前环境。
 
 | 操作 | macOS | Windows / Linux |
 | --- | --- | --- |
@@ -123,9 +121,12 @@ environments/<id>.json
 使用顶栏的集合选择器可以让 **API** 侧栏聚焦到单个集合，同时保留已打开的标签页和未保
 存草稿。全局搜索（**Command/Control+K**）可跨集合打开任意请求并自动切换对应集合。
 
-在 **集合设置 > 集合环境** 中可以选择该集合的下拉列表和运行器可见的环境。共享环境
-在 **环境** 页面统一维护，导出集合时仅按 ID 引用；集合专属环境则随集合一起存储和导
-出。每个集合会独立记住当前选中的环境（含 **无环境**），全局变量也可单独维护。
+环境属于各自的集合，随集合一起存储和导出。在 **环境** 页面选择集合后新建、重命名、复制
+和删除环境，并直接编辑其前置 URL 与变量。每个集合独立记住当前环境（含 **无环境**）。
+
+旧版本的全局环境会在首次启动时自动复制到原先能看到它的集合中，全局变量复制到每个
+集合的变量中（同名时保留集合的值）。原文件保留在 `environments.migrated/` 和
+`globals.json.migrated`。脚本中的 `pm.globals` 读写集合变量。
 
 在 **设置 > 外观** 中可选择 **浅色**、**深色** 或 **跟随系统**，以及主题预设与字
 号。切换主题立即生效且不会关闭已打开的标签页。
@@ -175,7 +176,7 @@ Query 形式的 API Key 仅作用于初始 URL。Postman v2 导入会保留集�
   （仅在点击 **审查导入** 时请求，30 秒超时、32 MiB 上限、最多 9 次重定向，相对服务
   地址按最终 URL 解析）。按首个 tag 分组，提供 **添加 basePath** / **添加 host**
   开关、本地 `$ref` 解析（绝不拉取外部引用）、安全方案占位符和路径变量提取。
-- **Reva schema-v1** 原生集合与独立环境（保留脚本但不执行；拒绝未知字段和未来版
+- **Reva schema-v1** 原生集合与单个环境（保留脚本但不执行；拒绝未知字段和未来版
   本）。
 - **Postman Collection v2.0 / v2.1** 与单环境 JSON。也可作为 **Apifox**（**设置 >
   导出数据 > Postman**）和 **ApiPost**（**项目设置 > 导出项目 > Postman 2.1** 或
@@ -199,11 +200,12 @@ URL 与值替换为输入变量、移除凭据和本地文件路径，并列出�
 的回调或返回 Promise 的测试函数。
 
 用 `pm.variables.replaceIn("{{host}}/users/{{$uuid}}")` 按优先级解析变量。
-`pm.environment`、`pm.globals`、`pm.collectionVariables`、`pm.iterationData`
-各自只读取本作用域和内置动态变量。五种作用域均提供 `get`、`set`、`has`、`unset`、
-`clear`、`toObject` 和 `replaceIn`。模板支持字符串、数组和对象，未知占位符原样保留。
+`pm.environment`、`pm.collectionVariables`、`pm.iterationData`
+各自只读取本作用域和内置动态变量。四种作用域均提供 `get`、`set`、`has`、`unset`、
+`clear`、`toObject` 和 `replaceIn`。`pm.globals` 是 `pm.collectionVariables` 的别名，
+但它的 `clear` 不做任何操作。模板支持字符串、数组和对象，未知占位符原样保留。
 集合、数据行和局部变量的修改仅在本次发送内有效。数据驱动运行时，优先级从高到低为
-局部变量、当前数据行、环境变量、集合变量、全局变量。
+局部变量、当前数据行、环境变量、集合变量。
 
 以下库随程序离线打包，可通过 `require()` 按需加载。
 

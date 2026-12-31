@@ -23,10 +23,6 @@ func (s readOnlyCollections) SaveRequest(string, string, model.Request) (model.R
 	panic("unexpected request save")
 }
 
-type readOnlyEnvironments struct{ service.EnvironmentService }
-
-func (s readOnlyEnvironments) Save(model.Environment) error { panic("unexpected environment save") }
-
 type readOnlySettings struct{ service.SettingsService }
 
 func (s readOnlySettings) Save(model.Settings) error { panic("unexpected settings save") }
@@ -59,7 +55,6 @@ func TestRequestLoadPreservesAuthoredURLParamsAndStoredMetadata(t *testing.T) {
 	}
 	before, _ := json.Marshal(col)
 	svc.Collections = readOnlyCollections{svc.Collections}
-	svc.Environments = readOnlyEnvironments{svc.Environments}
 	svc.Settings = readOnlySettings{svc.Settings}
 	svc.History = readOnlyHistory{svc.History}
 	h := newHarness(t, svc)

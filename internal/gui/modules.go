@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -12,8 +13,8 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
-func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) {
-	col, _ := a.tabCollection(a.Active())
+func (a *App) moduleTable(scope *model.CollectionEnvironmentScope, collectionID string, env model.Environment) {
+	col, _ := a.Svc.Collections.Get(collectionID)
 	s := a.S.Collections
 	ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 		ui.Text(s.Module).Width(Space6 * 6).Bold()
@@ -24,21 +25,29 @@ func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) 
 		}
 		for _, kv := range slices.Backward(env.Variables) {
 			if kv.Key == "baseUrl" && !kv.Disabled && kv.Value != "" {
-				hasDefault := d.scope.Prefix(env.ID, model.DefaultModule) != ""
+				hasDefault := scope.Prefix(env.ID, model.DefaultModule) != ""
 				if ui.Button(s.ImportBase).Small().Outline().Disabled(hasDefault).Clicked() {
-					setPrefix(d.scope, env.ID, model.DefaultModule, kv.Value)
+					setPrefix(scope, env.ID, model.DefaultModule, kv.Value)
+					repaintAfterEdit()
 				}
 				break
 			}
 		}
 	})
+	// A module without its own URL shows the default one it falls back to.
+	fallback := cmp.Or(scope.Prefix(env.ID, model.DefaultModule), "https://")
 	field := func(id, name string) {
 		ui.Key("module:" + id)
-		value := d.scope.Prefix(env.ID, id)
+		value := scope.Prefix(env.ID, id)
 		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 			ui.Text(name).Width(Space6 * 6).Ellipsis()
-			if ui.TextField(&value, s.BaseURL+" · "+name, "https://").Grow(1).MinWidth(0).Background(a.palette.InputBg).Changed() {
-				setPrefix(d.scope, env.ID, id, value)
+			placeholder := fallback
+			if id == model.DefaultModule {
+				placeholder = "https://"
+			}
+			if ui.TextField(&value, s.BaseURL+" · "+name, placeholder).Grow(1).MinWidth(0).Background(a.palette.InputBg).Changed() {
+				setPrefix(scope, env.ID, id, value)
+				repaintAfterEdit()
 			}
 		})
 	}
@@ -49,6 +58,10 @@ func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) 
 		}
 	}
 }
+
+// repaintAfterEdit draws one more frame after a URL edit: the page header and
+// sidebar, which show the unsaved state, are declared before the URL fields.
+func repaintAfterEdit() { ui.Canvas().RequestFrame() }
 
 func setPrefix(scope *model.CollectionEnvironmentScope, env, id, value string) {
 	rows := scope.ModuleURLs
@@ -64,50 +77,16 @@ func setPrefix(scope *model.CollectionEnvironmentScope, env, id, value string) {
 	}
 }
 
-func (a *App) sharedModuleLink(env string) {
-	cols := a.Svc.Collections.List()
-	ids := make([]string, 0, len(cols))
-	for _, col := range cols {
-		if _, local := col.EnvironmentScope.FindLocal(env); !local {
-			ids = append(ids, col.ID)
-		}
-	}
-	if len(ids) == 0 {
-		return
-	}
-	selected := &a.env.moduleCollection
-	if !slices.Contains(ids, *selected) {
-		*selected = ids[0]
-	}
-	s := a.S.Collections
-	ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-		ui.Text(s.ModuleCollection).Muted()
-		ui.Select(selected, ids, func(id string) string {
-			for _, col := range cols {
-				if col.ID == id {
-					return col.Name
-				}
-			}
-			return ""
-		}).Label(s.ModuleCollection).Grow(1).MinWidth(0)
-		if ui.Button(s.EditURLs).Outline().Clicked() {
-			ui.After(func() {
-				t := a.openCollectionSettings(collectionNode{collectionID: *selected}, collectionSettingsEnvironments)
-				a.collections.settings[t.ID].environments.editedID = env
-			})
-		}
-	})
-}
-
 type prefixEditor struct {
 	open                    bool
 	collection, env, module string
 	title, value, err       string
+	fallback                string // shown while the module has no URL of its own
 }
 
-// A plain folder is not a module. Root requests and drafts can select a
-// module, and nested folders inherit their top-level module.
-func showModulePicker(col model.Collection, requestID string) bool {
+// A request in a plain folder has no module of its own, so an empty address bar
+// shows no prefix there. Root requests use the default module.
+func showsModulePrefix(col model.Collection, requestID string) bool {
 	for _, item := range col.Items {
 		if item.Type == model.ItemFolder && model.FindItem(item.Items, requestID) != nil {
 			return item.ModuleID != ""
@@ -142,41 +121,20 @@ func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32, co
 	if !ok {
 		return false
 	}
-	picker := showModulePicker(col, req.ID)
-	if !picker && !path {
+	if !showsModulePrefix(col, req.ID) && !path {
 		return false
 	}
-	ids := []string{"", model.DefaultModule}
-	for _, item := range col.Items {
-		if item.ModuleID != "" {
-			ids = append(ids, item.ModuleID)
-		}
-	}
-	if len(ids) == 2 && req.ModuleID == "" && (col.EnvironmentScope == nil || len(col.EnvironmentScope.ModuleURLs) == 0) && !path {
+	hasModules := slices.ContainsFunc(col.Items, func(item model.Item) bool { return item.ModuleID != "" })
+	if !hasModules && (col.EnvironmentScope == nil || len(col.EnvironmentScope.ModuleURLs) == 0) && !path {
 		return false
 	}
 	s := a.S.Collections
 	name := func(id string) string { return a.moduleName(col, id) }
-	pickerWidth, prefixMax := float32(Space6*6), float32(Space6*14)
+	prefixMax := float32(Space6 * 14)
 	if compact {
-		pickerWidth, prefixMax = Space6*3, Space6*3
+		prefixMax = Space6 * 3
 	}
 	theme := ui.PageTheme()
-	available := ids
-	if picker {
-		if !slices.Contains(ids, req.ModuleID) {
-			ids = append(ids, req.ModuleID)
-		}
-		if ui.Select(&req.ModuleID, ids, func(id string) string {
-			if id == "" {
-				return s.InheritedModule + name(col.RequestModule(model.Request{ID: req.ID}))
-			}
-			return name(id)
-		}).Label(s.Module).Width(pickerWidth).MinWidth(Space6*3).Height(height).Border(0, theme.Border).Background(a.palette.InputBg).Changed() {
-			t.Dirty = true
-		}
-		ui.Divider().Vertical().Height(height - Space3)
-	}
 	env, active := a.activeEnvironment(col)
 	id := col.RequestModule(*req)
 	prefix := col.ModulePrefix(*req, env.ID)
@@ -190,10 +148,10 @@ func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32, co
 		Tooltip(label).Hover(ui.Look{}.Background(theme.Hover)).Focus(ui.Look{}.Ring(2, theme.Ring))
 	btn.Children(func() { ui.Text(label).Color(theme.Primary).Ellipsis() })
 	if btn.Clicked() {
-		if !active || !slices.Contains(available, id) {
-			ui.After(func() { a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments) })
+		if !active {
+			ui.After(func() { a.openEnvironment(col.ID, env.ID) })
 		} else {
-			*edit = prefixEditor{open: true, collection: col.ID, env: env.ID, module: id, title: env.Name + " · " + name(id), value: prefix}
+			*edit = prefixEditor{open: true, collection: col.ID, env: env.ID, module: id, title: env.Name + " · " + name(id), value: col.EnvironmentScope.Prefix(env.ID, id), fallback: prefix}
 		}
 	}
 	return true
@@ -207,7 +165,7 @@ func (a *App) prefixDialog(t *Tab, e *prefixEditor) {
 	ui.Modal(&e.open, s.EditURLs+" · "+e.title, ui.ModalSpec{}, func() {
 		ui.Column().FillWidth().Gap(Space2).Children(func() {
 			ui.Wrap(s.PrefixHelp).Muted().FillWidth()
-			if ui.TextField(&e.value, s.BaseURL, "https://").FillWidth().AutoFocus().Changed() {
+			if ui.TextField(&e.value, s.BaseURL, cmp.Or(e.fallback, "https://")).FillWidth().AutoFocus().Changed() {
 				e.err = ""
 			}
 			if e.err != "" {
@@ -251,16 +209,10 @@ func (a *App) savePrefix(t *Tab, e *prefixEditor) {
 		e.err = s.SettingsSaveFailed
 		return
 	}
-	var pending *collectionEnvironmentDraft
-	for _, tab := range a.tabs {
-		if tab.Kind == collectionSettingsTabKind && tab.CollectionID == col.ID && tab.TargetID == "" {
-			pending = &a.collections.settings[tab.ID].environments
-			if pending.scope.Prefix(e.env, e.module) != pending.saved.Prefix(e.env, e.module) {
-				e.err = s.PrefixConflict
-				return
-			}
-			break
-		}
+	pending := a.env.draft(col.ID, e.env)
+	if pending != nil && pending.urls.Prefix(e.env, e.module) != (&model.CollectionEnvironmentScope{ModuleURLs: pending.savedURLs}).Prefix(e.env, e.module) {
+		e.err = s.PrefixConflict
+		return
 	}
 	col.EnvironmentScope = col.EnvironmentScope.Clone()
 	if col.EnvironmentScope == nil {
@@ -272,8 +224,10 @@ func (a *App) savePrefix(t *Tab, e *prefixEditor) {
 		return
 	}
 	if pending != nil {
-		setPrefix(pending.scope, e.env, e.module, value)
-		setPrefix(pending.saved, e.env, e.module, value)
+		saved := model.CollectionEnvironmentScope{ModuleURLs: slices.Clone(pending.savedURLs)}
+		setPrefix(&saved, e.env, e.module, value)
+		pending.savedURLs = saved.ModuleURLs
+		setPrefix(&pending.urls, e.env, e.module, value)
 	}
 	e.open = false
 }

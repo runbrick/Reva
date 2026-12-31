@@ -88,7 +88,6 @@ type Snapshot struct {
 	requests      []*model.Item
 	settings      model.Settings
 	values        []model.KV
-	globals       []model.KV
 	cookieJar     *cookies.Store
 	moduleDir     string
 }
@@ -134,12 +133,6 @@ func (s Snapshot) Requests() []model.Request {
 		requests = append(requests, req)
 	}
 	return requests
-}
-
-// WithGlobals returns a copy of s with global variables attached for script execution.
-func (s Snapshot) WithGlobals(globals []model.KV) Snapshot {
-	s.globals = append([]model.KV(nil), globals...)
-	return s
 }
 
 // WithCookieJar returns a copy of s with a persistent cookie jar for pm.cookies.jar().
@@ -292,7 +285,6 @@ func (s Snapshot) execute(ctx context.Context, sender service.RequestService, it
 		Collection:     s.collection,
 		Settings:       s.settings,
 		Variables:      variables,
-		Globals:        s.globals,
 		IterationData:  iterData,
 		Iteration:      iteration,
 		IterationCount: iterationCount,

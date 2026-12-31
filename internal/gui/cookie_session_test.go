@@ -99,14 +99,8 @@ func TestManualCookieSessionLifecycleAndScope(t *testing.T) {
 	otherTab.CollectionID = firstCollection.ID
 	manualSend(t, h, otherTab, base+"/me", http.StatusOK)
 
-	envA, err := h.Svc.Environments.Create("A")
-	if err != nil {
-		t.Fatal(err)
-	}
-	envB, err := h.Svc.Environments.Create("B")
-	if err != nil {
-		t.Fatal(err)
-	}
+	envA := addEnv(t, h.Svc, firstCollection.ID, model.Environment{Name: "A"})
+	envB := addEnv(t, h.Svc, firstCollection.ID, model.Environment{Name: "B"})
 	h.App.selectEnvironment(firstCollection.ID, envB.ID)
 	if col, _ := h.Svc.Collections.Get(firstCollection.ID); col.EnvironmentScope == nil || col.EnvironmentScope.ActiveID != envB.ID {
 		t.Fatalf("picker did not select collection environment B: %+v; active collection %q", col.EnvironmentScope, h.App.Active().CollectionID)
@@ -264,7 +258,7 @@ func TestManualCookieSessionNeverPersists(t *testing.T) {
 	col := model.Collection{ID: "collection", Name: "Cookies"}
 	env := model.Environment{ID: "environment", Name: "Local"}
 	st := researchStore(t, dir, col, env)
-	svc := service.Services{Requests: request.New(), Collections: st.Collections(), Environments: st.Environments(), Settings: st.Settings(), History: st.History()}
+	svc := service.Services{Requests: request.New(), Collections: st.Collections(), Settings: st.Settings(), History: st.History()}
 	h := newHarness(t, svc)
 	requestEnglish(h)
 	tab := h.App.Active()

@@ -27,7 +27,6 @@ func servicesForDir(dir string) (service.Services, error) {
 	}
 	svc.History = disk.History()
 	svc.Collections = disk.Collections()
-	svc.Environments = disk.Environments()
 	svc.Settings = disk.Settings()
 	svc.Requests = request.New()
 	return svc, nil

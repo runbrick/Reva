@@ -80,9 +80,7 @@ func TestCollectionRunnerOrderReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, id := range []string{"run-env", "other-env"} {
-				if err := svc.Environments.Save(model.Environment{ID: id, Name: id}); err != nil {
-					t.Fatal(err)
-				}
+				addEnv(t, svc, col.ID, model.Environment{ID: id, Name: id})
 			}
 			path := filepath.Join(dir, "private-file.csv")
 			if err := os.WriteFile(path, []byte("expectedCount\n"+tc.expected+"\n2\n"), 0600); err != nil {
@@ -217,9 +215,7 @@ func TestCollectionRunnerCommandBlocksStaleTargets(t *testing.T) {
 	if err := svc.Collections.Save(col); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Environments.Save(model.Environment{ID: "test-env", Name: "Test environment"}); err != nil {
-		t.Fatal(err)
-	}
+	addEnv(t, svc, col.ID, model.Environment{ID: "test-env", Name: "Test environment"})
 	h := newHarness(t, svc)
 	collectionRunOverview(h, col.ID, "")
 	text, labels := h.App.S.Collections, i18n.RunnerFor(h.App.S.Lang)
@@ -231,11 +227,8 @@ func TestCollectionRunnerCommandBlocksStaleTargets(t *testing.T) {
 	h.click(labels.PreviewCommand)
 	h.click(labels.CopyCommand)
 	before := h.D.Clipboard()
-	col.Items = nil
+	col.Items, col.EnvironmentScope = nil, nil
 	if err := svc.Collections.Save(col); err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.Environments.Delete("test-env"); err != nil {
 		t.Fatal(err)
 	}
 	h.D.SetClipboard("untouched")

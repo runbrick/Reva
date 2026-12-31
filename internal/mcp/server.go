@@ -301,26 +301,34 @@ func (s *Server) toolListEnvironments() (any, error) {
 		return nil, err
 	}
 	type envItem struct {
-		ID            string   `json:"id"`
-		Name          string   `json:"name"`
-		VariableCount int      `json:"variableCount"`
-		VariableKeys  []string `json:"variableKeys"`
+		CollectionID   string   `json:"collectionId"`
+		CollectionName string   `json:"collectionName"`
+		ID             string   `json:"id"`
+		Name           string   `json:"name"`
+		VariableCount  int      `json:"variableCount"`
+		VariableKeys   []string `json:"variableKeys"`
 	}
-	envs := st.Environments().List()
-	out := make([]envItem, 0, len(envs))
-	for _, e := range envs {
-		keys := make([]string, 0, len(e.Variables))
-		for _, kv := range e.Variables {
-			if !kv.Disabled && kv.Key != "" {
-				keys = append(keys, kv.Key)
-			}
+	out := []envItem{}
+	for _, col := range st.Collections().List() {
+		if col.EnvironmentScope == nil {
+			continue
 		}
-		out = append(out, envItem{
-			ID:            e.ID,
-			Name:          e.Name,
-			VariableCount: len(keys),
-			VariableKeys:  keys,
-		})
+		for _, e := range col.EnvironmentScope.Local {
+			keys := make([]string, 0, len(e.Variables))
+			for _, kv := range e.Variables {
+				if !kv.Disabled && kv.Key != "" {
+					keys = append(keys, kv.Key)
+				}
+			}
+			out = append(out, envItem{
+				CollectionID:   col.ID,
+				CollectionName: col.Name,
+				ID:             e.ID,
+				Name:           e.Name,
+				VariableCount:  len(keys),
+				VariableKeys:   keys,
+			})
+		}
 	}
 	return map[string]any{"environments": out}, nil
 }
@@ -387,7 +395,7 @@ func (s *Server) toolRunRequest(ctx context.Context, rawArgs json.RawMessage) (a
 	if item == nil || item.Type != model.ItemRequest || item.Request == nil {
 		return nil, fmt.Errorf("request %q not found in collection %q", args.RequestID, args.CollectionID)
 	}
-	vars, err := resolveEnvVariables(st, col, args.EnvironmentID, args.EnvironmentOverrides)
+	vars, err := resolveEnvVariables(col, args.EnvironmentID, args.EnvironmentOverrides)
 	if err != nil {
 		return nil, err
 	}
@@ -465,7 +473,7 @@ func (s *Server) toolRunCollection(ctx context.Context, rawArgs json.RawMessage)
 	if !ok {
 		return nil, fmt.Errorf("collection %q not found", args.CollectionID)
 	}
-	envVars, err := resolveEnvOnly(st, col, args.EnvironmentID, args.EnvironmentOverrides)
+	envVars, err := resolveEnvOnly(col, args.EnvironmentID, args.EnvironmentOverrides)
 	if err != nil {
 		return nil, err
 	}
@@ -510,21 +518,18 @@ func (s *Server) toolRunCollection(ctx context.Context, rawArgs json.RawMessage)
 	}, nil
 }
 
-func resolveEnvVariables(st *store.Store, col model.Collection, envID string, overrides map[string]string) ([]model.KV, error) {
-	envVars, err := resolveEnvOnly(st, col, envID, overrides)
+func resolveEnvVariables(col model.Collection, envID string, overrides map[string]string) ([]model.KV, error) {
+	envVars, err := resolveEnvOnly(col, envID, overrides)
 	if err != nil {
 		return nil, err
 	}
 	return append(slices.Clone(col.Variables), envVars...), nil
 }
 
-func resolveEnvOnly(st *store.Store, col model.Collection, envID string, overrides map[string]string) ([]model.KV, error) {
+func resolveEnvOnly(col model.Collection, envID string, overrides map[string]string) ([]model.KV, error) {
 	var vars []model.KV
 	if strings.TrimSpace(envID) != "" {
 		env, ok := col.EnvironmentScope.FindLocal(envID)
-		if !ok {
-			env, ok = st.Environments().Get(envID)
-		}
 		if !ok {
 			return nil, fmt.Errorf("environment %q not found", envID)
 		}

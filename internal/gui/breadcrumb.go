@@ -352,7 +352,7 @@ func (a *App) breadcrumbCanSave(t *Tab, saved bool) bool {
 	}
 	if t.Kind == collectionSettingsTabKind {
 		d := a.collections.settings[t.ID]
-		return d != nil && !d.missing && t.Dirty && d.valid(t.TargetID == "")
+		return d != nil && !d.missing && t.Dirty && d.valid()
 	}
 	return t.Dirty || !saved
 }

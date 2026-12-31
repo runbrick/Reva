@@ -35,14 +35,6 @@ func TestResolveVarInfoPrecedenceAndScopes(t *testing.T) {
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.En)
 
-	// Add global variable.
-	if err := h.App.ensureP1().globals.Save([]model.KV{
-		{Key: "host", Value: "global.example.test", Description: "Global host"},
-		{Key: "shared", Value: "from-global"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
 	// Add collection with variable overriding "shared" and nested "baseUrl".
 	col, err := h.Svc.Collections.Create("API Suite")
 	if err != nil {
@@ -57,23 +49,16 @@ func TestResolveVarInfoPrecedenceAndScopes(t *testing.T) {
 	}
 
 	// Add environment overriding "host" and having a disabled "shared".
-	env, err := h.Svc.Environments.Create("Dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{
+	env := addEnv(t, h.Svc, col.ID, model.Environment{Name: "Dev", Variables: []model.KV{
 		{Key: "host", Value: "dev.example.test", Description: "Dev host"},
 		{Key: "shared", Value: "disabled-env", Disabled: true},
-	}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
+	}})
 	h.App.selectEnvironment(col.ID, env.ID)
 
 	tab := h.App.Active()
 	tab.CollectionID = col.ID
 
-	// Env wins over global.
+	// Env definition resolves with its own scope.
 	hostInfo := h.App.resolveVarInfo(tab, "host")
 	if hostInfo.Status != varStatusResolved || hostInfo.Value != "dev.example.test" || hostInfo.Description != "Dev host" || !strings.Contains(hostInfo.Scope, "Dev") {
 		t.Fatalf("hostInfo = %+v", hostInfo)
@@ -109,17 +94,10 @@ func TestVarURLBarHighlightsAndHoverCardShowsInfo(t *testing.T) {
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.Zh)
 
-	env, err := h.Svc.Environments.Create("本地开发")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{
+	env := addEnv(t, h.Svc, "", model.Environment{Name: "本地开发", Variables: []model.KV{
 		{Key: "baseUrl", Value: "http://127.0.0.1:8080", Description: "本地测试服务地址"},
-	}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	h.App.selectEnvironment("", env.ID)
+	}})
+	h.App.selectEnvironment(envCollection(t, h.Svc).ID, env.ID)
 
 	tab := h.App.Active()
 	tab.Request.URL = "{{baseUrl}}/users/{{missingVar}}"
@@ -179,6 +157,9 @@ func TestVarHoverCardNoEnvironmentHint(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.Zh)
+	if _, err := h.Svc.Collections.Create("API Suite"); err != nil {
+		t.Fatal(err)
+	}
 
 	tab := h.App.Active()
 	tab.Request.URL = "{{baseUrl}}/health"
@@ -213,15 +194,8 @@ func TestVarHighlightInParamsAndJSONBody(t *testing.T) {
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.En)
 
-	env, err := h.Svc.Environments.Create("Prod")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{{Key: "token", Value: "secret-123"}}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	h.App.selectEnvironment("", env.ID)
+	env := addEnv(t, h.Svc, "", model.Environment{Name: "Prod", Variables: []model.KV{{Key: "token", Value: "secret-123"}}})
+	h.App.selectEnvironment(envCollection(t, h.Svc).ID, env.ID)
 
 	tab := h.App.Active()
 	tab.Request.Params = []model.KV{{Key: "auth", Value: "{{token}}"}}
@@ -365,8 +339,28 @@ func TestVarFieldMidStringEditPreservesCaret(t *testing.T) {
 	}
 }
 
+func TestVariableCardWithoutCollectionOffersNoSaveTarget(t *testing.T) {
+	t.Setenv("REVA_HOME", t.TempDir())
+	h := newHarness(t)
+	h.App.S = i18n.For(i18n.En)
+	tab := h.App.Active()
+	tab.Request.URL = "https://{{service}}"
+	requestRepaint(h)
+	field := &h.App.requestTab(tab).urlField
+	token := field.tokens[0].rect
+	if err := h.D.Move(token.X+token.Width/2, token.Y+token.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if !showsWrapped(h, h.App.S.Env.NoCollections) || h.shows(h.App.S.Request.VarSave) {
+		t.Fatal("card should explain that a collection is needed")
+	}
+}
+
 func TestDefineMissingURLVariableFromHoverCard(t *testing.T) {
-	for _, target := range []string{"global", "collection", "shared environment", "collection environment"} {
+	for _, target := range []string{"collection", "empty environment", "collection environment"} {
 		t.Run(target, func(t *testing.T) {
 			t.Setenv("REVA_HOME", t.TempDir())
 			h := newHarness(t)
@@ -378,17 +372,12 @@ func TestDefineMissingURLVariableFromHoverCard(t *testing.T) {
 			}
 			tab.CollectionID = col.ID
 			labels := h.App.S.Request
-			wantScope := labels.VarScopeGlobal
+			wantScope := fmt.Sprintf(labels.VarScopeCollection, col.Name)
 			switch target {
-			case "collection":
-				wantScope = fmt.Sprintf(labels.VarScopeCollection, col.Name)
-			case "shared environment":
-				env, err := h.Svc.Environments.Create("Dev")
-				if err != nil {
-					t.Fatal(err)
-				}
+			case "empty environment":
+				env := addEnv(t, h.Svc, col.ID, model.Environment{Name: "Dev"})
 				h.App.selectEnvironment(col.ID, env.ID)
-				wantScope = fmt.Sprintf(labels.VarScopeGlobalEnv, env.Name)
+				wantScope = fmt.Sprintf(labels.VarScopeCollectionEnv, env.Name)
 			case "collection environment":
 				col.EnvironmentScope = &model.CollectionEnvironmentScope{
 					ActiveID: "local",
@@ -416,10 +405,6 @@ func TestDefineMissingURLVariableFromHoverCard(t *testing.T) {
 			if !field.definition.list || !h.shows("{{version}}") {
 				t.Fatal("URL variable list did not show the second variable")
 			}
-			if target == "global" {
-				h.click(labels.VarSaveTo)
-				h.click(wantScope)
-			}
 			h.typeInto(labels.VarEditValue, "api.example.test")
 			if err := h.D.Move(2, 2); err != nil {
 				t.Fatal(err)
@@ -446,10 +431,7 @@ func TestSelectEnvironmentFromMissingURLVariable(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.En)
-	env, err := h.Svc.Environments.Create("Development Environment")
-	if err != nil {
-		t.Fatal(err)
-	}
+	env := addEnv(t, h.Svc, "", model.Environment{Name: "Development Environment"})
 
 	tab := h.App.Active()
 	tab.Request.URL = "https://{{service}}"
@@ -464,7 +446,7 @@ func TestSelectEnvironmentFromMissingURLVariable(t *testing.T) {
 	}
 	h.click(h.App.S.Request.VarChooseEnv)
 	h.click(env.Name)
-	if active, ok := h.App.activeEnvironment(model.Collection{}); !ok || active.ID != env.ID {
+	if active, ok := h.App.activeEnvironment(envCollection(t, h.Svc)); !ok || active.ID != env.ID {
 		t.Fatalf("active environment = %+v, found = %t", active, ok)
 	}
 }
@@ -486,11 +468,6 @@ func TestEditResolvedVariableFromRequestHoverCard(t *testing.T) {
 			if err := h.Svc.Collections.Save(col); err != nil {
 				t.Fatal(err)
 			}
-			globals := h.App.ensureP1().globals
-			if err := globals.Save([]model.KV{{Key: "endpoint", Value: "https://global.example.test"}}); err != nil {
-				t.Fatal(err)
-			}
-
 			tab := h.App.Active()
 			tab.Request.Params[0].Value = "{{endpoint}}"
 			requestRepaint(h)
@@ -519,13 +496,6 @@ func TestEditResolvedVariableFromRequestHoverCard(t *testing.T) {
 			}
 
 			labels := h.App.S.Request
-			h.click(labels.VarSaveTo)
-			h.click(labels.VarScopeGlobal)
-			if got := field.definition.value; got != "https://global.example.test" {
-				t.Fatalf("global scope value = %q", got)
-			}
-			h.click(labels.VarSaveTo)
-			h.click(fmt.Sprintf(labels.VarScopeCollection, col.Name))
 			h.click(labels.VarEditValue)
 			if _, err := h.D.ShortcutChord(ui.Primary, 'a'); err != nil {
 				t.Fatal(err)
@@ -540,9 +510,6 @@ func TestEditResolvedVariableFromRequestHoverCard(t *testing.T) {
 			}
 			if saved.Variables[2] != col.Variables[2] {
 				t.Fatal("save changed a disabled duplicate")
-			}
-			if got := globals.List()[0].Value; got != "https://global.example.test" {
-				t.Fatalf("global variable was overwritten: %q", got)
 			}
 			if tab.Request.Params[0].Value != "{{endpoint}}" || tab.Dirty {
 				t.Fatal("save changed the request draft")

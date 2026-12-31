@@ -28,8 +28,7 @@ func (a *App) recordNetworkEvent(job *sendJob, r execution.Result) {
 		return
 	}
 	p := a.ensureP1()
-	combinedVars := append(p.globals.Enabled(), r.Variables...)
-	expanded := vars.Apply(r.Prepared, combinedVars)
+	expanded := vars.Apply(r.Prepared, r.Variables)
 	proxyUsed := strings.TrimSpace(expanded.Options.ProxyURL)
 	if strings.EqualFold(proxyUsed, "direct") || strings.EqualFold(proxyUsed, "none") {
 		proxyUsed = ""

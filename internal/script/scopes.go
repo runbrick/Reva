@@ -20,7 +20,7 @@ type Scopes struct {
 	shared                                    bool // legacy single-slice RunPre and RunTests callers
 }
 
-// Values returns the variable snapshot for request expansion, excluding globals.
+// Values returns the variable snapshot for request expansion.
 func (s *Scopes) Values() []model.KV {
 	if s.shared {
 		return s.Environment
@@ -33,19 +33,22 @@ func (s *Scopes) Values() []model.KV {
 
 func (r *runner) effectiveVars() []model.KV {
 	if r.scopes.shared {
-		return slices.Concat(r.globals, r.scopes.Iteration, r.scopes.Environment)
+		return slices.Concat(r.scopes.Iteration, r.scopes.Environment)
 	}
-	return slices.Concat(r.globals, r.scopes.Values())
+	return r.scopes.Values()
 }
 
 func (r *runner) scope(name string) *[]model.KV {
 	switch name {
-	case "globals":
-		return &r.globals
 	case "iterationData":
 		return &r.scopes.Iteration
 	case "collectionVariables":
 		return &r.scopes.Collection
+	case "globals":
+		// Reva has no global scope; imported scripts use the collection's.
+		if !r.scopes.shared {
+			return &r.scopes.Collection
+		}
 	case "variables":
 		if !r.scopes.shared {
 			return &r.scopes.Local
@@ -79,10 +82,8 @@ func (r *runner) scopeSet(name, key, value string, unset bool) {
 	switch name {
 	case "environment":
 		r.recordMutation(&r.envMutations, m)
-	case "collectionVariables":
+	case "collectionVariables", "globals":
 		r.recordMutation(&r.collectionMutations, m)
-	case "globals":
-		r.recordMutation(&r.globalMutations, m)
 	}
 }
 

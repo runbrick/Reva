@@ -45,7 +45,7 @@ func TestImportSmokeReviewGateAndEdit(t *testing.T) {
 			openImportForTest(h)
 			importTypeInto(h, input)
 			reviewImportForTest(h)
-			if len(h.Svc.Collections.List()) != 0 || len(h.Svc.Environments.List()) != 0 || len(h.App.tabs) != 1 {
+			if len(h.Svc.Collections.List()) != 0 || len(allEnvs(h.Svc)) != 0 || len(h.App.tabs) != 1 {
 				t.Fatal("review mutated data")
 			}
 			if h.App.importer.preview == nil {
@@ -110,15 +110,13 @@ func TestImportSmokeNativeEnvironmentAndHAR(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := fake.New()
-			existing, err := svc.Environments.Create("Active")
+			prior, err := svc.Collections.Create("Existing")
 			if err != nil {
 				t.Fatal(err)
 			}
+			existing := addEnv(t, svc, prior.ID, model.Environment{Name: "Active"})
+			useEnv(t, svc, prior.ID, existing.ID)
 			settings := svc.Settings.Get()
-			settings.ActiveEnvID = existing.ID
-			if err := svc.Settings.Save(settings); err != nil {
-				t.Fatal(err)
-			}
 			h := newHarness(t, svc)
 			before := h.App.Active().Request.Clone()
 			openImportForTest(h)
@@ -127,7 +125,7 @@ func TestImportSmokeNativeEnvironmentAndHAR(t *testing.T) {
 			if h.App.importer.preview == nil {
 				t.Fatalf("no preview: %s", h.App.importer.err)
 			}
-			if len(svc.Collections.List()) != 0 || len(svc.Environments.List()) != 1 {
+			if len(svc.Collections.List()) != 1 || len(allEnvs(svc)) != 1 {
 				t.Fatal("review saved prematurely")
 			}
 			if tc.warn {
@@ -140,16 +138,23 @@ func TestImportSmokeNativeEnvironmentAndHAR(t *testing.T) {
 			wantSettings := settings
 			if !tc.env {
 				cols := svc.Collections.List()
-				if len(cols) != 1 {
+				if len(cols) != 2 {
 					t.Fatal("collection missing")
 				}
-				wantSettings.WorkspaceCollectionID = cols[0].ID
+				for _, col := range cols {
+					if col.ID != prior.ID {
+						wantSettings.WorkspaceCollectionID = col.ID
+					}
+				}
 			}
 			if svc.Settings.Get() != wantSettings || h.App.Active().Request.URL != before.URL || len(h.App.tabs) != 1 || len(svc.History.List()) != 0 {
 				t.Fatal("import changed settings, active draft, tabs or history")
 			}
 			if tc.env {
-				envs := svc.Environments.List()
+				if activeEnvID(t, svc, prior.ID) != existing.ID {
+					t.Fatal("a later import replaced the active environment")
+				}
+				envs := allEnvs(svc)
 				if len(envs) != 2 {
 					t.Fatalf("environments=%#v", envs)
 				}
@@ -167,28 +172,19 @@ func TestImportSmokeNativeEnvironmentAndHAR(t *testing.T) {
 	}
 }
 
-type smokeRetryEnvironments struct {
-	service.EnvironmentService
+type smokeRetryCollections struct {
+	service.CollectionService
 	fail           bool
-	saves, creates int
+	imports, saves int
 }
 
-func (s *smokeRetryEnvironments) Create(string) (model.Environment, error) {
-	s.creates++
-	return model.Environment{}, errors.New("must not create")
-}
-func (s *smokeRetryEnvironments) Save(env model.Environment) error {
+// Save is how an imported environment reaches its collection.
+func (s *smokeRetryCollections) Save(col model.Collection) error {
 	s.saves++
 	if s.fail {
 		return errors.New("PRIVATE_DISK_FAILURE")
 	}
-	return s.EnvironmentService.Save(env)
-}
-
-type smokeRetryCollections struct {
-	service.CollectionService
-	fail    bool
-	imports int
+	return s.CollectionService.Save(col)
 }
 
 func (s *smokeRetryCollections) Import(col model.Collection) (model.Collection, error) {
@@ -202,9 +198,15 @@ func TestImportSmokeSaveRetryAndCancel(t *testing.T) {
 	for _, environment := range []bool{false, true} {
 		t.Run(fmt.Sprint(environment), func(t *testing.T) {
 			svc := fake.New()
-			env := &smokeRetryEnvironments{EnvironmentService: svc.Environments, fail: true}
+			want := 0
+			if environment {
+				if _, err := svc.Collections.Create("Target"); err != nil {
+					t.Fatal(err)
+				}
+				want = 1
+			}
 			cols := &smokeRetryCollections{CollectionService: svc.Collections, fail: true}
-			svc.Environments, svc.Collections = env, cols
+			svc.Collections = cols
 			h := newHarness(t, svc)
 			input := smokeCleanCollection
 			if environment {
@@ -218,22 +220,22 @@ func TestImportSmokeSaveRetryAndCancel(t *testing.T) {
 			if !h.App.importer.open || h.App.importer.preview != preview || h.App.importer.input != input || !h.shows(h.App.S.Import.SaveError) || h.shows("PRIVATE_DISK_FAILURE") {
 				t.Fatal("save failure discarded review or exposed raw error")
 			}
-			if len(svc.Environments.List()) != 0 || len(svc.Collections.List()) != 0 || env.creates != 0 {
+			if len(allEnvs(svc)) != 0 || len(svc.Collections.List()) != want {
 				t.Fatal("failed save left an entity")
 			}
-			env.fail, cols.fail = false, false
+			cols.fail = false
 			h.click(h.App.S.Import.Submit)
-			if h.App.importer.open || len(svc.Environments.List())+len(svc.Collections.List()) != 1 {
+			if h.App.importer.open || len(allEnvs(svc))+len(svc.Collections.List()) != want+1 {
 				t.Fatal("retry failed")
 			}
-			if environment && env.saves != 2 || !environment && cols.imports != 2 {
+			if environment && cols.saves != 2 || !environment && cols.imports != 2 {
 				t.Fatal("unexpected number of writes")
 			}
 			openImportForTest(h)
 			importTypeInto(h, input)
 			reviewImportForTest(h)
 			h.click(h.App.S.Import.Cancel)
-			if len(svc.Environments.List())+len(svc.Collections.List()) != 1 {
+			if len(allEnvs(svc))+len(svc.Collections.List()) != want+1 {
 				t.Fatal("cancel wrote data")
 			}
 		})

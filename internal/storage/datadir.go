@@ -42,6 +42,7 @@ var (
 		"settings.json",
 		"history.json",
 		"globals.json",
+		"globals.json.migrated",
 		"certs.json",
 		"cookies.json",
 		"mock_servers.json",
@@ -55,6 +56,7 @@ var (
 	revaDataDirs = []string{
 		"collections",
 		"environments",
+		"environments.migrated",
 		HistoryResponsesDir,
 		"scripts",
 	}

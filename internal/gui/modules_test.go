@@ -17,7 +17,7 @@ func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
 	col, err := svc.Collections.Create("Shop")
 	authMust(t, err)
 	env := model.Environment{ID: "dev", Name: "Development"}
-	authMust(t, svc.Environments.Save(env))
+	addEnv(t, svc, col.ID, env)
 	h := newHarness(t, svc)
 	a := h.App
 	if !a.saveModule(collectionNode{collectionID: col.ID}, "Orders") {
@@ -30,12 +30,11 @@ func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
 	req, err = svc.Collections.SaveRequest(col.ID, col.Items[0].ID, req)
 	authMust(t, err)
 	a.selectEnvironment(col.ID, env.ID)
-	tab := a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments)
+	a.openEnvironment(col.ID, env.ID)
 	requestRepaint(h)
-	h.click(a.S.Collections.EditURLs)
 	h.typeInto(a.S.Collections.BaseURL+" · Orders", "https://shop.test/v1/")
 	requestRepaint(h)
-	a.saveCollectionSettings(tab)
+	h.click(a.S.Env.Save)
 	a.OpenRequest(req, col.ID)
 	requestRepaint(h)
 	if !h.shows("https://shop.test/v1") {
@@ -58,8 +57,8 @@ func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
 		t.Fatalf("prefix (%v,%v) must precede path (%v,%v)", prefixX, prefixY, pathX, pathY)
 	}
 	want := "https://shop.test/v2/orders?id=7"
-	if a.Active().Dirty || tab.Dirty {
-		t.Fatalf("prefix=%v dirty=%v tab=%v edit=%+v", h.shows("https://shop.test/v2"), a.Active().Dirty, tab.Dirty, a.requestTab(a.Active()).prefix)
+	if a.Active().Dirty || a.env.current().dirty() {
+		t.Fatalf("prefix=%v dirty=%v draft=%v edit=%+v", h.shows("https://shop.test/v2"), a.Active().Dirty, a.env.current().dirty(), a.requestTab(a.Active()).prefix)
 	}
 	command, err := a.requestCURLFor(a.Active())
 	if err != nil || !strings.Contains(command, want) {
@@ -82,53 +81,61 @@ func TestModuleConvertAndLocalPrefix(t *testing.T) {
 	if !a.saveModule(collectionNode{collectionID: col.ID, id: folder.ID}, "") {
 		t.Fatal("convert")
 	}
-	a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments)
+	a.openEnvironment(col.ID, "")
 	requestRepaint(h)
-	h.click(a.S.Collections.NewLocalEnvironment)
+	h.click(a.S.Env.New)
 	h.typeInto(a.S.Collections.BaseURL+" · Products", "https://products.test")
-	h.click(a.S.Collections.Save)
+	h.click(a.S.Env.Save)
 	authMust(t, h.Svc.Collections.RenameItem(col.ID, folder.ID, "Renamed"))
 	stored, _ := h.Svc.Collections.Get(col.ID)
-	if stored.Items[0].ID != folder.ID || stored.Items[0].ModuleID == "" || stored.ModulePrefix(model.Request{ModuleID: stored.Items[0].ModuleID}, stored.EnvironmentScope.Local[0].ID) != "https://products.test" {
+	if stored.Items[0].ID != folder.ID || stored.Items[0].ModuleID == "" || stored.EnvironmentScope.Prefix(stored.EnvironmentScope.Local[0].ID, stored.Items[0].ModuleID) != "https://products.test" {
 		t.Fatal("conversion or rename lost settings")
 	}
 
 	dup := cloneCollectionForDuplicate(stored, "Copy")
-	if dup.ModulePrefix(model.Request{ModuleID: dup.Items[0].ModuleID}, dup.EnvironmentScope.Local[0].ID) != "https://products.test" {
+	if dup.EnvironmentScope.Prefix(dup.EnvironmentScope.Local[0].ID, dup.Items[0].ModuleID) != "https://products.test" {
 		t.Fatal("duplicate lost module prefix")
 	}
 }
 
-func TestModulePickerFolderVisibility(t *testing.T) {
+// The module follows the folder: there is nothing to pick, and a plain folder
+// shows no prefix for an empty address bar.
+func TestModulePrefixFollowsFolder(t *testing.T) {
 	h := newHarness(t)
 	col, err := h.Svc.Collections.Create("Shop")
 	authMust(t, err)
 	a := h.App
 	a.saveModule(collectionNode{collectionID: col.ID}, "Orders")
 	col, _ = h.Svc.Collections.Get(col.ID)
-	for _, tc := range []struct {
-		parent, path string
-		picker       bool
-	}{
-		{"", "", false}, {"", "/health", false}, {col.Items[0].ID, "/nested", true},
+	module := col.Items[0]
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: "dev",
+		Local: []model.Environment{{Version: model.SchemaVersion, ID: "dev", Name: "Dev"}},
+		ModuleURLs: []model.ModuleURL{
+			{EnvironmentID: "dev", ModuleID: model.DefaultModule, URL: "https://shop.test"},
+			{EnvironmentID: "dev", ModuleID: module.ModuleID, URL: "https://orders.test"},
+		}}
+	authMust(t, h.Svc.Collections.Save(col))
+	for _, tc := range []struct{ parent, path, want string }{
+		{"", "", ""},
+		{"", "/health", "https://shop.test"},
+		{module.ID, "/nested", "https://orders.test"},
 	} {
 		folder, err := h.Svc.Collections.AddFolder(col.ID, tc.parent, "Folder")
 		authMust(t, err)
 		req := model.NewRequest("")
-		req.URL = tc.path
-		req.Name = "Lookup"
+		req.URL, req.Name = tc.path, "Lookup"
 		req, err = h.Svc.Collections.SaveRequest(col.ID, folder.ID, req)
 		authMust(t, err)
 		a.OpenRequest(req, col.ID)
 		requestRepaint(h)
-		found := false
 		for _, label := range h.hitLabels() {
 			if label == a.S.Collections.Module {
-				found = true
+				t.Fatalf("%+v: a module can still be picked: %v", tc, h.hitLabels())
 			}
 		}
-		if found != tc.picker {
-			t.Fatalf("%+v: %v", tc, h.hitLabels())
+		shown := h.shows("https://shop.test") || h.shows("https://orders.test")
+		if shown != (tc.want != "") || tc.want != "" && !h.shows(tc.want) {
+			t.Fatalf("%+v: wrong prefix: %+v", tc, h.D.Snapshot().Labels)
 		}
 	}
 }

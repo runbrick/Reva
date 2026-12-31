@@ -2,15 +2,14 @@ package i18n
 
 // Collections holds the strings of the collections sidebar and save dialog. Owned by that feature's PR.
 type Collections struct {
-	NewModule, ConvertModule, Module, DefaultModule       string
-	BaseURL, ImportBase, InheritedModule, MissingURL      string
-	PreviewURL, ModuleCollection, EditURLs, MissingModule string
-	PrefixConflict, PrefixHelp                            string
+	NewModule, ConvertModule, Module, DefaultModule string
+	BaseURL, ImportBase, MissingURL                 string
+	PreviewURL, EditURLs, MissingModule             string
+	PrefixConflict, PrefixHelp                      string
 
 	Settings, FolderSettings, ModuleSettings, SettingsTitle, FolderSettingsTitle, ModuleSettingsTitle     string
 	General, DiscardReload, Unsaved, SettingsSaved, SettingsSaveFailed                                    string
-	Environments, LocalEnvironments, SharedEnvironments, NewLocalEnvironment                              string
-	LocalEnvironmentsHelp, SharedEnvironmentsHelp, NoLocalEnvironments, NoSharedEnvironments              string
+	Environments, EnvironmentsHelp                                                                        string
 	SettingsMissing, SettingsHelp, SettingsNavigation, SettingsContent                                    string
 	DiscardHelp, SettingsFor, SettingsForTarget, RequestCount, SidebarCount                               string
 	APISection, OrganizeSection, ExportSection, NativeJSON, NativeJSONHelp                                string
@@ -78,9 +77,7 @@ type Collections struct {
 }
 
 var collectionsZh = Collections{
-	Environments: "集合环境", LocalEnvironments: "集合专用环境", SharedEnvironments: "全局环境（共享）", NewLocalEnvironment: "新建专用环境",
-	LocalEnvironmentsHelp: "仅归属于当前集合，不会出现在其他集合中。", SharedEnvironmentsHelp: "勾选可在当前集合的环境选择器中使用的全局环境。",
-	NoLocalEnvironments: "尚无集合专用环境，点击“新建专用环境”创建。", NoSharedEnvironments: "尚无全局环境，可在“管理全局环境”中创建。",
+	Environments: "环境", EnvironmentsHelp: "环境属于各自的集合，在环境页中管理。",
 	Settings: "集合设置", FolderSettings: "文件夹设置", ModuleSettings: "模块设置", SettingsTitle: "%s · 集合设置", FolderSettingsTitle: "%s · 文件夹设置", ModuleSettingsTitle: "%s · 模块设置",
 	General: "概览", DiscardReload: "放弃", DiscardHelp: "放弃更改并重新加载", Unsaved: "有未保存的更改", SettingsSaved: "设置已保存", SettingsSaveFailed: "无法保存设置，请重试。",
 	SettingsFor: "%s 的设置", SettingsForTarget: "%s 的设置（%s）", RequestCount: "共 %d 个请求", SidebarCount: "(%d)",
@@ -123,9 +120,9 @@ var collectionsZh = Collections{
 	NewGraphQL:   "新建 GraphQL 请求",
 	NewSSE:       "新建 SSE 请求",
 	NewModule:    "新建模块", ConvertModule: "转换为模块", Module: "模块", DefaultModule: "默认模块",
-	BaseURL: "前置 URL", ImportBase: "从 baseUrl 导入", InheritedModule: "继承 · ", MissingURL: "请检查当前环境和模块的前置 URL",
+	BaseURL: "前置 URL", ImportBase: "从 baseUrl 导入", MissingURL: "请检查当前环境和模块的前置 URL",
 	PrefixConflict: "集合设置中有未保存的前置 URL，请先保存或放弃更改。", PrefixHelp: "保存后，当前环境中使用此模块的所有请求都会使用新地址。",
-	PreviewURL: "请求地址预览", ModuleCollection: "所属集合", EditURLs: "配置前置 URL", MissingModule: "模块已删除",
+	PreviewURL: "请求地址预览", EditURLs: "配置前置 URL", MissingModule: "模块已删除",
 
 	Title: "我的集合", NewCollection: "新建集合", NewFolder: "新建文件夹", NewRequest: "新建请求",
 	Empty: "尚无集合，创建集合以保存请求。", Name: "名称", Collection: "集合", Folder: "文件夹", Root: "集合根目录",
@@ -176,9 +173,7 @@ var collectionsZh = Collections{
 }
 
 var collectionsEn = Collections{
-	Environments: "Collection environments", LocalEnvironments: "Collection-only environments", SharedEnvironments: "Global environments (shared)", NewLocalEnvironment: "New collection environment",
-	LocalEnvironmentsHelp: "Belong only to this collection and stay hidden from other collections.", SharedEnvironmentsHelp: "Choose which global environments appear in this collection's environment switcher.",
-	NoLocalEnvironments: "No collection-only environments yet. Click “New collection environment” to create one.", NoSharedEnvironments: "No global environments yet. Create one in “Manage global environments”.",
+	Environments: "Environments", EnvironmentsHelp: "Environments belong to their collection and are managed on the Environments page.",
 	Settings: "Collection settings", FolderSettings: "Folder settings", ModuleSettings: "Module settings", SettingsTitle: "%s · Collection settings", FolderSettingsTitle: "%s · Folder settings", ModuleSettingsTitle: "%s · Module settings",
 	General: "Overview", DiscardReload: "Discard", DiscardHelp: "Discard changes and reload", Unsaved: "Unsaved changes", SettingsSaved: "Settings saved", SettingsSaveFailed: "Could not save settings. Please try again.",
 	SettingsFor: "Settings for %s", SettingsForTarget: "Settings for %s (%s)", RequestCount: "%d requests", SidebarCount: "(%d)",
@@ -221,9 +216,9 @@ var collectionsEn = Collections{
 	NewGraphQL:   "New GraphQL request",
 	NewSSE:       "New SSE request",
 	NewModule:    "New module", ConvertModule: "Convert to module", Module: "Module", DefaultModule: "Default module",
-	BaseURL: "Base URL", ImportBase: "Import from baseUrl", InheritedModule: "Inherit · ", MissingURL: "Check the environment and module base URL",
+	BaseURL: "Base URL", ImportBase: "Import from baseUrl", MissingURL: "Check the environment and module base URL",
 	PrefixConflict: "Save or discard the pending base URL in collection settings first.", PrefixHelp: "Saving changes the base URL for all requests using this module in this environment.",
-	PreviewURL: "URL preview", ModuleCollection: "Collection for module URLs", EditURLs: "Configure base URLs", MissingModule: "Missing module",
+	PreviewURL: "URL preview", EditURLs: "Configure base URLs", MissingModule: "Missing module",
 
 	Title: "My collections", NewCollection: "New collection", NewFolder: "New folder", NewRequest: "New request",
 	Empty: "No collections yet. Create one to save requests.", Name: "Name", Collection: "Collection", Folder: "Folder", Root: "Collection root",

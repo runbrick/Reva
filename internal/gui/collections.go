@@ -455,9 +455,6 @@ func (a *App) collectionsPane() {
 					s.addOpen = !s.addOpen
 				}
 				ui.Menu(add, &s.addOpen, func(menu *ui.MenuItems) {
-					if menu.Item(text.NewCollection).Icon(icons.Plus).Clicked() {
-						ui.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
-					}
 					folderTarget := s.selected
 					if folderTarget.collectionID == "" && hasRoot {
 						folderTarget = rootNode

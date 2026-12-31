@@ -54,6 +54,8 @@ type searchResult struct {
 	nameText, detailText        searchText
 	request                     model.Request
 	collectionID, environmentID string
+	collectionName              string
+	collectionOrder             int
 	tabID                       int
 	action                      searchAction
 }
@@ -61,26 +63,18 @@ type searchResult struct {
 func (s *searchState) rowLabel(i int) string { return s.rows[i].name }
 func (s *searchState) rowHeader(i int) bool  { return s.rows[i].header }
 
-// searchBox declares the titlebar search field (opens the palette).
+// searchButton declares the titlebar icon that opens the search palette.
 // Owned by the search PR.
-func (a *App) searchBox() {
-	theme := ui.PageTheme()
-	hint := a.shortcutFor(shortcutSearch).label
-	boxWidth := Space6 * 14
-	if ui.PageBounds().Width < 1100 {
-		boxWidth = Space6 * 9
-	}
-	box := ui.Row().Width(boxWidth).Height(30).Shrink(1).MinWidth(0).
-		PadX(Space2).Gap(Space2).Items(ui.Center).
-		Background(a.palette.Subtle).Radius(theme.Metrics.RadiusSurface).
-		Hit(partID("global-search"), a.S.Search.Title).
-		Hover(ui.Look{}.Background(theme.Hover).Border(a.palette.BorderStrong)).Focus(ui.Look{}.Ring(2, theme.Ring)).Children(func() {
-		ui.Icon(icons.Search).Size(14, 14).Color(theme.MutedForeground)
-		ui.Text(a.S.Search.Placeholder).FontSize(theme.Metrics.FontSizeS).Muted().Grow(1).Ellipsis()
-		ui.Text(hint).FontSize(10).Mono().Muted().Background(theme.Card).Border(1, theme.Border).
-			PadX(Space1).Radius(theme.Metrics.RadiusItem()).MinWidth(0).Ellipsis()
+func (a *App) searchButton() {
+	theme, title := ui.PageTheme(), a.S.Search.Title
+	const size float32 = 30
+	button := ui.ButtonBase(title).Size(size, size).Shrink(0).
+		Radius(theme.Metrics.RadiusControl).Tooltip(title + "  " + a.shortcutFor(shortcutSearch).label).
+		Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Muted)).
+		Focus(ui.Look{}.Ring(2, theme.Ring)).Transition().Children(func() {
+		ui.Icon(icons.Search).Size(15, 15).Color(theme.MutedForeground)
 	})
-	if box.Clicked() {
+	if button.Clicked() {
 		a.openSearch()
 	}
 }
@@ -193,7 +187,7 @@ func (a *App) searchPalette() {
 				if box.Clicked() {
 					s.selected, s.submit = row.Index, true
 				}
-			}).FillWidth().Grow(1).Label(a.S.Search.Results)
+			}).FillWidth().Grow(1).AlwaysScrollbars().Label(a.S.Search.Results)
 			if s.reset {
 				s.list.Select(s.selected)
 				s.list.ScrollTo(0, ui.ListStart)
@@ -279,8 +273,8 @@ func (a *App) indexSearch() {
 		}
 		return text.Untitled
 	}
-	var items func([]model.Item, string, string)
-	items = func(nodes []model.Item, collectionID, path string) {
+	var items func([]model.Item, searchResult, string)
+	items = func(nodes []model.Item, group searchResult, path string) {
 		for _, item := range nodes {
 			if item.Request != nil {
 				r := *item.Request
@@ -288,15 +282,17 @@ func (a *App) indexSearch() {
 				if name == "" {
 					name = requestName(r)
 				}
-				add(searchResult{kind: searchRequest, name: name, detail: path + " · " + r.URL, request: r, collectionID: collectionID})
+				found := group
+				found.name, found.detail, found.request = name, path+" · "+r.URL, r
+				add(found)
 			}
 			if len(item.Items) > 0 {
-				items(item.Items, collectionID, path+" / "+item.Name)
+				items(item.Items, group, path+" / "+item.Name)
 			}
 		}
 	}
-	for _, col := range a.Svc.Collections.List() {
-		items(col.Items, col.ID, col.Name)
+	for i, col := range a.Svc.Collections.List() {
+		items(col.Items, searchResult{kind: searchRequest, collectionID: col.ID, collectionName: col.Name, collectionOrder: i}, col.Name)
 	}
 	for _, tab := range a.Tabs() {
 		if tab.Kind == collectionSettingsTabKind {
@@ -331,13 +327,20 @@ func (a *App) indexSearch() {
 		if results[i].kind != results[j].kind {
 			return results[i].kind < results[j].kind
 		}
+		if results[i].collectionOrder != results[j].collectionOrder {
+			return results[i].collectionOrder < results[j].collectionOrder
+		}
 		return results[i].prefix && !results[j].prefix
 	})
+	// Requests are grouped per collection, everything else by kind.
+	newGroup := func(i int) bool {
+		return i == 0 || results[i].kind != results[i-1].kind || results[i].collectionOrder != results[i-1].collectionOrder
+	}
 	// Insert headers backwards in the reused slice so source rows are not
 	// overwritten before they have been copied.
 	groups := 0
-	for i, r := range results {
-		if i == 0 || r.kind != results[i-1].kind {
+	for i := range results {
+		if newGroup(i) {
 			groups++
 		}
 	}
@@ -345,11 +348,15 @@ func (a *App) indexSearch() {
 	results = append(results, make([]searchResult, groups)...)
 	labels := [...]string{text.Requests, text.Tabs, text.History, text.Environments, text.Commands}
 	for i, at := n-1, len(results)-1; i >= 0; i-- {
-		r := results[i]
+		r, first := results[i], newGroup(i) // read before the slot is reused
 		results[at] = r
 		at--
-		if i == 0 || r.kind != results[i-1].kind {
-			results[at] = searchResult{kind: r.kind, header: true, name: labels[r.kind]}
+		if first {
+			header := labels[r.kind]
+			if r.collectionName != "" {
+				header = r.collectionName
+			}
+			results[at] = searchResult{kind: r.kind, header: true, name: header}
 			at--
 		}
 	}

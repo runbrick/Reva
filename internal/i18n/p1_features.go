@@ -128,7 +128,7 @@ var p1Zh = P1Features{
 	GlobalsSaved:       "全局变量已保存",
 
 	PersistScriptVars:     "持久化脚本变量写回",
-	PersistScriptVarsDesc: "允许 pm.environment.set 和 pm.globals.set 将变更写回活动环境或全局变量存储。",
+	PersistScriptVarsDesc: "允许 pm.environment.set、pm.collectionVariables.set 和 pm.globals.set 将变更写回活动环境、集合或全局变量存储。",
 
 	ProxySection:       "代理配置",
 	ProxyURL:           "代理地址",
@@ -238,7 +238,7 @@ var p1En = P1Features{
 	GlobalsSaved:       "Global variables saved",
 
 	PersistScriptVars:     "Persist script variable updates",
-	PersistScriptVarsDesc: "Allow pm.environment.set and pm.globals.set to write back to the active environment or global store.",
+	PersistScriptVarsDesc: "Allow pm.environment.set, pm.collectionVariables.set and pm.globals.set to write back to the active environment, collection or global store.",
 
 	ProxySection:       "Proxy",
 	ProxyURL:           "Proxy URL",

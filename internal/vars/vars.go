@@ -31,10 +31,16 @@ func Expand(s string, vars []model.KV) string {
 	if !strings.Contains(s, "{{") {
 		return s
 	}
-	return expandRecursive(s, vars, 0, nil)
+	return expandRecursive(s, vars, 0, nil, true)
 }
 
-func expandRecursive(s string, vars []model.KV, depth int, visiting map[string]bool) string {
+// ExpandDefined is Expand without the built-in dynamic variables, which would
+// otherwise yield a different value on every call.
+func ExpandDefined(s string, vars []model.KV) string {
+	return expandRecursive(s, vars, 0, nil, false)
+}
+
+func expandRecursive(s string, vars []model.KV, depth int, visiting map[string]bool, dynamic bool) string {
 	if depth >= MaxExpandDepth || !strings.Contains(s, "{{") {
 		return s
 	}
@@ -65,11 +71,11 @@ func expandRecursive(s string, vars []model.KV, depth int, visiting map[string]b
 					visiting = make(map[string]bool, 4)
 				}
 				visiting[name] = true
-				v = expandRecursive(v, vars, depth+1, visiting)
+				v = expandRecursive(v, vars, depth+1, visiting, dynamic)
 				delete(visiting, name)
 			}
 			b.WriteString(v)
-		} else if v, ok := LookupDynamic(name); ok {
+		} else if v, ok := LookupDynamic(name); ok && dynamic {
 			b.WriteString(v)
 		} else {
 			b.WriteString(s[start : end+2])

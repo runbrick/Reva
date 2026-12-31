@@ -172,10 +172,12 @@ type Result struct {
 	Variables        []model.KV
 	Captures         []model.KV           `json:"-"`
 	EnvMutations     []script.VarMutation `json:"-"`
-	GlobalMutations  []script.VarMutation `json:"-"`
-	FailedRedirects  []model.RedirectHop  `json:"-"`
-	FailedTrace      *model.RequestTrace  `json:"-"`
-	HistoryRequest   model.Request
+	// CollectionMutations records pm.collectionVariables set/unset calls.
+	CollectionMutations []script.VarMutation `json:"-"`
+	GlobalMutations     []script.VarMutation `json:"-"`
+	FailedRedirects     []model.RedirectHop  `json:"-"`
+	FailedTrace         *model.RequestTrace  `json:"-"`
+	HistoryRequest      model.Request
 }
 
 // Failed reports operational/script failures and failed assertions. HTTP status
@@ -250,6 +252,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		r.Tests.Assertions = append(r.Tests.Assertions, preOut.Results...)
 		r.Pre.Logs = append(r.Pre.Logs, preOut.Logs...)
 		r.EnvMutations = append(r.EnvMutations, preOut.EnvMutations...)
+		r.CollectionMutations = append(r.CollectionMutations, preOut.CollectionMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, preOut.GlobalMutations...)
 		r.Pre.Err = preOut.Err
 		if preOut.Err != nil {
@@ -309,6 +312,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		r.Tests.Logs = append(r.Tests.Logs, testOut.Logs...)
 		r.Captures = append(r.Captures, testOut.Captures...)
 		r.EnvMutations = append(r.EnvMutations, testOut.EnvMutations...)
+		r.CollectionMutations = append(r.CollectionMutations, testOut.CollectionMutations...)
 		r.GlobalMutations = append(r.GlobalMutations, testOut.GlobalMutations...)
 		r.Tests.Err = testOut.Err
 		if testOut.Err != nil {

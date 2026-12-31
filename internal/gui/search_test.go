@@ -201,8 +201,8 @@ func TestSearchPlatformHintsAndLanguages(t *testing.T) {
 				if platform == "darwin" {
 					want = "⌘ K"
 				}
-				if !h.shows(want) || !h.shows(h.App.S.Search.Placeholder) {
-					t.Fatalf("missing localized search field or %q", want)
+				if got := h.App.shortcutFor(shortcutSearch).label; got != want {
+					t.Fatalf("search shortcut hint = %q, want %q", got, want)
 				}
 				h.click(h.App.S.Search.Title)
 				h.pump()
@@ -435,7 +435,7 @@ func TestSearchArrowsRevealVirtualizedResults(t *testing.T) {
 
 func BenchmarkSearchClosedPaint(b *testing.B) {
 	a := New(fake.New())
-	page := ui.NewPage(ui.PageConfig{View: func() { a.searchBox(); a.searchPalette() }, Theme: &a.theme})
+	page := ui.NewPage(ui.PageConfig{View: func() { a.searchButton(); a.searchPalette() }, Theme: &a.theme})
 	d, err := app.NewDriver(desktop.Configure(page, app.Config{Width: 1280, Height: 800}), nil)
 	if err != nil {
 		b.Fatal(err)

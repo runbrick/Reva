@@ -11,7 +11,9 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/netlog"
+	"github.com/runbrick/reva/internal/script"
 	"github.com/runbrick/reva/internal/storage"
+	"github.com/vivaui/viva/ui"
 )
 
 type historyViewTab uint8
@@ -97,8 +99,8 @@ func (a *App) p1ModuleDir() string {
 	return filepath.Join(dir, "scripts")
 }
 
-// applyScriptVarWriteBack persists pm.environment.set/unset and pm.globals.set/unset
-// unless Settings.DisablePersistScriptVars is set.
+// applyScriptVarWriteBack persists set/unset calls on pm.environment,
+// pm.collectionVariables and pm.globals unless Settings.DisablePersistScriptVars is set.
 func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 	if !a.Svc.Settings.Get().ScriptVarPersistenceEnabled() {
 		return
@@ -114,31 +116,16 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 		}
 		p.globalsUI.loaded = false
 	}
+	if len(r.CollectionMutations) > 0 {
+		a.writeBackCollectionVars(t, r.CollectionMutations)
+	}
 	if len(r.EnvMutations) > 0 {
 		col, _ := a.tabCollection(t)
 		env, ok := a.activeEnvironment(col)
 		if !ok || env.ID == "" {
 			return
 		}
-		varsList := slices.Clone(env.Variables)
-		for _, m := range r.EnvMutations {
-			if m.Unset {
-				varsList = slices.DeleteFunc(varsList, func(kv model.KV) bool { return kv.Key == m.Key })
-				continue
-			}
-			updated := false
-			for i := len(varsList) - 1; i >= 0; i-- {
-				if varsList[i].Key == m.Key {
-					varsList[i].Value = m.Value
-					varsList[i].Disabled = false
-					updated = true
-					break
-				}
-			}
-			if !updated {
-				varsList = append(varsList, model.KV{Key: m.Key, Value: m.Value})
-			}
-		}
+		varsList := applyVarMutations(env.Variables, r.EnvMutations)
 		env.Variables = varsList
 		var saveErr error
 		savedLocal := false
@@ -177,6 +164,54 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 			}
 		}
 	}
+}
+
+// writeBackCollectionVars saves script changes to t's collection variables and
+// carries them into an open settings tab, so saving that tab keeps them.
+func (a *App) writeBackCollectionVars(t *Tab, mutations []script.VarMutation) {
+	col, ok := a.tabCollection(t)
+	if !ok || col.ID == "" {
+		return
+	}
+	col.Variables = applyVarMutations(col.Variables, mutations)
+	if err := a.Svc.Collections.Save(col); err != nil {
+		a.Toast(a.S.Common.Error, err.Error(), ui.ToastError)
+		return
+	}
+	for _, tab := range a.tabs {
+		if tab.Kind != collectionSettingsTabKind || tab.CollectionID != col.ID || tab.TargetID != "" {
+			continue
+		}
+		if d := a.collections.settings[tab.ID]; d != nil {
+			d.table.syncBulk(&d.variables)
+			d.table.sync(d.variables)
+			d.variables = applyVarMutations(d.variables, mutations)
+			d.savedVariables = applyVarMutations(d.savedVariables, mutations)
+			d.table = kvTableState{}
+		}
+	}
+}
+
+// applyVarMutations returns a copy of rows with a script's set/unset calls applied.
+func applyVarMutations(rows []model.KV, mutations []script.VarMutation) []model.KV {
+	rows = slices.Clone(rows)
+	for _, m := range mutations {
+		if m.Unset {
+			rows = slices.DeleteFunc(rows, func(kv model.KV) bool { return kv.Key == m.Key })
+			continue
+		}
+		updated := false
+		for i := len(rows) - 1; i >= 0; i-- {
+			if rows[i].Key == m.Key {
+				rows[i].Value, rows[i].Disabled, updated = m.Value, false, true
+				break
+			}
+		}
+		if !updated {
+			rows = append(rows, model.KV{Key: m.Key, Value: m.Value})
+		}
+	}
+	return rows
 }
 
 func (a *App) p1Dialogs() {

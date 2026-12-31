@@ -566,8 +566,8 @@ func TestWorkbenchCompactLayout(t *testing.T) {
 		studioResize(t, h, size[0], size[1])
 		filter := tabsHit(t, h, s.Collections.WorkspaceFilter).Bounds
 		run := tabsHit(t, h, s.Collections.RunCollection).Bounds
-		if filter.Y < run.Y+run.Height || filter.Y+filter.Height > float32(size[1])-StatusBarHeight {
-			t.Fatalf("filter must sit between sidebar actions and status bar: %+v %+v", filter, run)
+		if filter.Y < TitlebarHeight || filter.Y+filter.Height > run.Y {
+			t.Fatalf("filter must sit above the collection actions: %+v %+v", filter, run)
 		}
 		save := tabsHit(t, h, s.Breadcrumb.Save).Bounds
 		url := tabsHit(t, h, s.Request.URL).Bounds

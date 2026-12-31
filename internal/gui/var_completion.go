@@ -114,7 +114,7 @@ func (a *App) suggestVariables(box ui.Box, doc *text.Editor) bool {
 	theme := ui.PageTheme()
 	const visible = 6
 	first := max(0, s.selected-visible+1)
-	popup := ui.CurrentFrame().Popup().BelowBox(box, Space1, ui.Start).Width(Space6*11).Pad(Space1).
+	popup := ui.CurrentFrame().Popup().BelowBox(box, Space1, ui.Start).Width(Space6*15).Pad(Space1).
 		Within(ui.PageBounds().Inset(gfx.All(Space2))).Background(theme.Popover).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl)
 	popup.Children(func() {
 		for i := first; i < min(first+visible, len(s.names)); i++ {
@@ -128,7 +128,13 @@ func (a *App) suggestVariables(box ui.Box, doc *text.Editor) bool {
 				row.Background(a.palette.RailActive)
 				fg = theme.Primary
 			}
-			row.Children(func() { ui.Text(label).Mono().Color(fg).Grow(1).Ellipsis() })
+			info := a.resolveVarInfo(a.Active(), s.names[i])
+			row.Gap(Space2).Children(func() {
+				ui.Text(label).Mono().Color(fg).Shrink(0).MaxWidth(Space6 * 8).Ellipsis()
+				// One line, so multi-line values do not break the row.
+				ui.Text(strings.Join(strings.Fields(info.Value), " ")).Mono().FontSize(theme.Metrics.FontSizeS).
+					Muted().Grow(1).MinWidth(0).Ellipsis()
+			})
 			if row.Clicked() {
 				s.selected = i
 				s.accept()

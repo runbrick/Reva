@@ -79,6 +79,8 @@ func (r *runner) scopeSet(name, key, value string, unset bool) {
 	switch name {
 	case "environment":
 		r.recordMutation(&r.envMutations, m)
+	case "collectionVariables":
+		r.recordMutation(&r.collectionMutations, m)
 	case "globals":
 		r.recordMutation(&r.globalMutations, m)
 	}

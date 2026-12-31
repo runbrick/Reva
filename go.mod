@@ -6,7 +6,7 @@ require (
 	github.com/dlclark/regexp2/v2 v2.11.0
 	github.com/dop251/goja v0.0.0-20261220122146-9812e7653544
 	github.com/robertkrimen/otto v0.5.1
-	github.com/vivaui/viva v0.7.1
+	github.com/vivaui/viva v0.7.3
 )
 
 require (

@@ -128,7 +128,7 @@ func (a *App) applyCollectionRunResult(tab *Tab, result runner.RequestResult) {
 		if a.scripts.tabs[tab.ID] != nil || detail.Tests.Visualization != "" || len(detail.Pre.Logs)+len(detail.Tests.Logs)+len(detail.Tests.Assertions) != 0 ||
 			detail.Pre.Err != nil || detail.Tests.Err != nil {
 			display := *detail
-			display.EnvMutations, display.GlobalMutations = nil, nil
+			display.EnvMutations, display.CollectionMutations, display.GlobalMutations = nil, nil, nil
 			a.applyScripts(tab, display)
 		}
 	} else if a.scripts.tabs[tab.ID] != nil {

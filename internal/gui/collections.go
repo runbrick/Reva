@@ -436,58 +436,25 @@ func (a *App) collectionsPane() {
 					break
 				}
 			}
+			// The titlebar picker already names the collection, so the top row is
+			// the filter. It is declared before the tree so edits affect this frame.
 			ui.Row().FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
-				if hasRoot {
-					rootSelected := s.activeSettings && s.activeCollection == rootNode.collectionID && s.activeRequest == ""
-					ui.Key("sidebar-col-header")
-					headerHit := ui.Row().Grow(1).MinWidth(0).Items(ui.Center).Gap(Space1).
-						PadY(Space1).Radius(theme.Metrics.RadiusControl).
-						HitWith(ui.ID(), rootNode.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: rootSelected}).
-						Hover(ui.Look{}.Background(theme.Hover))
-					headerHit.Children(func() {
-						title := ui.Text(headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
-						if rootSelected {
-							title.Color(theme.Primary)
-						}
-						if totalCount != "" {
-							ui.Text(totalCount).FontSize(theme.Metrics.FontSizeS).Mono().Color(theme.Primary).
-								Background(a.palette.RailActive).
-								Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
-						}
-					})
-					if headerHit.Clicked() {
-						n := rootNode
-						ui.After(func() { s.selected = n })
-					}
-					ui.ContextMenu(headerHit, func(menu *ui.MenuItems) { a.collectionMenu(menu, rootNode) })
-					if hasFolders, hasCollapsed, _ := s.workspaceFolderState(); hasFolders {
-						expandLabel, expandIcon, expandNext := text.CollapseAll, icons.ChevronsDownUp, false
-						if hasCollapsed {
-							expandLabel, expandIcon, expandNext = text.ExpandAll, icons.ChevronsUpDown, true
-						}
-						ui.Key("sidebar-col-expand")
-						if ui.Button(expandLabel).Icon(expandIcon).IconOnly().Ghost().Size(28, 28).Tooltip(expandLabel).Disabled(strings.TrimSpace(s.filter) != "").Clicked() {
-							next := expandNext
-							ui.After(func() { a.setWorkspaceFoldersExpanded(next) })
-						}
-					}
-					gearName := rootNode.settings
-					ui.Key("sidebar-col-settings")
-					if ui.Button(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(gearName).Clicked() {
-						n := rootNode
-						ui.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
+				if s.workspaceID != "" {
+					ui.Key("sidebar-filter")
+					filter := ui.TextField(&s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).
+						Height(theme.Metrics.ControlHeight).Grow(1).MinWidth(0).Background(theme.Card).Border(1, theme.Border)
+					if s.filter != "" && filter.Action(icons.X, text.ClearFilter).ActionClicked() {
+						s.filter = ""
 					}
 				} else {
 					ui.Text(headerTitle).FontSize(theme.Metrics.FontSizeM).Bold().Grow(1).MinWidth(0).Ellipsis()
 				}
+				ui.Key("sidebar-add")
 				add := ui.Button(text.Add).Icon(icons.Plus).IconOnly().Ghost().Background(a.palette.RailActive).Color(theme.Primary).Size(28, 28).Tooltip(text.Add)
 				if add.Clicked() {
 					s.addOpen = !s.addOpen
 				}
 				ui.Menu(add, &s.addOpen, func(menu *ui.MenuItems) {
-					if menu.Item(text.NewCollection).Icon(icons.Plus).Clicked() {
-						ui.After(func() { a.collectionNameDialog(collectionCreate, collectionNode{}) })
-					}
 					folderTarget := s.selected
 					if folderTarget.collectionID == "" && hasRoot {
 						folderTarget = rootNode
@@ -561,18 +528,63 @@ func (a *App) collectionsPane() {
 					}
 				})
 			})
+			if hasRoot {
+				ui.Row().FillWidth().Items(ui.Center).Gap(Space1).Children(func() {
+					rootSelected := s.activeSettings && s.activeCollection == rootNode.collectionID && s.activeRequest == ""
+					ui.Key("sidebar-col-header")
+					headerHit := ui.Row().Grow(1).MinWidth(0).Items(ui.Center).Gap(Space1).
+						PadY(Space1).Radius(theme.Metrics.RadiusControl).
+						HitWith(ui.ID(), rootNode.name, gfx.HitOptions{Role: gfx.RoleButton, Selected: rootSelected}).
+						Hover(ui.Look{}.Background(theme.Hover))
+					headerHit.Children(func() {
+						title := ui.Text(text.AllRequests).FontSize(theme.Metrics.FontSizeS).Bold().MinWidth(0).Ellipsis()
+						if rootSelected {
+							title.Color(theme.Primary)
+						}
+						if totalCount != "" {
+							ui.Text(totalCount).FontSize(theme.Metrics.FontSizeS).Mono().Color(theme.Primary).
+								Background(a.palette.RailActive).
+								Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
+						}
+						ui.Spacer()
+					})
+					if headerHit.Clicked() {
+						n := rootNode
+						ui.After(func() { s.selected = n })
+					}
+					ui.ContextMenu(headerHit, func(menu *ui.MenuItems) { a.collectionMenu(menu, rootNode) })
+					if hasFolders, hasCollapsed, _ := s.workspaceFolderState(); hasFolders {
+						expandLabel, expandIcon, expandNext := text.CollapseAll, icons.ChevronsDownUp, false
+						if hasCollapsed {
+							expandLabel, expandIcon, expandNext = text.ExpandAll, icons.ChevronsUpDown, true
+						}
+						ui.Key("sidebar-col-expand")
+						if ui.Button(expandLabel).Icon(expandIcon).IconOnly().Ghost().Size(28, 28).Tooltip(expandLabel).Disabled(strings.TrimSpace(s.filter) != "").Clicked() {
+							next := expandNext
+							ui.After(func() { a.setWorkspaceFoldersExpanded(next) })
+						}
+					}
+					folderOverview := s.activeSettings && active.TargetID != ""
+					if !folderOverview {
+						ui.Key("sidebar-col-run")
+						if ui.Button(text.RunCollection).Icon(icons.Play).IconOnly().Ghost().Size(28, 28).Tooltip(text.RunCollection).Clicked() {
+							colID := s.workspaceID
+							ui.After(func() { a.openCollectionRunner(colID) })
+						}
+					}
+					ui.Key("sidebar-col-cookies")
+					if ui.Button(a.S.Response.Cookies).Icon(icons.Cookie).IconOnly().Ghost().Size(28, 28).Tooltip(a.S.Response.Cookies).Clicked() {
+						ui.After(func() { a.ensureP1().cookiesUI.open = true })
+					}
+					gearName := rootNode.settings
+					ui.Key("sidebar-col-settings")
+					if ui.Button(gearName).Icon(icons.Settings).IconOnly().Ghost().Size(28, 28).Tooltip(gearName).Clicked() {
+						n := rootNode
+						ui.After(func() { s.selected = n; a.openCollectionSettings(n, collectionSettingsGeneral) })
+					}
+				})
+			}
 		})
-		if s.workspaceID != "" {
-			// Declare the bottom filter before the tree so edits affect this frame.
-			ui.Key("sidebar-filter")
-			ui.Row().Absolute().Left(Space2).Right(Space2).Bottom(Space2).Children(func() {
-				filter := ui.TextField(&s.filter, text.WorkspaceFilter, text.WorkspaceFilter).Icon(icons.Search).
-					Height(theme.Metrics.ControlHeight).FillWidth().Background(theme.Card).Border(1, theme.Border)
-				if s.filter != "" && filter.Action(icons.X, text.ClearFilter).ActionClicked() {
-					s.filter = ""
-				}
-			})
-		}
 		ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
 		if s.workspaceID == "" {
 			ui.Column().FillWidth().Pad(Space3).Gap(Space2).Children(func() {
@@ -726,29 +738,6 @@ func (a *App) collectionsPane() {
 			}
 			// Viva evaluates CanDrop during painting for the next frame.
 			s.dropOnGuide = false
-		})
-		ui.Divider()
-		folderOverview := s.activeSettings && active.TargetID != ""
-		ui.Key("sidebar-footer")
-		ui.Row().MarginBottom(theme.Metrics.ControlHeight + Space2).FillWidth().PadX(Space2).PadY(Space2).Gap(Space1).Items(ui.Center).Shrink(0).Children(func() {
-			if !folderOverview {
-				if ui.Button(text.RunCollection).Icon(icons.Play).Small().Outline().PadX(Space1).Grow(1).Clicked() {
-					colID := s.workspaceID
-					ui.After(func() { a.openCollectionRunner(colID) })
-				}
-			}
-			cookiesBtn := ui.Button(a.S.Response.Cookies).Icon(icons.Cookie).Small().Outline().PadX(Space1).Tooltip(a.S.Response.Cookies)
-			if folderOverview {
-				cookiesBtn.Grow(1)
-			} else {
-				cookiesBtn.Shrink(0)
-				if a.sideSplit.Pos < Space6*10 || theme.Metrics.FontSizeS > Space3 {
-					cookiesBtn.IconOnly()
-				}
-			}
-			if cookiesBtn.Clicked() {
-				ui.After(func() { a.ensureP1().cookiesUI.open = true })
-			}
 		})
 	})
 }

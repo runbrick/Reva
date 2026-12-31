@@ -37,8 +37,8 @@ type Result struct {
 	Error  string
 }
 
-// VarMutation records a pm.environment.set/unset or pm.globals.set/unset call
-// for optional persistent write-back.
+// VarMutation records a set/unset call on pm.environment, pm.collectionVariables
+// or pm.globals for optional persistent write-back.
 type VarMutation struct {
 	Key   string
 	Value string
@@ -61,14 +61,15 @@ type RunOptions struct {
 
 // RunOutcome holds all outputs of a script execution.
 type RunOutcome struct {
-	Vars            []model.KV
-	Globals         []model.KV
-	Results         []Result
-	Logs            []string
-	Captures        []model.KV
-	EnvMutations    []VarMutation
-	GlobalMutations []VarMutation
-	Err             error
+	Vars                []model.KV
+	Globals             []model.KV
+	Results             []Result
+	Logs                []string
+	Captures            []model.KV
+	EnvMutations        []VarMutation
+	CollectionMutations []VarMutation
+	GlobalMutations     []VarMutation
+	Err                 error
 }
 
 //go:embed api.js
@@ -88,19 +89,20 @@ var apiProgram = sync.OnceValue(func() *goja.Program {
 })
 
 type runner struct {
-	vm              *goja.Runtime
-	scopes          *Scopes
-	globals         []model.KV
-	timers          map[int64]scheduled
-	nextTimer       int64
-	logs            []string
-	results         []Result
-	captures        []model.KV
-	envMutations    []VarMutation
-	globalMutations []VarMutation
-	subReqCount     int
-	ctx             context.Context
-	deadline        time.Time
+	collectionMutations []VarMutation
+	vm                  *goja.Runtime
+	scopes              *Scopes
+	globals             []model.KV
+	timers              map[int64]scheduled
+	nextTimer           int64
+	logs                []string
+	results             []Result
+	captures            []model.KV
+	envMutations        []VarMutation
+	globalMutations     []VarMutation
+	subReqCount         int
+	ctx                 context.Context
+	deadline            time.Time
 }
 
 // RunPre executes src and writes request mutations back immediately. Variables
@@ -121,14 +123,15 @@ func RunPreWithOptions(src string, req *model.Request, values []model.KV, timeou
 	r := newRunner(req, nil, values, opts)
 	err := r.run(src, timeout)
 	return RunOutcome{
-		Vars:            r.scopes.Values(),
-		Globals:         r.globals,
-		Results:         r.results,
-		Logs:            r.logs,
-		Captures:        r.captures,
-		EnvMutations:    r.envMutations,
-		GlobalMutations: r.globalMutations,
-		Err:             err,
+		Vars:                r.scopes.Values(),
+		Globals:             r.globals,
+		Results:             r.results,
+		Logs:                r.logs,
+		Captures:            r.captures,
+		EnvMutations:        r.envMutations,
+		CollectionMutations: r.collectionMutations,
+		GlobalMutations:     r.globalMutations,
+		Err:                 err,
 	}
 }
 
@@ -153,14 +156,15 @@ func RunTestsWithOptions(src string, req model.Request, resp model.Response, val
 	r := newRunner(&req, &resp, values, opts)
 	err := r.run(src, timeout)
 	return RunOutcome{
-		Vars:            r.scopes.Values(),
-		Globals:         r.globals,
-		Results:         r.results,
-		Logs:            r.logs,
-		Captures:        r.captures,
-		EnvMutations:    r.envMutations,
-		GlobalMutations: r.globalMutations,
-		Err:             err,
+		Vars:                r.scopes.Values(),
+		Globals:             r.globals,
+		Results:             r.results,
+		Logs:                r.logs,
+		Captures:            r.captures,
+		EnvMutations:        r.envMutations,
+		CollectionMutations: r.collectionMutations,
+		GlobalMutations:     r.globalMutations,
+		Err:                 err,
 	}
 }
 
@@ -200,6 +204,15 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 	jar := opts.CookieJar
 	if jar == nil {
 		jar = cookies.NewMemory()
+	}
+
+	// A pre-request script reads the body with the variables known at that moment,
+	// so it can sign what will be sent. Unknown and dynamic placeholders stay.
+	bodyText := func() string {
+		if resp != nil {
+			return req.Body.Text
+		}
+		return vars.ExpandDefined(req.Body.Text, r.effectiveVars())
 	}
 
 	paramsSeeded := false
@@ -380,7 +393,7 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 				req.Body.Mode = model.BodyNone
 			}
 		},
-		"bodyRaw": func() string { return req.Body.Text },
+		"bodyRaw": bodyText,
 		"setBodyRaw": func(text string) {
 			if req.Body.Mode != model.BodyRaw && req.Body.Mode != model.BodyJSON {
 				req.Body.Mode = model.BodyRaw

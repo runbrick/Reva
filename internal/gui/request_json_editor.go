@@ -28,6 +28,8 @@ type requestJSONEditor struct {
 	xml             bool
 	folded          bool
 	varScratch      []varToken
+	// hover holds the variable card state shared with single-line fields.
+	hover varFieldState
 }
 
 func (editor *requestJSONEditor) declare(a *App, t *Tab, source *string, label string, palette Palette, folded bool) bool {
@@ -100,8 +102,57 @@ func (editor *requestJSONEditor) declareWithSyntax(a *App, t *Tab, source *strin
 	}
 	editor.snapshot.ScrollbarID = editor.input.Parts().At(0)
 	box.Draw(editor.paint)
-	a.suggestVariables(box, doc)
+	caret, _ := editor.view.CaretBounds()
+	if a.suggestVariables(box, doc, caret) {
+		editor.hover.cardOpen, editor.hover.pendingOpen = false, false
+		editor.hover.definition = varDefinitionState{}
+	} else {
+		editor.settleHover(box.N().ID)
+	}
 	return changed
+}
+
+// settleHover opens the variable card for the {{name}} under the pointer.
+func (editor *requestJSONEditor) settleHover(id gfx.ID) {
+	s := &editor.hover
+	if s.paintCard == nil {
+		s.paintCard, s.hoveredIndex = s.drawCard, -1
+	}
+	s.id = id
+	if s.parsedText != editor.snapshot.Value {
+		s.parsedText = editor.snapshot.Value
+		s.parsed = parseVarTokens(s.parsedText, s.parsed)
+	}
+	s.tokens = s.tokens[:0]
+	page := ui.CurrentPage()
+	if pointer := page.GetPointer(); page.GetPointerIn() && ui.Canvas().Hovered() == id {
+		if token, ok := editor.tokenAtPoint(pointer); ok {
+			// The editor reports offsets, not token rectangles. Anchor a box wide
+			// enough for the whole token and keep it still while hovering it.
+			if s.openToken.token != token || !rectContains(s.fieldRect, pointer) {
+				size := ui.PageTheme().Metrics.FontSizeM
+				reach := size * float32(token.End-token.Start)
+				s.fieldRect = gfx.Rect{X: pointer.X - reach, Y: pointer.Y - size, Width: 2 * reach, Height: 2 * size}
+				s.openToken = varTokenLayout{token: token, rect: s.fieldRect}
+				s.cardOpen, s.pendingOpen = false, false
+			}
+			s.tokens = append(s.tokens, varTokenLayout{token: token, rect: s.fieldRect})
+		}
+	}
+	editor.app.settleVarHover(editor.tab, s)
+}
+
+func (editor *requestJSONEditor) tokenAtPoint(p gfx.Point) (varToken, bool) {
+	offset, ok := editor.view.OffsetAt(p)
+	if !ok {
+		return varToken{}, false
+	}
+	for _, token := range editor.hover.parsed {
+		if offset > token.Start && offset < token.End {
+			return token, true
+		}
+	}
+	return varToken{}, false
 }
 
 func (editor *requestJSONEditor) draw(d *ui.DrawContext) {
@@ -196,7 +247,12 @@ func (editor *requestJSONEditor) pointer(event gfx.PointerEvent) gfx.EventResult
 		return result
 	}
 	doc := editor.native.Editor
-	return editor.selection.handle(event, doc, &editor.view, doc.String())
+	result := editor.selection.handle(event, doc, &editor.view, doc.String())
+	// Repaint so the page notices the pointer reaching or leaving a variable.
+	if event.Kind == gfx.PointerMove && len(editor.hover.parsed) > 0 {
+		result.Repaint = true
+	}
+	return result
 }
 
 func (editor *requestJSONEditor) key(event gfx.KeyEvent) gfx.EventResult {

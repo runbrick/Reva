@@ -713,7 +713,10 @@ func (a *App) declareVarHoverCard(t *Tab, s *varFieldState) {
 		if s.definition.list && len(s.parsed) > 1 {
 			a.varFieldList(t, s)
 		}
-		if info.Status != varStatusUnresolved && info.Value != "" {
+		// The edit field below already shows a literal value. Repeat it only
+		// when it differs from what will be sent, or the field shows another scope.
+		otherScope := s.definition.target.scope != 0 && s.definition.target != info.Target
+		if info.Value != "" && (info.Status == varStatusDynamic || info.Status == varStatusResolved && (info.RawValue != info.Value || otherScope)) {
 			label := labels.VarValue
 			if info.RawValue != info.Value {
 				label = labels.VarExpandedValue

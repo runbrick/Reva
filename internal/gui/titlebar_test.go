@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"runtime"
 	"testing"
 
 	"github.com/runbrick/reva/internal/service/fake"
@@ -47,6 +48,11 @@ func TestTitlebarKeepsPlatformInsetsClear(t *testing.T) {
 						if r.X < leading || r.X+r.Width > float32(width)-trailing {
 							t.Errorf("%q at %+v overlaps window controls (insets %g, %g)", hit.Label, r, leading, trailing)
 						}
+					}
+					// A simulated macOS layout on another host still has that host's
+					// window controls on the right, which cover the simulated strip.
+					if platform == "darwin" && runtime.GOOS != "darwin" {
+						return
 					}
 					titlebarClick(t, h, h.App.S.Search.Title)
 					if !h.App.search.open {

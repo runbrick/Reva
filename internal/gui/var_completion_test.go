@@ -29,7 +29,7 @@ func completionHarness(t *testing.T) *harness {
 func TestVariableCompletionURL(t *testing.T) {
 	h := completionHarness(t)
 	h.typeInto(h.App.S.Request.URL, "{{")
-	if !h.shows("{{token}}") || h.shows("{{test}}") || h.shows("secret-456") || len(h.App.request.completion.names) != 2 {
+	if !h.shows("{{token}}") || h.shows("{{test}}") || !h.shows("secret-456") || h.shows("secret-123") || len(h.App.request.completion.names) != 2 {
 		t.Fatalf("suggestions %v", h.App.request.completion.names)
 	}
 	for _, key := range []gfx.Key{gfx.KeyDown, gfx.KeyEnter} {

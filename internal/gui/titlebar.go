@@ -87,8 +87,6 @@ func (a *App) titlebarStrip() {
 			a.titlebarBrand(width)
 			a.studioCollectionPicker(width)
 			ui.Row().Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
-			ui.Row().Shrink(1).MinWidth(0).Clip().Children(func() { a.searchBox() })
-			ui.Row().Grow(1).MinWidth(Space2).FillHeight().MovesWindow()
 			a.titlebarRightControls(width)
 			a.declareSettingsEffects()
 		})
@@ -98,6 +96,9 @@ func (a *App) titlebarRightControls(width float32) {
 	theme, labels := ui.PageTheme(), &a.S.Titlebar
 	const controlH float32 = 30
 	ui.Row().Gap(Space2).Items(ui.Center).Shrink(0).Children(func() {
+		ui.Key("tb-search")
+		a.searchButton()
+
 		ui.Key("tb-github")
 		githubBtn := ui.ButtonBase(labels.GitHub).Size(controlH, controlH).Shrink(0).
 			Radius(theme.Metrics.RadiusControl).Tooltip(labels.GitHub).

@@ -91,8 +91,8 @@ func collectionsContext(h *harness, name, action string) {
 
 func collectionsCreate(h *harness, name string) model.Collection {
 	h.t.Helper()
-	h.click(h.App.S.Collections.Add)
-	h.click(h.App.S.Collections.NewCollection)
+	h.click(h.App.S.Collections.Collection)
+	collectionsOption(h, h.App.S.Collections.NewCollection)
 	h.typeInto(h.App.S.Collections.Name, name)
 	h.click(h.App.S.Collections.Create)
 	h.pump()

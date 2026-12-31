@@ -144,11 +144,13 @@ selected collection into view.
 Environments belong to a collection and are stored and exported with it. Pick a
 collection on the **Environments** page to create, rename, duplicate or delete
 its environments and edit their base URLs and variables. Each collection
-remembers its own active environment (including **No environment**); global
-variables are managed separately.
+remembers its own active environment (including **No environment**).
 
 Global environments from earlier versions are copied on first launch into each
-collection that showed them. The original files stay in `environments.migrated/`.
+collection that showed them, and global variables are copied into every
+collection's variables (the collection's own value wins). The originals stay in
+`environments.migrated/` and `globals.json.migrated`. In scripts, `pm.globals`
+reads and writes collection variables.
 
 Choose **Light**, **Dark**, or **Follow system** (along with theme presets and
 font size) in **Settings > Appearance**. Theme changes apply immediately
@@ -248,12 +250,13 @@ serially within the script budget. `pm.test()` accepts callbacks using `done`
 or functions that return a Promise.
 
 Use `pm.variables.replaceIn("{{host}}/users/{{$uuid}}")` for the effective
-values. `pm.environment`, `pm.globals`, `pm.collectionVariables` and
-`pm.iterationData` each resolve only their own scope and dynamic variables.
-All five support `get`, `set`, `has`, `unset`, `clear`, `toObject` and `replaceIn`.
+values. `pm.environment`, `pm.collectionVariables` and `pm.iterationData` each resolve
+only their own scope and dynamic variables. All four support `get`, `set`,
+`has`, `unset`, `clear`, `toObject` and `replaceIn`. `pm.globals` is an
+alias of `pm.collectionVariables`, except that its `clear` does nothing.
 Templates may be strings, arrays or objects. Unknown placeholders stay intact.
 Collection, iteration and local edits last for the current send. In data runs
-local values override row data, then environment, collection and globals.
+local values override row data, then environment and collection.
 
 The following packages are bundled offline and loaded on demand with `require()`.
 

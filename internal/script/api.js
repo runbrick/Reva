@@ -639,7 +639,7 @@
     var pm = {
         request: request,
         environment: scope("environment"),
-        globals: scope("globals"),
+        globals: Object.assign(scope("globals"), { clear() {} }),
         variables: scope("variables"),
         iterationData: scope("iterationData"),
         collectionVariables: scope("collectionVariables"),

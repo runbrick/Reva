@@ -38,7 +38,7 @@ type Result struct {
 }
 
 // VarMutation records a set/unset call on pm.environment, pm.collectionVariables
-// or pm.globals for optional persistent write-back.
+// or pm.globals (an alias of the latter) for optional persistent write-back.
 type VarMutation struct {
 	Key   string
 	Value string
@@ -50,7 +50,6 @@ type RunOptions struct {
 	Scopes         *Scopes
 	Context        context.Context
 	EventName      string
-	Globals        []model.KV
 	IterationData  []model.KV
 	Iteration      int
 	IterationCount int
@@ -62,13 +61,11 @@ type RunOptions struct {
 // RunOutcome holds all outputs of a script execution.
 type RunOutcome struct {
 	Vars                []model.KV
-	Globals             []model.KV
 	Results             []Result
 	Logs                []string
 	Captures            []model.KV
 	EnvMutations        []VarMutation
 	CollectionMutations []VarMutation
-	GlobalMutations     []VarMutation
 	Err                 error
 }
 
@@ -92,14 +89,12 @@ type runner struct {
 	collectionMutations []VarMutation
 	vm                  *goja.Runtime
 	scopes              *Scopes
-	globals             []model.KV
 	timers              map[int64]scheduled
 	nextTimer           int64
 	logs                []string
 	results             []Result
 	captures            []model.KV
 	envMutations        []VarMutation
-	globalMutations     []VarMutation
 	subReqCount         int
 	ctx                 context.Context
 	deadline            time.Time
@@ -115,7 +110,7 @@ func RunPre(src string, req *model.Request, values []model.KV, timeout time.Dura
 // RunPreWithOptions executes a pre-request script with extended pm.* APIs.
 func RunPreWithOptions(src string, req *model.Request, values []model.KV, timeout time.Duration, opts RunOptions) RunOutcome {
 	if req == nil {
-		return RunOutcome{Vars: append([]model.KV(nil), values...), Globals: append([]model.KV(nil), opts.Globals...), Err: errors.New("script request is nil")}
+		return RunOutcome{Vars: append([]model.KV(nil), values...), Err: errors.New("script request is nil")}
 	}
 	if opts.EventName == "" {
 		opts.EventName = "prerequest"
@@ -124,13 +119,11 @@ func RunPreWithOptions(src string, req *model.Request, values []model.KV, timeou
 	err := r.run(src, timeout)
 	return RunOutcome{
 		Vars:                r.scopes.Values(),
-		Globals:             r.globals,
 		Results:             r.results,
 		Logs:                r.logs,
 		Captures:            r.captures,
 		EnvMutations:        r.envMutations,
 		CollectionMutations: r.collectionMutations,
-		GlobalMutations:     r.globalMutations,
 		Err:                 err,
 	}
 }
@@ -157,13 +150,11 @@ func RunTestsWithOptions(src string, req model.Request, resp model.Response, val
 	err := r.run(src, timeout)
 	return RunOutcome{
 		Vars:                r.scopes.Values(),
-		Globals:             r.globals,
 		Results:             r.results,
 		Logs:                r.logs,
 		Captures:            r.captures,
 		EnvMutations:        r.envMutations,
 		CollectionMutations: r.collectionMutations,
-		GlobalMutations:     r.globalMutations,
 		Err:                 err,
 	}
 }
@@ -174,11 +165,10 @@ func newRunner(req *model.Request, resp *model.Response, values []model.KV, opts
 		ctx = context.Background()
 	}
 	r := &runner{
-		vm:      goja.New(),
-		scopes:  opts.Scopes,
-		globals: append([]model.KV(nil), opts.Globals...),
-		timers:  make(map[int64]scheduled),
-		ctx:     ctx,
+		vm:     goja.New(),
+		scopes: opts.Scopes,
+		timers: make(map[int64]scheduled),
+		ctx:    ctx,
 	}
 	if r.scopes == nil {
 		r.scopes = &Scopes{Environment: slices.Clone(values), Iteration: slices.Clone(opts.IterationData), IterationOverrides: true}

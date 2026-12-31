@@ -394,10 +394,8 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 
 	// Reload auxiliary disk-backed feature stores lazily on next access.
 	a.p1.initialized = false
-	a.p1.globals = nil
 	a.p1.certs = nil
 	a.p1.cookies = nil
-	a.p1.globalsUI = globalsUIState{}
 	a.p1.mtlsUI = mtlsUIState{}
 	a.p1.cookiesUI = cookieManagerState{}
 

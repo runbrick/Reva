@@ -492,7 +492,7 @@ type Settings struct {
 }
 
 // ScriptVarPersistenceEnabled reports whether pm.environment.set and
-// pm.globals.set should write back to the active environment / global store.
+// pm.globals.set should write back to the active environment / collection.
 func (s Settings) ScriptVarPersistenceEnabled() bool {
 	return !s.DisablePersistScriptVars
 }

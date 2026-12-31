@@ -27,7 +27,6 @@ type Input struct {
 	Request        model.Request
 	Collection     model.Collection
 	Variables      []model.KV
-	Globals        []model.KV
 	IterationData  []model.KV
 	Iteration      int
 	IterationCount int
@@ -47,7 +46,6 @@ type Plan struct {
 	collectionPreScript  string
 	collectionTestScript string
 	values               []model.KV
-	globals              []model.KV
 	iterationData        []model.KV
 	iteration            int
 	iterationCount       int
@@ -86,7 +84,6 @@ func New(in Input) (*Plan, error) {
 		collectionPreScript:  in.Collection.PreScript,
 		collectionTestScript: in.Collection.TestScript,
 		values:               append([]model.KV(nil), in.Variables...),
-		globals:              append([]model.KV(nil), in.Globals...),
 		iterationData:        append([]model.KV(nil), in.IterationData...),
 		iteration:            in.Iteration,
 		iterationCount:       in.IterationCount,
@@ -130,7 +127,7 @@ func (p *Plan) HasPreScript() bool {
 // ValidateAuth supports immediate GUI feedback for script-free sends. Run
 // always validates again after pre-script execution with its runtime variables.
 func (p *Plan) ValidateAuth() error {
-	return auth.Validate(vars.Apply(p.request, slices.Concat(p.globals, p.scriptScopes().Values())).Auth)
+	return auth.Validate(vars.Apply(p.request, p.scriptScopes().Values()).Auth)
 }
 
 type subRequestService interface {
@@ -174,7 +171,6 @@ type Result struct {
 	EnvMutations     []script.VarMutation `json:"-"`
 	// CollectionMutations records pm.collectionVariables set/unset calls.
 	CollectionMutations []script.VarMutation `json:"-"`
-	GlobalMutations     []script.VarMutation `json:"-"`
 	FailedRedirects     []model.RedirectHop  `json:"-"`
 	FailedTrace         *model.RequestTrace  `json:"-"`
 	HistoryRequest      model.Request
@@ -217,7 +213,6 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	if p.settings.StripJSONComments && r.Prepared.Body.Mode == model.BodyJSON {
 		r.Prepared.Body.Text = jsonc.StripLineComments(r.Prepared.Body.Text)
 	}
-	globals := slices.Clone(p.globals)
 	scopes := p.scriptScopes()
 	var subSender script.SubRequestSender
 	if svc != nil {
@@ -239,7 +234,6 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		preOut := script.RunPreWithOptions(src, &r.Prepared, r.Variables, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "prerequest",
-			Globals:        globals,
 			Scopes:         scopes,
 			Iteration:      p.iteration,
 			IterationCount: p.iterationCount,
@@ -247,13 +241,12 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			ModuleDir:      p.moduleDir,
 			SendRequest:    subSender,
 		})
-		r.Variables, globals = preOut.Vars, preOut.Globals
+		r.Variables = preOut.Vars
 		r.Tests.Visualization = scopes.Visualization
 		r.Tests.Assertions = append(r.Tests.Assertions, preOut.Results...)
 		r.Pre.Logs = append(r.Pre.Logs, preOut.Logs...)
 		r.EnvMutations = append(r.EnvMutations, preOut.EnvMutations...)
 		r.CollectionMutations = append(r.CollectionMutations, preOut.CollectionMutations...)
-		r.GlobalMutations = append(r.GlobalMutations, preOut.GlobalMutations...)
 		r.Pre.Err = preOut.Err
 		if preOut.Err != nil {
 			break
@@ -263,7 +256,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		return r
 	}
 	r.Stage = StageValidation
-	expanded := vars.Apply(r.Prepared, slices.Concat(globals, scopes.Values()))
+	expanded := vars.Apply(r.Prepared, scopes.Values())
 	if IsModulePath(p.request.URL) && !ValidModuleURL(expanded.URL) {
 		r.Err = ErrModuleURL
 		return r
@@ -287,7 +280,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	}
 	r.Response = &resp
 	r.Stage = StageTests
-	testVars, testGlobals := r.Variables, globals
+	testVars := r.Variables
 	for _, src := range []string{r.Prepared.TestScript, p.collectionTestScript} {
 		if strings.TrimSpace(src) == "" {
 			continue
@@ -298,7 +291,6 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		testOut := script.RunTestsWithOptions(src, expanded, resp, testVars, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "test",
-			Globals:        testGlobals,
 			Scopes:         scopes,
 			Iteration:      p.iteration,
 			IterationCount: p.iterationCount,
@@ -306,14 +298,13 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			ModuleDir:      p.moduleDir,
 			SendRequest:    subSender,
 		})
-		testVars, testGlobals = testOut.Vars, testOut.Globals
+		testVars = testOut.Vars
 		r.Tests.Visualization = scopes.Visualization
 		r.Tests.Assertions = append(r.Tests.Assertions, testOut.Results...)
 		r.Tests.Logs = append(r.Tests.Logs, testOut.Logs...)
 		r.Captures = append(r.Captures, testOut.Captures...)
 		r.EnvMutations = append(r.EnvMutations, testOut.EnvMutations...)
 		r.CollectionMutations = append(r.CollectionMutations, testOut.CollectionMutations...)
-		r.GlobalMutations = append(r.GlobalMutations, testOut.GlobalMutations...)
 		r.Tests.Err = testOut.Err
 		if testOut.Err != nil {
 			break

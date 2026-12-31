@@ -13,7 +13,7 @@ import (
 	requestservice "github.com/runbrick/reva/internal/service/request"
 )
 
-func TestPreScriptGlobalsAndSubRequestTransport(t *testing.T) {
+func TestPreScriptVariablesAndSubRequestTransport(t *testing.T) {
 	var subContentType string
 	var gotPath, gotQuery, gotBody string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +31,7 @@ func TestPreScriptGlobalsAndSubRequestTransport(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	req := model.NewRequest("r-globals")
+	req := model.NewRequest("r-vars")
 	req.Method = model.MethodPost
 	req.URL = srv.URL + "/items?keep=1"
 	req.Params = []model.KV{{Key: "existing", Value: "yes"}}
@@ -41,6 +41,7 @@ func TestPreScriptGlobalsAndSubRequestTransport(t *testing.T) {
 	}
 	req.PreScript = `
 		pm.expect(pm.environment.get("g1")).to.equal(undefined);
+		pm.expect(pm.globals.get("g1")).to.equal("initial");
 		pm.expect(pm.variables.get("g1")).to.equal("initial");
 		pm.expect(pm.variables.replaceIn("{{overlap}}")).to.equal("var-wins");
 		pm.expect(pm.variables.get("overlap")).to.equal("var-wins");
@@ -58,7 +59,7 @@ func TestPreScriptGlobalsAndSubRequestTransport(t *testing.T) {
 		pm.request.body.update("raw-override-{{gTok}}");
 	`
 	req.TestScript = `
-		pm.test("globals visible in test script", function() {
+		pm.test("pm.globals edits visible in test script", function() {
 			pm.expect(pm.globals.get("gTok")).to.equal("from-tls-sub");
 			pm.expect(pm.globals.has("g1")).to.equal(false);
 		});
@@ -66,8 +67,8 @@ func TestPreScriptGlobalsAndSubRequestTransport(t *testing.T) {
 
 	plan := newPlan(t, execution.Input{
 		Request:       req,
+		Collection:    model.Collection{Variables: []model.KV{{Key: "g1", Value: "initial"}, {Key: "overlap", Value: "collection-loses"}}},
 		Variables:     []model.KV{{Key: "overlap", Value: "var-wins"}},
-		Globals:       []model.KV{{Key: "g1", Value: "initial"}, {Key: "overlap", Value: "global-loses"}},
 		IterationData: []model.KV{{Key: "overlap", Value: "iter-loses"}},
 		Settings:      model.Settings{InsecureTLS: true, RequestTimeoutSec: 5},
 	})

@@ -61,7 +61,7 @@ func TestScopedTemplatesAndVault(t *testing.T) {
 	scopes := &Scopes{}
 	opts := RunOptions{Scopes: scopes}
 	out := RunPreWithOptions(`
- for (const name of ['globals','collectionVariables','environment','iterationData','variables']) {
+ for (const name of ['collectionVariables','environment','iterationData','variables']) {
    const scope=pm[name];
    scope.set("x",name);
    const template={a:["{{x}}",false,null,0,"{{unknown}}"]};
@@ -72,10 +72,10 @@ func TestScopedTemplatesAndVault(t *testing.T) {
    scope.unset('x');
    pm.expect(scope.has('x')).to.equal(false);
  }
- pm.globals.set("x","g");pm.environment.set("x","e");pm.collectionVariables.set("x","c");pm.variables.set("x","l");
+ pm.environment.set("x","e");pm.collectionVariables.set("x","c");pm.variables.set("x","l");
  pm.expect(pm.variables.replaceIn("{{x}}")).to.equal("l");
  pm.expect(pm.environment.replaceIn("{{x}}")).to.equal("e");
- pm.expect(pm.globals.replaceIn("{{x}}")).to.equal("g");
+ pm.expect(pm.globals.replaceIn("{{x}}")).to.equal("c");
  pm.variables.unset("x");
  pm.expect(pm.variables.get("x")).to.equal("e");
  await pm.vault.set("key","temporary");

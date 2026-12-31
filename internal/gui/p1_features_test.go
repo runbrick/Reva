@@ -10,19 +10,14 @@ import (
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/runbrick/reva/internal/service/request"
+	"github.com/runbrick/reva/internal/vars"
 )
 
-func TestP1GlobalVariablesUIAndPrecedence(t *testing.T) {
+func TestP1EnvironmentPrecedenceAndHint(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
 
-	// Seed a global variable, collection variable, and environment variable with same key.
-	if err := h.App.ensureP1().globals.Save([]model.KV{
-		{Key: "shared", Value: "from-global"},
-		{Key: "onlyGlobal", Value: "g-val"},
-	}); err != nil {
-		t.Fatal(err)
-	}
+	// Seed collection and environment variables with the same key.
 	col, err := h.Svc.Collections.Create("Demo")
 	if err != nil {
 		t.Fatal(err)
@@ -40,24 +35,22 @@ func TestP1GlobalVariablesUIAndPrecedence(t *testing.T) {
 
 	h.App.Active().CollectionID = col.ID
 	gotVars := h.App.VarsFor(h.App.Active())
-	if len(gotVars) < 4 {
+	if len(gotVars) != 3 {
 		t.Fatalf("expected combined vars, got %+v", gotVars)
 	}
-	// Verify order: Global < Collection < Environment
-	if gotVars[0].Value != "from-global" || gotVars[len(gotVars)-1].Value != "from-env" {
+	// Verify order: Collection < Environment
+	if gotVars[0].Value != "from-col" || gotVars[len(gotVars)-1].Value != "from-env" {
 		t.Fatalf("unexpected precedence order: %+v", gotVars)
 	}
 
-	// Click Environments on the left rail, then click the Globals row.
+	// The Environments page explains the precedence.
 	h.click(h.App.S.Shell.Environments)
-	h.pump()
-	h.click(h.App.S.P1.GlobalsTitle)
 	h.pump()
 	info := tabsHit(t, h, h.App.S.Env.Precedence).Bounds
 	authMust(t, h.D.Move(info.X+info.Width/2, info.Y+info.Height/2))
 	authMust(t, h.D.Advance(time.Second))
-	if !showsWrapped(h, h.App.S.P1.GlobalsDescription) {
-		t.Fatalf("expected Globals editor to render precedence hint")
+	if !showsWrapped(h, h.App.S.Env.PrecedenceTip) {
+		t.Fatalf("expected the precedence tooltip")
 	}
 }
 
@@ -89,14 +82,14 @@ func TestP1ScriptVarWriteBackAndNetworkLogAndStats(t *testing.T) {
 	h.click(h.App.S.Request.Send)
 	h.waitFor("send complete", func() bool { return !tab.Sending })
 
-	// Verify script variable write-back persisted to environment and globals.
+	// Verify script variable write-back persisted to environment and collection.
 	updatedEnv, _ := findEnv(svc, env.ID)
 	if len(updatedEnv.Variables) == 0 || updatedEnv.Variables[0].Value != "fresh-token" {
 		t.Fatalf("env write-back failed: %+v", updatedEnv.Variables)
 	}
-	globalsList := h.App.ensureP1().globals.Enabled()
-	if len(globalsList) != 1 || globalsList[0].Key != "lastCode" || globalsList[0].Value != "200" {
-		t.Fatalf("globals write-back failed: %+v", globalsList)
+	col := envCollection(t, svc)
+	if got, ok := vars.Lookup(col.Variables, "lastCode"); !ok || got != "200" {
+		t.Fatalf("pm.globals write-back to collection failed: %+v", col.Variables)
 	}
 
 	// Verify Network Event Log recorded the send and renders cleanly via History rail.

@@ -27,7 +27,7 @@ type Request struct {
 	GraphQLSchemaInvalid, GraphQLSchemaRejected                                          string
 	QueryParameters                                                                      string
 	VarScopeCollectionEnv                                                                string
-	VarScopeCollection, VarScopeGlobal, VarScopeDynamic, VarScopeUnresolved              string
+	VarScopeCollection, VarScopeDynamic, VarScopeUnresolved                              string
 	VarEditValue, VarValuePlaceholder, VarSaveTo, VarSave                                string
 	VarChooseEnv, VarCreateEnv, VarFieldVariables                                        string
 	VarSaveConflict, VarValueChanged, VarSaveFailed, VarSaved                            string
@@ -64,8 +64,8 @@ var requestZh = Request{
 	Description: "描述", AddParam: "添加参数", AddHeader: "添加请求头", BulkEdit: "批量编辑", TableEdit: "表格编辑",
 	BulkContent: "批量参数", BulkHelp: "每行 key: value，禁用的行以 // 开头。描述保留在表格中。", BulkPlaceholder: "key: value\n// disabled: value",
 	VarScopeCollectionEnv: "环境 · %s",
-	VarScopeCollection:    "集合 · %s", VarScopeGlobal: "全局变量",
-	VarScopeDynamic: "动态变量", VarScopeUnresolved: "未定义",
+	VarScopeCollection:    "集合 · %s",
+	VarScopeDynamic:       "动态变量", VarScopeUnresolved: "未定义",
 	VarEditValue: "变量值", VarValuePlaceholder: "输入变量值", VarSaveTo: "保存到", VarSave: "保存变量",
 	VarChooseEnv: "选择环境", VarCreateEnv: "新建环境", VarFieldVariables: "字段中的变量",
 	VarSaveConflict: "请先保存或放弃此作用域中的未保存更改。",
@@ -112,8 +112,8 @@ var requestEn = Request{
 	Description: "Description", AddParam: "Add parameter", AddHeader: "Add header", BulkEdit: "Bulk edit", TableEdit: "Table edit",
 	BulkContent: "Bulk parameters", BulkHelp: "One key: value per line; prefix disabled rows with //. Descriptions stay in the table.", BulkPlaceholder: "key: value\n// disabled: value",
 	VarScopeCollectionEnv: "Environment · %s",
-	VarScopeCollection:    "Collection · %s", VarScopeGlobal: "Global",
-	VarScopeDynamic: "Dynamic", VarScopeUnresolved: "Unresolved",
+	VarScopeCollection:    "Collection · %s",
+	VarScopeDynamic:       "Dynamic", VarScopeUnresolved: "Unresolved",
 	VarEditValue: "Variable value", VarValuePlaceholder: "Enter a value", VarSaveTo: "Save to", VarSave: "Save variable",
 	VarChooseEnv: "Choose environment", VarCreateEnv: "New environment", VarFieldVariables: "Variables in this field",
 	VarSaveConflict: "Save or discard the pending edits in this scope first.",

@@ -122,11 +122,11 @@ collections/<id>.json
 存草稿。全局搜索（**Command/Control+K**）可跨集合打开任意请求并自动切换对应集合。
 
 环境属于各自的集合，随集合一起存储和导出。在 **环境** 页面选择集合后新建、重命名、复制
-和删除环境，并直接编辑其前置 URL 与变量。每个集合独立记住当前环境（含 **无环境**），
-全局变量单独维护。
+和删除环境，并直接编辑其前置 URL 与变量。每个集合独立记住当前环境（含 **无环境**）。
 
-旧版本的全局环境会在首次启动时自动复制到原先能看到它的集合中，原文件保留在
-`environments.migrated/`。
+旧版本的全局环境会在首次启动时自动复制到原先能看到它的集合中，全局变量复制到每个
+集合的变量中（同名时保留集合的值）。原文件保留在 `environments.migrated/` 和
+`globals.json.migrated`。脚本中的 `pm.globals` 读写集合变量。
 
 在 **设置 > 外观** 中可选择 **浅色**、**深色** 或 **跟随系统**，以及主题预设与字
 号。切换主题立即生效且不会关闭已打开的标签页。
@@ -200,11 +200,12 @@ URL 与值替换为输入变量、移除凭据和本地文件路径，并列出�
 的回调或返回 Promise 的测试函数。
 
 用 `pm.variables.replaceIn("{{host}}/users/{{$uuid}}")` 按优先级解析变量。
-`pm.environment`、`pm.globals`、`pm.collectionVariables`、`pm.iterationData`
-各自只读取本作用域和内置动态变量。五种作用域均提供 `get`、`set`、`has`、`unset`、
-`clear`、`toObject` 和 `replaceIn`。模板支持字符串、数组和对象，未知占位符原样保留。
+`pm.environment`、`pm.collectionVariables`、`pm.iterationData`
+各自只读取本作用域和内置动态变量。四种作用域均提供 `get`、`set`、`has`、`unset`、
+`clear`、`toObject` 和 `replaceIn`。`pm.globals` 是 `pm.collectionVariables` 的别名，
+但它的 `clear` 不做任何操作。模板支持字符串、数组和对象，未知占位符原样保留。
 集合、数据行和局部变量的修改仅在本次发送内有效。数据驱动运行时，优先级从高到低为
-局部变量、当前数据行、环境变量、集合变量、全局变量。
+局部变量、当前数据行、环境变量、集合变量。
 
 以下库随程序离线打包，可通过 `require()` 按需加载。
 

@@ -57,3 +57,33 @@ func MoveGlobalEnvironments(cols []Collection, envs []Environment, activeID, fal
 	}
 	return out
 }
+
+// MoveGlobalVariables copies former global variables into every collection.
+// Globals had the lowest precedence, so a collection's own enabled value wins.
+// fallbackName names the collection created when cols is empty. The input
+// collections are not modified.
+func MoveGlobalVariables(cols []Collection, globals []KV, fallbackName string) []Collection {
+	out := slices.Clone(cols)
+	if len(globals) == 0 {
+		return out
+	}
+	if len(out) == 0 {
+		out = []Collection{{Version: SchemaVersion, ID: MigratedCollectionID, Name: fallbackName}}
+	}
+	for i := range out {
+		enabled, present := map[string]bool{}, map[string]bool{}
+		for _, row := range out[i].Variables {
+			present[row.Key] = true
+			enabled[row.Key] = enabled[row.Key] || !row.Disabled
+		}
+		rows := slices.Clone(out[i].Variables)
+		for _, row := range globals {
+			if row.Key == "" || enabled[row.Key] || row.Disabled && present[row.Key] {
+				continue
+			}
+			rows = append(rows, row)
+		}
+		out[i].Variables = rows
+	}
+	return out
+}

@@ -22,7 +22,6 @@ type varDestination uint8
 const (
 	varDestinationEnvironment varDestination = iota + 1
 	varDestinationCollection
-	varDestinationGlobal
 )
 
 type varTarget struct {
@@ -62,7 +61,7 @@ func (a *App) varDefinitionFields(t *Tab, d *varDefinitionState, info varInfo) {
 	theme, labels := ui.PageTheme(), a.S.Request
 	col, _ := a.tabCollection(t)
 	env, hasEnv := a.activeEnvironment(col)
-	var available [3]varTarget
+	var available [2]varTarget
 	choices := available[:0]
 	if hasEnv {
 		choices = append(choices, varTarget{scope: varDestinationEnvironment, id: env.ID})
@@ -70,7 +69,10 @@ func (a *App) varDefinitionFields(t *Tab, d *varDefinitionState, info varInfo) {
 	if col.ID != "" {
 		choices = append(choices, varTarget{scope: varDestinationCollection, id: col.ID})
 	}
-	choices = append(choices, varTarget{scope: varDestinationGlobal})
+	if len(choices) == 0 {
+		ui.Wrap(a.S.Env.NoCollections).FontSize(theme.Metrics.FontSizeS).Muted().FillWidth()
+		return
+	}
 
 	load := func(target varTarget) {
 		var rows []model.KV
@@ -79,8 +81,6 @@ func (a *App) varDefinitionFields(t *Tab, d *varDefinitionState, info varInfo) {
 			rows = env.Variables
 		case varDestinationCollection:
 			rows = col.Variables
-		case varDestinationGlobal:
-			rows = a.ensureP1().globals.List()
 		}
 		d.initial = model.KV{}
 		if i := editableVariableIndex(rows, info.Name); i >= 0 {
@@ -106,14 +106,10 @@ func (a *App) varDefinitionFields(t *Tab, d *varDefinitionState, info varInfo) {
 	ui.Row().FillWidth().Gap(Space2).Items(ui.Center).Children(func() {
 		target := d.target
 		scope := ui.Select(&d.target, choices, func(target varTarget) string {
-			switch target.scope {
-			case varDestinationEnvironment:
+			if target.scope == varDestinationEnvironment {
 				return a.varEnvironmentLabel(env)
-			case varDestinationCollection:
-				return fmt.Sprintf(labels.VarScopeCollection, col.Name)
-			default:
-				return labels.VarScopeGlobal
 			}
+			return fmt.Sprintf(labels.VarScopeCollection, col.Name)
 		}).Label(labels.VarSaveTo).Grow(1).MinWidth(0).ListMaxWidth(Space6 * 14)
 		_, d.selectOpen = scope.Popup()
 		if d.target != target {
@@ -186,22 +182,6 @@ func (a *App) saveRequestVariable(t *Tab, target varTarget, edit varValueEdit) s
 		}
 	}
 	switch target.scope {
-	case varDestinationGlobal:
-		p := a.ensureP1()
-		draft := &p.globalsUI
-		draft.table.syncBulk(&draft.variables)
-		draft.table.sync(draft.variables)
-		if draft.dirty() {
-			return labels.VarSaveConflict
-		}
-		rows, ok := edit.apply(p.globals.List())
-		if !ok {
-			return labels.VarValueChanged
-		}
-		if err := p.globals.Save(rows); err != nil {
-			return labels.VarSaveFailed
-		}
-		*draft = globalsUIState{}
 	case varDestinationCollection:
 		if col.ID == "" || target.id != col.ID {
 			return labels.VarSaveFailed

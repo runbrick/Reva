@@ -79,6 +79,7 @@ func Open(dir string) (*Store, error) {
 	if err := s.migrateEnvironments(); err != nil {
 		return nil, err
 	}
+	s.migrateGlobalVariables()
 	return s, nil
 }
 

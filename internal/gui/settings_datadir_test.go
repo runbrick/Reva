@@ -7,7 +7,6 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/runbrick/reva/internal/globals"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
 	"github.com/runbrick/reva/internal/service/store"
@@ -62,9 +61,8 @@ func TestSettingsDataDirMigrateViaFolderPicker(t *testing.T) {
 	if err := h.Svc.Settings.Save(st); err != nil {
 		t.Fatal(err)
 	}
-	if gs, err := globals.Open(defaultDir); err != nil {
-		t.Fatal(err)
-	} else if err := gs.Set("token", "abc123"); err != nil {
+	// The backup left by the global variable migration moves with the data.
+	if err := os.WriteFile(filepath.Join(defaultDir, "globals.json.migrated"), []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	scriptPath := filepath.Join(defaultDir, "scripts", "util.js")
@@ -113,8 +111,8 @@ func TestSettingsDataDirMigrateViaFolderPicker(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(targetDir, "scripts", "util.js")); err != nil {
 		t.Fatalf("expected scripts/util.js migrated: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(targetDir, "globals.json")); err != nil {
-		t.Fatalf("expected globals.json migrated: %v", err)
+	if _, err := os.Stat(filepath.Join(targetDir, "globals.json.migrated")); err != nil {
+		t.Fatalf("expected globals.json.migrated copied: %v", err)
 	}
 
 	// Verify active services now read/write the new directory.

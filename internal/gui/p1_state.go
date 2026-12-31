@@ -7,7 +7,6 @@ import (
 
 	"github.com/runbrick/reva/internal/cookies"
 	"github.com/runbrick/reva/internal/execution"
-	"github.com/runbrick/reva/internal/globals"
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/mtls"
 	"github.com/runbrick/reva/internal/netlog"
@@ -29,12 +28,10 @@ var historyViewTabs = []historyViewTab{historyTabList, historyTabNetLog, history
 // p1State holds all UI state and stores for P1 features so App only needs one field.
 type p1State struct {
 	initialized bool
-	globals     *globals.Store
 	certs       *mtls.Store
 	cookies     *cookies.Store
 	netlog      *netlog.Log
 
-	globalsUI  globalsUIState
 	proxyUI    proxySettingsUIState
 	mtlsUI     mtlsUIState
 	cookiesUI  cookieManagerState
@@ -57,11 +54,6 @@ func (a *App) ensureP1() *p1State {
 		}
 	}
 	if dir != "" {
-		if p.globals == nil {
-			if st, err := globals.Open(dir); err == nil {
-				p.globals = st
-			}
-		}
 		if p.certs == nil {
 			if st, err := mtls.Open(dir); err == nil {
 				p.certs = st
@@ -72,9 +64,6 @@ func (a *App) ensureP1() *p1State {
 				p.cookies = st
 			}
 		}
-	}
-	if p.globals == nil {
-		p.globals = globals.NewMemory()
 	}
 	if p.certs == nil {
 		p.certs = mtls.NewMemory()
@@ -100,21 +89,10 @@ func (a *App) p1ModuleDir() string {
 }
 
 // applyScriptVarWriteBack persists set/unset calls on pm.environment,
-// pm.collectionVariables and pm.globals unless Settings.DisablePersistScriptVars is set.
+// and pm.collectionVariables unless Settings.DisablePersistScriptVars is set.
 func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 	if !a.Svc.Settings.Get().ScriptVarPersistenceEnabled() {
 		return
-	}
-	p := a.ensureP1()
-	if len(r.GlobalMutations) > 0 {
-		for _, m := range r.GlobalMutations {
-			if m.Unset {
-				_ = p.globals.Unset(m.Key)
-			} else {
-				_ = p.globals.Set(m.Key, m.Value)
-			}
-		}
-		p.globalsUI.loaded = false
 	}
 	if len(r.CollectionMutations) > 0 {
 		a.writeBackCollectionVars(t, r.CollectionMutations)

@@ -171,7 +171,6 @@ func TestRequestPreviewSourcesAndStaticSend(t *testing.T) {
 	col := previewFixture(t, svc)
 	h := newHarness(t, svc)
 	sent := envCaptureRequests(h)
-	authMust(t, h.App.ensureP1().globals.Set("host", "api.global.example"))
 	h.App.OpenRequest(*col.Items[0].Items[0].Request, col.ID)
 	h.pump()
 	tab := h.App.Active()
@@ -190,12 +189,6 @@ func TestRequestPreviewSourcesAndStaticSend(t *testing.T) {
 	requestRepaint(h)
 	if got := summary(); !strings.Contains(got, "https://api.fallback.example/orders") || !strings.Contains(got, fmt.Sprintf(h.App.S.Request.VarScopeCollection, col.Name)) || !strings.Contains(got, h.App.requestAuthTypeLabel(model.AuthNone)) || strings.Contains(got, h.App.requestAuthTypeLabel(model.AuthBearer)) {
 		t.Fatalf("fallback and auth boundary: %s", got)
-	}
-	col.Variables[0].Disabled = true
-	authMust(t, svc.Collections.Save(col))
-	requestRepaint(h)
-	if got := summary(); !strings.Contains(got, "https://api.global.example/orders") || !strings.Contains(got, h.App.S.Request.VarScopeGlobal) {
-		t.Fatalf("global fallback: %s", got)
 	}
 	h.click(labels.ChooseEnvironment)
 	h.click(labels.ChooseEnvironment)

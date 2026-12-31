@@ -49,8 +49,7 @@ func (a *App) Vars() []model.KV {
 // VarsFor uses the passed tab's collection, including when another tab is active.
 // Pre-request script variables are appended by prepareSend at send start.
 func (a *App) VarsFor(t *Tab) []model.KV {
-	out := a.globalVariables()
-	return append(out, a.scopedVarsFor(t)...)
+	return a.scopedVarsFor(t)
 }
 
 // tabCollection returns t's collection, falling back to the active workspace
@@ -93,8 +92,7 @@ func (a *App) tabScope(t *Tab) (model.Collection, bool) {
 	return model.Collection{}, false
 }
 
-// scopedVarsFor returns collection + active environment variables without globals,
-// so execution.Plan can layer globals underneath and honor pm.globals.set/unset.
+// scopedVarsFor returns collection + active environment variables.
 func (a *App) scopedVarsFor(t *Tab) []model.KV {
 	col, _ := a.tabScope(t)
 	out := append([]model.KV(nil), col.Variables...)
@@ -314,9 +312,7 @@ func (a *App) syncEnvironments() {
 			}
 		}
 		s.collectionID = col.ID
-		if s.selected != globalsSidebarID {
-			s.selected = ""
-		}
+		s.selected = ""
 	}
 	s.drafts = slices.DeleteFunc(s.drafts, func(d *envDraft) bool {
 		col, ok := a.collectionScope(d.collectionID)
@@ -343,7 +339,7 @@ func (a *App) syncEnvironments() {
 			s.drafts = append(s.drafts, newEnvDraft(col, env))
 		}
 	}
-	if s.selected != globalsSidebarID && s.current() == nil {
+	if s.current() == nil {
 		s.selected = ""
 		if env, ok := a.activeEnvironment(col); ok {
 			s.selected = env.ID
@@ -465,8 +461,6 @@ func (a *App) envSidebar() {
 					ui.Text(a.S.Env.NoMatches).FontSize(theme.Metrics.FontSizeS).Muted().PadX(Space2).PadY(Space2)
 				}
 			})
-			ui.Divider()
-			a.envGlobalsSidebarRow()
 		})
 	})
 }
@@ -618,10 +612,6 @@ func (a *App) envEditorHeader(spec envHeaderSpec) {
 
 func (a *App) envMain() {
 	a.syncEnvironments()
-	if a.env.selected == globalsSidebarID {
-		a.envGlobalsMain()
-		return
-	}
 	s, theme := &a.env, ui.PageTheme()
 	d := s.current()
 	if d == nil {

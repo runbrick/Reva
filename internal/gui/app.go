@@ -313,7 +313,6 @@ func (a *App) Send(t *Tab) {
 		Request:       t.Request,
 		Collection:    col,
 		Variables:     a.scopedVarsFor(t),
-		Globals:       p1.globals.Enabled(),
 		CookieJar:     p1.cookies,
 		ModuleDir:     a.p1ModuleDir(),
 		Settings:      settings,

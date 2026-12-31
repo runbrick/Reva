@@ -38,7 +38,6 @@ func (a *App) requestPreviewSummary(t *Tab, labels i18n.RequestPreview) []reques
 	if active {
 		envName = a.varEnvironmentLabel(env)
 	}
-	globals := a.globalVariables()
 	resolver := vars.NewPreviewResolver(a.VarsFor(t))
 	raw := req.URL
 	module, joined := labels.Direct, true
@@ -110,7 +109,7 @@ func (a *App) requestPreviewSummary(t *Tab, labels i18n.RequestPreview) []reques
 		case vars.PreviewMissing:
 			missing.lines = append(missing.lines, requestPreviewLine{text: name, variable: ref.Name})
 		case vars.PreviewStatic:
-			if info, ok := a.staticVarInfo(col, env, globals, ref.Name); ok {
+			if info, ok := a.staticVarInfo(col, env, ref.Name); ok {
 				sources.lines = append(sources.lines, requestPreviewLine{text: name + " · " + info.Scope})
 			}
 		case vars.PreviewDynamic:

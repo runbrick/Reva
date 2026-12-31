@@ -2,10 +2,10 @@ package i18n
 
 // Collections holds the strings of the collections sidebar and save dialog. Owned by that feature's PR.
 type Collections struct {
-	NewModule, ConvertModule, Module, DefaultModule  string
-	BaseURL, ImportBase, InheritedModule, MissingURL string
-	PreviewURL, EditURLs, MissingModule              string
-	PrefixConflict, PrefixHelp                       string
+	NewModule, ConvertModule, Module, DefaultModule string
+	BaseURL, ImportBase, MissingURL                 string
+	PreviewURL, EditURLs, MissingModule             string
+	PrefixConflict, PrefixHelp                      string
 
 	Settings, FolderSettings, ModuleSettings, SettingsTitle, FolderSettingsTitle, ModuleSettingsTitle     string
 	General, DiscardReload, Unsaved, SettingsSaved, SettingsSaveFailed                                    string
@@ -120,7 +120,7 @@ var collectionsZh = Collections{
 	NewGraphQL:   "新建 GraphQL 请求",
 	NewSSE:       "新建 SSE 请求",
 	NewModule:    "新建模块", ConvertModule: "转换为模块", Module: "模块", DefaultModule: "默认模块",
-	BaseURL: "前置 URL", ImportBase: "从 baseUrl 导入", InheritedModule: "继承 · ", MissingURL: "请检查当前环境和模块的前置 URL",
+	BaseURL: "前置 URL", ImportBase: "从 baseUrl 导入", MissingURL: "请检查当前环境和模块的前置 URL",
 	PrefixConflict: "集合设置中有未保存的前置 URL，请先保存或放弃更改。", PrefixHelp: "保存后，当前环境中使用此模块的所有请求都会使用新地址。",
 	PreviewURL: "请求地址预览", EditURLs: "配置前置 URL", MissingModule: "模块已删除",
 
@@ -216,7 +216,7 @@ var collectionsEn = Collections{
 	NewGraphQL:   "New GraphQL request",
 	NewSSE:       "New SSE request",
 	NewModule:    "New module", ConvertModule: "Convert to module", Module: "Module", DefaultModule: "Default module",
-	BaseURL: "Base URL", ImportBase: "Import from baseUrl", InheritedModule: "Inherit · ", MissingURL: "Check the environment and module base URL",
+	BaseURL: "Base URL", ImportBase: "Import from baseUrl", MissingURL: "Check the environment and module base URL",
 	PrefixConflict: "Save or discard the pending base URL in collection settings first.", PrefixHelp: "Saving changes the base URL for all requests using this module in this environment.",
 	PreviewURL: "URL preview", EditURLs: "Configure base URLs", MissingModule: "Missing module",
 

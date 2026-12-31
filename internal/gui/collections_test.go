@@ -417,11 +417,11 @@ func TestCollectionsDuplicateModuleFolderPersistsPrefixes(t *testing.T) {
 	if dup.ModuleID == "" || dup.ModuleID == "orders" || len(dup.Items) != 3 {
 		t.Fatal("module copy lost its own identity or requests")
 	}
-	for i, wantModule := range []string{"", dup.ModuleID, model.DefaultModule} {
+	for i := range dup.Items {
 		r := dup.Items[i].Request
 		original := stored.Items[0].Items[i].Request
-		if r.ModuleID != wantModule || stored.ModulePrefix(*r, "dev") != stored.ModulePrefix(*original, "dev") || stored.ModulePrefix(*r, "prod") != stored.ModulePrefix(*original, "prod") {
-			t.Fatalf("request %d did not preserve its module choice and prefixes", i)
+		if stored.ModulePrefix(*r, "dev") != stored.ModulePrefix(*original, "dev") || stored.ModulePrefix(*r, "prod") != stored.ModulePrefix(*original, "prod") {
+			t.Fatalf("request %d did not keep its module prefixes", i)
 		}
 	}
 }

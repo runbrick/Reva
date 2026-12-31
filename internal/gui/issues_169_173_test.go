@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/runbrick/reva/internal/model"
+	"github.com/vivaui/viva/gfx"
 )
 
 func TestScriptCollectionVariablesPersist(t *testing.T) {
@@ -91,5 +92,83 @@ func TestSearchGroupsRequestsByCollection(t *testing.T) {
 	want := []string{"Accounts", "List Accounts", "Billing", "List Billing"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("request rows = %q, want %q", got, want)
+	}
+}
+
+func TestBodyCompletionFollowsEditingAndCaret(t *testing.T) {
+	h := completionHarness(t)
+	tab := h.App.Active()
+	tab.Request.Body = model.Body{Mode: model.BodyJSON, Text: "{{token}}"}
+	requestRepaint(h)
+	h.click(h.App.S.Request.Body)
+	h.click(h.App.S.Request.BodyText)
+	for _, key := range []gfx.Key{gfx.KeyHome, gfx.KeyRight, gfx.KeyRight, gfx.KeyRight} {
+		if err := h.D.Key(key, 0); err != nil {
+			t.Fatal(err)
+		}
+		h.pump()
+	}
+	if h.shows("secret-456") {
+		t.Fatal("moving the caret into a variable opened the completion list")
+	}
+	if err := h.D.Type("x"); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	h.pump()
+	var editor, row gfx.Rect
+	for _, hit := range h.D.Snapshot().Hits {
+		switch hit.Label {
+		case h.App.S.Request.BodyText:
+			editor = hit.Bounds
+		case "{{token}}":
+			row = hit.Bounds
+		}
+	}
+	// "xtoken" matches nothing, so edit back to a prefix.
+	if row.Height == 0 {
+		if err := h.D.Key(gfx.KeyBackspace, 0); err != nil {
+			t.Fatal(err)
+		}
+		h.pump()
+		h.pump()
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Label == "{{token}}" {
+				row = hit.Bounds
+			}
+		}
+	}
+	if row.Height == 0 || row.Y > editor.Y+80 {
+		t.Fatalf("completion row %+v is not next to the caret in editor %+v", row, editor)
+	}
+}
+
+func TestVariableCardShowsLiteralValueOnce(t *testing.T) {
+	h := completionHarness(t)
+	h.typeInto(h.App.S.Request.URL, "{{token}}")
+	for _, hit := range h.D.Snapshot().Hits {
+		if hit.Label != h.App.S.Request.URL {
+			continue
+		}
+		if err := h.D.Move(hit.Bounds.X+40, hit.Bounds.Y+hit.Bounds.Height/2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.pump()
+	if err := h.D.Advance(varHoverOpenDelay + 20*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	h.pump()
+	if !h.shows(h.App.S.Request.VarSaveTo) {
+		t.Fatal("variable card did not open")
+	}
+	values := 0
+	for _, label := range h.D.Snapshot().Labels {
+		if label.Value == "secret-456" {
+			values++
+		}
+	}
+	if values != 1 {
+		t.Fatalf("card paints the value %d times, want only the edit field", values)
 	}
 }

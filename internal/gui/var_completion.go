@@ -74,7 +74,10 @@ func (s *variableCompletion) key(e gfx.KeyEvent) gfx.EventResult {
 	return gfx.EventResult{Handled: true, Repaint: true}
 }
 
-func (a *App) suggestVariables(box ui.Box, doc *text.Editor) bool {
+// suggestVariables offers names while the user edits a placeholder. Only placing
+// the caret in one does not, so it cannot cover the variable's card. The list
+// hangs below caret when the editor reports one, otherwise below box.
+func (a *App) suggestVariables(box ui.Box, doc *text.Editor, caretRect ...gfx.Rect) bool {
 	id := box.N().ID
 	if a.request.completion.id == id && ui.Canvas().Focused() != id {
 		a.request.completion = variableCompletion{}
@@ -87,17 +90,19 @@ func (a *App) suggestVariables(box ui.Box, doc *text.Editor) bool {
 	caret := doc.ByteOffset(doc.Caret())
 	sel := doc.Selection()
 	if _, composing := doc.Composition(); composing || sel.Start != sel.End {
-		*s = variableCompletion{}
+		// Keep the text seen, so replacing a selection still counts as an edit.
+		*s = variableCompletion{id: id, doc: doc, value: value, caret: -1}
 		return false
 	}
 	if s.id != id || s.doc != doc || s.value != value || s.caret != caret {
+		edited := s.id == id && s.doc == doc && s.value != value
 		*s = variableCompletion{id: id, doc: doc, value: value, caret: caret, names: s.names[:0]}
 		start, end, prefix, ok := variablePrefix(value, caret)
-		if !ok {
-			s.value = ""
-			s.doc = nil
+		if !ok || !edited {
 			return false
 		}
+		// The caret rectangle is from the last paint; place the list again.
+		ui.Canvas().RequestFrame()
 		s.start, s.end = start, end
 		prefix = strings.ToLower(prefix)
 		for _, kv := range a.VarsFor(a.Active()) {
@@ -114,7 +119,13 @@ func (a *App) suggestVariables(box ui.Box, doc *text.Editor) bool {
 	theme := ui.PageTheme()
 	const visible = 6
 	first := max(0, s.selected-visible+1)
-	popup := ui.CurrentFrame().Popup().BelowBox(box, Space1, ui.Start).Width(Space6*15).Pad(Space1).
+	popup := ui.CurrentFrame().Popup()
+	if len(caretRect) > 0 && caretRect[0].Height > 0 {
+		popup.Below(caretRect[0], Space1, ui.Start)
+	} else {
+		popup.BelowBox(box, Space1, ui.Start)
+	}
+	popup.Width(Space6*15).Pad(Space1).
 		Within(ui.PageBounds().Inset(gfx.All(Space2))).Background(theme.Popover).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl)
 	popup.Children(func() {
 		for i := first; i < min(first+visible, len(s.names)); i++ {

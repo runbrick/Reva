@@ -102,7 +102,8 @@ func (editor *requestJSONEditor) declareWithSyntax(a *App, t *Tab, source *strin
 	}
 	editor.snapshot.ScrollbarID = editor.input.Parts().At(0)
 	box.Draw(editor.paint)
-	if a.suggestVariables(box, doc) {
+	caret, _ := editor.view.CaretBounds()
+	if a.suggestVariables(box, doc, caret) {
 		editor.hover.cardOpen, editor.hover.pendingOpen = false, false
 		editor.hover.definition = varDefinitionState{}
 	} else {

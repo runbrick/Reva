@@ -125,10 +125,12 @@ type Request struct {
 	Headers  []KV   `json:"headers,omitempty"`
 	Body     Body   `json:"body"`
 	Auth     Auth   `json:"auth"`
-	// PreScript and TestScript are optional JavaScript run before sending
-	// and after the response arrives.
-	PreScript  string `json:"preScript,omitempty"`
-	TestScript string `json:"testScript,omitempty"`
+	// PreScript and TestScript are legacy single-script mirrors. New data uses
+	// the ordered lists below, while the mirrors keep older readers compatible.
+	PreScript   string   `json:"preScript,omitempty"`
+	TestScript  string   `json:"testScript,omitempty"`
+	PreScripts  []Script `json:"preScripts,omitempty"`
+	TestScripts []Script `json:"testScripts,omitempty"`
 	// Options are this request's transport settings.
 	Options RequestOptions `json:"options,omitzero"`
 }
@@ -214,6 +216,8 @@ func (r Request) Clone() Request {
 	r.Headers = append([]KV(nil), r.Headers...)
 	r.Body.Form = append([]FormField(nil), r.Body.Form...)
 	r.Body.URLEncoded = append([]KV(nil), r.Body.URLEncoded...)
+	r.PreScripts = append([]Script(nil), r.PreScripts...)
+	r.TestScripts = append([]Script(nil), r.TestScripts...)
 	return r
 }
 
@@ -390,9 +394,12 @@ type Collection struct {
 	Items            []Item                      `json:"items"`
 	Variables        []KV                        `json:"variables,omitempty"`
 	EnvironmentScope *CollectionEnvironmentScope `json:"environmentScope,omitempty"`
-	// PreScript and TestScript run around every HTTP request in the collection.
-	PreScript  string `json:"preScript,omitempty"`
-	TestScript string `json:"testScript,omitempty"`
+	// PreScript and TestScript are legacy collection-level mirrors. New data
+	// uses the ordered lists below.
+	PreScript   string   `json:"preScript,omitempty"`
+	TestScript  string   `json:"testScript,omitempty"`
+	PreScripts  []Script `json:"preScripts,omitempty"`
+	TestScripts []Script `json:"testScripts,omitempty"`
 }
 
 // Environment is a named set of variables substituted into {{name}} placeholders.

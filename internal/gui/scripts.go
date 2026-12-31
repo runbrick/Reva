@@ -2,10 +2,13 @@ package gui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/runbrick/reva/internal/execution"
 	"github.com/runbrick/reva/internal/gui/icons"
+	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -20,6 +23,10 @@ type scriptEditorsState struct {
 	menuOpen, helpOpen bool
 	preEditor          scriptCodeEditor
 	testEditor         scriptCodeEditor
+	preSelected        string
+	testSelected       string
+	preEditors         map[string]*scriptCodeEditor
+	testEditors        map[string]*scriptCodeEditor
 }
 
 type scriptTabState struct {
@@ -72,13 +79,21 @@ func (a *App) applyScripts(t *Tab, result execution.Result) {
 	s.logs = append(append([]string(nil), result.Pre.Logs...), result.Tests.Logs...)
 	if result.Pre.Err != nil {
 		s.preError = result.Pre.Err.Error()
-		t.Tests = append(t.Tests, TestResult{Name: a.S.Scripts.PreScriptError, Error: s.preError})
+		name := a.S.Scripts.PreScriptError
+		if result.Pre.FailedScript != "" {
+			name = fmt.Sprintf("%s · %s", name, result.Pre.FailedScript)
+		}
+		t.Tests = append(t.Tests, TestResult{Name: name, Error: s.preError})
 	}
 	for _, result := range result.Tests.Assertions {
 		t.Tests = append(t.Tests, TestResult{Name: result.Name, Passed: result.Passed, Error: result.Error})
 	}
 	if result.Tests.Err != nil {
-		t.Tests = append(t.Tests, TestResult{Name: a.S.Scripts.TestScriptError, Error: result.Tests.Err.Error()})
+		name := a.S.Scripts.TestScriptError
+		if result.Tests.FailedScript != "" {
+			name = fmt.Sprintf("%s · %s", name, result.Tests.FailedScript)
+		}
+		t.Tests = append(t.Tests, TestResult{Name: name, Error: result.Tests.Err.Error()})
 	}
 	a.applyScriptVarWriteBack(t, result)
 }
@@ -98,14 +113,27 @@ func (a *App) scriptFailurePane(t *Tab) {
 // scripts; the request editor shows it as one of its sections.
 func (a *App) scriptsSection(t *Tab) {
 	s := a.scriptTab(t)
+	t.Request.NormalizeScripts()
 	ui.Column().Fill().Children(func() {
-		a.scriptEditors(&s.scriptEditorsState, &t.Request.PreScript, &t.Request.TestScript, "", func() { t.Dirty = true })
+		a.scriptEditors(&s.scriptEditorsState, &t.Request.PreScripts, &t.Request.TestScripts, "", func() {
+			t.Request.SetPreScripts(t.Request.PreScripts)
+			t.Request.SetTestScripts(t.Request.TestScripts)
+			t.Dirty = true
+		})
 	})
 }
 
 // scriptEditors declares the shared pre-request/test editor pair for a request
 // or collection draft.
-func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectionHelp string, markDirty func()) {
+func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, collectionHelp string, markDirty func()) {
+	ensureScriptList(pre, a.S.Scripts.UntitledScript)
+	ensureScriptList(test, a.S.Scripts.UntitledScript)
+	if st.preEditors == nil {
+		st.preEditors = make(map[string]*scriptCodeEditor)
+	}
+	if st.testEditors == nil {
+		st.testEditors = make(map[string]*scriptCodeEditor)
+	}
 	panel := ui.Column().FillWidth().Gap(Space2).Children(func() {
 		l := &a.S.Scripts
 		if collectionHelp != "" {
@@ -127,10 +155,14 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectio
 				insert := func(label, snippet string, after bool) {
 					if menu.Item(label).Clicked() {
 						st.testsEditor = after
+						items := pre
+						selected := &st.preSelected
 						if after {
-							appendScript(test, snippet)
-						} else {
-							appendScript(pre, snippet)
+							items, selected = test, &st.testSelected
+						}
+						ensureSelected(items, selected)
+						if item := selectedScript(*items, *selected); item != nil {
+							appendScript(&item.Source, snippet)
 						}
 						markDirty()
 					}
@@ -147,31 +179,110 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectio
 		if st.helpOpen {
 			ui.Wrap(l.Help).Muted()
 		}
-		source := pre
+		items := pre
+		selected := &st.preSelected
 		if st.testsEditor {
-			source = test
+			items, selected = test, &st.testSelected
+		}
+		ensureSelected(items, selected)
+		item := selectedScript(*items, *selected)
+		var source *string
+		if item != nil {
+			source = &item.Source
 		}
 		a.editorFindBar(st.findState(), source, markDirty)
 		ui.Row().FillWidth().Gap(Space2).Children(func() {
-			ui.Column().Gap(Space1).Shrink(0).Children(func() {
-				if a.scriptStage(l.PreRequest, !st.testsEditor, *pre != "") {
+			ui.Column().Width(Space6 * 5).Shrink(0).Gap(Space1).Children(func() {
+				if a.scriptStage(l.PreRequest, !st.testsEditor, scriptListPopulated(*pre)) {
 					st.testsEditor = false
 				}
-				if a.scriptStage(l.Tests, st.testsEditor, *test != "") {
+				if a.scriptStage(l.Tests, st.testsEditor, scriptListPopulated(*test)) {
 					st.testsEditor = true
+				}
+				items := pre
+				selected = &st.preSelected
+				if st.testsEditor {
+					items, selected = test, &st.testSelected
+				}
+				ensureSelected(items, selected)
+				for i := range *items {
+					item := &(*items)[i]
+					id := item.ID
+					if id == "" {
+						item.ID = storage.NewID()
+						id = item.ID
+					}
+					ui.Key(id)
+					ui.Row().FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
+						enabled := item.Enabled
+						if ui.Switch(&enabled, "").Label("").Changed() {
+							item.Enabled = enabled
+							markDirty()
+						}
+						name := scriptDisplayName(*item, l.UntitledScript)
+						if ui.Button(name).FillWidth().MinWidth(0).Ghost().Clicked() {
+							*selected = id
+						}
+					})
+				}
+				if ui.Button(l.AddScript).Icon(icons.Plus).Small().Outline().FillWidth().Clicked() {
+					item := model.Script{ID: storage.NewID(), Name: l.UntitledScript, Enabled: true}
+					*items = append(*items, item)
+					*selected = item.ID
+					markDirty()
 				}
 			})
 			ui.Divider().Vertical()
 			ui.Column().Grow(1).MinWidth(0).Children(func() {
-				text, label := pre, a.S.Scripts.PreRequest
-				editor := &st.preEditor
+				items := pre
+				selected := &st.preSelected
+				label := a.S.Scripts.PreRequest
+				tests := false
 				if st.testsEditor {
-					text, label = test, a.S.Scripts.Tests
-					editor = &st.testEditor
+					items, selected, label, tests = test, &st.testSelected, a.S.Scripts.Tests, true
 				}
+				ensureSelected(items, selected)
+				item := selectedScript(*items, *selected)
+				if item == nil {
+					return
+				}
+				ui.Row().FillWidth().Gap(Space1).Items(ui.Center).Children(func() {
+					if ui.TextField(&item.Name, l.ScriptName, l.ScriptNamePlaceholder).Grow(1).MinWidth(0).Changed() {
+						markDirty()
+					}
+					index := slices.IndexFunc(*items, func(candidate model.Script) bool { return candidate.ID == item.ID })
+					if index > 0 && ui.Button(l.MoveUp).Icon(icons.ChevronUp).IconOnly().Ghost().Small().Tooltip(l.MoveUp).Clicked() {
+						selectedID := item.ID
+						slices.Reverse((*items)[index-1 : index+1])
+						*selected = selectedID
+						markDirty()
+					}
+					if index >= 0 && index+1 < len(*items) && ui.Button(l.MoveDown).Icon(icons.ChevronDown).IconOnly().Ghost().Small().Tooltip(l.MoveDown).Clicked() {
+						selectedID := item.ID
+						slices.Reverse((*items)[index : index+2])
+						*selected = selectedID
+						markDirty()
+					}
+					if len(*items) > 1 && ui.Button(l.RemoveScript).Icon(icons.Trash2).IconOnly().Ghost().Small().Tooltip(l.RemoveScript).Clicked() {
+						*items = append((*items)[:index], (*items)[index+1:]...)
+						ensureSelected(items, selected)
+						markDirty()
+					}
+				})
+				ensureSelected(items, selected)
+				item = selectedScript(*items, *selected)
+				if item == nil {
+					return
+				}
+				editor := a.scriptEditorFor(st, item.ID, tests)
 				find := st.findState()
-				if editor.declare(a, text, label, a.S.Scripts.ResizeEditor, a.palette, st.testsEditor) {
+				if editor.declare(a, &item.Source, label, a.S.Scripts.ResizeEditor, a.palette, tests) {
 					markDirty()
+				}
+				if tests {
+					st.testEditor = *editor
+				} else {
+					st.preEditor = *editor
 				}
 				find.reveal(editor.editor, &editor.view)
 			})
@@ -180,6 +291,78 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *string, collectio
 	if a.shortcutIn(panel, shortcutFind) {
 		st.findState().openFind()
 	}
+}
+
+func ensureScriptList(items *[]model.Script, defaultName string) {
+	if len(*items) != 0 {
+		return
+	}
+	*items = []model.Script{{ID: storage.NewID(), Name: defaultName, Enabled: true}}
+}
+
+func ensureSelected(items *[]model.Script, selected *string) {
+	if len(*items) == 0 {
+		*selected = ""
+		return
+	}
+	for _, item := range *items {
+		if item.ID == *selected {
+			return
+		}
+	}
+	*selected = (*items)[0].ID
+}
+
+func selectedScript(items []model.Script, id string) *model.Script {
+	for i := range items {
+		if items[i].ID == id {
+			return &items[i]
+		}
+	}
+	return nil
+}
+
+func scriptDisplayName(item model.Script, fallback string) string {
+	if strings.TrimSpace(item.Name) != "" {
+		return item.Name
+	}
+	return fallback
+}
+
+func scriptListPopulated(items []model.Script) bool {
+	for _, item := range items {
+		if strings.TrimSpace(item.Source) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *App) scriptEditorFor(st *scriptEditorsState, id string, tests bool) *scriptCodeEditor {
+	editors := st.preEditors
+	selected := &st.preSelected
+	active := &st.preEditor
+	if tests {
+		editors, selected, active = st.testEditors, &st.testSelected, &st.testEditor
+	}
+	if *selected != id {
+		if *selected != "" {
+			if old := editors[*selected]; old != nil {
+				copy := *old
+				editors[*selected] = &copy
+			}
+		}
+		if saved := editors[id]; saved != nil {
+			*active = *saved
+		} else {
+			*active = scriptCodeEditor{}
+		}
+		*selected = id
+	}
+	if editors[id] != active {
+		editors[id] = active
+	}
+	return active
 }
 
 func (st *scriptEditorsState) findState() *EditorEnhanceState {

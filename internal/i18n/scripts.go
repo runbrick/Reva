@@ -6,6 +6,8 @@ type Scripts struct {
 	BeforeHint, AfterHint, HelpLabel, TimestampSnippetLabel        string
 	Visualizer                                                     string
 	Title, PreRequest, Tests, Help, CollectionHelp, Snippets       string
+	AddScript, RemoveScript, RenameScript, ScriptName              string
+	ScriptNamePlaceholder, UntitledScript, MoveUp, MoveDown        string
 	StatusSnippetLabel, TimeSnippetLabel, VariableSnippetLabel     string
 	TimestampSnippet, StatusSnippet, TimeSnippet, VariableSnippet  string
 	PreScriptError, TestScriptError, PassedSummary, Empty, Console string
@@ -16,6 +18,8 @@ type Scripts struct {
 var scriptsZh = Scripts{
 	Visualizer: "可视化结果（纯文本）",
 	Title:      "脚本", PreRequest: "请求前", Tests: "响应后",
+	AddScript: "添加脚本", RemoveScript: "删除脚本", RenameScript: "重命名脚本", ScriptName: "脚本名称",
+	ScriptNamePlaceholder: "输入脚本名称", UntitledScript: "未命名脚本", MoveUp: "上移", MoveDown: "下移",
 	BeforeHint: "用 JavaScript 设置请求头、参数或变量",
 	AfterHint:  "用 JavaScript 验证响应或提取变量",
 	HelpLabel:  "脚本帮助", TimestampSnippetLabel: "设置时间戳变量",
@@ -34,6 +38,8 @@ var scriptsZh = Scripts{
 var scriptsEn = Scripts{
 	Visualizer: "Visualizer (plain text)",
 	Title:      "Scripts", PreRequest: "Before request", Tests: "After response",
+	AddScript: "Add script", RemoveScript: "Delete script", RenameScript: "Rename script", ScriptName: "Script name",
+	ScriptNamePlaceholder: "Enter a script name", UntitledScript: "Untitled script", MoveUp: "Move up", MoveDown: "Move down",
 	BeforeHint: "Use JavaScript to configure the request",
 	AfterHint:  "Use JavaScript to check the response",
 	HelpLabel:  "Script help", TimestampSnippetLabel: "Set a timestamp variable",

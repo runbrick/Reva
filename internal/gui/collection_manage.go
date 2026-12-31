@@ -704,6 +704,8 @@ func cloneCollectionForDuplicate(col model.Collection, newName string) model.Col
 		EnvironmentScope: col.EnvironmentScope.Clone(),
 		PreScript:        col.PreScript,
 		TestScript:       col.TestScript,
+		PreScripts:       slices.Clone(col.PreScripts),
+		TestScripts:      slices.Clone(col.TestScripts),
 	}
 	if dup.Items == nil {
 		dup.Items = []model.Item{}

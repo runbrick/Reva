@@ -238,8 +238,9 @@ func (a *App) continueSaveAndExit() {
 			continue
 		}
 		if !a.saveEnvironment(d) {
-			a.env.collectionID, a.env.selected = d.collectionID, d.id
-			a.SelectSection(SectionEnvironments)
+			problem, unnamed := a.env.err, strings.TrimSpace(d.name) == ""
+			a.openEnvironment(d.collectionID, d.id)
+			a.env.err, a.env.rename = problem, unnamed
 			s.reset()
 			return
 		}

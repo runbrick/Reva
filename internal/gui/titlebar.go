@@ -177,7 +177,13 @@ func (a *App) studioCollectionPicker(width float32) {
 		collections := a.Svc.Collections.List()
 		for _, collection := range collections {
 			if menu.Item(collection.Name).Chosen(collection.ID == activeID).Clicked() {
-				ui.After(func() { a.focusWorkspaceCollection(collection.ID) })
+				ui.After(func() {
+					section := a.Section
+					a.focusWorkspaceCollection(collection.ID)
+					if section == SectionEnvironments {
+						a.SelectSection(section)
+					}
+				})
 			}
 		}
 		if len(collections) > 0 {

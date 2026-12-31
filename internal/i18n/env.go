@@ -9,13 +9,13 @@ type Env struct {
 	Actions, Unsaved, UnsavedMark                                  string
 	Unresolved, UnresolvedTip, Error                               string
 	Filter, NoMatches, NoEnvironments, Variables, Active           string
-	SelectEnvironment, Collection, NoCollections, GoToCollections  string
+	SelectEnvironment, NoCollections, GoToCollections              string
 	Precedence, PrecedenceTip                                      string
 }
 
 var envZh = Env{
-	SelectEnvironment: "切换环境", Collection: "环境所属集合",
-	Precedence: "变量优先级", PrecedenceTip: "同名变量的优先级：集合变量 < 环境 < 脚本 / 捕获",
+	SelectEnvironment: "切换环境",
+	Precedence:        "变量优先级", PrecedenceTip: "同名变量的优先级：集合变量 < 环境 < 脚本 / 捕获",
 	Filter: "搜索环境", NoMatches: "没有匹配的环境", NoEnvironments: "此集合还没有环境。", Variables: "环境变量", Active: "当前使用",
 	NoCollections: "环境属于集合，请先创建集合。", GoToCollections: "前往集合",
 	Title: "环境", NoEnvironment: "无环境", EditCurrent: "编辑当前环境", Manage: "管理环境", New: "新建环境", NewEnvironment: "新环境",
@@ -27,8 +27,8 @@ var envZh = Env{
 }
 
 var envEn = Env{
-	SelectEnvironment: "Switch environment", Collection: "Environment collection",
-	Precedence: "Variable precedence", PrecedenceTip: "Same-named variables: Collection < Environment < Script / Capture",
+	SelectEnvironment: "Switch environment",
+	Precedence:        "Variable precedence", PrecedenceTip: "Same-named variables: Collection < Environment < Script / Capture",
 	Filter: "Find environments", NoMatches: "No matching environments", NoEnvironments: "This collection has no environments yet.", Variables: "Environment variables", Active: "Active",
 	NoCollections: "Environments belong to a collection. Create a collection first.", GoToCollections: "Go to collections",
 	Title: "Environments", NoEnvironment: "No environment", EditCurrent: "Edit current environment", Manage: "Manage environments", New: "New environment", NewEnvironment: "New environment",

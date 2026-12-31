@@ -301,18 +301,12 @@ func (s *envState) current() *envDraft {
 }
 
 // syncEnvironments keeps unsaved drafts when the user changes section, row or
-// collection, and follows outside changes to drafts that have no edits.
+// collection, and follows outside changes to drafts that have no edits. The page
+// always shows the collection picked in the titlebar.
 func (a *App) syncEnvironments() {
 	s := &a.env
-	if _, ok := a.collectionScope(s.collectionID); !ok {
-		col, found := a.tabScope(a.Active())
-		if !found {
-			if cols := a.Svc.Collections.List(); len(cols) > 0 {
-				col = cols[0]
-			}
-		}
-		s.collectionID = col.ID
-		s.selected = ""
+	if id := a.workspaceCollectionID(); id != s.collectionID {
+		s.collectionID, s.selected, s.rename, s.err, s.filter = id, "", false, "", ""
 	}
 	s.drafts = slices.DeleteFunc(s.drafts, func(d *envDraft) bool {
 		col, ok := a.collectionScope(d.collectionID)
@@ -357,12 +351,14 @@ func (a *App) openEnvironments() {
 }
 
 // openEnvironment shows one collection's environments, selecting id if given.
+// Another collection becomes the current one first.
 func (a *App) openEnvironment(collectionID, id string) {
-	a.SelectSection(SectionEnvironments)
-	s := &a.env
-	if collectionID != "" {
-		s.collectionID = collectionID
+	if collectionID != "" && collectionID != a.workspaceCollectionID() {
+		a.focusWorkspaceCollection(collectionID)
 	}
+	a.SelectSection(SectionEnvironments)
+	a.syncEnvironments()
+	s := &a.env
 	s.selected, s.rename, s.err, s.filter = id, false, "", ""
 	a.syncEnvironments()
 }
@@ -408,13 +404,6 @@ func (a *App) envError(err error) {
 func (a *App) envSidebar() {
 	a.syncEnvironments()
 	s, theme := &a.env, ui.PageTheme()
-	cols := a.Svc.Collections.List()
-	ids := make([]string, 0, len(cols))
-	names := make(map[string]string, len(cols))
-	for _, col := range cols {
-		ids = append(ids, col.ID)
-		names[col.ID] = col.Name
-	}
 	col, _ := a.collectionScope(s.collectionID)
 	envs := a.collectionEnvironmentList(col)
 	ui.Column().Fill().Children(func() {
@@ -426,16 +415,6 @@ func (a *App) envSidebar() {
 					ui.After(a.createEnvironment)
 				}
 			})
-			if len(ids) > 0 {
-				picked := s.collectionID
-				if ui.Select(&picked, ids, func(id string) string { return names[id] }).Label(a.S.Env.Collection).FillWidth().Clip().Changed() {
-					ui.After(func() {
-						col, _ := a.collectionScope(picked)
-						active, _ := a.activeEnvironment(col)
-						a.openEnvironment(picked, active.ID)
-					})
-				}
-			}
 			ui.TextField(&s.filter, a.S.Env.Filter, a.S.Env.Filter).Icon(icons.Search).FillWidth().Height(30).Background(a.palette.InputBg)
 		})
 		ui.Row().FillWidth().Height(1).Background(a.palette.BorderSubtle)
@@ -692,7 +671,7 @@ func (a *App) saveEnvironment(d *envDraft) bool {
 	s := &a.env
 	d.refresh()
 	if strings.TrimSpace(d.name) == "" {
-		s.collectionID, s.selected, s.rename, s.err = d.collectionID, d.id, true, a.S.Env.NameRequired
+		s.selected, s.rename, s.err = d.id, true, a.S.Env.NameRequired
 		return false
 	}
 	col, ok := a.Svc.Collections.Get(d.collectionID)

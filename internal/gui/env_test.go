@@ -130,10 +130,10 @@ func envStored(t *testing.T, svc service.Services, collectionID string) model.Co
 	return *col.EnvironmentScope
 }
 
-// envPickCollection chooses the collection shown on the environment page.
+// envPickCollection chooses a collection in the titlebar.
 func envPickCollection(h *harness, name string) {
 	h.t.Helper()
-	h.click(h.App.S.Env.Collection)
+	h.click(h.App.S.Collections.Collection)
 	collectionsOption(h, name)
 	h.pump()
 }
@@ -460,11 +460,7 @@ func TestEnvironmentDraftsSurviveRowSectionAndCollectionSwitches(t *testing.T) {
 	envReplaceField(h, h.App.S.Common.Value, "beta draft")
 	h.click(h.App.S.Shell.APIs)
 	h.click(h.App.S.Shell.Environments)
-	if h.App.env.collectionID != alpha.ID {
-		t.Fatal("reopening the page did not show the current collection")
-	}
-	envPickCollection(h, "Beta")
-	if !h.shows("beta draft") {
+	if h.App.env.collectionID != beta.ID || !h.shows("beta draft") {
 		t.Fatal("section switch lost the draft")
 	}
 	envPickCollection(h, "Alpha")

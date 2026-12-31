@@ -63,16 +63,6 @@ type CollectionService interface {
 	Import(col model.Collection) (model.Collection, error)
 }
 
-// EnvironmentService stores environments, each as one JSON file.
-type EnvironmentService interface {
-	// List returns every environment sorted by name.
-	List() []model.Environment
-	Get(id string) (model.Environment, bool)
-	Create(name string) (model.Environment, error)
-	Save(env model.Environment) error
-	Delete(id string) error
-}
-
 // SettingsService loads and saves the user's preferences.
 type SettingsService interface {
 	Get() model.Settings
@@ -81,9 +71,8 @@ type SettingsService interface {
 
 // Services bundles every service the GUI uses.
 type Services struct {
-	Requests     RequestService
-	History      HistoryService
-	Collections  CollectionService
-	Environments EnvironmentService
-	Settings     SettingsService
+	Requests    RequestService
+	History     HistoryService
+	Collections CollectionService
+	Settings    SettingsService
 }

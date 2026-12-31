@@ -47,7 +47,7 @@ func workspaceDriver(t testing.TB, dir string) *app.Driver {
 		t.Fatal(errs)
 	}
 	svc := fake.New()
-	svc.Collections, svc.Settings, svc.History, svc.Environments = s.Collections(), s.Settings(), s.History(), s.Environments()
+	svc.Collections, svc.Settings, svc.History = s.Collections(), s.Settings(), s.History()
 	a := NewDesktop(svc)
 	d, err := app.NewDriver(a.Config(), nil)
 	if err != nil {
@@ -117,7 +117,7 @@ func BenchmarkWorkspaceRequestPaint(b *testing.B) {
 		b.Fatal(err)
 	}
 	svc := fake.New()
-	svc.Collections, svc.Settings, svc.History, svc.Environments = s.Collections(), s.Settings(), s.History(), s.Environments()
+	svc.Collections, svc.Settings, svc.History = s.Collections(), s.Settings(), s.History()
 	a := NewDesktop(svc)
 	col := svc.Collections.List()[0]
 	a.OpenRequest(*col.Items[len(col.Items)-1].Request, col.ID)

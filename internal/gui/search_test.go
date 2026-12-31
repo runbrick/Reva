@@ -76,9 +76,7 @@ func searchFixture(t *testing.T) service.Services {
 	if err := svc.History.Add(model.HistoryEntry{Request: r}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Environments.Create("Staging"); err != nil {
-		t.Fatal(err)
-	}
+	addEnv(t, svc, col.ID, model.Environment{Name: "Staging"})
 	return svc
 }
 
@@ -233,8 +231,8 @@ func TestSearchArrowsSkipGroupsAndClickEnvironment(t *testing.T) {
 	h.click("Staging")
 	h.pump()
 	collection, _ := h.Svc.Collections.Get(h.App.Active().CollectionID)
-	env, _ := h.Svc.Environments.Get(collection.EnvironmentScope.ActiveID)
-	if env.Name != "Staging" || h.Svc.Settings.Get().ActiveEnvID != "" || h.App.search.open {
+	env, _ := findEnv(h.Svc, collection.EnvironmentScope.ActiveID)
+	if env.Name != "Staging" || h.App.search.open {
 		t.Fatal("click did not save the environment in the active collection")
 	}
 }

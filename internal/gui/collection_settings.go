@@ -29,7 +29,6 @@ type collectionSettingsDraft struct {
 	variables, savedVariables     []model.KV
 	preScript, savedPreScript     string
 	testScript, savedTestScript   string
-	environments                  collectionEnvironmentDraft
 	scripts                       scriptEditorsState
 	editor                        authEditorState
 	table                         kvTableState
@@ -89,7 +88,6 @@ func (a *App) reloadCollectionSettings(t *Tab) {
 	d.savedName, d.savedAuth = d.name, d.auth
 	d.savedVariables = slices.Clone(d.variables)
 	d.savedPreScript, d.savedTestScript = d.preScript, d.testScript
-	d.environments = newCollectionEnvironmentDraft(col.EnvironmentScope)
 	d.editor, d.table, d.scripts = authEditorState{}, kvTableState{}, scriptEditorsState{}
 	d.saveFailed, t.Dirty = false, false
 }
@@ -102,15 +100,14 @@ func (a *App) syncCollectionSettingsDirty(t *Tab) {
 	d.table.syncBulk(&d.variables)
 	d.table.sync(d.variables)
 	t.Dirty = d.name != d.savedName || d.auth != d.savedAuth || !slices.Equal(d.variables, d.savedVariables) ||
-		d.preScript != d.savedPreScript || d.testScript != d.savedTestScript ||
-		(t.TargetID == "" && d.environments.dirty())
+		d.preScript != d.savedPreScript || d.testScript != d.savedTestScript
 }
 
 func (a *App) saveCollectionSettings(t *Tab) {
 	d := a.collections.settings[t.ID]
 	col, item, ok := a.collectionSettingsTarget(t)
 	d.missing = !ok
-	if !ok || !d.valid(t.TargetID == "") {
+	if !ok || !d.valid() {
 		return
 	}
 	a.syncCollectionSettingsDirty(t)
@@ -133,9 +130,6 @@ func (a *App) saveCollectionSettings(t *Tab) {
 		if d.testScript != d.savedTestScript {
 			col.TestScript = d.testScript
 		}
-		if d.environments.dirty() {
-			col = a.applyCollectionEnvironmentDraft(col, &d.environments)
-		}
 	} else {
 		col.Items = cloneCollectionItems(col.Items)
 		item = model.FindItem(col.Items, t.TargetID)
@@ -155,8 +149,8 @@ func (a *App) saveCollectionSettings(t *Tab) {
 	a.Toast(a.S.Collections.SettingsSaved, "", ui.ToastSuccess)
 }
 
-func (d *collectionSettingsDraft) valid(collection bool) bool {
-	return strings.TrimSpace(d.name) != "" && (!collection || d.environments.valid())
+func (d *collectionSettingsDraft) valid() bool {
+	return strings.TrimSpace(d.name) != ""
 }
 
 func (a *App) collectionSettingsName(t *Tab) string {
@@ -242,7 +236,7 @@ func (a *App) collectionSettingsPane(t *Tab) {
 			if ui.Button(labels.DiscardReload).Small().Ghost().Tooltip(labels.DiscardHelp).Shrink(0).Disabled(d.missing).Clicked() {
 				ui.After(func() { a.reloadCollectionSettings(t) })
 			}
-			saveBtn = ui.Button(labels.Save).Small().Icon(icons.Save).Shrink(0).Disabled(d.missing || !t.Dirty || !d.valid(t.TargetID == ""))
+			saveBtn = ui.Button(labels.Save).Small().Icon(icons.Save).Shrink(0).Disabled(d.missing || !t.Dirty || !d.valid())
 			if saveBtn.Clicked() {
 				ui.After(func() { a.saveCollectionSettings(t) })
 			}
@@ -299,7 +293,10 @@ func (a *App) collectionSettingsPane(t *Tab) {
 					}
 				case collectionSettingsEnvironments:
 					if t.TargetID == "" && !d.missing {
-						a.collectionEnvironments(&d.environments)
+						ui.Wrap(labels.EnvironmentsHelp).Muted().FillWidth()
+						if ui.Button(a.S.Env.Manage).Outline().Icon(icons.Layers).Self(ui.Start).Clicked() {
+							ui.After(func() { a.openEnvironment(t.CollectionID, "") })
+						}
 					}
 				case collectionSettingsScripts:
 					if t.TargetID == "" && !d.missing {
@@ -311,7 +308,7 @@ func (a *App) collectionSettingsPane(t *Tab) {
 	})
 	a.syncCollectionSettingsDirty(t)
 	if saveBtn.N() != nil {
-		saveBtn.Disabled(d.missing || !t.Dirty || !d.valid(t.TargetID == ""))
+		saveBtn.Disabled(d.missing || !t.Dirty || !d.valid())
 	}
 	a.collectionShareExportDialog(t, d)
 	if a.shortcut(shortcutSave) {

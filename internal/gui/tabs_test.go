@@ -735,9 +735,7 @@ func TestTabsEnvironmentPickerAtRightEdge(t *testing.T) {
 			h := newHarness(t)
 			h.App.Active().Request.Name = "Health"
 			env := model.Environment{ID: "dev", Name: "Development"}
-			if err := h.Svc.Environments.Save(env); err != nil {
-				t.Fatal(err)
-			}
+			addEnv(t, h.Svc, "", env)
 			for i := 1; i < tc.count; i++ {
 				h.App.NewTab().Request.Name = fmt.Sprintf("Endpoint %d", i)
 			}
@@ -762,7 +760,7 @@ func TestTabsEnvironmentPickerAtRightEdge(t *testing.T) {
 				clickTabsContextItem(t, h, lastTitle)
 			}
 			envSelect(h, env.Name)
-			if h.Svc.Settings.Get().ActiveEnvID != env.ID || !h.shows(env.Name) {
+			if activeEnvID(t, h.Svc, "") != env.ID || !h.shows(env.Name) {
 				t.Fatal("choosing an environment from the tab bar did not update the selection")
 			}
 			active := tabsHit(t, h, lastTitle).Bounds

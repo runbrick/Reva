@@ -71,11 +71,9 @@ func TestGraphQLSchemaExplicitLoadUsesContextAndPreservesOperation(t *testing.T)
 	authMust(t, err)
 	col.Auth = model.Auth{Type: model.AuthBearer, Token: "{{token}}"}
 	col.Variables = []model.KV{{Key: "token", Value: "wrong-token"}, {Key: "tenant", Value: "demo"}}
-	env, err := svc.Environments.Create("Local")
-	authMust(t, err)
+	env := model.Environment{Version: model.SchemaVersion, ID: "local", Name: "Local"}
 	env.Variables = []model.KV{{Key: "host", Value: server.URL}, {Key: "path", Value: "graphql"}, {Key: "token", Value: "local-token"}}
-	authMust(t, svc.Environments.Save(env))
-	col.EnvironmentScope.ActiveID = env.ID
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
 	authMust(t, svc.Collections.Save(col))
 	draft := model.NewRequest("graphql-schema")
 	initGraphQLBody(&draft)
@@ -125,7 +123,7 @@ func TestGraphQLSchemaExplicitLoadUsesContextAndPreservesOperation(t *testing.T)
 		t.Fatalf("normal sending did not use the original operation and scripts: %+v", normal)
 	}
 	env.Variables[1].Value = "other-graphql"
-	authMust(t, svc.Environments.Save(env))
+	addEnv(t, svc, col.ID, env)
 	requestRepaint(h)
 	if h.shows(labels.GraphQLSchemaFilter) || h.shows(labels.GraphQLSchemaNoMatches) || calls.Load() != 2 {
 		t.Fatal("schema survived a resolved endpoint change or automatically reloaded")

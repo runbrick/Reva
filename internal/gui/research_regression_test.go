@@ -56,10 +56,12 @@ func researchStore(t *testing.T, dir string, col model.Collection, env model.Env
 		t.Fatal(err)
 	}
 	settings := model.DefaultSettings()
-	settings.Language, settings.ActiveEnvID = "en", env.ID
+	settings.Language = "en"
 	settings.NoFollowRedirects = true
+	env.Version = model.SchemaVersion
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
 	for _, err := range []error{
-		st.Collections().Save(col), st.Environments().Save(env), st.Settings().Save(settings),
+		st.Collections().Save(col), st.Settings().Save(settings),
 		st.History().Add(model.HistoryEntry{Request: model.NewRequest("existing-history"), StatusCode: 204}),
 	} {
 		if err != nil {
@@ -151,13 +153,13 @@ func TestResearchGUIAndRunnerAgreeOnStoredSendSemantics(t *testing.T) {
 			}}
 			st := researchStore(t, dir, col, env)
 			col, _ = st.Collections().Get(col.ID)
-			env, _ = st.Environments().Get(env.ID)
+			env, _ = col.EnvironmentScope.FindLocal(env.ID)
 			before := researchDisk(t, dir)
 			result := runner.Run(context.Background(), requestservice.New(), col, st.Settings().Get(), env.Variables, runner.Options{})
 			if !reflect.DeepEqual(before, researchDisk(t, dir)) {
 				t.Fatal("runner changed persisted GUI data")
 			}
-			h := newHarness(t, service.Services{Requests: requestservice.New(), Collections: st.Collections(), Environments: st.Environments(), Settings: st.Settings(), History: st.History()})
+			h := newHarness(t, service.Services{Requests: requestservice.New(), Collections: st.Collections(), Settings: st.Settings(), History: st.History()})
 			h.App.OpenRequest(*col.Items[0].Items[0].Request, col.ID)
 			tab := h.App.Active()
 			requestRepaint(h)

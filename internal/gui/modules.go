@@ -12,8 +12,8 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
-func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) {
-	col, _ := a.tabCollection(a.Active())
+func (a *App) moduleTable(scope *model.CollectionEnvironmentScope, collectionID string, env model.Environment) {
+	col, _ := a.Svc.Collections.Get(collectionID)
 	s := a.S.Collections
 	ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 		ui.Text(s.Module).Width(Space6 * 6).Bold()
@@ -24,9 +24,10 @@ func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) 
 		}
 		for _, kv := range slices.Backward(env.Variables) {
 			if kv.Key == "baseUrl" && !kv.Disabled && kv.Value != "" {
-				hasDefault := d.scope.Prefix(env.ID, model.DefaultModule) != ""
+				hasDefault := scope.Prefix(env.ID, model.DefaultModule) != ""
 				if ui.Button(s.ImportBase).Small().Outline().Disabled(hasDefault).Clicked() {
-					setPrefix(d.scope, env.ID, model.DefaultModule, kv.Value)
+					setPrefix(scope, env.ID, model.DefaultModule, kv.Value)
+					repaintAfterEdit()
 				}
 				break
 			}
@@ -34,11 +35,12 @@ func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) 
 	})
 	field := func(id, name string) {
 		ui.Key("module:" + id)
-		value := d.scope.Prefix(env.ID, id)
+		value := scope.Prefix(env.ID, id)
 		ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
 			ui.Text(name).Width(Space6 * 6).Ellipsis()
 			if ui.TextField(&value, s.BaseURL+" · "+name, "https://").Grow(1).MinWidth(0).Background(a.palette.InputBg).Changed() {
-				setPrefix(d.scope, env.ID, id, value)
+				setPrefix(scope, env.ID, id, value)
+				repaintAfterEdit()
 			}
 		})
 	}
@@ -49,6 +51,10 @@ func (a *App) moduleTable(d *collectionEnvironmentDraft, env model.Environment) 
 		}
 	}
 }
+
+// repaintAfterEdit draws one more frame after a URL edit: the page header and
+// sidebar, which show the unsaved state, are declared before the URL fields.
+func repaintAfterEdit() { ui.Canvas().RequestFrame() }
 
 func setPrefix(scope *model.CollectionEnvironmentScope, env, id, value string) {
 	rows := scope.ModuleURLs
@@ -62,41 +68,6 @@ func setPrefix(scope *model.CollectionEnvironmentScope, env, id, value string) {
 	} else {
 		rows[i].URL = value
 	}
-}
-
-func (a *App) sharedModuleLink(env string) {
-	cols := a.Svc.Collections.List()
-	ids := make([]string, 0, len(cols))
-	for _, col := range cols {
-		if _, local := col.EnvironmentScope.FindLocal(env); !local {
-			ids = append(ids, col.ID)
-		}
-	}
-	if len(ids) == 0 {
-		return
-	}
-	selected := &a.env.moduleCollection
-	if !slices.Contains(ids, *selected) {
-		*selected = ids[0]
-	}
-	s := a.S.Collections
-	ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-		ui.Text(s.ModuleCollection).Muted()
-		ui.Select(selected, ids, func(id string) string {
-			for _, col := range cols {
-				if col.ID == id {
-					return col.Name
-				}
-			}
-			return ""
-		}).Label(s.ModuleCollection).Grow(1).MinWidth(0)
-		if ui.Button(s.EditURLs).Outline().Clicked() {
-			ui.After(func() {
-				t := a.openCollectionSettings(collectionNode{collectionID: *selected}, collectionSettingsEnvironments)
-				a.collections.settings[t.ID].environments.editedID = env
-			})
-		}
-	})
 }
 
 type prefixEditor struct {
@@ -191,7 +162,7 @@ func (a *App) requestModulePrefix(t *Tab, edit *prefixEditor, height float32, co
 	btn.Children(func() { ui.Text(label).Color(theme.Primary).Ellipsis() })
 	if btn.Clicked() {
 		if !active || !slices.Contains(available, id) {
-			ui.After(func() { a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments) })
+			ui.After(func() { a.openEnvironment(col.ID, env.ID) })
 		} else {
 			*edit = prefixEditor{open: true, collection: col.ID, env: env.ID, module: id, title: env.Name + " · " + name(id), value: prefix}
 		}
@@ -251,16 +222,10 @@ func (a *App) savePrefix(t *Tab, e *prefixEditor) {
 		e.err = s.SettingsSaveFailed
 		return
 	}
-	var pending *collectionEnvironmentDraft
-	for _, tab := range a.tabs {
-		if tab.Kind == collectionSettingsTabKind && tab.CollectionID == col.ID && tab.TargetID == "" {
-			pending = &a.collections.settings[tab.ID].environments
-			if pending.scope.Prefix(e.env, e.module) != pending.saved.Prefix(e.env, e.module) {
-				e.err = s.PrefixConflict
-				return
-			}
-			break
-		}
+	pending := a.env.draft(col.ID, e.env)
+	if pending != nil && pending.urls.Prefix(e.env, e.module) != (&model.CollectionEnvironmentScope{ModuleURLs: pending.savedURLs}).Prefix(e.env, e.module) {
+		e.err = s.PrefixConflict
+		return
 	}
 	col.EnvironmentScope = col.EnvironmentScope.Clone()
 	if col.EnvironmentScope == nil {
@@ -272,8 +237,10 @@ func (a *App) savePrefix(t *Tab, e *prefixEditor) {
 		return
 	}
 	if pending != nil {
-		setPrefix(pending.scope, e.env, e.module, value)
-		setPrefix(pending.saved, e.env, e.module, value)
+		saved := model.CollectionEnvironmentScope{ModuleURLs: slices.Clone(pending.savedURLs)}
+		setPrefix(&saved, e.env, e.module, value)
+		pending.savedURLs = saved.ModuleURLs
+		setPrefix(&pending.urls, e.env, e.module, value)
 	}
 	e.open = false
 }

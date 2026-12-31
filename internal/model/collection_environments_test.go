@@ -4,8 +4,7 @@ import "testing"
 
 func TestCollectionEnvironmentScopeEqual(t *testing.T) {
 	base := &CollectionEnvironmentScope{
-		VisibleIDs: []string{"env-1"},
-		ActiveID:   "env-1",
+		ActiveID: "env-1",
 		Local: []Environment{{
 			Version:   1,
 			ID:        "local-1",
@@ -21,12 +20,6 @@ func TestCollectionEnvironmentScopeEqual(t *testing.T) {
 	}
 	if !(*CollectionEnvironmentScope)(nil).Equal(nil) {
 		t.Fatal("nil scope should equal nil scope")
-	}
-
-	nilVisible := &CollectionEnvironmentScope{VisibleIDs: nil}
-	emptyVisible := &CollectionEnvironmentScope{VisibleIDs: []string{}}
-	if nilVisible.Equal(emptyVisible) {
-		t.Fatal("nil VisibleIDs (show all) must not equal empty VisibleIDs (show none)")
 	}
 
 	changedVar := base.Clone()

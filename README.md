@@ -95,7 +95,6 @@ Set `REVA_HOME` to use another directory. Every file is indented JSON:
 settings.json
 history.json
 collections/<id>.json
-environments/<id>.json
 ```
 
 For data created before the rename to Reva, copy the existing data directory to
@@ -118,8 +117,8 @@ CSV input in a disposable workspace.
 4. Press **Command+S** / **Control+S** to save the request into the active
    collection, or open **Add collection item (+) > Import** to bring in an
    existing Swagger/OpenAPI, Postman, HAR or curl definition.
-5. Create shared environments on the **Environments** page (or collection-only
-   environments in **Collection settings**) and pick one from the top bar.
+5. Create environments for a collection on the **Environments** page and pick one
+   from the selector beside the request tabs.
 
 | Action | macOS | Windows / Linux |
 | --- | --- | --- |
@@ -142,12 +141,14 @@ collection while keeping open tabs and drafts intact. Global search
 (**Command/Control+K**) opens requests across all collections and brings the
 selected collection into view.
 
-Open **Collection settings > Collection environments** to choose which
-environments appear in that collection's picker and runner. Shared environments
-live on the **Environments** page and are referenced by ID in exports;
-collection-only environments are stored and exported with the collection. Each
-collection remembers its own active environment (including **No environment**),
-while global variables can be managed separately.
+Environments belong to a collection and are stored and exported with it. Pick a
+collection on the **Environments** page to create, rename, duplicate or delete
+its environments and edit their base URLs and variables. Each collection
+remembers its own active environment (including **No environment**); global
+variables are managed separately.
+
+Global environments from earlier versions are copied on first launch into each
+collection that showed them. The original files stay in `environments.migrated/`.
 
 Choose **Light**, **Dark**, or **Follow system** (along with theme presets and
 font size) in **Settings > Appearance**. Theme changes apply immediately
@@ -215,7 +216,7 @@ object, rejecting duplicate keys and YAML):
   by first tag with configurable **Add basePath** / **Add host** toggles,
   local `$ref` resolution (external refs are never fetched), security-scheme
   placeholders, and path variables.
-- **Reva schema-v1** native collections and standalone environments (scripts
+- **Reva schema-v1** native collections and single environments (scripts
   retained without executing; unknown fields and future versions rejected).
 - **Postman Collection v2.0 / v2.1** and single environment JSON. Also serves
   as a compatibility route for **Apifox** (**Settings > Export data >

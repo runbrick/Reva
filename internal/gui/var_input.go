@@ -84,7 +84,7 @@ func lookupKVEntry(list []model.KV, name string) (model.KV, bool) {
 
 func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
 	col, _ := a.tabCollection(t)
-	env, _ := a.activeScopedEnvironment(col)
+	env, _ := a.activeEnvironment(col)
 	if info, ok := a.staticVarInfo(col, env, a.globalVariables(), name); ok {
 		var allVars []model.KV
 		if t != nil {
@@ -112,16 +112,16 @@ func (a *App) resolveVarInfo(t *Tab, name string) varInfo {
 }
 
 // staticVarInfo identifies the winning definition without expanding its value.
-func (a *App) staticVarInfo(col model.Collection, scopedEnv scopedEnvironment, globals []model.KV, name string) (varInfo, bool) {
-	if scopedEnv.env.ID != "" {
-		if kv, ok := lookupKVEntry(scopedEnv.env.Variables, name); ok {
+func (a *App) staticVarInfo(col model.Collection, scopedEnv model.Environment, globals []model.KV, name string) (varInfo, bool) {
+	if scopedEnv.ID != "" {
+		if kv, ok := lookupKVEntry(scopedEnv.Variables, name); ok {
 			return varInfo{
 				Name:        name,
 				Status:      varStatusResolved,
 				RawValue:    kv.Value,
 				Scope:       a.varEnvironmentLabel(scopedEnv),
 				Description: kv.Description,
-				Target:      varTarget{scope: varDestinationEnvironment, id: scopedEnv.env.ID},
+				Target:      varTarget{scope: varDestinationEnvironment, id: scopedEnv.ID},
 			}, true
 		}
 	}

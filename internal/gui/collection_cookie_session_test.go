@@ -67,7 +67,7 @@ func TestCollectionCookieSessionOptInAndIsolation(t *testing.T) {
 	}}
 	environment := model.Environment{ID: "runner-env", Name: "Runner environment"}
 	st := researchStore(t, dir, collection, environment)
-	svc := service.Services{Requests: request.New(), Collections: st.Collections(), Environments: st.Environments(), Settings: st.Settings(), History: st.History()}
+	svc := service.Services{Requests: request.New(), Collections: st.Collections(), Settings: st.Settings(), History: st.History()}
 	h := newHarness(t, svc)
 	requestEnglish(h)
 	tab := h.App.Active()
@@ -164,7 +164,7 @@ func TestCollectionCookieSessionCancellation(t *testing.T) {
 		collectionRunItem("me", server.URL+"/me"),
 	}}
 	st := researchStore(t, dir, collection, model.Environment{ID: "cancel-env", Name: "Cancel environment"})
-	svc := service.Services{Requests: request.New(), Collections: st.Collections(), Environments: st.Environments(), Settings: st.Settings(), History: st.History()}
+	svc := service.Services{Requests: request.New(), Collections: st.Collections(), Settings: st.Settings(), History: st.History()}
 	h := newHarness(t, svc)
 	collectionRunOverview(h, collection.ID, "")
 	text := h.App.S.Collections

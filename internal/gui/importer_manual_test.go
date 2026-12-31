@@ -308,17 +308,17 @@ func TestImportDraftAndEnvironmentWithCollectionSelected(t *testing.T) {
 			}
 			importTypeInto(h, input)
 			reviewImportForTest(h)
-			if environment {
-				if h.App.importer.preview != nil || h.App.importer.err != h.App.S.Import.EnvironmentDestination || len(svc.Environments.List()) != 0 {
-					t.Fatal("environment was offered a collection destination")
-				}
-				h.click(h.App.S.Import.NewCollection)
-				reviewImportForTest(h)
-			}
 			h.click(h.App.S.Import.Submit)
 			stored, _ := svc.Collections.Get(col.ID)
-			if h.App.importer.open || environment && (len(stored.Items) != 0 || len(svc.Environments.List()) != 1) || !environment && (len(stored.Items) != 0 || h.App.Active().CollectionID != "" || h.App.Active().Request.URL != "https://example.test/saved") {
-				t.Fatal("import did not use the chosen destination")
+			if h.App.importer.open || len(stored.Items) != 0 {
+				t.Fatal("import did not finish or added items to the collection")
+			}
+			if environment {
+				if envs := allEnvs(svc); len(envs) != 1 || stored.EnvironmentScope.ActiveID != envs[0].ID {
+					t.Fatalf("environment was not added to the chosen collection: %+v", stored.EnvironmentScope)
+				}
+			} else if len(allEnvs(svc)) != 0 || h.App.Active().CollectionID != "" || h.App.Active().Request.URL != "https://example.test/saved" {
+				t.Fatal("draft import did not open an unsaved request")
 			}
 		})
 	}

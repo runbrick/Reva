@@ -383,7 +383,6 @@ func (a *App) finishDataDirChange(result dataDirResult) {
 	if result.store != nil {
 		a.Svc.History = result.store.History()
 		a.Svc.Collections = result.store.Collections()
-		a.Svc.Environments = result.store.Environments()
 		a.Svc.Settings = result.store.Settings()
 	}
 	a.settings.dir = result.dir

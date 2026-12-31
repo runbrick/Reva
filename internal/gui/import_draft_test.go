@@ -39,15 +39,8 @@ func TestImportDraftPasteCancelAndSaveRetryAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := svc.Environments.Create("Staging")
-	if err != nil {
-		t.Fatal(err)
-	}
-	source.EnvironmentScope.VisibleIDs = []string{env.ID}
-	source.EnvironmentScope.ActiveID = env.ID
-	if err := svc.Collections.Save(source); err != nil {
-		t.Fatal(err)
-	}
+	env := addEnv(t, svc, source.ID, model.Environment{Name: "Staging"})
+	useEnv(t, svc, source.ID, env.ID)
 	folder, err := svc.Collections.AddFolder(target.ID, "", "Order details")
 	if err != nil {
 		t.Fatal(err)

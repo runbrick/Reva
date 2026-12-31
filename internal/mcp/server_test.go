@@ -37,9 +37,6 @@ func TestMCPStdioServerToolsAndRedaction(t *testing.T) {
 		Name:    "Demo API",
 		Items:   []model.Item{{ID: req.ID, Name: req.Name, Type: model.ItemRequest, Request: &req}},
 	}
-	if err := disk.Collections().Save(col); err != nil {
-		t.Fatal(err)
-	}
 	env := model.Environment{
 		Version: model.SchemaVersion,
 		ID:      "env-1",
@@ -50,7 +47,8 @@ func TestMCPStdioServerToolsAndRedaction(t *testing.T) {
 			{Key: "apiSecret", Value: "DO_NOT_LEAK_ME"},
 		},
 	}
-	if err := disk.Environments().Save(env); err != nil {
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{env}}
+	if err := disk.Collections().Save(col); err != nil {
 		t.Fatal(err)
 	}
 
@@ -84,6 +82,11 @@ func TestMCPStdioServerToolsAndRedaction(t *testing.T) {
 	if !strings.Contains(lines[2], "apiSecret") {
 		t.Fatalf("list_environments missing variable key: %s", lines[2])
 	}
+	for _, owner := range []string{`\"collectionId\": \"col-1\"`, `\"collectionName\": \"Demo API\"`} {
+		if !strings.Contains(lines[2], owner) {
+			t.Fatalf("list_environments does not name the owning collection (%s): %s", owner, lines[2])
+		}
+	}
 
 	// Verify run_request applied ephemeral override, bounded body, and redacted secrets.
 	var runResp struct {
@@ -111,7 +114,11 @@ func TestMCPStdioServerToolsAndRedaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gotEnv, _ := reloaded.Environments().Get("env-1")
+	saved, _ := reloaded.Collections().Get("col-1")
+	gotEnv, ok := saved.EnvironmentScope.FindLocal("env-1")
+	if !ok {
+		t.Fatal("environment missing after run")
+	}
 	for _, kv := range gotEnv.Variables {
 		if kv.Key == "who" && kv.Value != "saved-user" {
 			t.Fatalf("ephemeral override persisted to disk: %q", kv.Value)

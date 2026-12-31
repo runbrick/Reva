@@ -136,13 +136,11 @@ func TestCollectionRunnerSavedInputsAndReportParity(t *testing.T) {
 		collectionRunItem("failure", server.URL+"/{{scope}}/failure"),
 		collectionRunItem("last", server.URL+"/{{scope}}/last"),
 	}}}
-	active := model.Environment{ID: "active", Name: "Global environment", Variables: []model.KV{{Key: "scope", Value: "global"}}}
+	active := model.Environment{ID: "active", Name: "Active environment", Variables: []model.KV{{Key: "scope", Value: "global"}}}
 	selected := model.Environment{ID: "chosen", Name: "Selected staging", Variables: []model.KV{{Key: "scope", Value: "staging"}}}
 	st := researchStore(t, dir, collection, active)
-	if err := st.Environments().Save(selected); err != nil {
-		t.Fatal(err)
-	}
-	svc := service.Services{Collections: st.Collections(), Environments: st.Environments(), Settings: st.Settings(), History: st.History(), Requests: requestservice.New()}
+	svc := service.Services{Collections: st.Collections(), Settings: st.Settings(), History: st.History(), Requests: requestservice.New()}
+	addEnv(t, svc, collection.ID, selected)
 	h := newHarness(t, svc)
 	h.App.OpenRequest(*first.Request, collection.ID)
 	dirty := h.App.Active()
@@ -162,6 +160,8 @@ func TestCollectionRunnerSavedInputsAndReportParity(t *testing.T) {
 		t.Fatal("opening the dialog started a run")
 	}
 	collection.Items[1].Items[0].Request.TestScript = `pm.test("intentional failure", function(){ pm.response.to.have.status(202); });`
+	withEnvs, _ := svc.Collections.Get(collection.ID)
+	collection.EnvironmentScope = withEnvs.EnvironmentScope
 	if err := svc.Collections.Save(collection); err != nil {
 		t.Fatal(err)
 	}
@@ -245,8 +245,8 @@ func TestCollectionRunnerSnapshotSurvivesNavigationAndPreview(t *testing.T) {
 	env := model.Environment{ID: "env", Name: "Snapshot environment", Variables: []model.KV{{Key: "environment", Value: "original-env"}}}
 	settings := svc.Settings.Get()
 	settings.RequestTimeoutSec = 13
+	collection.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{env}}
 	authMust(t, svc.Collections.Save(collection))
-	authMust(t, svc.Environments.Save(env))
 	authMust(t, svc.Settings.Save(settings))
 	h := newHarness(t, svc)
 	background := h.App.Active()
@@ -263,8 +263,8 @@ func TestCollectionRunnerSnapshotSurvivesNavigationAndPreview(t *testing.T) {
 	collection.Variables[0].Value = "changed-collection"
 	env.Variables[0].Value = "changed-environment"
 	settings.RequestTimeoutSec = 42
+	collection.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{env}}
 	authMust(t, svc.Collections.Save(collection))
-	authMust(t, svc.Environments.Save(env))
 	authMust(t, svc.Settings.Save(settings))
 	h.App.Main = PageHistory
 	requestRepaint(h)

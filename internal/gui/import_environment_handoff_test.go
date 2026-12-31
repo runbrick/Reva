@@ -30,16 +30,14 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			}))
 			defer server.Close()
 			svc, dir := importRegressionServices(t)
-			active, err := svc.Environments.Create("Prior environment")
+			prior, err := svc.Collections.Create("Prior")
 			if err != nil {
 				t.Fatal(err)
 			}
-			active.Variables = []model.KV{{Key: "activeOnly", Value: "private-active"}, {Key: "fallback", Value: "disabled-active", Disabled: true}}
-			if err := svc.Environments.Save(active); err != nil {
-				t.Fatal(err)
-			}
+			active := addEnv(t, svc, prior.ID, model.Environment{Name: "Prior environment", Variables: []model.KV{{Key: "activeOnly", Value: "private-active"}, {Key: "fallback", Value: "disabled-active", Disabled: true}}})
+			useEnv(t, svc, prior.ID, active.ID)
 			settings := svc.Settings.Get()
-			settings.ActiveEnvID, settings.Language = active.ID, language
+			settings.Language = language
 			if language == "en" {
 				settings.Theme = "dark"
 			}
@@ -71,7 +69,7 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			h.click(text.Submit)
 			h.pump()
 			importSmokeLayout(t, h)
-			if !state.open || !h.shows(text.HandoffTitle) || !h.shows(text.HandoffActiveScope+" · base, activeOnly") || state.input != "" || state.preview != nil || state.acknowledged || len(svc.Collections.List()) != 1 || len(svc.Environments.List()) != 1 {
+			if !state.open || !h.shows(text.HandoffTitle) || !h.shows(text.HandoffActiveScope+" · base, activeOnly") || state.input != "" || state.preview != nil || state.acknowledged || len(svc.Collections.List()) != 2 || len(allEnvs(svc)) != 1 {
 				t.Fatal("collection confirmation did not open a fresh environment setup")
 			}
 			for _, hit := range h.hitLabels() {
@@ -120,13 +118,13 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			}
 			if language == "en" {
 				h.click(text.Submit)
-				if state.acknowledged || !importSmokeHit(t, h, text.Submit).Disabled || len(svc.Environments.List()) != 1 {
+				if state.acknowledged || !importSmokeHit(t, h, text.Submit).Disabled || len(allEnvs(svc)) != 1 {
 					t.Fatal("environment reused the collection's acknowledgement")
 				}
 				h.click(text.Acknowledge)
 			}
 			preview, fileName := state.preview, state.fileName
-			restore = blockHandoffSave(t, dir, "environments")
+			restore = blockHandoffSave(t, dir, "collections")
 			h.click(text.Submit)
 			restore()
 			importSmokeLayout(t, h)
@@ -135,25 +133,30 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			}
 			h.click(text.Submit)
 			h.pump()
-			envs, collections := svc.Environments.List(), svc.Collections.List()
-			wantSettings := settings
-			if len(collections) == 1 {
-				wantSettings.WorkspaceCollectionID = collections[0].ID
+			envs, collections := allEnvs(svc), svc.Collections.List()
+			var added model.Collection
+			for _, col := range collections {
+				if col.ID != prior.ID {
+					added = col
+				}
 			}
-			if state.open || state.environmentHandoff != nil || state.input != "" || len(envs) != 2 || len(collections) != 1 || svc.Settings.Get() != wantSettings || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || sends.Load() != 0 || len(svc.History.List()) != 0 {
+			wantSettings := settings
+			wantSettings.WorkspaceCollectionID = added.ID
+			if state.open || state.environmentHandoff != nil || state.input != "" || len(envs) != 2 || len(collections) != 2 || svc.Settings.Get() != wantSettings || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || sends.Load() != 0 || len(svc.History.List()) != 0 {
 				t.Fatal("environment confirmation wrote unintended data, opened a tab or sent a request")
 			}
-			existing, _ := svc.Environments.Get(active.ID)
-			if !reflect.DeepEqual(existing, active) || envs[0].Name != "New environment" || envs[0].ID == active.ID {
+			existing, _ := findEnv(svc, active.ID)
+			local := added.EnvironmentScope.Local
+			if !reflect.DeepEqual(existing, active) || len(local) != 1 || local[0].Name != "New environment" || local[0].ID == active.ID || added.EnvironmentScope.ActiveID != local[0].ID {
 				t.Fatal("environment import did not create a standalone entity with a fresh ID")
 			}
 			afterEnvironment := importRegressionDisk(t, dir)
 			for path, data := range afterCollection {
-				if afterEnvironment[path] != data {
+				if path != filepath.Join("collections", added.ID+".json") && afterEnvironment[path] != data {
 					t.Fatal("environment confirmation rewrote existing bytes")
 				}
 			}
-			request := collections[0].Items[0].Items[0].Request
+			request := added.Items[0].Items[0].Request
 			if request.URL != "{{ base }}/{{fallback}}" || len(request.Params) != 1 || request.Params[0].Key != "marker" || request.Params[0].Value != "private-query" || request.PreScript != "" {
 				t.Fatal("import rewrote the URL or retained a Postman script")
 			}
@@ -161,8 +164,8 @@ func TestImportEnvironmentHandoffConfirmAndRetry(t *testing.T) {
 			h.click("Migrated request")
 			h.click(h.App.S.Env.SelectEnvironment)
 			collectionsOption(h, "New environment")
-			stored, _ := svc.Collections.Get(collections[0].ID)
-			if stored.EnvironmentScope.ActiveID != envs[0].ID || svc.Settings.Get() != wantSettings || sends.Load() != 0 {
+			stored, _ := svc.Collections.Get(added.ID)
+			if stored.EnvironmentScope.ActiveID != local[0].ID || svc.Settings.Get() != wantSettings || sends.Load() != 0 {
 				t.Fatal("manual environment selection did not behave independently")
 			}
 			h.click(h.App.S.Request.Send)
@@ -250,7 +253,7 @@ func TestImportEnvironmentHandoffDismissAndResumeOrdinaryImport(t *testing.T) {
 			}
 			importRegressionConfirm(h)
 			stored, _ := svc.Collections.Get(collection.ID)
-			if len(svc.Collections.List()) != 1 || len(stored.Items) != len(collection.Items)+1 || len(svc.Environments.List()) != 0 || svc.Settings.Get().ActiveEnvID != "" {
+			if len(svc.Collections.List()) != 1 || len(stored.Items) != len(collection.Items)+1 || len(allEnvs(svc)) != 0 {
 				t.Fatal("ordinary append after cancellation did not use the requested destination")
 			}
 		})

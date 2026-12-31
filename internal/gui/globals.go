@@ -1,7 +1,6 @@
 package gui
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 
@@ -68,7 +67,6 @@ func (a *App) envGlobalsSidebarRow() {
 	if row.Clicked() {
 		a.env.selected, a.env.rename, a.env.err = globalsSidebarID, false, ""
 	}
-	ui.Divider()
 }
 
 func (a *App) envGlobalsMain() {
@@ -79,10 +77,9 @@ func (a *App) envGlobalsMain() {
 	ui.Key("globals-editor")
 	ui.Column().Fill().Children(func() {
 		a.envEditorHeader(envHeaderSpec{
-			icon:      icons.Globe,
-			title:     a.S.P1.GlobalsTitle,
-			isGlobals: true,
-			dirty:     g.dirty(),
+			title: a.S.P1.GlobalsTitle,
+			tip:   a.S.P1.GlobalsDescription,
+			dirty: g.dirty(),
 			onDiscard: func() {
 				g.variables = slices.Clone(g.saved)
 				g.table = kvTableState{}
@@ -90,40 +87,15 @@ func (a *App) envGlobalsMain() {
 			},
 			onSave: a.saveGlobals,
 		})
-		ui.Row().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space4).Children(func() {
-			ui.Column().Grow(1).MinWidth(0).FillHeight().Gap(Space3).Children(func() {
-				a.envPrecedenceBar(true)
-				ui.Column().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).
-					Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Children(func() {
-					ui.Row().FillWidth().Items(ui.Center).Gap(Space2).Children(func() {
-						ui.Text(a.S.P1.GlobalsTitle).FontSize(theme.Metrics.FontSizeM).Bold().Ellipsis()
-						ui.Text(strconv.Itoa(len(g.variables))).FontSize(11).Mono().Muted().
-							Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusItem()).PadX(6).Shrink(0)
-					})
-					ui.Wrap(a.S.P1.GlobalsDescription).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
-					ui.Wrap(a.S.P1.GlobalsPrecedence).Muted().FontSize(theme.Metrics.FontSizeS).FillWidth()
-					ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Gap(Space3).Children(func() {
-						a.kvTableWithLabels(&g.table, &g.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
-					})
-				})
-				if g.err != "" {
-					ui.Wrap(g.err).Color(theme.Danger)
-				}
-				if a.shortcut(shortcutSave) {
-					ui.After(a.saveGlobals)
-				}
-			})
-			if a.studioInspectorFits() {
-				enabled := envEnabledCount(g.variables)
-				ui.Column().Width(studioInspectorWidth).Shrink(0).Children(func() {
-					studioCard(a.S.Env.Details, icons.Info, func() {
-						studioDetail(a.S.Env.Scope, a.S.Env.ScopeGlobalsTag)
-						studioDetail(a.S.Env.Variables, strconv.Itoa(len(g.variables)))
-						studioDetail(a.S.Env.EnabledVariables, fmt.Sprintf("%d / %d", enabled, len(g.variables)))
-					})
-				})
-			}
+		ui.Scroll().FillWidth().Basis(0).Grow(1).MinHeight(0).Pad(Space4).Gap(Space3).Children(func() {
+			a.kvTableWithLabels(&g.table, &g.variables, "", a.S.Env.Key, a.S.Env.Value, a.S.Env.Description, a.S.Env.AddRow)
 		})
+		if g.err != "" {
+			ui.Wrap(g.err).Color(theme.Danger).PadX(Space4)
+		}
+		if a.shortcut(shortcutSave) {
+			ui.After(a.saveGlobals)
+		}
 	})
 }
 

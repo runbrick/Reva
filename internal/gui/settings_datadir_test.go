@@ -44,7 +44,6 @@ func newDiskHarness(t *testing.T, dir string) *harness {
 	svc := fake.New()
 	svc.History = disk.History()
 	svc.Collections = disk.Collections()
-	svc.Environments = disk.Environments()
 	svc.Settings = disk.Settings()
 	return newHarness(t, svc)
 }
@@ -57,9 +56,7 @@ func TestSettingsDataDirMigrateViaFolderPicker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Svc.Environments.Create("Staging"); err != nil {
-		t.Fatal(err)
-	}
+	addEnv(t, h.Svc, col.ID, model.Environment{Name: "Staging"})
 	st := h.Svc.Settings.Get()
 	st.HistoryLimit = 200
 	if err := h.Svc.Settings.Save(st); err != nil {

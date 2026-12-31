@@ -33,7 +33,7 @@ func startCollectionWorkspace(t *testing.T) *harness {
 	t.Helper()
 	disk := workspaceStore(t)
 	svc := fake.New()
-	svc.Collections, svc.Environments = disk.Collections(), disk.Environments()
+	svc.Collections = disk.Collections()
 	svc.Settings, svc.History = disk.Settings(), disk.History()
 	svc.Requests.(*fake.Requests).Fn = func(context.Context, model.Request) (model.Response, error) {
 		t.Error("collection workspace sent a request")
@@ -148,8 +148,10 @@ func TestCollectionWorkspaceMigratesLegacyStore(t *testing.T) {
 	t.Setenv(storage.EnvHome, dir)
 	disk := workspaceStore(t)
 	col, request := workspaceFixtureRequest(t, disk, "Legacy API", "Existing request")
-	env, err := disk.Environments().Create("Staging")
-	authMust(t, err)
+	// A global environment as earlier versions stored it.
+	env := model.Environment{Version: model.SchemaVersion, ID: "staging", Name: "Staging"}
+	authMust(t, os.MkdirAll(filepath.Join(dir, "environments"), 0o700))
+	authMust(t, storage.WriteJSON(filepath.Join(dir, "environments", env.ID+".json"), env))
 	authMust(t, disk.History().Add(model.HistoryEntry{Request: request, StatusCode: 200}))
 	legacy := `{"version":1,"theme":"dark","language":"en","activeEnvId":"` + env.ID + `","onboardingCompleted":true,"historyLimit":17,"requestTimeoutSec":12,"noFollowRedirects":true,"insecureTls":true}`
 	authMust(t, os.WriteFile(filepath.Join(dir, "settings.json"), []byte(legacy), 0o600))
@@ -170,8 +172,22 @@ func TestCollectionWorkspaceMigratesLegacyStore(t *testing.T) {
 	}
 	after := researchDisk(t, dir)
 	before["settings.json"] = after["settings.json"]
+	// The environment moves into the collection; its original file is kept.
+	separator := string(filepath.Separator)
+	// researchDisk marks directories with a trailing slash.
+	for _, name := range []string{"/", separator + env.ID + ".json"} {
+		old := "environments" + name
+		before["environments.migrated"+name] = before[old]
+		delete(before, old)
+	}
+	file := filepath.Join("collections", col.ID+".json")
+	before[file] = after[file]
 	if !reflect.DeepEqual(after, before) {
-		t.Fatal("migration created a default collection or modified existing data files")
+		t.Fatalf("migration created a default collection or modified unrelated data files: %v", after)
+	}
+	cols := h.Svc.Collections.List()
+	if len(cols) != 1 || len(cols[0].Items) != 1 || cols[0].EnvironmentScope == nil || len(cols[0].EnvironmentScope.Local) != 1 || cols[0].EnvironmentScope.Local[0].ID != env.ID {
+		t.Fatalf("legacy environment did not move into the collection: %+v", cols)
 	}
 	h.D.Close()
 	h = startCollectionWorkspace(t)

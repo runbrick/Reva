@@ -48,7 +48,7 @@ func (a *App) requestPreviewDialog(t *Tab) {
 	}
 	labels := i18n.RequestPreviewFor(a.S.Lang)
 	col, _ := a.tabCollection(t)
-	env, hasEnv := a.activeScopedEnvironment(col)
+	env, hasEnv := a.activeEnvironment(col)
 	title := labels.Title
 	var sections []requestPreviewSection
 	switch {
@@ -89,9 +89,9 @@ func (a *App) requestPreviewDialog(t *Tab) {
 								ui.KeyInt(i)
 								a.requestPreviewLine(s, line, labels)
 							}
-							if section.label == labels.Environment && (!hasEnv || len(a.visibleEnvironments(col)) > 1) {
+							if section.label == labels.Environment && (!hasEnv || len(a.collectionEnvironmentList(col)) > 1) {
 								if ui.Button(labels.ChooseEnvironment).Small().Outline().Clicked() {
-									ui.After(func() { s.choosingEnv, s.envID = true, env.env.ID })
+									ui.After(func() { s.choosingEnv, s.envID = true, env.ID })
 								}
 							}
 						})
@@ -107,7 +107,7 @@ func (a *App) requestPreviewDialog(t *Tab) {
 					s.definition = varDefinitionState{}
 				})
 			}
-			if s.choosingEnv && ui.Button(labels.Apply).Primary().Disabled(s.envID == env.env.ID).Clicked() {
+			if s.choosingEnv && ui.Button(labels.Apply).Primary().Disabled(s.envID == env.ID).Clicked() {
 				ui.After(func() {
 					a.selectEnvironment(col.ID, s.envID)
 					s.choosingEnv = false
@@ -148,13 +148,13 @@ func (a *App) requestPreviewLine(s *requestPreviewState, line requestPreviewLine
 }
 
 func (a *App) requestPreviewEnvironmentChoice(s *requestPreviewState, col model.Collection, labels i18n.RequestPreview) {
-	envs := a.visibleEnvironments(col)
+	envs := a.collectionEnvironmentList(col)
 	ids := make([]string, 1, len(envs)+1)
 	for _, env := range envs {
 		ids = append(ids, env.ID)
 	}
 	ui.Select(&s.envID, ids, func(id string) string {
-		if env, ok := a.resolveEnvironment(col, id); ok {
+		if env, ok := a.environmentFor(col, id); ok {
 			return a.varEnvironmentLabel(env)
 		}
 		return a.S.Env.NoEnvironment

@@ -33,7 +33,7 @@ func previewSection(label string, values ...string) requestPreviewSection {
 func (a *App) requestPreviewSummary(t *Tab, labels i18n.RequestPreview) []requestPreviewSection {
 	req := &t.Request
 	col, _ := a.tabCollection(t)
-	env, active := a.activeScopedEnvironment(col)
+	env, active := a.activeEnvironment(col)
 	envName := a.S.Env.NoEnvironment
 	if active {
 		envName = a.varEnvironmentLabel(env)
@@ -44,7 +44,7 @@ func (a *App) requestPreviewSummary(t *Tab, labels i18n.RequestPreview) []reques
 	module, joined := labels.Direct, true
 	if execution.IsModulePath(raw) {
 		module = a.moduleName(col, col.RequestModule(*req))
-		prefix := execution.ModulePrefix(a.Svc.Settings.Get(), col, *req, env.env.ID)
+		prefix := execution.ModulePrefix(a.Svc.Settings.Get(), col, *req, env.ID)
 		full, err := execution.JoinModuleURL(prefix, raw)
 		if err == nil {
 			raw = full

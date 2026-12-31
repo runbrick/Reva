@@ -13,15 +13,8 @@ func completionHarness(t *testing.T) *harness {
 	t.Helper()
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
-	env, err := h.Svc.Environments.Create("local")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{{Key: "baseUrl"}, {Key: "token", Value: "secret-123"}, {Key: "token", Value: "secret-456"}, {Key: "test", Disabled: true}}
-	if err = h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	h.App.selectEnvironment("", env.ID)
+	env := addEnv(t, h.Svc, "", model.Environment{Name: "local", Variables: []model.KV{{Key: "baseUrl"}, {Key: "token", Value: "secret-123"}, {Key: "token", Value: "secret-456"}, {Key: "test", Disabled: true}}})
+	h.App.selectEnvironment(envCollection(t, h.Svc).ID, env.ID)
 	requestRepaint(h)
 	return h
 }

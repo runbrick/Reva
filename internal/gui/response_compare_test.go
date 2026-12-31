@@ -60,11 +60,8 @@ func TestResponseCompareOrderExample(t *testing.T) {
 			if err := disk.Settings().Save(settings); err != nil {
 				t.Fatal(err)
 			}
-			svc := service.Services{Requests: request.New(), Collections: disk.Collections(), Environments: disk.Environments(), Settings: disk.Settings(), History: disk.History()}
-			env, err := svc.Environments.Create("Local orders")
-			if err != nil {
-				t.Fatal(err)
-			}
+			svc := service.Services{Requests: request.New(), Collections: disk.Collections(), Settings: disk.Settings(), History: disk.History()}
+			env := addEnv(t, svc, "", model.Environment{Name: "Local orders"})
 			h := newHarness(t, svc)
 			h.App.S = i18n.For(tc.lang)
 			h.App.setActiveEnvironment(env.ID)

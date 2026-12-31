@@ -33,20 +33,14 @@ func TestResponseTraceTabShowsFullRedirectChainAndCopyActions(t *testing.T) {
 
 	svc := fake.New()
 	svc.Requests = request.New()
-	if err := svc.Environments.Save(model.Environment{
+	addEnv(t, svc, "", model.Environment{
 		ID:   "env-trace",
 		Name: "TraceEnv",
 		Variables: []model.KV{
 			{Key: "baseUrl", Value: strings.TrimPrefix(edge.URL, "http://")},
 		},
-	}); err != nil {
-		t.Fatalf("save env: %v", err)
-	}
-	settings := svc.Settings.Get()
-	settings.ActiveEnvID = "env-trace"
-	if err := svc.Settings.Save(settings); err != nil {
-		t.Fatalf("save settings: %v", err)
-	}
+	})
+	useEnv(t, svc, "", "env-trace")
 
 	h := newHarness(t, svc)
 	h.App.S = i18n.For(i18n.Zh)

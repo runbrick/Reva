@@ -59,17 +59,13 @@ func TestStudioEnvironmentFilterAndSave(t *testing.T) {
 	labels := h.App.S.Env
 	h.click(h.App.S.Shell.Environments)
 	h.typeInto(labels.Filter, "prod")
-	if slices.Contains(h.hitLabels(), "Development") || !slices.Contains(h.hitLabels(), "Production") || !h.shows(labels.Details) {
-		t.Fatal("the environment filter or inspector did not update")
+	if slices.Contains(h.hitLabels(), "Development") || !slices.Contains(h.hitLabels(), "Production") {
+		t.Fatal("the environment filter did not update the sidebar")
 	}
 	h.click("Production")
-	h.click(labels.SetActive)
-	if h.Svc.Settings.Get().ActiveEnvID != "prod" {
-		t.Fatal("inspector did not activate the selected environment")
-	}
 	collectionsReplace(h, h.App.S.Common.Value, "https://api.example.test/v2")
 	h.click(labels.Save)
-	env, _ := h.Svc.Environments.Get("prod")
+	env, _ := findEnv(h.Svc, "prod")
 	if env.Variables[0].Value != "https://api.example.test/v2" || h.App.env.current().dirty() {
 		t.Fatal("variable edit was not saved")
 	}
@@ -341,7 +337,7 @@ func studioFixture(t *testing.T, lang, mode string) *harness {
 		{ID: "prod", Name: "Production", Variables: []model.KV{{Key: "baseURL", Value: "https://api.example.test", Description: "API base URL"}}},
 		{ID: "dev", Name: "Development", Variables: []model.KV{{Key: "baseURL", Value: "https://dev.example.test"}}},
 	} {
-		authMust(t, h.Svc.Environments.Save(env))
+		addEnv(t, h.Svc, collection.ID, env)
 	}
 	return h
 }
@@ -374,9 +370,7 @@ func TestStudioHeadlessCapture(t *testing.T) {
 		{"compact", "dark", SectionAPIs, PageWorkbench, 960, 600},
 	} {
 		h := studioFixture(t, "zh", variant.mode)
-		env := h.Svc.Settings.Get()
-		env.ActiveEnvID = "dev"
-		authMust(t, h.Svc.Settings.Save(env))
+		useEnv(t, h.Svc, "", "dev")
 		h.App.Section, h.App.Main = variant.section, variant.page
 		response := studioResponseFixture()
 		h.App.Active().Response = &response

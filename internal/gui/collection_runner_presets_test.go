@@ -47,8 +47,8 @@ func TestCollectionRunnerPresetReopensWithoutSensitiveData(t *testing.T) {
 		}},
 	}}
 	environment := model.Environment{ID: "staging", Name: "Staging", Variables: []model.KV{{Key: "tenant", Value: secretEnv}}}
+	collection.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{environment}}
 	authMust(t, svc.Collections.Save(collection))
-	authMust(t, svc.Environments.Save(environment))
 	dataPath := filepath.Join(t.TempDir(), "private-run-input.csv")
 	authMust(t, os.WriteFile(dataPath, []byte("tenant\nprivate-csv-row\n"), 0600))
 	t.Run("save before closing", func(t *testing.T) {
@@ -189,11 +189,9 @@ func TestCollectionRunnerPresetUnavailableTargetsRequireReselection(t *testing.T
 		name        string
 		staleFolder bool
 		beforeApply bool
-		hideEnv     bool
 	}{
 		{name: "deleted folder at apply", staleFolder: true, beforeApply: true},
 		{name: "deleted environment at apply", beforeApply: true},
-		{name: "hidden environment at start", hideEnv: true},
 		{name: "deleted folder at start", staleFolder: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -212,8 +210,8 @@ func TestCollectionRunnerPresetUnavailableTargetsRequireReselection(t *testing.T
 				}},
 			}}
 			env := model.Environment{ID: "staging", Name: "Staging"}
+			collection.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{env}}
 			authMust(t, svc.Collections.Save(collection))
-			authMust(t, svc.Environments.Save(env))
 			preset := runner.Preset{Name: "Smoke preset", FolderID: "folder", EnvironmentID: env.ID}
 			_, _, err := runner.SavePreset(collection.ID, preset)
 			authMust(t, err)
@@ -222,11 +220,9 @@ func TestCollectionRunnerPresetUnavailableTargetsRequireReselection(t *testing.T
 				case tc.staleFolder:
 					collection.Items = collection.Items[:1]
 					authMust(t, svc.Collections.Save(collection))
-				case tc.hideEnv:
-					collection.EnvironmentScope = &model.CollectionEnvironmentScope{VisibleIDs: []string{}}
-					authMust(t, svc.Collections.Save(collection))
 				default:
-					authMust(t, svc.Environments.Delete(env.ID))
+					collection.EnvironmentScope = nil
+					authMust(t, svc.Collections.Save(collection))
 				}
 			}
 			if tc.beforeApply {
@@ -284,8 +280,8 @@ func TestCollectionRunnerPresetReviewsRenamedRunTargets(t *testing.T) {
 		}},
 	}}
 	env := model.Environment{ID: "staging", Name: "Staging"}
+	collection.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{env}}
 	authMust(t, svc.Collections.Save(collection))
-	authMust(t, svc.Environments.Save(env))
 	preset := runner.Preset{Name: "Smoke preset", FolderID: "folder", EnvironmentID: env.ID}
 	_, _, err := runner.SavePreset(collection.ID, preset)
 	authMust(t, err)
@@ -297,8 +293,8 @@ func TestCollectionRunnerPresetReviewsRenamedRunTargets(t *testing.T) {
 	h.click(labels.Preset)
 	collectionsOption(h, preset.Name)
 	collection.Name, collection.Items[0].Name, env.Name = "New project", "New scope", "New environment"
+	collection.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{env}}
 	authMust(t, svc.Collections.Save(collection))
-	authMust(t, svc.Environments.Save(env))
 	h.click(text.RunStart)
 	if len(wire) != 0 || h.App.collections.runner.job != nil || !h.shows(labels.TargetChanged) ||
 		!h.shows(fmt.Sprintf(labels.CollectionTarget, collection.Name)) || !h.shows(collection.Items[0].Name) || !h.shows(env.Name) {

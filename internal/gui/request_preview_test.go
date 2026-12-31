@@ -32,16 +32,6 @@ func (w *previewCollectionWrites) Save(col model.Collection) error {
 	return w.CollectionService.Save(col)
 }
 
-type previewEnvironmentWrites struct {
-	service.EnvironmentService
-	saves int
-}
-
-func (w *previewEnvironmentWrites) Save(env model.Environment) error {
-	w.saves++
-	return w.EnvironmentService.Save(env)
-}
-
 type previewSettingsWrites struct {
 	service.SettingsService
 	saves int
@@ -90,9 +80,8 @@ func TestRequestPreviewRedactionAndReadOnly(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	svc := fake.New()
 	col := previewFixture(t, svc)
-	calls, envs, settings := &previewCollectionWrites{CollectionService: svc.Collections},
-		&previewEnvironmentWrites{EnvironmentService: svc.Environments}, &previewSettingsWrites{SettingsService: svc.Settings}
-	svc.Collections, svc.Environments, svc.Settings = calls, envs, settings
+	calls, settings := &previewCollectionWrites{CollectionService: svc.Collections}, &previewSettingsWrites{SettingsService: svc.Settings}
+	svc.Collections, svc.Settings = calls, settings
 	h := newHarness(t, svc)
 	sent := envCaptureRequests(h)
 	req := col.Items[0].Items[0].Request.Clone()
@@ -124,7 +113,7 @@ func TestRequestPreviewRedactionAndReadOnly(t *testing.T) {
 		authMust(t, h.D.Key(gfx.KeyEscape, 0))
 		h.pump()
 	}
-	if len(sent) != 0 || tab.Sending || tab.Dirty || !reflect.DeepEqual(before, tab.Request) || calls.saves != 0 || envs.saves != 0 || settings.saves != 0 || len(svc.History.List()) != 0 {
+	if len(sent) != 0 || tab.Sending || tab.Dirty || !reflect.DeepEqual(before, tab.Request) || calls.saves != 0 || settings.saves != 0 || len(svc.History.List()) != 0 {
 		t.Fatal("opening or copying the preview changed state")
 	}
 }
@@ -192,7 +181,7 @@ func TestRequestPreviewSourcesAndStaticSend(t *testing.T) {
 	summary := func() string {
 		return requestPreviewText(h.App.requestPreviewSummary(tab, labels))
 	}
-	if got := summary(); !strings.Contains(got, "https://api.test.example/orders") || !strings.Contains(got, h.App.varEnvironmentLabel(scopedEnvironment{env: col.EnvironmentScope.Local[0], scope: envScopeCollection})) || !strings.Contains(got, "Order folder") {
+	if got := summary(); !strings.Contains(got, "https://api.test.example/orders") || !strings.Contains(got, h.App.varEnvironmentLabel(col.EnvironmentScope.Local[0])) || !strings.Contains(got, "Order folder") {
 		t.Fatalf("initial preview: %s", got)
 	}
 	col.EnvironmentScope.Local[0].Variables[0].Disabled = true
@@ -210,7 +199,7 @@ func TestRequestPreviewSourcesAndStaticSend(t *testing.T) {
 	}
 	h.click(labels.ChooseEnvironment)
 	h.click(labels.ChooseEnvironment)
-	h.click(h.App.varEnvironmentLabel(scopedEnvironment{env: col.EnvironmentScope.Local[1], scope: envScopeCollection}))
+	h.click(h.App.varEnvironmentLabel(col.EnvironmentScope.Local[1]))
 	h.click(labels.Apply)
 	h.pump()
 	if !h.shows("https://api.stage.example/orders") {
@@ -268,7 +257,7 @@ func TestRequestPreviewMissingVariableNavigationAndNarrowURL(t *testing.T) {
 	}
 	h.click(labels.ChooseEnvironment)
 	h.click(labels.ChooseEnvironment)
-	h.click(h.App.varEnvironmentLabel(scopedEnvironment{env: col.EnvironmentScope.Local[0], scope: envScopeCollection}))
+	h.click(h.App.varEnvironmentLabel(col.EnvironmentScope.Local[0]))
 	h.click(labels.Apply)
 	current, _ = svc.Collections.Get(col.ID)
 	if current.EnvironmentScope.ActiveID != col.EnvironmentScope.Local[0].ID {

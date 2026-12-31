@@ -39,7 +39,7 @@ func (a *App) unsavedItems() []unsavedItem {
 		}
 	}
 	for _, d := range a.env.drafts {
-		d.table.sync(d.variables)
+		d.refresh()
 		if !d.dirty() {
 			continue
 		}
@@ -233,25 +233,16 @@ func (a *App) continueSaveAndExit() {
 	}
 	// 1. Save dirty environment drafts.
 	for _, d := range a.env.drafts {
-		d.table.sync(d.variables)
+		d.refresh()
 		if !d.dirty() {
 			continue
 		}
-		if strings.TrimSpace(d.name) == "" {
-			a.env.selected, a.env.err, a.env.rename = d.id, a.S.Env.NameRequired, true
+		if !a.saveEnvironment(d) {
+			a.env.collectionID, a.env.selected = d.collectionID, d.id
 			a.SelectSection(SectionEnvironments)
 			s.reset()
 			return
 		}
-		env := d.environment()
-		if err := a.Svc.Environments.Save(env); err != nil {
-			a.envError(err)
-			a.env.selected = d.id
-			a.SelectSection(SectionEnvironments)
-			s.reset()
-			return
-		}
-		d.name, d.saved, a.env.err, a.env.rename = env.Name, env, "", false
 	}
 
 	// 2. Save dirty collection/folder settings tabs.

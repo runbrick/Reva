@@ -7,7 +7,6 @@ type P1Features struct {
 	// Global Variables
 	GlobalsTitle       string
 	GlobalsDescription string
-	GlobalsPrecedence  string
 	GlobalsSaved       string
 
 	// Script Variable Write-back
@@ -124,7 +123,6 @@ type P1Features struct {
 var p1Zh = P1Features{
 	GlobalsTitle:       "全局变量",
 	GlobalsDescription: "跨集合与环境共享的变量，优先级：全局 < 集合 < 环境 < 脚本/捕获。",
-	GlobalsPrecedence:  "优先级：全局 < 集合 < 环境 < 脚本",
 	GlobalsSaved:       "全局变量已保存",
 
 	PersistScriptVars:     "持久化脚本变量写回",
@@ -234,7 +232,6 @@ var p1Zh = P1Features{
 var p1En = P1Features{
 	GlobalsTitle:       "Globals",
 	GlobalsDescription: "Shared variables across all collections and environments. Precedence: Global < Collection < Environment < Script/Capture.",
-	GlobalsPrecedence:  "Precedence: Global < Collection < Environment < Script",
 	GlobalsSaved:       "Global variables saved",
 
 	PersistScriptVars:     "Persist script variable updates",

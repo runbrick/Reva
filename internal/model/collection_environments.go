@@ -3,7 +3,9 @@ package model
 import "slices"
 
 type CollectionEnvironmentScope struct {
-	ModuleURLs []ModuleURL   `json:"moduleUrls,omitempty"`
+	ModuleURLs []ModuleURL `json:"moduleUrls,omitempty"`
+	// VisibleIDs is only read from data written while global environments
+	// existed: it listed the ones this collection showed (nil meant all).
 	VisibleIDs []string      `json:"visibleIds,omitzero"`
 	Local      []Environment `json:"local,omitempty"`
 	ActiveID   string        `json:"activeId,omitempty"`
@@ -21,10 +23,6 @@ func (scope *CollectionEnvironmentScope) Clone() *CollectionEnvironmentScope {
 		copy.Local[index].Variables = slices.Clone(copy.Local[index].Variables)
 	}
 	return &copy
-}
-
-func (scope *CollectionEnvironmentScope) Shows(id string) bool {
-	return id != "" && (scope == nil || scope.VisibleIDs == nil || slices.Contains(scope.VisibleIDs, id))
 }
 
 func (scope *CollectionEnvironmentScope) FindLocal(id string) (Environment, bool) {
@@ -45,7 +43,7 @@ func (scope *CollectionEnvironmentScope) Equal(other *CollectionEnvironmentScope
 	if scope == nil || other == nil {
 		return false
 	}
-	if !slices.Equal(scope.ModuleURLs, other.ModuleURLs) || scope.ActiveID != other.ActiveID || (scope.VisibleIDs == nil) != (other.VisibleIDs == nil) || !slices.Equal(scope.VisibleIDs, other.VisibleIDs) {
+	if !slices.Equal(scope.ModuleURLs, other.ModuleURLs) || scope.ActiveID != other.ActiveID {
 		return false
 	}
 	if len(scope.Local) != len(other.Local) {

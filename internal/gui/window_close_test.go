@@ -119,14 +119,7 @@ func TestWindowClosePromptsAndSavesAllUnsavedChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := h.Svc.Environments.Create("Prod")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{{Key: "host", Value: "old.example.test"}}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
+	env := addEnv(t, h.Svc, col.ID, model.Environment{Name: "Prod", Variables: []model.KV{{Key: "host", Value: "old.example.test"}}})
 
 	// Create unsaved changes in request, collection settings, and environment draft.
 	h.App.OpenRequest(req, col.ID)
@@ -174,7 +167,7 @@ func TestWindowClosePromptsAndSavesAllUnsavedChanges(t *testing.T) {
 	if !ok || storedCol.Name != "Orders V2" || storedCol.Items[0].Request.URL != "https://api.example.test/orders/2" {
 		t.Fatalf("collection changes were not saved: %#v", storedCol)
 	}
-	storedEnv, ok := h.Svc.Environments.Get(env.ID)
+	storedEnv, ok := findEnv(h.Svc, env.ID)
 	if !ok || storedEnv.Variables[0].Value != "new.example.test" {
 		t.Fatalf("environment changes were not saved: %#v", storedEnv)
 	}

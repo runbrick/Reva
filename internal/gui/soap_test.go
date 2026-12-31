@@ -45,19 +45,8 @@ func TestSOAPTemplatesSendXMLWithVersionSpecificAction(t *testing.T) {
 			defer server.Close()
 			svc := fake.New()
 			svc.Requests = request.New()
-			env, err := svc.Environments.Create("SOAP variables")
-			if err != nil {
-				t.Fatal(err)
-			}
-			env.Variables = []model.KV{{Key: "operation", Value: "echo"}}
-			if err := svc.Environments.Save(env); err != nil {
-				t.Fatal(err)
-			}
-			settings := svc.Settings.Get()
-			settings.ActiveEnvID = env.ID
-			if err := svc.Settings.Save(settings); err != nil {
-				t.Fatal(err)
-			}
+			env := addEnv(t, svc, "", model.Environment{Name: "SOAP variables", Variables: []model.KV{{Key: "operation", Value: "echo"}}})
+			useEnv(t, svc, "", env.ID)
 			h := newHarness(t, svc)
 			requestEnglish(h)
 			h.click(h.App.S.Collections.Add)

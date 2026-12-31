@@ -573,7 +573,7 @@ func (a *App) tabBar() {
 				if tab.Kind == collectionSettingsTabKind {
 					_, _, ok := a.collectionSettingsTarget(tab)
 					d := a.collections.settings[tab.ID]
-					canSave = ok && d != nil && d.valid(tab.TargetID == "")
+					canSave = ok && d != nil && d.valid()
 				}
 			}
 		}

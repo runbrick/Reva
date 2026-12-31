@@ -57,17 +57,10 @@ func TestResolveVarInfoPrecedenceAndScopes(t *testing.T) {
 	}
 
 	// Add environment overriding "host" and having a disabled "shared".
-	env, err := h.Svc.Environments.Create("Dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{
+	env := addEnv(t, h.Svc, col.ID, model.Environment{Name: "Dev", Variables: []model.KV{
 		{Key: "host", Value: "dev.example.test", Description: "Dev host"},
 		{Key: "shared", Value: "disabled-env", Disabled: true},
-	}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
+	}})
 	h.App.selectEnvironment(col.ID, env.ID)
 
 	tab := h.App.Active()
@@ -109,17 +102,10 @@ func TestVarURLBarHighlightsAndHoverCardShowsInfo(t *testing.T) {
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.Zh)
 
-	env, err := h.Svc.Environments.Create("本地开发")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{
+	env := addEnv(t, h.Svc, "", model.Environment{Name: "本地开发", Variables: []model.KV{
 		{Key: "baseUrl", Value: "http://127.0.0.1:8080", Description: "本地测试服务地址"},
-	}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	h.App.selectEnvironment("", env.ID)
+	}})
+	h.App.selectEnvironment(envCollection(t, h.Svc).ID, env.ID)
 
 	tab := h.App.Active()
 	tab.Request.URL = "{{baseUrl}}/users/{{missingVar}}"
@@ -213,15 +199,8 @@ func TestVarHighlightInParamsAndJSONBody(t *testing.T) {
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.En)
 
-	env, err := h.Svc.Environments.Create("Prod")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{{Key: "token", Value: "secret-123"}}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	h.App.selectEnvironment("", env.ID)
+	env := addEnv(t, h.Svc, "", model.Environment{Name: "Prod", Variables: []model.KV{{Key: "token", Value: "secret-123"}}})
+	h.App.selectEnvironment(envCollection(t, h.Svc).ID, env.ID)
 
 	tab := h.App.Active()
 	tab.Request.Params = []model.KV{{Key: "auth", Value: "{{token}}"}}
@@ -366,7 +345,7 @@ func TestVarFieldMidStringEditPreservesCaret(t *testing.T) {
 }
 
 func TestDefineMissingURLVariableFromHoverCard(t *testing.T) {
-	for _, target := range []string{"global", "collection", "shared environment", "collection environment"} {
+	for _, target := range []string{"global", "collection", "empty environment", "collection environment"} {
 		t.Run(target, func(t *testing.T) {
 			t.Setenv("REVA_HOME", t.TempDir())
 			h := newHarness(t)
@@ -382,13 +361,10 @@ func TestDefineMissingURLVariableFromHoverCard(t *testing.T) {
 			switch target {
 			case "collection":
 				wantScope = fmt.Sprintf(labels.VarScopeCollection, col.Name)
-			case "shared environment":
-				env, err := h.Svc.Environments.Create("Dev")
-				if err != nil {
-					t.Fatal(err)
-				}
+			case "empty environment":
+				env := addEnv(t, h.Svc, col.ID, model.Environment{Name: "Dev"})
 				h.App.selectEnvironment(col.ID, env.ID)
-				wantScope = fmt.Sprintf(labels.VarScopeGlobalEnv, env.Name)
+				wantScope = fmt.Sprintf(labels.VarScopeCollectionEnv, env.Name)
 			case "collection environment":
 				col.EnvironmentScope = &model.CollectionEnvironmentScope{
 					ActiveID: "local",
@@ -446,10 +422,7 @@ func TestSelectEnvironmentFromMissingURLVariable(t *testing.T) {
 	t.Setenv("REVA_HOME", t.TempDir())
 	h := newHarness(t)
 	h.App.S = i18n.For(i18n.En)
-	env, err := h.Svc.Environments.Create("Development Environment")
-	if err != nil {
-		t.Fatal(err)
-	}
+	env := addEnv(t, h.Svc, "", model.Environment{Name: "Development Environment"})
 
 	tab := h.App.Active()
 	tab.Request.URL = "https://{{service}}"
@@ -464,7 +437,7 @@ func TestSelectEnvironmentFromMissingURLVariable(t *testing.T) {
 	}
 	h.click(h.App.S.Request.VarChooseEnv)
 	h.click(env.Name)
-	if active, ok := h.App.activeEnvironment(model.Collection{}); !ok || active.ID != env.ID {
+	if active, ok := h.App.activeEnvironment(envCollection(t, h.Svc)); !ok || active.ID != env.ID {
 		t.Fatalf("active environment = %+v, found = %t", active, ok)
 	}
 }

@@ -274,33 +274,26 @@ func TestImportAssignsFreshIDsWithoutMutatingInput(t *testing.T) {
 	}
 }
 
-func TestEnvironmentsRoundTripAndSorting(t *testing.T) {
+func TestCollectionEnvironmentsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s := openStore(t, dir)
-	env, err := s.Environments().Create("Zulu")
+	col, err := s.Collections().Create("Collection")
 	must(t, err)
-	_, err = s.Environments().Create("Alpha")
-	must(t, err)
-	env.Variables = []model.KV{{Key: "base", Value: "https://example.test", Disabled: true}}
-	env.Version = 99
-	must(t, s.Environments().Save(env))
-	env.Version = model.SchemaVersion
-	got, ok := openStore(t, dir).Environments().Get(env.ID)
-	if !ok || !reflect.DeepEqual(got, env) {
-		t.Fatalf("environment did not round-trip: %+v", got)
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: "zulu", Local: []model.Environment{
+		{Version: model.SchemaVersion, ID: "zulu", Name: "Zulu", Variables: []model.KV{{Key: "base", Value: "https://example.test", Disabled: true}}},
+		{Version: model.SchemaVersion, ID: "alpha", Name: "Alpha"},
+	}}
+	must(t, s.Collections().Save(col))
+	got, _ := openStore(t, dir).Collections().Get(col.ID)
+	if !reflect.DeepEqual(got, col) {
+		t.Fatalf("environments did not round-trip: %+v", got.EnvironmentScope)
 	}
-	if got := s.Environments().List(); len(got) != 2 || got[0].Name != "Alpha" {
-		t.Fatalf("environments not sorted: %+v", got)
-	}
-	env.Name = "Renamed"
-	must(t, s.Environments().Save(env))
-	got, _ = openStore(t, dir).Environments().Get(env.ID)
-	if got.Name != env.Name {
-		t.Fatal("renamed environment did not persist")
-	}
-	must(t, s.Environments().Delete(env.ID))
-	if _, ok := openStore(t, dir).Environments().Get(env.ID); ok {
-		t.Fatal("environment deletion did not persist")
+	col.EnvironmentScope.Local = col.EnvironmentScope.Local[1:]
+	col.EnvironmentScope.Local[0].Name, col.EnvironmentScope.ActiveID = "Renamed", ""
+	must(t, s.Collections().Save(col))
+	got, _ = openStore(t, dir).Collections().Get(col.ID)
+	if !reflect.DeepEqual(got, col) {
+		t.Fatalf("rename/removal did not persist: %+v", got.EnvironmentScope)
 	}
 }
 
@@ -309,9 +302,7 @@ func TestCorruptFilesAreSkippedAndUntouched(t *testing.T) {
 	s := openStore(t, dir)
 	validCol, err := s.Collections().Create("Healthy")
 	must(t, err)
-	validEnv, err := s.Environments().Create("Healthy")
-	must(t, err)
-	paths := []string{"settings.json", "history.json", "collections/bad.json", "environments/bad.json"}
+	paths := []string{"settings.json", "history.json", "collections/bad.json"}
 	for _, path := range paths {
 		must(t, os.WriteFile(filepath.Join(dir, path), []byte("{broken"), 0o600))
 	}
@@ -339,9 +330,6 @@ func TestCorruptFilesAreSkippedAndUntouched(t *testing.T) {
 	}
 	if got := s.Collections().List(); len(got) != 1 || got[0].ID != validCol.ID {
 		t.Fatalf("healthy collection was not loaded: %+v", got)
-	}
-	if got := s.Environments().List(); len(got) != 1 || got[0].ID != validEnv.ID {
-		t.Fatalf("healthy environment was not loaded: %+v", got)
 	}
 	errs := s.LoadErrors()
 	errs[0] = nil
@@ -395,24 +383,21 @@ func TestReadAndWriteValuesAreDeepCopies(t *testing.T) {
 	got, _ = s.Collections().Get(col.ID)
 	assertRequest(t, *got.Items[0].Request, want)
 
-	env, err := s.Environments().Create("Copies")
-	must(t, err)
-	env.Variables = []model.KV{{Key: "key", Value: "original"}}
-	must(t, s.Environments().Save(env))
-	env.Variables[0].Value = "changed"
-	get, _ := s.Environments().Get(env.ID)
-	if get.Variables[0].Value != "original" {
-		t.Fatal("environment Save retained input slice")
-	}
-	get.Variables[0].Value = "changed"
-	list := s.Environments().List()
-	if list[0].Variables[0].Value != "original" {
-		t.Fatal("environment Get returned internal slice")
-	}
-	list[0].Variables[0].Value = "changed"
-	get, _ = s.Environments().Get(env.ID)
-	if get.Variables[0].Value != "original" {
-		t.Fatal("environment List returned internal slice")
+	got, _ = s.Collections().Get(col.ID)
+	got.EnvironmentScope = &model.CollectionEnvironmentScope{Local: []model.Environment{{Version: model.SchemaVersion, ID: "env", Name: "Copies", Variables: []model.KV{{Key: "key", Value: "original"}}}}}
+	must(t, s.Collections().Save(got))
+	got.EnvironmentScope.Local[0].Variables[0].Value = "changed"
+	for _, fromList := range []bool{false, true, false} {
+		var read model.Collection
+		if fromList {
+			read = s.Collections().List()[0]
+		} else {
+			read, _ = s.Collections().Get(col.ID)
+		}
+		if read.EnvironmentScope.Local[0].Variables[0].Value != "original" {
+			t.Fatal("environment variables aliased input or prior read")
+		}
+		read.EnvironmentScope.Local[0].Variables[0].Value = "changed"
 	}
 }
 
@@ -421,13 +406,9 @@ func TestInvalidNamesAndMissingParentsDoNotChangeData(t *testing.T) {
 	s := openStore(t, dir)
 	col, err := s.Collections().Create("Valid")
 	must(t, err)
-	env, err := s.Environments().Create("Valid")
-	must(t, err)
 	checks := map[string]func() error{
 		"create collection":  func() error { _, err := s.Collections().Create(" \t"); return err },
-		"create environment": func() error { _, err := s.Environments().Create(""); return err },
 		"save collection":    func() error { col.Name = ""; return s.Collections().Save(col) },
-		"save environment":   func() error { env.Name = ""; return s.Environments().Save(env) },
 		"add folder":         func() error { _, err := s.Collections().AddFolder(col.ID, "", ""); return err },
 		"save request":       func() error { _, err := s.Collections().SaveRequest(col.ID, "", model.NewRequest("")); return err },
 		"rename item":        func() error { return s.Collections().RenameItem(col.ID, "missing", "") },
@@ -446,9 +427,6 @@ func TestInvalidNamesAndMissingParentsDoNotChangeData(t *testing.T) {
 	s = openStore(t, dir)
 	if got := s.Collections().List(); len(got) != 1 || got[0].Name != "Valid" || len(got[0].Items) != 0 {
 		t.Fatalf("invalid mutation changed collections: %+v", got)
-	}
-	if got := s.Environments().List(); len(got) != 1 || got[0].Name != "Valid" {
-		t.Fatalf("invalid mutation changed environments: %+v", got)
 	}
 }
 
@@ -486,9 +464,7 @@ func TestFilesCarrySchemaVersion(t *testing.T) {
 	must(t, s.History().Add(model.HistoryEntry{Request: request("Saved")}))
 	col, err := s.Collections().Create("Collection")
 	must(t, err)
-	env, err := s.Environments().Create("Environment")
-	must(t, err)
-	for _, path := range []string{"settings.json", "collections/" + col.ID + ".json", "environments/" + env.ID + ".json"} {
+	for _, path := range []string{"settings.json", "collections/" + col.ID + ".json"} {
 		var file struct{ Version int }
 		must(t, storage.ReadJSON(filepath.Join(dir, path), &file))
 		if file.Version != model.SchemaVersion {
@@ -514,19 +490,15 @@ func TestConcurrentServicesDoNotLoseMutations(t *testing.T) {
 			if _, err := s.Collections().Create(fmt.Sprint(i)); err != nil {
 				t.Error(err)
 			}
-			if _, err := s.Environments().Create(fmt.Sprint(i)); err != nil {
-				t.Error(err)
-			}
 			_ = s.History().List()
 			_ = s.Collections().List()
-			_ = s.Environments().List()
 			_ = s.Settings().Get()
 			_ = s.LoadErrors()
 		})
 	}
 	wg.Wait()
 	s = openStore(t, dir)
-	if len(s.History().List()) != 12 || len(s.Collections().List()) != 12 || len(s.Environments().List()) != 12 {
+	if len(s.History().List()) != 12 || len(s.Collections().List()) != 12 {
 		t.Fatal("concurrent mutations were lost")
 	}
 }
@@ -537,14 +509,8 @@ func TestIDsCannotEscapeDataDirectory(t *testing.T) {
 		if err := s.Collections().Save(model.Collection{ID: id, Name: "Invalid"}); err == nil {
 			t.Fatalf("collection accepted invalid ID %q", id)
 		}
-		if err := s.Environments().Save(model.Environment{ID: id, Name: "Invalid"}); err == nil {
-			t.Fatalf("environment accepted invalid ID %q", id)
-		}
 		if err := s.Collections().Delete(id); err == nil {
 			t.Fatalf("collection Delete accepted invalid ID %q", id)
-		}
-		if err := s.Environments().Delete(id); err == nil {
-			t.Fatalf("environment Delete accepted invalid ID %q", id)
 		}
 	}
 	if _, err := s.Collections().AddFolder("absent", "", "Folder"); !errors.Is(err, store.ErrNotFound) {

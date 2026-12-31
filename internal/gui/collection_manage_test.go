@@ -23,7 +23,6 @@ func collectionManageFixture(t *testing.T, lang, theme string) (*harness, []mode
 	authMust(t, err)
 	svc := fake.New()
 	svc.Collections = disk.Collections()
-	svc.Environments = disk.Environments()
 	svc.Settings = disk.Settings()
 	svc.History = disk.History()
 

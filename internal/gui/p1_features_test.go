@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/service/fake"
@@ -34,17 +35,8 @@ func TestP1GlobalVariablesUIAndPrecedence(t *testing.T) {
 	if err := h.Svc.Collections.Save(col); err != nil {
 		t.Fatal(err)
 	}
-	env, err := h.Svc.Environments.Create("Prod")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.Variables = []model.KV{{Key: "shared", Value: "from-env"}}
-	if err := h.Svc.Environments.Save(env); err != nil {
-		t.Fatal(err)
-	}
-	settings := h.Svc.Settings.Get()
-	settings.ActiveEnvID = env.ID
-	_ = h.Svc.Settings.Save(settings)
+	env := addEnv(t, h.Svc, col.ID, model.Environment{Name: "Prod", Variables: []model.KV{{Key: "shared", Value: "from-env"}}})
+	useEnv(t, h.Svc, col.ID, env.ID)
 
 	h.App.Active().CollectionID = col.ID
 	gotVars := h.App.VarsFor(h.App.Active())
@@ -61,7 +53,10 @@ func TestP1GlobalVariablesUIAndPrecedence(t *testing.T) {
 	h.pump()
 	h.click(h.App.S.P1.GlobalsTitle)
 	h.pump()
-	if !h.shows(h.App.S.P1.GlobalsPrecedence) {
+	info := tabsHit(t, h, h.App.S.Env.Precedence).Bounds
+	authMust(t, h.D.Move(info.X+info.Width/2, info.Y+info.Height/2))
+	authMust(t, h.D.Advance(time.Second))
+	if !showsWrapped(h, h.App.S.P1.GlobalsDescription) {
 		t.Fatalf("expected Globals editor to render precedence hint")
 	}
 }
@@ -77,12 +72,10 @@ func TestP1ScriptVarWriteBackAndNetworkLogAndStats(t *testing.T) {
 
 	svc := fake.New()
 	svc.Requests = request.New()
-	env, _ := svc.Environments.Create("Dev")
-	env.Variables = []model.KV{{Key: "token", Value: "old-token"}}
-	_ = svc.Environments.Save(env)
+	env := addEnv(t, svc, "", model.Environment{Name: "Dev", Variables: []model.KV{{Key: "token", Value: "old-token"}}})
+	useEnv(t, svc, "", env.ID)
 
 	settings := svc.Settings.Get()
-	settings.ActiveEnvID = env.ID
 	settings.PersistScriptVars = true
 	_ = svc.Settings.Save(settings)
 
@@ -97,7 +90,7 @@ func TestP1ScriptVarWriteBackAndNetworkLogAndStats(t *testing.T) {
 	h.waitFor("send complete", func() bool { return !tab.Sending })
 
 	// Verify script variable write-back persisted to environment and globals.
-	updatedEnv, _ := svc.Environments.Get(env.ID)
+	updatedEnv, _ := findEnv(svc, env.ID)
 	if len(updatedEnv.Variables) == 0 || updatedEnv.Variables[0].Value != "fresh-token" {
 		t.Fatalf("env write-back failed: %+v", updatedEnv.Variables)
 	}

@@ -36,7 +36,7 @@ func importRegressionServices(t *testing.T) (service.Services, string) {
 	if err := s.Settings().Save(settings); err != nil {
 		t.Fatal(err)
 	}
-	return service.Services{Collections: s.Collections(), Environments: s.Environments(), Settings: s.Settings(), History: s.History(), Requests: requestservice.New()}, dir
+	return service.Services{Collections: s.Collections(), Settings: s.Settings(), History: s.History(), Requests: requestservice.New()}, dir
 }
 
 func importRegressionReview(h *harness, input string) {
@@ -92,16 +92,10 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			existingEnv, err := svc.Environments.Create("Collision")
-			if err != nil {
-				t.Fatal(err)
-			}
-			existingEnv.Variables = []model.KV{{Key: "prior", Value: "must remain"}}
-			if err := svc.Environments.Save(existingEnv); err != nil {
-				t.Fatal(err)
-			}
+			existingEnv := addEnv(t, svc, existingCol.ID, model.Environment{Name: "Collision", Variables: []model.KV{{Key: "prior", Value: "must remain"}}})
+			useEnv(t, svc, existingCol.ID, existingEnv.ID)
 			settings := svc.Settings.Get()
-			settings.ActiveEnvID, settings.Theme, settings.HistoryLimit = existingEnv.ID, "dark", 37
+			settings.Theme, settings.HistoryLimit = "dark", 37
 			if err := svc.Settings.Save(settings); err != nil {
 				t.Fatal(err)
 			}
@@ -111,12 +105,11 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 			h := newHarness(t, svc)
 			h.typeInto(h.App.S.Request.URL, "https://example.test/unsaved-draft")
 			draft := h.App.Active().Request.Clone()
-			beforeCols, beforeEnvs, beforeHistory := svc.Collections.List(), svc.Environments.List(), svc.History.List()
+			beforeCols, beforeHistory := svc.Collections.List(), svc.History.List()
 			before := importRegressionDisk(t, dir)
 			input := `{"version":1,"id":"` + existingCol.ID + `","name":"Collision","items":[{"type":"folder","id":"source","name":"Empty"}],"variables":[{"key":"v","value":"complete payload","description":"kept","disabled":true}]}`
 			sub := "collections"
 			if kind == "environment" {
-				sub = "environments"
 				input = `{"version":1,"id":"` + existingEnv.ID + `","name":"Collision","variables":[{"key":"v","value":"complete payload","description":"kept","disabled":true}]}`
 			}
 			importRegressionReview(h, input)
@@ -137,7 +130,7 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 			if !h.App.importer.open || h.App.importer.preview != preview || h.App.importer.input != input || !h.shows(h.App.S.Import.SaveError) {
 				t.Fatal("actual disk failure discarded review/input or prevented retry")
 			}
-			if !reflect.DeepEqual(svc.Collections.List(), beforeCols) || !reflect.DeepEqual(svc.Environments.List(), beforeEnvs) || svc.Settings.Get() != settings || !reflect.DeepEqual(svc.History.List(), beforeHistory) {
+			if !reflect.DeepEqual(svc.Collections.List(), beforeCols) || svc.Settings.Get() != settings || !reflect.DeepEqual(svc.History.List(), beforeHistory) {
 				t.Fatal("failed import created partial/empty data or changed existing services")
 			}
 			if err := os.Remove(path); err != nil {
@@ -159,11 +152,11 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 					}
 				}
 			}
-			if h.App.importer.open || len(svc.Collections.List())+len(svc.Environments.List()) != 3 || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || svc.Settings.Get() != wantSettings || !reflect.DeepEqual(svc.History.List(), beforeHistory) {
+			if h.App.importer.open || len(svc.Collections.List())+len(allEnvs(svc)) != 3 || len(h.App.tabs) != 1 || !reflect.DeepEqual(h.App.Active().Request, draft) || svc.Settings.Get() != wantSettings || !reflect.DeepEqual(svc.History.List(), beforeHistory) {
 				t.Fatal("retry did not save one entity while preserving draft/preferences/history")
 			}
 			if kind == "environment" {
-				for _, imported := range svc.Environments.List() {
+				for _, imported := range allEnvs(svc) {
 					if imported.ID != existingEnv.ID && (imported.ID == preview.Environment.ID || imported.ID == "" || imported.Version != 1 || !reflect.DeepEqual(imported.Variables, preview.Environment.Variables)) {
 						t.Fatal("environment save did not assign a fresh identity and retain full reviewed content")
 					}
@@ -178,11 +171,12 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 			// Reusing the old confirmation callback must not import twice.
 			h.App.performImport()
 			after := importRegressionDisk(t, dir)
-			if len(after) != len(before)+1 {
+			// An environment is stored inside its collection, so it adds no file.
+			if kind == "collection" && len(after) != len(before)+1 || kind == "environment" && len(after) != len(before) {
 				t.Fatal("retry or duplicate submit left an extra empty/orphan entity")
 			}
 			for path, data := range before {
-				if kind == "collection" && path == "settings.json" {
+				if kind == "collection" && path == "settings.json" || kind == "environment" && path == filepath.Join("collections", existingCol.ID+".json") {
 					continue
 				}
 				if after[path] != data {
@@ -193,12 +187,12 @@ func TestImportDiskFailureRetryAndReload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(reloaded.LoadErrors()) != 0 || !reflect.DeepEqual(reloaded.Collections().List(), svc.Collections.List()) || !reflect.DeepEqual(reloaded.Environments().List(), svc.Environments.List()) || reloaded.Settings().Get() != wantSettings {
+			if len(reloaded.LoadErrors()) != 0 || !reflect.DeepEqual(reloaded.Collections().List(), svc.Collections.List()) || reloaded.Settings().Get() != wantSettings {
 				t.Fatal("successful import did not survive storage reload")
 			}
-			svc.Collections, svc.Environments, svc.Settings, svc.History = reloaded.Collections(), reloaded.Environments(), reloaded.Settings(), reloaded.History()
+			svc.Collections, svc.Settings, svc.History = reloaded.Collections(), reloaded.Settings(), reloaded.History()
 			reopened := newHarness(t, svc)
-			if reopened.App.Svc.Settings.Get().ActiveEnvID != existingEnv.ID || len(reopened.App.Svc.Collections.List())+len(reopened.App.Svc.Environments.List()) != 3 {
+			if activeEnvID(t, reopened.App.Svc, existingCol.ID) != existingEnv.ID || len(reopened.App.Svc.Collections.List())+len(allEnvs(reopened.App.Svc)) != 3 {
 				t.Fatal("app recreation lost imported data or activated an imported environment")
 			}
 		})
@@ -301,7 +295,7 @@ func TestImportSameFileRepairAfterBlockingError(t *testing.T) {
 		}
 	}
 	importRegressionConfirm(h)
-	if len(svc.Collections.List()) != 1 || len(svc.Environments.List()) != 0 || len(svc.History.List()) != 0 {
+	if len(svc.Collections.List()) != 1 || len(allEnvs(svc)) != 0 || len(svc.History.List()) != 0 {
 		t.Fatal("same-file repair did not import exactly one collection")
 	}
 }
@@ -372,8 +366,8 @@ func TestImportedAuthSendPreservesHierarchy(t *testing.T) {
 	envInput := `{"_postman_variable_scope":"environment","name":"Imported environment","values":[{"key":"token","value":"old-env-token"},{"key":"token","value":"env-token","description":"last enabled wins"},{"key":"token","value":"disabled-token","enabled":false},{"key":"fallback","value":"disabled-fallback","enabled":false},{"key":"user","value":"env-user"},{"key":"password","value":"env-password"}]}`
 	importRegressionReview(h, envInput)
 	importRegressionConfirm(h)
-	if svc.Settings.Get().ActiveEnvID != "" || calls.Load() != 0 || len(svc.History.List()) != 0 {
-		t.Fatal("import activated an environment or performed a send")
+	if envs := allEnvs(svc); len(envs) != 1 || activeEnvID(t, svc, "") != envs[0].ID || calls.Load() != 0 || len(svc.History.List()) != 0 {
+		t.Fatal("the first imported environment did not become active, or import performed a send")
 	}
 	h.click(h.App.S.Collections.ExpandAll)
 	h.click("Live inherited")
@@ -381,7 +375,7 @@ func TestImportedAuthSendPreservesHierarchy(t *testing.T) {
 	h.click(h.App.S.Env.SelectEnvironment)
 	collectionsOption(h, "Imported environment")
 	selected, _ := svc.Collections.Get(live.CollectionID)
-	if selected.EnvironmentScope.ActiveID != svc.Environments.List()[0].ID || svc.Settings.Get().ActiveEnvID != "" {
+	if selected.EnvironmentScope.ActiveID != allEnvs(svc)[0].ID {
 		t.Fatal("explicit GUI environment selection did not stay in the collection")
 	}
 	beforeLive := live.Request.Clone()

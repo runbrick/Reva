@@ -104,15 +104,12 @@ func TestImportExpansionActualWriteFailureRepairRetry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.Collections().Create("Existing collection"); err != nil {
-				t.Fatal(err)
-			}
-			existing, err := s.Environments().Create("Existing environment")
+			existing, err := s.Collections().Create("Existing collection")
 			if err != nil {
 				t.Fatal(err)
 			}
 			settings := s.Settings().Get()
-			settings.ActiveEnvID = existing.ID
+			settings.Theme = "dark"
 			if err := s.Settings().Save(settings); err != nil {
 				t.Fatal(err)
 			}
@@ -120,7 +117,7 @@ func TestImportExpansionActualWriteFailureRepairRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := snapshotImportFiles(t, dir)
-			cols, envs := s.Collections().List(), s.Environments().List()
+			cols := s.Collections().List()
 			preview, err := importer.Parse(`{"version":1,"name":"Imported","variables":[{"key":"v","value":"full payload","description":"kept"}]}`)
 			if err != nil {
 				t.Fatal(err)
@@ -128,10 +125,9 @@ func TestImportExpansionActualWriteFailureRepairRetry(t *testing.T) {
 			env := *preview.Environment
 			env.ID = storage.NewID()
 			col := model.Collection{Version: 1, Name: "Imported", Variables: env.Variables, Items: []model.Item{{Type: model.ItemFolder, ID: "source", Name: "Empty"}}}
+			updated := s.Collections().List()[0]
+			updated.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
 			sub := "collections"
-			if environment {
-				sub = "environments"
-			}
 			path, backup := filepath.Join(dir, sub), filepath.Join(dir, sub+"-retained")
 			if err := os.Rename(path, backup); err != nil {
 				t.Fatal(err)
@@ -141,7 +137,7 @@ func TestImportExpansionActualWriteFailureRepairRetry(t *testing.T) {
 			}
 			attempt := func() error {
 				if environment {
-					return s.Environments().Save(env)
+					return s.Collections().Save(updated)
 				}
 				_, err := s.Collections().Import(col)
 				return err
@@ -149,7 +145,7 @@ func TestImportExpansionActualWriteFailureRepairRetry(t *testing.T) {
 			if attempt() == nil {
 				t.Fatal("real blocked storage path unexpectedly accepted a write")
 			}
-			if !reflect.DeepEqual(cols, s.Collections().List()) || !reflect.DeepEqual(envs, s.Environments().List()) || s.Settings().Get() != settings || len(s.History().List()) != 1 {
+			if !reflect.DeepEqual(cols, s.Collections().List()) || s.Settings().Get() != settings || len(s.History().List()) != 1 {
 				t.Fatal("failed write published an empty/partial entity or collateral state")
 			}
 			if err := os.Remove(path); err != nil {
@@ -168,20 +164,30 @@ func TestImportExpansionActualWriteFailureRepairRetry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(reloaded.LoadErrors()) != 0 || len(reloaded.Collections().List())+len(reloaded.Environments().List()) != 3 || reloaded.Settings().Get() != settings || len(reloaded.History().List()) != 1 {
+			// The environment lives in the existing collection's file, so only a
+			// collection import adds a file.
+			wantCollections, wantFiles := 2, len(before)+1
+			if environment {
+				wantCollections, wantFiles = 1, len(before)
+			}
+			if len(reloaded.LoadErrors()) != 0 || len(reloaded.Collections().List()) != wantCollections || reloaded.Settings().Get() != settings || len(reloaded.History().List()) != 1 {
 				t.Fatal("repaired retry did not durably save exactly one full entity")
 			}
 			after := snapshotImportFiles(t, dir)
-			if len(after) != len(before)+1 {
+			if len(after) != wantFiles {
 				t.Fatal("retry left an extra empty or orphan file")
 			}
 			for path, data := range before {
+				if environment && path == filepath.Join("collections", existing.ID+".json") {
+					continue
+				}
 				if after[path] != data {
 					t.Fatal("retry changed collateral data")
 				}
 			}
 			if environment {
-				got, ok := reloaded.Environments().Get(env.ID)
+				saved, _ := reloaded.Collections().Get(existing.ID)
+				got, ok := saved.EnvironmentScope.FindLocal(env.ID)
 				if !ok || !reflect.DeepEqual(got, env) {
 					t.Fatal("environment retry persisted incomplete content")
 				}
@@ -227,40 +233,46 @@ func TestImportExpansionEnvironmentRenameFailureCleanupAndIsolation(t *testing.T
 	}
 	env := *parsed.Environment
 	env.ID = storage.NewID()
-	target := filepath.Join(dir, "environments", env.ID+".json")
+	col := model.Collection{ID: storage.NewID(), Name: "Owner", EnvironmentScope: &model.CollectionEnvironmentScope{Local: []model.Environment{env}}}
+	target := filepath.Join(dir, "collections", col.ID+".json")
 	// A directory at the destination allows temporary-file creation and write,
 	// then forces the final atomic rename to fail. This exercises cleanup after
 	// bytes have actually been written, as well as service publication order.
 	if err := os.Mkdir(target, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Environments().Save(env); err == nil {
+	if err := s.Collections().Save(col); err == nil {
 		t.Fatal("atomic rename unexpectedly replaced the blocking directory")
 	}
-	if len(s.Environments().List()) != 0 || len(snapshotImportFiles(t, dir)) != 0 {
+	if len(s.Collections().List()) != 0 || len(snapshotImportFiles(t, dir)) != 0 {
 		t.Fatal("failed final rename published an environment or leaked a temp file")
 	}
 	if err := os.Remove(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Environments().Save(env); err != nil {
+	if err := s.Collections().Save(col); err != nil {
 		t.Fatal(err)
 	}
-	want, _ := s.Environments().Get(env.ID)
-	env.Variables[0].Value = "caller edit"
-	got, _ := s.Environments().Get(env.ID)
+	read := func(st *Store) model.Environment {
+		saved, _ := st.Collections().Get(col.ID)
+		got, _ := saved.EnvironmentScope.FindLocal(env.ID)
+		return got
+	}
+	want, _ := s.Collections().Get(col.ID)
+	wantEnv, _ := want.EnvironmentScope.Clone().FindLocal(env.ID)
+	col.EnvironmentScope.Local[0].Variables[0].Value = "caller edit"
+	got := read(s)
 	got.Variables[0].Description = "Get edit"
-	listed := s.Environments().List()
-	listed[0].Variables[0].Disabled = false
-	if live, _ := s.Environments().Get(want.ID); !reflect.DeepEqual(live, want) {
-		t.Fatal("environment Save/Get/List lend mutable variable rows to callers")
+	listed := s.Collections().List()
+	listed[0].EnvironmentScope.Local[0].Variables[0].Disabled = false
+	if !reflect.DeepEqual(read(s), wantEnv) {
+		t.Fatal("collection Save/Get/List lend mutable environment rows to callers")
 	}
 	reloaded, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, ok := reloaded.Environments().Get(want.ID)
-	if !ok || !reflect.DeepEqual(got, want) || len(reloaded.LoadErrors()) != 0 || len(snapshotImportFiles(t, dir)) != 1 {
+	if !reflect.DeepEqual(read(reloaded), wantEnv) || len(reloaded.LoadErrors()) != 0 || len(snapshotImportFiles(t, dir)) != 1 {
 		t.Fatal("repaired environment lost content, aliases mutable rows, or left orphan data")
 	}
 }

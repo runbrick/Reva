@@ -15,6 +15,7 @@ import (
 
 	"github.com/runbrick/reva/internal/gist"
 	"github.com/runbrick/reva/internal/gui/icons"
+	"github.com/runbrick/reva/internal/model"
 	"github.com/runbrick/reva/internal/s3"
 	"github.com/runbrick/reva/internal/storage"
 	"github.com/runbrick/reva/internal/syncing"
@@ -600,9 +601,10 @@ func (a *App) syncExportModal() {
 				return
 			}
 
+			cols := a.Svc.Collections.List()
 			summary := fmt.Sprintf(labels.ExportSummary,
-				len(a.Svc.Collections.List()),
-				len(a.Svc.Environments.List()),
+				len(cols),
+				countEnvironments(cols),
 				len(a.Svc.History.List()))
 			ui.Row().FillWidth().Gap(Space2).Items(ui.Center).PadX(Space3).PadY(Space2).
 				Background(a.palette.Subtle).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
@@ -866,8 +868,18 @@ func runSyncTestJob(ctx context.Context, job *syncTestJob) (syncTestResult, erro
 	}
 	return syncTestResult{
 		collections:  len(remote.Collections),
-		environments: len(remote.Environments),
+		environments: countEnvironments(remote.Collections),
 	}, nil
+}
+
+func countEnvironments(cols []model.Collection) int {
+	n := 0
+	for _, col := range cols {
+		if col.EnvironmentScope != nil {
+			n += len(col.EnvironmentScope.Local)
+		}
+	}
+	return n
 }
 
 func (a *App) configureSync(syncAfter bool) {
@@ -1269,15 +1281,8 @@ func (a *App) finishSync(result syncResult, job *syncJob) error {
 	toApply := result.snapshot
 	if result.action == "sync" || result.action == "remote-restore" {
 		settings := a.Svc.Settings.Get()
-		toApply.Settings.Theme, toApply.Settings.LightTheme, toApply.Settings.DarkTheme, toApply.Settings.FontSize, toApply.Settings.Language, toApply.Settings.ActiveEnvID =
-			settings.Theme, settings.LightTheme, settings.DarkTheme, settings.FontSize, settings.Language, settings.ActiveEnvID
-		found := toApply.Settings.ActiveEnvID == ""
-		for _, env := range toApply.Environments {
-			found = found || env.ID == toApply.Settings.ActiveEnvID
-		}
-		if !found {
-			toApply.Settings.ActiveEnvID = ""
-		}
+		toApply.Settings.Theme, toApply.Settings.LightTheme, toApply.Settings.DarkTheme, toApply.Settings.FontSize, toApply.Settings.Language =
+			settings.Theme, settings.LightTheme, settings.DarkTheme, settings.FontSize, settings.Language
 	}
 	before, _ := json.Marshal(previous)
 	after, _ := json.Marshal(toApply)

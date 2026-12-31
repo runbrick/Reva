@@ -88,8 +88,8 @@ func TestScriptVarWriteBackRespectsCollectionLocalEnvironment(t *testing.T) {
 	h.App.applyScriptVarWriteBack(tab, execution.Result{
 		EnvMutations: []script.VarMutation{{Key: "tok", Value: "fresh"}},
 	})
-	if _, leaked := h.Svc.Environments.Get(localEnv.ID); leaked {
-		t.Fatal("collection-local environment was mistakenly saved into global environments")
+	if envs := allEnvs(h.Svc); len(envs) != 1 {
+		t.Fatalf("write-back created another environment: %+v", envs)
 	}
 	updatedCol, _ := h.Svc.Collections.Get(col.ID)
 	gotEnv, ok := updatedCol.EnvironmentScope.FindLocal(localEnv.ID)
@@ -122,8 +122,9 @@ func TestPreScriptEnvSetWritesBackByDefaultAndClearsUnresolved(t *testing.T) {
 	if err := h.Svc.Collections.Save(col); err != nil {
 		t.Fatal(err)
 	}
-	// Open Collection Settings -> Environments beforehand to verify live draft sync.
-	settingsTab := h.App.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments)
+	// Open the environments page beforehand to verify live draft sync.
+	h.App.openEnvironment(col.ID, localEnv.ID)
+	requestRepaint(h)
 
 	req := model.NewRequest("")
 	req.Name = "red_web&F3_org"
@@ -142,6 +143,7 @@ func TestPreScriptEnvSetWritesBackByDefaultAndClearsUnresolved(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.App.OpenRequest(req, col.ID)
+	requestRepaint(h)
 	tab := h.App.Active()
 	if unresolved := h.App.UnresolvedVars(); len(unresolved) != 2 {
 		t.Fatalf("expected timestamp and sign unresolved before send, got %v", unresolved)
@@ -167,11 +169,14 @@ func TestPreScriptEnvSetWritesBackByDefaultAndClearsUnresolved(t *testing.T) {
 	if unresolved := h.App.UnresolvedVars(); len(unresolved) != 0 {
 		t.Fatalf("unresolved variables remained after pm.environment.set: %v", unresolved)
 	}
-	// Already-open clean collection settings tab must reflect the written variables too.
-	draftEnv, ok := h.App.collections.settings[settingsTab.ID].environments.scope.FindLocal(localEnv.ID)
-	if !ok || len(draftEnv.Variables) != 5 {
-		t.Fatalf("open collection settings env draft was not synced: %+v", draftEnv.Variables)
+	// The clean draft of the environments page must reflect the written variables too.
+	h.App.openEnvironment(col.ID, localEnv.ID)
+	requestRepaint(h)
+	if draft := h.App.env.current(); draft.dirty() || len(draft.variables) != 5 {
+		t.Fatalf("environment draft was not synced: %+v", draft.variables)
 	}
+	h.App.SelectSection(SectionAPIs)
+	requestRepaint(h)
 
 	// Disabling script variable persistence stops write-back.
 	s := h.Svc.Settings.Get()

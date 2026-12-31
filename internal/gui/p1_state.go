@@ -127,42 +127,15 @@ func (a *App) applyScriptVarWriteBack(t *Tab, r execution.Result) {
 		}
 		varsList := applyVarMutations(env.Variables, r.EnvMutations)
 		env.Variables = varsList
-		var saveErr error
-		savedLocal := false
-		if col.ID != "" && col.EnvironmentScope != nil {
-			if _, local := col.EnvironmentScope.FindLocal(env.ID); local {
-				col.EnvironmentScope = col.EnvironmentScope.Clone()
-				for i := range col.EnvironmentScope.Local {
-					if col.EnvironmentScope.Local[i].ID == env.ID {
-						col.EnvironmentScope.Local[i] = env
-						break
-					}
-				}
-				saveErr = a.Svc.Collections.Save(col)
-				savedLocal = true
-			} else {
-				saveErr = a.Svc.Environments.Save(env)
-			}
-		} else {
-			saveErr = a.Svc.Environments.Save(env)
-		}
-		if saveErr == nil {
-			if savedLocal {
-				for _, openTab := range a.tabs {
-					if openTab.Kind == collectionSettingsTabKind && openTab.CollectionID == col.ID && openTab.TargetID == "" {
-						if d := a.collections.settings[openTab.ID]; d != nil && !d.environments.dirty() {
-							d.environments = newCollectionEnvironmentDraft(col.EnvironmentScope)
-						}
-					}
-				}
-			} else {
-				for _, d := range a.env.drafts {
-					if d.id == env.ID && !d.dirty() {
-						*d = *newEnvDraft(env)
-					}
-				}
+		col.EnvironmentScope = col.EnvironmentScope.Clone()
+		for i := range col.EnvironmentScope.Local {
+			if col.EnvironmentScope.Local[i].ID == env.ID {
+				col.EnvironmentScope.Local[i] = env
+				break
 			}
 		}
+		// Clean environment drafts follow the stored value on their next paint.
+		_ = a.Svc.Collections.Save(col)
 	}
 }
 

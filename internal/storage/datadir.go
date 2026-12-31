@@ -55,6 +55,7 @@ var (
 	revaDataDirs = []string{
 		"collections",
 		"environments",
+		"environments.migrated",
 		HistoryResponsesDir,
 		"scripts",
 	}

@@ -47,14 +47,13 @@ func TestResearchStoredNestedRunFailureThenCancellationIsReadOnly(t *testing.T) 
 	}}, later)
 	col.Auth = model.Auth{Type: model.AuthBearer, Token: "{{token}}"}
 	col.Variables = []model.KV{{Key: "host", Value: srv.URL}, {Key: "token", Value: "collection-token"}, {Key: "local", Value: "baseline"}}
-	env := model.Environment{ID: "environment", Name: "Stored environment", Variables: []model.KV{{Key: "token", Value: "environment-token"}}}
+	env := model.Environment{Version: model.SchemaVersion, ID: "environment", Name: "Stored environment", Variables: []model.KV{{Key: "token", Value: "environment-token"}}}
+	col.EnvironmentScope = &model.CollectionEnvironmentScope{ActiveID: env.ID, Local: []model.Environment{env}}
 	st, err := store.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := model.DefaultSettings()
-	settings.ActiveEnvID = env.ID
-	for _, err := range []error{st.Collections().Save(col), st.Environments().Save(env), st.Settings().Save(settings), st.History().Add(model.HistoryEntry{Request: *first.Request, StatusCode: 204})} {
+	for _, err := range []error{st.Collections().Save(col), st.History().Add(model.HistoryEntry{Request: *first.Request, StatusCode: 204})} {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +63,7 @@ func TestResearchStoredNestedRunFailureThenCancellationIsReadOnly(t *testing.T) 
 		t.Fatal("cannot reload native fixture", err)
 	}
 	col, _ = st.Collections().Get(col.ID)
-	env, _ = st.Environments().Get(env.ID)
+	env, _ = col.EnvironmentScope.FindLocal(env.ID)
 	before := directoryBytes(t, dir)
 	result := runner.Run(ctx, requestservice.New(), col, st.Settings().Get(), env.Variables, runner.Options{})
 	if result.Outcome != runner.Cancelled || !errors.Is(result.Err, context.Canceled) || result.Report().Counts != (runner.Counts{Total: 4, Passed: 1, Failed: 1, Cancelled: 1, Skipped: 1}) {

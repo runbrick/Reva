@@ -17,7 +17,7 @@ func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
 	col, err := svc.Collections.Create("Shop")
 	authMust(t, err)
 	env := model.Environment{ID: "dev", Name: "Development"}
-	authMust(t, svc.Environments.Save(env))
+	addEnv(t, svc, col.ID, env)
 	h := newHarness(t, svc)
 	a := h.App
 	if !a.saveModule(collectionNode{collectionID: col.ID}, "Orders") {
@@ -30,12 +30,11 @@ func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
 	req, err = svc.Collections.SaveRequest(col.ID, col.Items[0].ID, req)
 	authMust(t, err)
 	a.selectEnvironment(col.ID, env.ID)
-	tab := a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments)
+	a.openEnvironment(col.ID, env.ID)
 	requestRepaint(h)
-	h.click(a.S.Collections.EditURLs)
 	h.typeInto(a.S.Collections.BaseURL+" · Orders", "https://shop.test/v1/")
 	requestRepaint(h)
-	a.saveCollectionSettings(tab)
+	h.click(a.S.Env.Save)
 	a.OpenRequest(req, col.ID)
 	requestRepaint(h)
 	if !h.shows("https://shop.test/v1") {
@@ -58,8 +57,8 @@ func TestModuleSharedEnvironmentEditorAndSend(t *testing.T) {
 		t.Fatalf("prefix (%v,%v) must precede path (%v,%v)", prefixX, prefixY, pathX, pathY)
 	}
 	want := "https://shop.test/v2/orders?id=7"
-	if a.Active().Dirty || tab.Dirty {
-		t.Fatalf("prefix=%v dirty=%v tab=%v edit=%+v", h.shows("https://shop.test/v2"), a.Active().Dirty, tab.Dirty, a.requestTab(a.Active()).prefix)
+	if a.Active().Dirty || a.env.current().dirty() {
+		t.Fatalf("prefix=%v dirty=%v draft=%v edit=%+v", h.shows("https://shop.test/v2"), a.Active().Dirty, a.env.current().dirty(), a.requestTab(a.Active()).prefix)
 	}
 	command, err := a.requestCURLFor(a.Active())
 	if err != nil || !strings.Contains(command, want) {
@@ -82,11 +81,11 @@ func TestModuleConvertAndLocalPrefix(t *testing.T) {
 	if !a.saveModule(collectionNode{collectionID: col.ID, id: folder.ID}, "") {
 		t.Fatal("convert")
 	}
-	a.openCollectionSettings(collectionNode{collectionID: col.ID}, collectionSettingsEnvironments)
+	a.openEnvironment(col.ID, "")
 	requestRepaint(h)
-	h.click(a.S.Collections.NewLocalEnvironment)
+	h.click(a.S.Env.New)
 	h.typeInto(a.S.Collections.BaseURL+" · Products", "https://products.test")
-	h.click(a.S.Collections.Save)
+	h.click(a.S.Env.Save)
 	authMust(t, h.Svc.Collections.RenameItem(col.ID, folder.ID, "Renamed"))
 	stored, _ := h.Svc.Collections.Get(col.ID)
 	if stored.Items[0].ID != folder.ID || stored.Items[0].ModuleID == "" || stored.ModulePrefix(model.Request{ModuleID: stored.Items[0].ModuleID}, stored.EnvironmentScope.Local[0].ID) != "https://products.test" {

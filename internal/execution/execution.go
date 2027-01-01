@@ -39,20 +39,20 @@ type Input struct {
 // transport options. New must be called before the caller changes its input.
 // A plan may be run more than once, including concurrently.
 type Plan struct {
-	prefix               string
-	collectionVars       []model.KV
-	runnerBase           int
-	request              model.Request
-	collectionPreScript  string
-	collectionTestScript string
-	values               []model.KV
-	iterationData        []model.KV
-	iteration            int
-	iterationCount       int
-	cookieJar            *cookies.Store
-	moduleDir            string
-	settings             model.Settings
-	history              model.Request
+	prefix                string
+	collectionVars        []model.KV
+	runnerBase            int
+	request               model.Request
+	collectionPreScripts  []model.Script
+	collectionTestScripts []model.Script
+	values                []model.KV
+	iterationData         []model.KV
+	iteration             int
+	iterationCount        int
+	cookieJar             *cookies.Store
+	moduleDir             string
+	settings              model.Settings
+	history               model.Request
 }
 
 // New clones the input, resolves inherited authentication by Request.ID, and
@@ -77,20 +77,20 @@ func New(in Input) (*Plan, error) {
 		base = *in.RunnerBaseSize
 	}
 	return &Plan{
-		collectionVars:       slices.Clone(scope.Variables),
-		runnerBase:           base,
-		prefix:               ModulePrefix(in.Settings, scope, req, in.EnvironmentID),
-		request:              req,
-		collectionPreScript:  in.Collection.PreScript,
-		collectionTestScript: in.Collection.TestScript,
-		values:               append([]model.KV(nil), in.Variables...),
-		iterationData:        append([]model.KV(nil), in.IterationData...),
-		iteration:            in.Iteration,
-		iterationCount:       in.IterationCount,
-		cookieJar:            in.CookieJar,
-		moduleDir:            in.ModuleDir,
-		settings:             in.Settings,
-		history:              history,
+		collectionVars:        slices.Clone(scope.Variables),
+		runnerBase:            base,
+		prefix:                ModulePrefix(in.Settings, scope, req, in.EnvironmentID),
+		request:               req,
+		collectionPreScripts:  in.Collection.PreScriptList(),
+		collectionTestScripts: in.Collection.TestScriptList(),
+		values:                append([]model.KV(nil), in.Variables...),
+		iterationData:         append([]model.KV(nil), in.IterationData...),
+		iteration:             in.Iteration,
+		iterationCount:        in.IterationCount,
+		cookieJar:             in.CookieJar,
+		moduleDir:             in.ModuleDir,
+		settings:              in.Settings,
+		history:               history,
 	}, nil
 }
 
@@ -121,7 +121,7 @@ func (p *Plan) Variables() []model.KV { return append([]model.KV(nil), p.values.
 // HasPreScript reports whether the collection or request has a pre-request
 // script that may repair authentication before validation.
 func (p *Plan) HasPreScript() bool {
-	return strings.TrimSpace(p.collectionPreScript) != "" || strings.TrimSpace(p.request.PreScript) != ""
+	return hasEnabledScripts(p.collectionPreScripts) || hasEnabledScripts(p.request.PreScriptList())
 }
 
 // ValidateAuth supports immediate GUI feedback for script-free sends. Run
@@ -151,6 +151,7 @@ type ScriptResult struct {
 	Visualization string `json:"-"`
 	Logs          []string
 	Assertions    []script.Result
+	FailedScript  string
 	Err           error
 }
 
@@ -224,14 +225,14 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 			return svc.Send(subCtx, subReq, nil)
 		}
 	}
-	for _, src := range []string{p.collectionPreScript, r.Prepared.PreScript} {
-		if strings.TrimSpace(src) == "" {
+	for _, item := range append(slices.Clone(p.collectionPreScripts), r.Prepared.PreScriptList()...) {
+		if !item.Enabled || strings.TrimSpace(item.Source) == "" {
 			continue
 		}
 		if r.Err = ctx.Err(); r.Err != nil {
 			return r
 		}
-		preOut := script.RunPreWithOptions(src, &r.Prepared, r.Variables, 0, script.RunOptions{
+		preOut := script.RunPreWithOptions(item.Source, &r.Prepared, r.Variables, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "prerequest",
 			Scopes:         scopes,
@@ -249,6 +250,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		r.CollectionMutations = append(r.CollectionMutations, preOut.CollectionMutations...)
 		r.Pre.Err = preOut.Err
 		if preOut.Err != nil {
+			r.Pre.FailedScript = scriptLabel(item)
 			break
 		}
 	}
@@ -281,14 +283,14 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	r.Response = &resp
 	r.Stage = StageTests
 	testVars := r.Variables
-	for _, src := range []string{r.Prepared.TestScript, p.collectionTestScript} {
-		if strings.TrimSpace(src) == "" {
+	for _, item := range append(slices.Clone(r.Prepared.TestScriptList()), p.collectionTestScripts...) {
+		if !item.Enabled || strings.TrimSpace(item.Source) == "" {
 			continue
 		}
 		if r.Err = ctx.Err(); r.Err != nil {
 			return r
 		}
-		testOut := script.RunTestsWithOptions(src, expanded, resp, testVars, 0, script.RunOptions{
+		testOut := script.RunTestsWithOptions(item.Source, expanded, resp, testVars, 0, script.RunOptions{
 			Context:        ctx,
 			EventName:      "test",
 			Scopes:         scopes,
@@ -307,6 +309,7 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 		r.CollectionMutations = append(r.CollectionMutations, testOut.CollectionMutations...)
 		r.Tests.Err = testOut.Err
 		if testOut.Err != nil {
+			r.Tests.FailedScript = scriptLabel(item)
 			break
 		}
 	}
@@ -315,4 +318,23 @@ func (p *Plan) Run(ctx context.Context, svc service.RequestService) Result {
 	}
 	r.Stage = StageComplete
 	return r
+}
+
+func hasEnabledScripts(items []model.Script) bool {
+	for _, item := range items {
+		if item.Enabled && strings.TrimSpace(item.Source) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func scriptLabel(item model.Script) string {
+	if strings.TrimSpace(item.Name) != "" {
+		return item.Name
+	}
+	if strings.HasPrefix(item.ID, "legacy-") {
+		return ""
+	}
+	return item.ID
 }

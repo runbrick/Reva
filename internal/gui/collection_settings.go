@@ -7,6 +7,7 @@ import (
 
 	"github.com/runbrick/reva/internal/gui/icons"
 	"github.com/runbrick/reva/internal/model"
+	"github.com/runbrick/reva/internal/storage"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -29,6 +30,8 @@ type collectionSettingsDraft struct {
 	variables, savedVariables     []model.KV
 	preScript, savedPreScript     string
 	testScript, savedTestScript   string
+	preScripts, savedPreScripts   []model.Script
+	testScripts, savedTestScripts []model.Script
 	scripts                       scriptEditorsState
 	editor                        authEditorState
 	table                         kvTableState
@@ -79,15 +82,24 @@ func (a *App) reloadCollectionSettings(t *Tab) {
 	d.name, d.auth = col.Name, col.Auth
 	d.variables = slices.Clone(col.Variables)
 	d.preScript, d.testScript = col.PreScript, col.TestScript
+	d.preScripts, d.testScripts = col.PreScriptList(), col.TestScriptList()
+	if len(d.preScripts) == 0 {
+		d.preScripts = []model.Script{{ID: storage.NewID(), Name: a.S.Scripts.UntitledScript, Enabled: true}}
+	}
+	if len(d.testScripts) == 0 {
+		d.testScripts = []model.Script{{ID: storage.NewID(), Name: a.S.Scripts.UntitledScript, Enabled: true}}
+	}
 	d.isModule = false
 	if item != nil {
 		d.name, d.auth, d.variables = item.Name, item.Auth, nil
 		d.preScript, d.testScript = "", ""
+		d.preScripts, d.testScripts = nil, nil
 		d.isModule = item.ModuleID != ""
 	}
 	d.savedName, d.savedAuth = d.name, d.auth
 	d.savedVariables = slices.Clone(d.variables)
 	d.savedPreScript, d.savedTestScript = d.preScript, d.testScript
+	d.savedPreScripts, d.savedTestScripts = slices.Clone(d.preScripts), slices.Clone(d.testScripts)
 	d.editor, d.table, d.scripts = authEditorState{}, kvTableState{}, scriptEditorsState{}
 	d.saveFailed, t.Dirty = false, false
 }
@@ -100,7 +112,8 @@ func (a *App) syncCollectionSettingsDirty(t *Tab) {
 	d.table.syncBulk(&d.variables)
 	d.table.sync(d.variables)
 	t.Dirty = d.name != d.savedName || d.auth != d.savedAuth || !slices.Equal(d.variables, d.savedVariables) ||
-		d.preScript != d.savedPreScript || d.testScript != d.savedTestScript
+		d.preScript != d.savedPreScript || d.testScript != d.savedTestScript ||
+		!slices.Equal(d.preScripts, d.savedPreScripts) || !slices.Equal(d.testScripts, d.savedTestScripts)
 }
 
 func (a *App) saveCollectionSettings(t *Tab) {
@@ -124,11 +137,11 @@ func (a *App) saveCollectionSettings(t *Tab) {
 		if !slices.Equal(d.variables, d.savedVariables) {
 			col.Variables = slices.Clone(d.variables)
 		}
-		if d.preScript != d.savedPreScript {
-			col.PreScript = d.preScript
+		if d.preScript != d.savedPreScript || !slices.Equal(d.preScripts, d.savedPreScripts) {
+			col.SetPreScripts(d.preScripts)
 		}
-		if d.testScript != d.savedTestScript {
-			col.TestScript = d.testScript
+		if d.testScript != d.savedTestScript || !slices.Equal(d.testScripts, d.savedTestScripts) {
+			col.SetTestScripts(d.testScripts)
 		}
 	} else {
 		col.Items = cloneCollectionItems(col.Items)
@@ -300,7 +313,15 @@ func (a *App) collectionSettingsPane(t *Tab) {
 					}
 				case collectionSettingsScripts:
 					if t.TargetID == "" && !d.missing {
-						a.scriptEditors(&d.scripts, &d.preScript, &d.testScript, a.S.Scripts.CollectionHelp, func() { t.Dirty = true })
+						a.scriptEditors(&d.scripts, &d.preScripts, &d.testScripts, a.S.Scripts.CollectionHelp, func() {
+							if len(d.preScripts) > 0 {
+								d.preScript = d.preScripts[0].Source
+							}
+							if len(d.testScripts) > 0 {
+								d.testScript = d.testScripts[0].Source
+							}
+							t.Dirty = true
+						})
 					}
 				}
 			})

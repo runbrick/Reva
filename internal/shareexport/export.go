@@ -310,7 +310,7 @@ func (build *builder) request(source model.Request, id, name string, parent mode
 		build.notice(Method, true)
 		blocked = true
 	}
-	if source.PreScript != "" || source.TestScript != "" {
+	if source.PreScript != "" || source.TestScript != "" || len(source.PreScripts) != 0 || len(source.TestScripts) != 0 {
 		build.notice(Scripts, portable)
 		blocked = blocked || portable
 	}

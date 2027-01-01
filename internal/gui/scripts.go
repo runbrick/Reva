@@ -234,62 +234,75 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 					items, selected, label, tests = test, &st.testSelected, a.S.Scripts.Tests, true
 				}
 				ensureSelected(items, selected)
-				item := selectedScript(*items, *selected)
-				if item == nil {
-					return
-				}
 				theme := ui.PageTheme()
-				card := ui.Column().FillWidth().Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip()
-				card.Children(func() {
-					ui.Row().FillWidth().Height(theme.Metrics.ControlHeight + Space1).PadX(Space2).Gap(Space1).Items(ui.Center).Background(theme.Muted).Children(func() {
-						enabled := item.Enabled
-						if ui.Switch(&enabled, "").Label("").Changed() {
-							item.Enabled = enabled
-							markDirty()
-						}
-						ui.Text(l.ScriptBadge).Color(theme.Primary).Background(a.palette.RailActive).PadX(Space1).Radius(theme.Metrics.RadiusControl).Shrink(0)
-						arrow, accessible := icons.ChevronDown, l.CollapseScript
-						if st.collapsed[item.ID] {
-							arrow, accessible = icons.ChevronRight, l.ExpandScript
-						}
-						if ui.Button(accessible).Icon(arrow).IconOnly().Small().Ghost().Tooltip(accessible).Clicked() {
-							st.collapsed[item.ID] = !st.collapsed[item.ID]
-						}
-						if ui.TextField(&item.Name, l.ScriptName, l.ScriptNamePlaceholder).Width(Space6 * 6).MinWidth(0).Shrink(1).Changed() {
-							markDirty()
-						}
-						ui.Text(l.ScriptLanguage).Color(theme.MutedForeground).FontSize(theme.Metrics.FontSizeS).Shrink(0)
-						if len(*items) > 1 && ui.Button(l.RemoveScript).Icon(icons.Trash2).IconOnly().Small().Ghost().Tooltip(l.RemoveScript).Clicked() {
-							index := slices.IndexFunc(*items, func(candidate model.Script) bool { return candidate.ID == item.ID })
-							if index >= 0 {
-								*items = append((*items)[:index], (*items)[index+1:]...)
-								ensureSelected(items, selected)
+				removed := false
+				for i := range *items {
+					item := &(*items)[i]
+					if item.ID == "" {
+						item.ID = storage.NewID()
+					}
+					id := item.ID
+					ui.Key("script-card-" + id)
+					card := ui.Column().FillWidth().Gap(Space1).Background(theme.Card).Border(1, theme.Border).Radius(theme.Metrics.RadiusSurface).Clip()
+					card.Children(func() {
+						ui.Row().FillWidth().Height(theme.Metrics.ControlHeight + Space1).PadX(Space2).Gap(Space1).Items(ui.Center).Background(theme.Muted).Children(func() {
+							enabled := item.Enabled
+							if ui.Switch(&enabled, "").Label("").Changed() {
+								item.Enabled = enabled
 								markDirty()
 							}
+							ui.Text(l.ScriptBadge).Color(theme.Primary).Background(a.palette.RailActive).PadX(Space1).Radius(theme.Metrics.RadiusControl).Shrink(0)
+							arrow, accessible := icons.ChevronDown, l.CollapseScript
+							if st.collapsed[item.ID] {
+								arrow, accessible = icons.ChevronRight, l.ExpandScript
+							}
+							if ui.Button(accessible).Icon(arrow).IconOnly().Small().Ghost().Tooltip(accessible).Clicked() {
+								*selected = id
+								st.collapsed[item.ID] = !st.collapsed[item.ID]
+							}
+							if ui.TextField(&item.Name, l.ScriptName, l.ScriptNamePlaceholder).Width(Space6 * 6).MinWidth(0).Shrink(1).Changed() {
+								markDirty()
+							}
+							ui.Text(l.ScriptLanguage).Color(theme.MutedForeground).FontSize(theme.Metrics.FontSizeS).Shrink(0)
+							if len(*items) > 1 && ui.Button(l.RemoveScript).Icon(icons.Trash2).IconOnly().Small().Ghost().Tooltip(l.RemoveScript).Clicked() {
+								index := slices.IndexFunc(*items, func(candidate model.Script) bool { return candidate.ID == item.ID })
+								if index >= 0 {
+									*items = append((*items)[:index], (*items)[index+1:]...)
+									ensureSelected(items, selected)
+									markDirty()
+									removed = true
+								}
+							}
+						})
+						if !st.collapsed[item.ID] {
+							ui.Column().FillWidth().Pad(Space2).Gap(Space1).Children(func() {
+								editor := a.scriptEditorFor(st, item.ID, tests)
+								find := st.findState()
+								if editor.declare(a, &item.Source, label, a.S.Scripts.ResizeEditor, a.palette, tests) {
+									markDirty()
+								}
+								if tests {
+									st.testEditor = *editor
+								} else {
+									st.preEditor = *editor
+								}
+								find.reveal(editor.editor, &editor.view)
+							})
 						}
 					})
-					if !st.collapsed[item.ID] {
-						ui.Column().FillWidth().Pad(Space2).Gap(Space1).Children(func() {
-							editor := a.scriptEditorFor(st, item.ID, tests)
-							find := st.findState()
-							if editor.declare(a, &item.Source, label, a.S.Scripts.ResizeEditor, a.palette, tests) {
-								markDirty()
-							}
-							if tests {
-								st.testEditor = *editor
-							} else {
-								st.preEditor = *editor
-							}
-							find.reveal(editor.editor, &editor.view)
-						})
+					if removed {
+						break
 					}
-				})
+				}
 				add := ui.Button(l.AddOperation).Small().Outline().FillWidth().Height(theme.Metrics.ControlHeight + Space1).Dashed()
 				add.Children(func() {
 					ui.Icon(icons.Plus).Size(Space4, Space4).Color(theme.Primary)
 					ui.Text(l.AddOperation).Color(theme.Primary)
 				})
 				if add.Clicked() {
+					for _, old := range *items {
+						st.collapsed[old.ID] = true
+					}
 					newItem := model.Script{ID: storage.NewID(), Name: l.UntitledScript, Enabled: true}
 					*items = append(*items, newItem)
 					*selected = newItem.ID

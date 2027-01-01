@@ -25,3 +25,23 @@ func TestMultipleScriptRowsCanAddReorderAndRemove(t *testing.T) {
 		t.Fatalf("remove script = %#v", tab.Request.PreScripts)
 	}
 }
+
+func TestAddingScriptsRendersEveryScriptCard(t *testing.T) {
+	h := newHarness(t)
+	h.click(h.App.S.Request.Scripts)
+	labels := h.App.S.Scripts
+	h.click(labels.AddOperation)
+	h.click(labels.AddOperation)
+	if got := len(h.App.Active().Request.PreScripts); got != 3 {
+		t.Fatalf("script count = %d, want 3", got)
+	}
+	visible := 0
+	for _, label := range h.D.Snapshot().Labels {
+		if label.Value == labels.ScriptBadge && label.Bounds.Y > 250 {
+			visible++
+		}
+	}
+	if visible != 3 {
+		t.Fatalf("visible script cards = %d, want 3", visible)
+	}
+}

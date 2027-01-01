@@ -192,7 +192,7 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 		}
 		a.editorFindBar(st.findState(), source, markDirty)
 		ui.Row().FillWidth().Gap(Space2).Children(func() {
-			ui.Column().Width(Space6 * 5).Shrink(0).Gap(Space1).Children(func() {
+			ui.Column().Width(a.scriptSidebarWidth()).Shrink(0).Gap(Space1).Children(func() {
 				if a.scriptStage(l.PreRequest, !st.testsEditor, scriptListPopulated(*pre)) {
 					st.testsEditor = false
 				}
@@ -220,7 +220,7 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 							markDirty()
 						}
 						name := scriptDisplayName(*item, l.UntitledScript)
-						if ui.Button(name).FillWidth().MinWidth(0).Ghost().Clicked() {
+						if ui.Button(name).FillWidth().MinWidth(0).Ghost().Ellipsis().EllipsisTooltip(true).Clicked() {
 							*selected = id
 						}
 					})
@@ -291,6 +291,22 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 	if a.shortcutIn(panel, shortcutFind) {
 		st.findState().openFind()
 	}
+}
+
+// scriptSidebarWidth leaves enough room for the enable switch and script name
+// while preserving a usable editor when the request pane becomes compact.
+func (a *App) scriptSidebarWidth() float32 {
+	const (
+		minWidth = Space6 * 5
+		maxWidth = Space6 * 7
+	)
+
+	paneWidth := a.requestPaneWidth()
+	if paneWidth <= 0 {
+		return maxWidth
+	}
+	width := float32(int(paneWidth*0.27/Space1)) * Space1
+	return min(max(width, minWidth), maxWidth)
 }
 
 func ensureScriptList(items *[]model.Script, defaultName string) {

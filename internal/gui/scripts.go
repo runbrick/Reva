@@ -284,7 +284,7 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 						})
 					}
 				})
-				add := ui.Button(l.AddScript).Small().Outline().FillWidth().Height(theme.Metrics.ControlHeight + Space1).Dashed()
+				add := ui.Button(l.AddOperation).Small().Outline().FillWidth().Height(theme.Metrics.ControlHeight + Space1).Dashed()
 				add.Children(func() {
 					ui.Icon(icons.Plus).Size(Space4, Space4).Color(theme.Primary)
 					ui.Text(l.AddOperation).Color(theme.Primary)

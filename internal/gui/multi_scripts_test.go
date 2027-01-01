@@ -11,7 +11,7 @@ func TestMultipleScriptRowsCanAddReorderAndRemove(t *testing.T) {
 		t.Fatalf("initial pre scripts = %#v", tab.Request.PreScripts)
 	}
 	firstID := tab.Request.PreScripts[0].ID
-	h.click(labels.AddScript)
+	h.click(labels.AddOperation)
 	if len(tab.Request.PreScripts) != 2 || tab.Request.PreScripts[1].ID == firstID || !tab.Dirty {
 		t.Fatalf("add script = %#v, dirty=%v", tab.Request.PreScripts, tab.Dirty)
 	}

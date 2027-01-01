@@ -708,7 +708,7 @@ func TestScriptStageSidebarAndBottomAddAction(t *testing.T) {
 		switch {
 		case hit.Label == l.PreRequest && hit.Bounds.Height <= 80:
 			stage = hit.Bounds
-		case hit.Label == l.AddScript:
+		case hit.Label == l.AddOperation:
 			add = hit.Bounds
 		case hit.Label == l.ResizeEditor:
 			editor = hit.Bounds

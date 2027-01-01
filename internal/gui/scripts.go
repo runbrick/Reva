@@ -263,7 +263,7 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 							if ui.TextField(&item.Name, l.ScriptName, l.ScriptNamePlaceholder).Width(Space6 * 6).MinWidth(0).Shrink(1).Changed() {
 								markDirty()
 							}
-							removeButton := ui.Button(l.RemoveScript).Icon(icons.Trash2).IconOnly().Small().Ghost().Shrink(0).Tooltip(l.RemoveScript)
+							removeButton := ui.Button(" ").Icon(icons.Trash2).IconOnly().Small().Ghost().Shrink(0).Tooltip(l.RemoveScript)
 							if len(*items) > 1 && removeButton.Clicked() {
 								index := slices.IndexFunc(*items, func(candidate model.Script) bool { return candidate.ID == item.ID })
 								if index >= 0 {

@@ -1,6 +1,9 @@
 package gui
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestMultipleScriptRowsCanAddReorderAndRemove(t *testing.T) {
 	h := newHarness(t)
@@ -20,7 +23,19 @@ func TestMultipleScriptRowsCanAddReorderAndRemove(t *testing.T) {
 	if tab.Request.PreScripts[0].ID != secondID || tab.Request.PreScripts[1].ID != firstID {
 		t.Fatalf("move up order = %#v", tab.Request.PreScripts)
 	}
-	h.click(labels.RemoveScript)
+	clicked := false
+	for _, hit := range h.D.Snapshot().Hits {
+		if strings.TrimSpace(hit.Label) == "" && hit.Bounds.X > 700 && hit.Bounds.Y > 250 && hit.Bounds.Y < 650 {
+			if err := h.D.Click(hit.Bounds.X+hit.Bounds.Width/2, hit.Bounds.Y+hit.Bounds.Height/2); err != nil {
+				t.Fatal(err)
+			}
+			clicked = true
+			break
+		}
+	}
+	if !clicked {
+		t.Fatal("no icon-only delete control found")
+	}
 	if len(tab.Request.PreScripts) != 1 || tab.Request.PreScripts[0].ID != firstID {
 		t.Fatalf("remove script = %#v", tab.Request.PreScripts)
 	}

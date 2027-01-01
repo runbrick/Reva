@@ -48,7 +48,13 @@ func TestOfflineLibraries(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			req := model.NewRequest("id")
-			out := RunPreWithOptions("function check(v){if(!v) throw Error('check failed')}\n"+src, &req, nil, 0, RunOptions{})
+			timeout := time.Duration(0)
+			if name == "sm" {
+				// SM2 key generation can exceed the default script budget on slower
+				// CI runners. This test checks library wiring, not that budget.
+				timeout = 10 * time.Second
+			}
+			out := RunPreWithOptions("function check(v){if(!v) throw Error('check failed')}\n"+src, &req, nil, timeout, RunOptions{})
 			if out.Err != nil {
 				t.Fatal(out.Err)
 			}

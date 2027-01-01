@@ -3,17 +3,17 @@ package i18n
 // Scripts holds the strings of the pre-request / test scripts feature.
 // Owned by that feature's PR.
 type Scripts struct {
-	BeforeHint, AfterHint, HelpLabel, TimestampSnippetLabel             string
-	Visualizer                                                          string
-	Title, PreRequest, Tests, Help, CollectionHelp, Snippets            string
-	AddScript, RemoveScript, RenameScript, ScriptName                   string
-	ScriptNamePlaceholder, UntitledScript, MoveUp, MoveDown             string
-	StatusSnippetLabel, TimeSnippetLabel, VariableSnippetLabel          string
-	ScriptBadge, AddOperation, EditScript, ExpandScript, CollapseScript string
-	TimestampSnippet, StatusSnippet, TimeSnippet, VariableSnippet       string
-	PreScriptError, TestScriptError, PassedSummary, Empty, Console      string
-	PassMarker, FailMarker                                              string
-	ResizeEditor                                                        string
+	BeforeHint, AfterHint, HelpLabel, TimestampSnippetLabel                                            string
+	Visualizer                                                                                         string
+	Title, PreRequest, Tests, Help, CollectionHelp, Snippets                                           string
+	AddScript, RemoveScript, RenameScript, ScriptName                                                  string
+	ScriptNamePlaceholder, UntitledScript, MoveUp, MoveDown                                            string
+	StatusSnippetLabel, TimeSnippetLabel, VariableSnippetLabel                                         string
+	ScriptBadge, ScriptLanguage, ScriptEnabled, AddOperation, EditScript, ExpandScript, CollapseScript string
+	TimestampSnippet, StatusSnippet, TimeSnippet, VariableSnippet                                      string
+	PreScriptError, TestScriptError, PassedSummary, Empty, Console                                     string
+	PassMarker, FailMarker                                                                             string
+	ResizeEditor                                                                                       string
 }
 
 var scriptsZh = Scripts{
@@ -34,7 +34,7 @@ var scriptsZh = Scripts{
 	PreScriptError:   "预请求脚本错误", TestScriptError: "测试脚本错误", PassedSummary: "%d/%d 通过",
 	Empty: "尚无测试结果。添加测试脚本并发送请求。", Console: "控制台", PassMarker: "✓", FailMarker: "✗",
 	ResizeEditor: "拖动调整脚本编辑器高度",
-	ScriptBadge:  "脚本", AddOperation: "添加操作项", EditScript: "编辑脚本", ExpandScript: "展开脚本", CollapseScript: "收起脚本",
+	ScriptBadge:  "脚本", ScriptLanguage: "JavaScript", ScriptEnabled: "已启用", AddOperation: "添加操作项", EditScript: "编辑脚本", ExpandScript: "展开脚本", CollapseScript: "收起脚本",
 }
 
 var scriptsEn = Scripts{
@@ -55,5 +55,5 @@ var scriptsEn = Scripts{
 	PreScriptError:   "Pre-request script error", TestScriptError: "Test script error", PassedSummary: "%d/%d passed",
 	Empty: "No test results yet. Add a test script and send the request.", Console: "Console", PassMarker: "✓", FailMarker: "✗",
 	ResizeEditor: "Drag to resize script editor",
-	ScriptBadge:  "Script", AddOperation: "Add action", EditScript: "Edit script", ExpandScript: "Expand script", CollapseScript: "Collapse script",
+	ScriptBadge:  "Script", ScriptLanguage: "JavaScript", ScriptEnabled: "Enabled", AddOperation: "Add action", EditScript: "Edit script", ExpandScript: "Expand script", CollapseScript: "Collapse script",
 }

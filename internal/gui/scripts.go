@@ -140,6 +140,12 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 	}
 	panel := ui.Column().FillWidth().Gap(Space2).Children(func() {
 		l := &a.S.Scripts
+		activeItems := pre
+		activeSelected := &st.preSelected
+		if st.testsEditor {
+			activeItems, activeSelected = test, &st.testSelected
+		}
+		ensureSelected(activeItems, activeSelected)
 		if collectionHelp != "" {
 			ui.Wrap(collectionHelp).Muted()
 		}
@@ -179,6 +185,18 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 				insert(l.TimeSnippetLabel, l.TimeSnippet, true)
 				insert(l.VariableSnippetLabel, l.VariableSnippet, true)
 			})
+			if ui.Button(l.MoveUp).Icon(icons.ChevronUp).IconOnly().Small().Ghost().Tooltip(l.MoveUp).Clicked() {
+				if index := slices.IndexFunc(*activeItems, func(candidate model.Script) bool { return candidate.ID == *activeSelected }); index > 0 {
+					slices.Reverse((*activeItems)[index-1 : index+1])
+					markDirty()
+				}
+			}
+			if ui.Button(l.MoveDown).Icon(icons.ChevronDown).IconOnly().Small().Ghost().Tooltip(l.MoveDown).Clicked() {
+				if index := slices.IndexFunc(*activeItems, func(candidate model.Script) bool { return candidate.ID == *activeSelected }); index >= 0 && index+1 < len(*activeItems) {
+					slices.Reverse((*activeItems)[index : index+2])
+					markDirty()
+				}
+			}
 		})
 		if st.helpOpen {
 			ui.Wrap(l.Help).Muted()
@@ -211,6 +229,7 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 					items, selected = test, &st.testSelected
 				}
 				ensureSelected(items, selected)
+				removed := false
 				for i := range *items {
 					item := &(*items)[i]
 					id := item.ID
@@ -226,34 +245,24 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 							markDirty()
 						}
 						name := scriptDisplayName(*item, l.UntitledScript)
-						if ui.Button(name).Width(Space6 * 2).MinWidth(0).Shrink(0).Ghost().Ellipsis().EllipsisTooltip(true).Clicked() {
-							*selected = id
-							st.collapsed[id] = false
-						}
-					})
-					if id == *selected {
-						ui.Key("script-actions-" + id)
-						ui.Column().FillWidth().Children(func() {
-							if ui.Button(l.MoveUp).Icon(icons.ChevronUp).IconOnly().Small().Ghost().Tooltip(l.MoveUp).FillWidth().Clicked() && i > 0 {
-								selectedID := item.ID
-								slices.Reverse((*items)[i-1 : i+1])
-								*selected = selectedID
-								markDirty()
+						ui.Column().Grow(1).FillWidth().MinWidth(0).Gap(0).Children(func() {
+							if ui.Button(name).FillWidth().MinWidth(0).Ghost().Ellipsis().EllipsisTooltip(true).Clicked() {
+								*selected = id
+								st.collapsed[id] = false
 							}
-							if ui.Button(l.MoveDown).Icon(icons.ChevronDown).IconOnly().Small().Ghost().Tooltip(l.MoveDown).FillWidth().Clicked() && i+1 < len(*items) {
-								selectedID := item.ID
-								slices.Reverse((*items)[i : i+2])
-								*selected = selectedID
-								markDirty()
-							}
-							if ui.Button(l.RemoveScript).Icon(icons.Trash2).IconOnly().Small().Ghost().Tooltip(l.RemoveScript).FillWidth().Clicked() && len(*items) > 1 {
-								ui.After(func() {
-									*items = append((*items)[:i], (*items)[i+1:]...)
-									ensureSelected(items, selected)
-									markDirty()
-								})
+							if item.Enabled {
+								ui.Text(l.ScriptEnabled).Color(ui.PageTheme().Success).FontSize(ui.PageTheme().Metrics.FontSizeS)
 							}
 						})
+						if id == *selected && len(*items) > 1 && ui.Button(l.RemoveScript).Icon(icons.Trash2).IconOnly().Small().Ghost().Tooltip(l.RemoveScript).Clicked() {
+							*items = append((*items)[:i], (*items)[i+1:]...)
+							ensureSelected(items, selected)
+							markDirty()
+							removed = true
+						}
+					})
+					if removed {
+						break
 					}
 				}
 				add := ui.Button(l.AddScript).Small().Outline().FillWidth().Height(ui.PageTheme().Metrics.ControlHeight + Space1).Dashed()
@@ -300,31 +309,12 @@ func (a *App) scriptEditors(st *scriptEditorsState, pre, test *[]model.Script, c
 						if ui.Button(accessible).Icon(arrow).IconOnly().Small().Ghost().Tooltip(accessible).Clicked() {
 							st.collapsed[item.ID] = !st.collapsed[item.ID]
 						}
-						if ui.TextField(&item.Name, l.ScriptName, l.ScriptNamePlaceholder).Grow(1).MinWidth(0).Changed() {
+						if ui.TextField(&item.Name, l.ScriptName, l.ScriptNamePlaceholder).Width(Space6 * 6).MinWidth(0).Shrink(1).Changed() {
 							markDirty()
 						}
+						ui.Text(l.ScriptLanguage).Color(theme.MutedForeground).FontSize(theme.Metrics.FontSizeS).Shrink(0)
 						if ui.Button(l.EditScript).Icon(icons.Pencil).IconOnly().Small().Ghost().Tooltip(l.EditScript).Clicked() {
 							st.collapsed[item.ID] = false
-						}
-						index := slices.IndexFunc(*items, func(candidate model.Script) bool { return candidate.ID == item.ID })
-						if index > 0 && ui.Button(l.MoveUp).Icon(icons.ChevronUp).IconOnly().Small().Ghost().Tooltip(l.MoveUp).Clicked() {
-							selectedID := item.ID
-							slices.Reverse((*items)[index-1 : index+1])
-							*selected = selectedID
-							markDirty()
-						}
-						if index >= 0 && index+1 < len(*items) && ui.Button(l.MoveDown).Icon(icons.ChevronDown).IconOnly().Small().Ghost().Tooltip(l.MoveDown).Clicked() {
-							selectedID := item.ID
-							slices.Reverse((*items)[index : index+2])
-							*selected = selectedID
-							markDirty()
-						}
-						if len(*items) > 1 && ui.Button(l.RemoveScript).Icon(icons.Trash2).IconOnly().Small().Ghost().Tooltip(l.RemoveScript).Clicked() {
-							ui.After(func() {
-								*items = append((*items)[:index], (*items)[index+1:]...)
-								ensureSelected(items, selected)
-								markDirty()
-							})
 						}
 					})
 					if !st.collapsed[item.ID] {

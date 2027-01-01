@@ -699,29 +699,26 @@ func TestScriptCardCollapseAndAddActionStyle(t *testing.T) {
 	}
 }
 
-func TestScriptSidebarGivesListNamesRoom(t *testing.T) {
+func TestScriptStageSidebarAndBottomAddAction(t *testing.T) {
 	h := newHarness(t)
 	h.click(h.App.S.Request.Scripts)
 	l := h.App.S.Scripts
-	var stage, name, add gfx.Rect
+	var stage, add, editor gfx.Rect
 	for _, hit := range h.D.Snapshot().Hits {
 		switch {
 		case hit.Label == l.PreRequest && hit.Bounds.Height <= 80:
 			stage = hit.Bounds
-		case hit.Label == l.UntitledScript && hit.Bounds.X < stage.X+stage.Width:
-			name = hit.Bounds
 		case hit.Label == l.AddScript:
 			add = hit.Bounds
+		case hit.Label == l.ResizeEditor:
+			editor = hit.Bounds
 		}
 	}
 	if stage.Width < Space6*5+Space2 {
-		t.Fatalf("script stage is too narrow for the script list: %.1f", stage.Width)
+		t.Fatalf("script stage is too narrow: %.1f", stage.Width)
 	}
-	if name.Width < Space6*2 {
-		t.Fatalf("script name control has too little room: %.1f", name.Width)
-	}
-	if add.Width != stage.Width {
-		t.Fatalf("script list controls should share a width: stage=%.1f add=%.1f", stage.Width, add.Width)
+	if add.Width == 0 || add.Y <= editor.Y+editor.Height {
+		t.Fatalf("add action should be below the editor: add=%v editor=%v", add, editor)
 	}
 }
 

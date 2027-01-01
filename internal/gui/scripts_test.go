@@ -674,6 +674,31 @@ func TestScriptToolbarAboveEditor(t *testing.T) {
 	}
 }
 
+func TestScriptCardCollapseAndAddActionStyle(t *testing.T) {
+	h := newHarness(t)
+	h.click(h.App.S.Request.Scripts)
+	l := h.App.S.Scripts
+	if !h.shows(l.ScriptBadge) || !h.shows(l.AddOperation) || !h.shows(l.CollapseScript) {
+		t.Fatal("script card toolbar is missing its styled controls")
+	}
+	h.click(l.CollapseScript)
+	hasHit := func(label string) bool {
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Label == label {
+				return true
+			}
+		}
+		return false
+	}
+	if hasHit(l.ResizeEditor) || !hasHit(l.ExpandScript) {
+		t.Fatal("collapsing the script card did not hide the editor")
+	}
+	h.click(l.ExpandScript)
+	if !hasHit(l.ResizeEditor) || !hasHit(l.CollapseScript) {
+		t.Fatal("expanding the script card did not restore the editor")
+	}
+}
+
 func TestScriptSidebarGivesListNamesRoom(t *testing.T) {
 	h := newHarness(t)
 	h.click(h.App.S.Request.Scripts)

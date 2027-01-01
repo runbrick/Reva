@@ -48,6 +48,9 @@ func (v *scriptCodeEditor) declare(a *App, source *string, label, resizeLabel st
 	if v.editor == nil {
 		v.height = Space6 * 10
 		v.editor = text.NewEditor(*source)
+		// Start a newly opened script at its first line so the syntax context is
+		// visible before the user places the caret in the editor.
+		v.editor.MoveTo(0, false)
 		v.editor.SetCode(scriptCodeOptions)
 		v.synced = *source
 		v.input.Text = v.textInput

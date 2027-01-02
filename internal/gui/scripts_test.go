@@ -674,29 +674,51 @@ func TestScriptToolbarAboveEditor(t *testing.T) {
 	}
 }
 
-func TestScriptSidebarGivesListNamesRoom(t *testing.T) {
+func TestScriptCardCollapseAndAddActionStyle(t *testing.T) {
 	h := newHarness(t)
 	h.click(h.App.S.Request.Scripts)
 	l := h.App.S.Scripts
-	var stage, name, add gfx.Rect
+	if !h.shows(l.ScriptBadge) || !h.shows(l.AddOperation) || !h.shows(l.CollapseScript) {
+		t.Fatal("script card toolbar is missing its styled controls")
+	}
+	h.click(l.CollapseScript)
+	hasHit := func(label string) bool {
+		for _, hit := range h.D.Snapshot().Hits {
+			if hit.Label == label {
+				return true
+			}
+		}
+		return false
+	}
+	if hasHit(l.ResizeEditor) || !hasHit(l.ExpandScript) {
+		t.Fatal("collapsing the script card did not hide the editor")
+	}
+	h.click(l.ExpandScript)
+	if !hasHit(l.ResizeEditor) || !hasHit(l.CollapseScript) {
+		t.Fatal("expanding the script card did not restore the editor")
+	}
+}
+
+func TestScriptStageSidebarAndBottomAddAction(t *testing.T) {
+	h := newHarness(t)
+	h.click(h.App.S.Request.Scripts)
+	l := h.App.S.Scripts
+	var stage, add, editor gfx.Rect
 	for _, hit := range h.D.Snapshot().Hits {
 		switch {
 		case hit.Label == l.PreRequest && hit.Bounds.Height <= 80:
 			stage = hit.Bounds
-		case hit.Label == l.UntitledScript && hit.Bounds.X < stage.X+stage.Width:
-			name = hit.Bounds
-		case hit.Label == l.AddScript:
+		case hit.Label == l.AddOperation:
 			add = hit.Bounds
+		case hit.Label == l.ResizeEditor:
+			editor = hit.Bounds
 		}
 	}
 	if stage.Width < Space6*5+Space2 {
-		t.Fatalf("script stage is too narrow for the script list: %.1f", stage.Width)
+		t.Fatalf("script stage is too narrow: %.1f", stage.Width)
 	}
-	if name.Width < Space6*2 {
-		t.Fatalf("script name control has too little room: %.1f", name.Width)
-	}
-	if add.Width != stage.Width {
-		t.Fatalf("script list controls should share a width: stage=%.1f add=%.1f", stage.Width, add.Width)
+	if add.Width == 0 || add.Y <= editor.Y+editor.Height {
+		t.Fatalf("add action should be below the editor: add=%v editor=%v", add, editor)
 	}
 }
 
